@@ -1,0 +1,488 @@
+import 'package:nysana_core/nysana_core.dart';
+import 'package:test/test.dart';
+
+import '../support/event_builder.dart';
+
+const params = QualificationParams(
+  ends: 2,
+  arrowsPerEnd: 3,
+  arrowValues: [0, 1],
+  input: 'per_arrow',
+  entryMode: 'single',
+  tiebreak: [TotalTb(), MarkerTb('shootoff')],
+);
+
+QualificationState fold(
+  List<String> entries,
+  List<Event> events, {
+  int? advance = 2,
+  String dsqEffect = 'annul_all',
+}) => foldQualification(
+  QualificationSnapshot(
+    stageId: 'stage-1',
+    params: params,
+    entryIds: entries,
+    advanceCount: advance,
+    dsqEffect: dsqEffect,
+  ),
+  events,
+);
+
+/// Каждой заявке — два подхода с заданными стрелами.
+List<Event> scores(EventBuilder b, Map<String, List<List<int?>>> byEntry) => [
+  for (final e in byEntry.entries)
+    for (var i = 0; i < e.value.length; i++) ...b.end(e.key, i + 1, e.value[i]),
+];
+
+List<String> codes(QualificationState s) => [
+  for (final f in s.flags) '${f.code}:${f.ref}',
+];
+
+void main() {
+  test('ranks by total; seeds when nothing blocks', () {
+    final b = EventBuilder();
+    final s = fold(
+      ['a', 'b', 'c'],
+      scores(b, {
+        'a': [
+          [1, 0, 0],
+          [0, 0, 0],
+        ], // 1
+        'b': [
+          [1, 1, 1],
+          [1, 1, 0],
+        ], // 5
+        'c': [
+          [1, 1, 0],
+          [0, 0, 1],
+        ], // 3
+      }),
+    );
+    expect(
+      s.standings.map((r) => [r.entryId, r.position, r.total, r.qualified]),
+      [
+        ['b', 1, 5, true],
+        ['c', 2, 3, true],
+        ['a', 3, 1, false],
+      ],
+    );
+    expect(s.standings.first.ends, [3, 2]);
+    expect(s.flags, isEmpty);
+    expect(s.seeds, ['b', 'c']);
+  });
+
+  test('tie across the cut is unresolved until tie.resolved', () {
+    final b = EventBuilder();
+    final base = scores(b, {
+      'a': [
+        [1, 1, 1],
+        [1, 1, 1],
+      ], // 6
+      'b': [
+        [1, 1, 0],
+        [0, 0, 0],
+      ], // 2
+      'c': [
+        [1, 0, 1],
+        [0, 0, 0],
+      ], // 2
+    });
+    final open = fold(['a', 'b', 'c'], base);
+    expect(codes(open), ['tie_unresolved:tb:2']);
+    expect(open.standings.map((r) => [r.entryId, r.position, r.qualified]), [
+      ['a', 1, true],
+      ['b', 2, false],
+      ['c', 2, false],
+    ]);
+    expect(open.seeds, isNull);
+    expect(open.tieGroups.single.state, 'unresolved');
+
+    final closed = fold(
+      ['a', 'b', 'c'],
+      [
+        ...base,
+        b.tieResolved([
+          tieGroup('tb:2', ['b', 'c'], ['c', 'b']),
+        ]),
+      ],
+    );
+    expect(closed.flags, isEmpty);
+    expect(closed.standings.map((r) => [r.entryId, r.position, r.qualified]), [
+      ['a', 1, true],
+      ['c', 2, true],
+      ['b', 3, false],
+    ]);
+    expect(closed.seeds, ['a', 'c']);
+  });
+
+  test('tie inside top-N qualifies but blocks seeding', () {
+    final b = EventBuilder();
+    final s = fold(
+      ['a', 'b', 'c'],
+      scores(b, {
+        'a': [
+          [1, 1, 1],
+          [0, 0, 0],
+        ], // 3
+        'b': [
+          [1, 1, 1],
+          [0, 0, 0],
+        ], // 3
+        'c': [
+          [0, 0, 0],
+          [0, 0, 0],
+        ], // 0
+      }),
+    );
+    expect(codes(s), ['tie_unresolved:tb:3']);
+    expect(s.standings.where((r) => r.qualified).map((r) => r.entryId), [
+      'a',
+      'b',
+    ]);
+    expect(s.seeds, isNull);
+  });
+
+  test('tie below the cut shares a position and does not block', () {
+    final b = EventBuilder();
+    final s = fold(
+      ['a', 'b', 'c'],
+      scores(b, {
+        'a': [
+          [1, 1, 1],
+          [0, 0, 0],
+        ],
+        'b': [
+          [0, 0, 0],
+          [0, 0, 0],
+        ],
+        'c': [
+          [0, 0, 0],
+          [0, 0, 0],
+        ],
+      }),
+      advance: 1,
+    );
+    expect(s.flags, isEmpty);
+    expect(s.standings.map((r) => r.position), [1, 2, 2]);
+    expect(s.tieGroups.single.state, 'not_needed');
+    expect(s.seeds, ['a']);
+  });
+
+  test('resolution goes stale when the group composition changes', () {
+    final b = EventBuilder();
+    final cEnd = b.endArrows('c', 2, [1, 0, 0]);
+    final events = [
+      ...scores(b, {
+        'a': [
+          [1, 1, 0],
+          [0, 0, 0],
+        ], // 2
+        'b': [
+          [1, 0, 0],
+          [1, 0, 0],
+        ], // 2
+      }),
+      ...b.end('c', 1, [1, 0, 0]),
+      cEnd, // c = 2
+      b.tieResolved([
+        tieGroup('tb:2', ['a', 'b', 'c'], ['c', 'b', 'a']),
+      ]),
+      b.correct(cEnd, arrows([0, 0, 0])), // c = 1 → группа tb:2 = {a, b}
+    ];
+    final s = fold(['a', 'b', 'c'], events);
+    expect(codes(s), ['tie_resolution_stale:tb:2']);
+    expect(s.seeds, isNull);
+  });
+
+  test('countback in the chain separates equal totals', () {
+    const withCountback = QualificationParams(
+      ends: 2,
+      arrowsPerEnd: 3,
+      arrowValues: [0, 1],
+      input: 'per_arrow',
+      entryMode: 'single',
+      tiebreak: [TotalTb(), CountEndValueTb(3)],
+    );
+    final b = EventBuilder();
+    final s = foldQualification(
+      const QualificationSnapshot(
+        stageId: 'stage-1',
+        params: withCountback,
+        entryIds: ['a', 'b'],
+        advanceCount: 1,
+      ),
+      scores(b, {
+        'a': [
+          [1, 1, 0],
+          [1, 0, 0],
+        ], // 3, ни одного подхода на 3
+        'b': [
+          [1, 1, 1],
+          [0, 0, 0],
+        ], // 3, один подход на 3
+      }),
+    );
+    expect(s.standings.map((r) => r.entryId), ['b', 'a']);
+    expect(s.flags, isEmpty);
+  });
+
+  test(
+    'dns and dsq under annul_all are listed after ranked entries without a position',
+    () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b', 'c'],
+        [
+          ...scores(b, {
+            'a': [
+              [1, 1, 1],
+              [1, 1, 1],
+            ],
+            'b': [
+              [1, 0, 0],
+              [0, 0, 0],
+            ],
+          }),
+          b.statusChanged('c', 'dns'),
+          b.statusChanged('a', 'dsq'),
+        ],
+      );
+      expect(s.standings.map((r) => [r.entryId, r.position, r.status.name]), [
+        ['b', 1, 'active'],
+        ['a', null, 'dsq'],
+        ['c', null, 'dns'],
+      ]);
+      expect(s.seeds, ['b']);
+    },
+  );
+
+  /// a=6, b=4, c=2, d=1; в сетку 2.
+  List<Event> fourEntries(EventBuilder b) => scores(b, {
+    'a': [
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+    'b': [
+      [1, 1, 1],
+      [1, 0, 0],
+    ],
+    'c': [
+      [1, 1, 0],
+      [0, 0, 0],
+    ],
+    'd': [
+      [1, 0, 0],
+      [0, 0, 0],
+    ],
+  });
+
+  test(
+    'withdrawn keeps its place in the table but the next entry advances',
+    () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b', 'c', 'd'],
+        [...fourEntries(b), b.statusChanged('b', 'withdrawn')],
+      );
+      expect(
+        s.standings.map((r) => [r.entryId, r.position, r.total, r.qualified]),
+        [
+          ['a', 1, 6, true],
+          ['b', 2, 4, false],
+          ['c', 3, 2, true],
+          ['d', 4, 1, false],
+        ],
+      );
+      expect(s.seeds, ['a', 'c']);
+    },
+  );
+
+  test('dsq under forfeit_remaining keeps its total but does not advance', () {
+    final b = EventBuilder();
+    final s = fold(
+      ['a', 'b', 'c', 'd'],
+      [...fourEntries(b), b.statusChanged('b', 'dsq')],
+      dsqEffect: 'forfeit_remaining',
+    );
+    expect(s.standings.map((r) => [r.entryId, r.position, r.qualified]), [
+      ['a', 1, true],
+      ['b', 2, false],
+      ['c', 3, true],
+      ['d', 4, false],
+    ]);
+    expect(s.seeds, ['a', 'c']);
+  });
+
+  test('a tie with only one eligible member needs no resolution', () {
+    final b = EventBuilder();
+    final s = fold(
+      ['a', 'b', 'c'],
+      [
+        ...scores(b, {
+          'a': [
+            [1, 1, 1],
+            [1, 1, 1],
+          ], // 6
+          'b': [
+            [1, 1, 1],
+            [0, 0, 0],
+          ], // 3
+          'c': [
+            [1, 1, 1],
+            [0, 0, 0],
+          ], // 3
+        }),
+        b.statusChanged('b', 'withdrawn'),
+      ],
+    );
+    expect(s.flags, isEmpty);
+    expect(s.tieGroups.single.needsResolution, isFalse);
+    expect(s.seeds, ['a', 'c']);
+  });
+
+  group('shootoff scores in tie.resolved', () {
+    /// a=6, b=2, c=2, в сетку 2 → группа tb:2 на границе.
+    List<Event> boundary(EventBuilder b) => scores(b, {
+      'a': [
+        [1, 1, 1],
+        [1, 1, 1],
+      ],
+      'b': [
+        [1, 1, 0],
+        [0, 0, 0],
+      ],
+      'c': [
+        [1, 0, 1],
+        [0, 0, 0],
+      ],
+    });
+
+    Map<String, Object?> resolvedGroup(
+      List<String> order,
+      Map<String, int> totals, {
+      String method = 'shootoff',
+    }) => {
+      ...tieGroup('tb:2', ['b', 'c'], order, method: method),
+      'shootoff_scores': [
+        for (final t in totals.entries) {'entry_id': t.key, 'total': t.value},
+      ],
+    };
+
+    test('order consistent with the score is applied', () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b', 'c'],
+        [
+          ...boundary(b),
+          b.tieResolved([
+            resolvedGroup(['c', 'b'], {'b': 5, 'c': 7}),
+          ]),
+        ],
+      );
+      expect(s.flags, isEmpty);
+      expect(s.seeds, ['a', 'c']);
+    });
+
+    test('equal score allows either order (decided by a later phase)', () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b', 'c'],
+        [
+          ...boundary(b),
+          b.tieResolved([
+            resolvedGroup(['b', 'c'], {'b': 5, 'c': 5}),
+          ]),
+        ],
+      );
+      expect(s.flags, isEmpty);
+      expect(s.seeds, ['a', 'b']);
+    });
+
+    test('order contradicting the score is flagged and not applied', () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b', 'c'],
+        [
+          ...boundary(b),
+          b.tieResolved([
+            resolvedGroup(['b', 'c'], {'b': 5, 'c': 7}),
+          ]),
+        ],
+      );
+      expect(codes(s), ['tie_order_contradicts_score:tb:2']);
+      expect(s.seeds, isNull);
+      expect(s.tieGroups.single.state, 'contradicted');
+    });
+
+    test('scores with a non-shootoff method or wrong people are invalid', () {
+      final b = EventBuilder();
+      final wrongMethod = b.tieResolved([
+        resolvedGroup(['c', 'b'], {'b': 5, 'c': 7}, method: 'protocol'),
+      ]);
+      final s1 = fold(['a', 'b', 'c'], [...boundary(b), wrongMethod]);
+      expect(codes(s1), [
+        'invalid_value:${wrongMethod.eventId}',
+        'tie_unresolved:tb:2',
+      ]);
+
+      final b2 = EventBuilder();
+      final wrongPeople = b2.tieResolved([
+        resolvedGroup(['c', 'b'], {'b': 5, 'a': 7}),
+      ]);
+      final s2 = fold(['a', 'b', 'c'], [...boundary(b2), wrongPeople]);
+      expect(codes(s2), [
+        'invalid_value:${wrongPeople.eventId}',
+        'tie_unresolved:tb:2',
+      ]);
+    });
+  });
+
+  test(
+    'conflicts, invalid values and bad references become flags, not crashes',
+    () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b'],
+        [
+          b.endArrows('a', 1, [1, 1, 1]),
+          b.endArrows('a', 1, [1, 1, 0], author: 'judge-2'),
+          b.endArrows('b', 1, [2, 0, 0]),
+          b.endArrows('ghost', 1, [1, 0, 0]),
+          b.statusChanged('ghost', 'dns'),
+        ],
+      );
+      expect(codes(s), [
+        'invalid_value:end:b:1',
+        'invalid_value:end:ghost:1',
+        'invalid_value:ev-00005', // statusChanged('ghost') — пятое событие
+        'score_conflict:end:a:1',
+        // У a (конфликт) и b (негодное значение) нет действующего значения →
+        // оба 0, два допущенных на 1-й позиции при N = 2 — группа требует
+        // разрешения (правила §4.3).
+        'tie_unresolved:tb:0',
+      ]);
+      expect(s.seeds, isNull);
+    },
+  );
+
+  test('without a following bracket, ties never block', () {
+    final b = EventBuilder();
+    final s = fold(
+      ['a', 'b'],
+      scores(b, {
+        'a': [
+          [1, 0, 0],
+          [0, 0, 0],
+        ],
+        'b': [
+          [1, 0, 0],
+          [0, 0, 0],
+        ],
+      }),
+      advance: null,
+    );
+    expect(s.flags, isEmpty);
+    expect(s.seeds, isNull);
+    expect(s.standings.map((r) => r.qualified), [false, false]);
+  });
+}

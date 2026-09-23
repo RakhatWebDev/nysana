@@ -24,3 +24,4 @@ export 'src/scoring/subject.dart';
 export 'src/scoring/ledger.dart';
 export 'src/stage/flags.dart';
 export 'src/stage/entry_status.dart';
+export 'src/stage/qualification.dart';
