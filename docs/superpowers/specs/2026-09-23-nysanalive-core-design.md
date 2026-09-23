@@ -229,6 +229,10 @@ entered → submitted → confirmed ──────────────�
 | этап certified / published | по решению окончательной инстанции | + `certification.revoked` и повторная сертификация |
 
 - **Сетка:** исправление матча, после которого в следующем матче уже есть события, сетку автоматически не переписывает — воркер ставит `bracket_conflict`, решение человека: `bracket.override` или `score.voided`.
+  - `bracket_conflict` по стороне матча ставится, когда участники, по которым на этой стороне есть очки, отличаются от «законного» участника: `bracket.override`, если он есть, иначе расчётного по сетке. На экране остаётся участник с очками («прилипание»), без тихой перезаписи.
+  - `bracket_conflict` по участнику (`entry:<id>`) ставится, когда один участник занимает два живых слота: два матча одного круга или одновременно финал и бой за 3-е место. Пока такой флаг есть, итоговые места не считаются.
+- **Аннулирование аннулирования:** `score.voided`, цель которого — сам `score.voided`, ничего не меняет (no-op).
+- **Отмена ошибочного аннулирования:** `score.corrected`, цель которого — `score.voided`, заменяет значение; так и отменяется ошибочный void.
 - **Два автора одной стрелы** без `supersedes` в режиме `single` — оба события принимаются, проекция ставит `score_conflict`, единица не считается подтверждённой до `score.corrected` от `head_judge`.
 
 ### 2.7 Бумажный резерв
@@ -252,7 +256,7 @@ entered → submitted → confirmed ──────────────�
 | `quarantined` | аренда истекла/отозвана до получения; устройство отозвано (`device_revoked`); событие вне текущего назначения, но в области аренды; исправление без нужного `authority_ref`; ручная загрузка очереди (`manual_import`) |
 | `rejected` | структурно негодное: чужая аренда, неизвестная сущность, область целиком вне аренды |
 
-- **Время:** официальное время события — `effective_at`. Для всех источников, кроме `legacy_import`, это `server_received_at`; для `legacy_import` — `client_recorded_at` из полей аудита старой системы (§7.5). `client_recorded_at` живых событий служит только для разбора; выход его за отрезок [выдача аренды, получение] — повод для карантина.
+- **Время:** официальное время события — `effective_at`. Для всех источников, кроме `legacy_import`, это `server_received_at`; для `legacy_import` — `client_recorded_at` из полей аудита старой системы (§7.5). `client_recorded_at` живых событий служит только для разбора; выход его за отрезок [выдача аренды, получение] — повод для карантина. В ядре `Event.effectiveAtMs` (JSON `effective_at_ms`) — это колонка `effective_at`, переведённая в миллисекунды UTC.
 - **Карантин** разбирает `head_judge` / `technical_delegate` событием `quarantine.resolved`, в том числе **массово**: `event_ids[]` или фильтр `{device_id, lease_id, client_seq от–до, reason}`; исход по каждому событию — `quarantine_outcome`.
 - **Проекции** строятся из `accepted` и из принятых после карантина.
 
@@ -270,9 +274,30 @@ entered → submitted → confirmed ──────────────�
 
 - нет событий этапа (`accepted`/`quarantined`) с `(tx_id, seq)` выше курсора проекции `proj_stage_status`, кроме собственной транзакции;
 - нет неразобранного карантина по этапу;
-- флаги этапа пусты: `score_conflict`, `tie_unresolved`, `tie_resolution_stale`, `tie_order_contradicts_score`, `invalid_value`, `bracket_conflict`, `protest_board_disagreement`, `match_completion_missing`, `match_completion_invalid`.
+- флаги этапа пусты: `score_conflict`, `tie_unresolved`, `tie_resolution_stale`, `tie_order_contradicts_score`, `invalid_value`, `incomplete_value`, `bracket_conflict`, `protest_board_disagreement`, `match_completion_missing`, `match_completion_invalid`.
 
 **Двойной ввод слепой:** в режиме `double` значения второго автора по той же единице скрыты от автора, пока его собственный `score.submitted` по ней не принят — в `events_since` (security definer), в RLS на `proj_unit_score` и в служебном канале (только id и статусы). `head_judge` видит оба.
+
+### 2.9 Что обязан отклонять триггер приёма (контракт с ядром)
+
+Ядро проверяет событие без БД и без состояния этапа (§4.4). Следующее может проверить только триггер приёма, и он обязан это делать:
+
+1. `tie.resolved`:
+   - `order` — перестановка `members`;
+   - `shootoff_scores` допустим только при `method: shootoff` и содержит тех же людей, что `members`;
+   - `method: draw` — только из `draw_lots`.
+2. `entry.status_changed` / `bracket.override` / `target.reassigned`: участник принадлежит полю этого этапа (а не просто существует в турнире).
+3. `seed.swapped`: `seed_a` / `seed_b` в пределах 1..фактический размер сетки.
+4. `score.corrected` / `score.voided`: `supersedes_event_id` обязателен и указывает на событие того же этапа и той же единицы (для событий уровня матча — той же единицы матча).
+   - `score.voided`, цель которого — событие класса этапа (`bracket.override`, `seed.swapped`, `entry.status_changed`, `match.legacy_result`, `tie.resolved`), не допускается; override отзывается новым override.
+5. `quarantine.resolved`:
+   - нужен `event_ids` или `filter`;
+   - `client_seq_from <= client_seq_to`.
+6. `rules.reapproval_signed`: `to_version > from_version`.
+7. События уровня матча (`match.completed`, `shootoff.measured`, `shootoff.judged`) получают отдельную `result_unit` уровня матча и `unit_event_no` под её блокировкой; каждое событие несёт `seq`.
+8. События о неизвестных сущностях отклоняются (`rejected`).
+
+Ядро помечает такие события флагом `invalid_value` по `eventId`, и снять этот флаг нельзя, поэтому триггер — единственная линия защиты.
 
 ---
 
@@ -527,9 +552,11 @@ FormatRegistry.resolve(key, version)       -> Format
 Format.validateParams(json)                -> Params | List<ParamError>   // основная проверка
 Format.jsonSchema                          -> Map                         // страховка через pg_jsonschema
 fold(StageSnapshot, Iterable<Event>)       -> StageState                  // детерминированно, чисто
-validateEvent(StageState, Event)           -> Ok | Invalid(reason)
+validateEvent(Event e, {ValueValidator? values}) -> EventOk | EventInvalid(reasons)
 StageState.standings / .bracket / .matches / .flags
 ```
+
+`validateEvent` работает без БД и без состояния этапа: схема payload, срез v1, правила импорта и бумажного ввода, наличие `supersedes_event_id`, значение стрел (если передан `values`). Проверки, зависящие от этапа, выполняют свёртки (флаги) и триггер приёма (§2.9).
 
 ### 4.5 Детерминизм (VM и JS)
 
@@ -881,6 +908,7 @@ Fencing (два воркера, зомби отклоняется); падени
 | 5 | Правило командного зачёта ALTYN ORDA | командный зачёт в v1 |
 | 5a | Окно протеста в квалификации ALTYN ORDA: длительность и `anchor` (в сетке — 30 минут от `match_completed`) | @1 |
 | 5b | Публичный показ имён участников Атырау при `consent_status = unknown` (решение владельца) | публикация импортированного турнира с именами; до решения имена на публичных страницах скрыты |
+| 5c | Несостоявшийся финал (оба финалиста отсутствуют): 1-е место не присуждается, финалисты делят 2-е, бой за 3-е даёт 4 и 5 — подтвердить; в медальном зачёте золото тогда не выдаётся | итоговые места в этом редком случае |
 | 6 | Правило порядка равных внутри топ-N для будущих турниров (вопрос к федерации) | значение `tie.resolved.method` по умолчанию; не блокирует @1 — порядок задаётся событием |
 | 7 | Формат дуэли Орта Азия | пресет Орта Азия |
 | 8 | Зашифрованное хранилище для выгрузки Firestore и оригиналов протоколов | начало импорта |
