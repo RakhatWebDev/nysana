@@ -6,6 +6,7 @@ import '../scoring/score_value.dart';
 import '../scoring/subject.dart';
 import '../util/safe_int.dart';
 import '../util/stable_sort.dart';
+import 'annulment.dart';
 import 'entry_status.dart';
 import 'flags.dart';
 
@@ -163,20 +164,25 @@ QualificationState foldQualification(
   final status = {for (final id in snap.entryIds) id: EntryStatus.active};
   final resolutions = <String, _Resolution>{}; // group_key → решение
   final flags = <StageFlag>[];
+  final eventFlags = EventKeyedFlags();
 
-  for (final e in orderEvents(events.where((e) => e.stageId == snap.stageId))) {
+  final ordered = orderEvents(events.where((e) => e.stageId == snap.stageId));
+  final annulments = StageAnnulments.of(ordered);
+  for (final e in ordered) {
+    // Аннулированное решение этапа — как отсутствующее; аннулирующий void
+    // в книгу значений не идёт (§2.6).
+    if (annulments.skips(e)) continue;
     switch (e.type) {
-      case 'score.entered' ||
-          'score.submitted' ||
-          'score.corrected' ||
-          'score.voided':
+      case 'score.voided':
+        if (!eventFlags.absorbVoid(e)) ledger.apply(e);
+      case 'score.entered' || 'score.submitted' || 'score.corrected':
         ledger.apply(e);
       case 'entry.status_changed':
         final id = e.payload['entry_id']! as String;
         if (status.containsKey(id)) {
           status[id] = EntryStatus.parse(e.payload['status']! as String);
         } else {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         }
       case 'tie.resolved':
         for (final g
@@ -192,7 +198,7 @@ QualificationState foldQualification(
                     for (final s in scoresJson) s['entry_id']! as String,
                   ]));
           if (!_samePeople(members, order) || badScores) {
-            flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+            eventFlags.flag(FlagCode.invalidValue, e);
             continue;
           }
           resolutions[g['group_key']! as String] = _Resolution(
@@ -220,6 +226,7 @@ QualificationState foldQualification(
   for (final id in ledger.orphanEventIds) {
     flags.add(StageFlag(FlagCode.invalidValue, id));
   }
+  flags.addAll(eventFlags.flags);
 
   final endValues = <String, List<ScoreValue?>>{};
   final vectors = <String, List<int>>{};

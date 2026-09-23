@@ -19,6 +19,22 @@ abstract final class FlagCode {
 
   /// Неблокирующая пометка (идёт в notes, не во flags).
   static const legacyNoScore = 'legacy_no_score';
+
+  /// Все флаги ядра, запрещающие stage.validated. У каждого есть снимающее
+  /// событие человека (§2.6, инвариант снятия флагов) — это проверяет
+  /// test/stage/flag_clearing_test.dart.
+  static const Set<String> blocking = {
+    scoreConflict,
+    invalidValue,
+    incompleteValue,
+    tieUnresolved,
+    tieResolutionStale,
+    tieOrderContradictsScore,
+    bracketConflict,
+    matchCompletionMissing,
+    matchCompletionInvalid,
+    shootoffExhausted,
+  };
 }
 
 /// Флаг этапа (§2.8). Блокирующие флаги запрещают stage.validated.

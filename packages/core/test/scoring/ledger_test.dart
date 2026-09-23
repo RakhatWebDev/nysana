@@ -128,6 +128,17 @@ void main() {
     expect(l[key]!.value!.total, 2);
   });
 
+  test('voiding an orphan clears it and the void is not an orphan', () {
+    final b = EventBuilder();
+    final lost = b.endArrows('a', 1, [1, 0, 0]); // в журнал не попал
+    final orphan = b.correct(lost, arrows([1, 1, 0]));
+    expect(ledgerOf([orphan]).orphanEventIds, [orphan.eventId]);
+    final v1 = b.voidEvent(orphan);
+    expect(ledgerOf([orphan, v1]).orphanEventIds, isEmpty);
+    // Void of that void — no-op, как и любой void-of-void.
+    expect(ledgerOf([orphan, v1, b.voidEvent(v1)]).orphanEventIds, isEmpty);
+  });
+
   test('round subjects remember which entry the scores were entered for', () {
     final b = EventBuilder();
     final l = ledgerOf([

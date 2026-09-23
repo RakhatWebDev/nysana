@@ -465,6 +465,66 @@ void main() {
     },
   );
 
+  group('score.voided annuls stage-level events (P1c)', () {
+    test('annulling a tie.resolved makes the group unresolved again', () {
+      final b = EventBuilder();
+      final base = scores(b, {
+        'a': [
+          [1, 1, 1],
+          [1, 1, 1],
+        ],
+        'b': [
+          [1, 1, 0],
+          [0, 0, 0],
+        ],
+        'c': [
+          [1, 0, 1],
+          [0, 0, 0],
+        ],
+      });
+      final res = b.tieResolved([
+        tieGroup('tb:2', ['b', 'c'], ['c', 'b']),
+      ]);
+      expect(fold(['a', 'b', 'c'], [...base, res]).flags, isEmpty);
+      final s = fold(['a', 'b', 'c'], [...base, res, b.voidEvent(res)]);
+      expect(codes(s), ['tie_unresolved:tb:2']);
+      expect(s.tieGroups.single.state, 'unresolved');
+      expect(s.seeds, isNull);
+    });
+
+    test('annulling a dns makes the entry active again', () {
+      final b = EventBuilder();
+      final events = scores(b, {
+        'a': [
+          [1, 1, 1],
+          [0, 0, 0],
+        ],
+        'b': [
+          [1, 1, 0],
+          [0, 0, 0],
+        ],
+      });
+      final dns = b.statusChanged('a', 'dns');
+      expect(fold(['a', 'b'], [...events, dns]).seeds, ['b']);
+      final s = fold(['a', 'b'], [...events, dns, b.voidEvent(dns)]);
+      expect(s.standings.first.status, EntryStatus.active);
+      expect(s.seeds, ['a', 'b']);
+      expect(s.flags, isEmpty);
+    });
+
+    test('a void of an annulling void is a no-op, not an orphan', () {
+      final b = EventBuilder();
+      final ghost = b.statusChanged('ghost', 'dns');
+      final annul = b.voidEvent(ghost);
+      final s = fold(
+        ['a', 'b'],
+        [ghost, annul, b.voidEvent(annul)],
+        advance: null,
+      );
+      expect(s.flags, isEmpty);
+    });
+  });
+
   test('without a following bracket, ties never block', () {
     final b = EventBuilder();
     final s = fold(

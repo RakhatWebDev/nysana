@@ -79,6 +79,8 @@ final class EventBuilder {
     String type,
     Map<String, Object?> payload, {
     String author = 'head-1',
+    String? supersedes,
+    String? authorityRef,
   }) {
     _stageNo++;
     final id = _id();
@@ -88,6 +90,8 @@ final class EventBuilder {
       stageId: stageId,
       authorPersonId: author,
       source: 'device',
+      supersedesEventId: supersedes,
+      authorityRef: authorityRef,
       stageEventNo: _stageNo,
       effectiveAtMs: _seq * 1000,
       payload: payload,
@@ -142,13 +146,24 @@ final class EventBuilder {
     supersedes: target.eventId,
   );
 
-  Event voidEvent(Event target, {String author = 'head-1'}) => unit(
-    'score.voided',
-    target.unitId!,
-    {'reason_code': 'entered_by_mistake'},
-    author: author,
-    supersedes: target.eventId,
-  );
+  /// Аннулирование. Цель без единицы (событие этапа или void такого
+  /// события) аннулирует head_judge событием уровня этапа с authority_ref.
+  Event voidEvent(Event target, {String author = 'head-1'}) =>
+      target.unitId == null
+      ? stage(
+          'score.voided',
+          {'reason_code': 'jury_decision'},
+          author: author,
+          supersedes: target.eventId,
+          authorityRef: 'decision-1',
+        )
+      : unit(
+          'score.voided',
+          target.unitId!,
+          {'reason_code': 'entered_by_mistake'},
+          author: author,
+          supersedes: target.eventId,
+        );
 
   // --- дуэль
   Event roundArrows(

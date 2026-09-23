@@ -68,7 +68,12 @@ final class SubjectLedger {
 
   /// eventId → ключ субъекта (для supersedes).
   final Map<String, String> _eventSubject = {};
+
+  /// score.corrected / score.voided с неизвестной целью, в порядке свёртки.
   final List<String> orphanEventIds = [];
+
+  /// void, снявшие сироту, и void от них.
+  final Set<String> _orphanVoids = {};
 
   SubjectEntry? operator [](String key) => _subjects[key];
   List<SubjectEntry> get subjects => List.unmodifiable(_subjects.values);
@@ -128,7 +133,15 @@ final class SubjectLedger {
   SubjectEntry? _target(Event e) {
     final key = _eventSubject[e.supersedesEventId];
     if (key == null) {
-      orphanEventIds.add(e.eventId);
+      if (e.type == 'score.voided' &&
+          (orphanEventIds.remove(e.supersedesEventId) ||
+              _orphanVoids.contains(e.supersedesEventId))) {
+        // Void сироты снимает её флаг и сам сиротой не становится;
+        // void от такого void — no-op.
+        _orphanVoids.add(e.eventId);
+      } else {
+        orphanEventIds.add(e.eventId);
+      }
       return null;
     }
     return _subjects[key];

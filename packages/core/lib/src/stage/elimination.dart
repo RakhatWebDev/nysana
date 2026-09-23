@@ -4,6 +4,7 @@ import '../formats/bracket_params.dart';
 import '../scoring/event_order.dart';
 import '../scoring/ledger.dart';
 import '../scoring/subject.dart';
+import 'annulment.dart';
 import 'entry_status.dart';
 import 'flags.dart';
 import 'match_state.dart';
@@ -113,15 +114,22 @@ EliminationState foldElimination(
     matchValueValidator(snap.params.match, snap.matchSlots.keys.toSet()),
   );
   final flags = <StageFlag>[];
+  final eventFlags = EventKeyedFlags();
   final overrides = <String, String?>{};
-  final completed = <String, Set<String>>{};
+  // Действующие match.completed матча в порядке свёртки: id → effective_at.
+  final completed = <String, Map<String, int>>{};
   final measured = <String, Map<int, (int, String)>>{};
   final judged = <String, (int, String)>{};
   final legacy = <String, String>{};
   // eventId → matchId для событий, которые может снять score.voided.
   final matchEventOf = <String, String>{};
 
-  for (final e in orderEvents(events.where((e) => e.stageId == snap.stageId))) {
+  final ordered = orderEvents(events.where((e) => e.stageId == snap.stageId));
+  final annulments = StageAnnulments.of(ordered);
+  for (final e in ordered) {
+    // Аннулированное решение этапа — как отсутствующее; аннулирующий void
+    // в книгу значений не идёт (§2.6).
+    if (annulments.skips(e)) continue;
     final p = e.payload;
     switch (e.type) {
       case 'score.entered' || 'score.submitted' || 'score.corrected':
@@ -129,7 +137,9 @@ EliminationState foldElimination(
       case 'score.voided':
         final target = e.supersedesEventId;
         final m = matchEventOf[target];
-        if (m == null) {
+        if (eventFlags.absorbVoid(e)) {
+          // Снят флаг invalid_value события с неизвестной ссылкой.
+        } else if (m == null) {
           ledger.apply(e);
         } else {
           completed[m]?.remove(target);
@@ -142,15 +152,15 @@ EliminationState foldElimination(
       case 'match.completed':
         final m = p['match_id']! as String;
         if (!knownMatch(m)) {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         } else {
-          (completed[m] ??= {}).add(e.eventId);
+          (completed[m] ??= {})[e.eventId] = e.effectiveAtMs;
           matchEventOf[e.eventId] = m;
         }
       case 'shootoff.measured':
         final m = p['match_id']! as String;
         if (!knownMatch(m)) {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         } else {
           (measured[m] ??= {})[p['side']! as int] = (
             p['distance_mm']! as int,
@@ -161,7 +171,7 @@ EliminationState foldElimination(
       case 'shootoff.judged':
         final m = p['match_id']! as String;
         if (!knownMatch(m)) {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         } else {
           judged[m] = (p['winner_side']! as int, e.eventId);
           matchEventOf[e.eventId] = m;
@@ -169,7 +179,7 @@ EliminationState foldElimination(
       case 'match.legacy_result':
         final m = p['match_id']! as String;
         if (!knownMatch(m)) {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         } else {
           legacy[m] = p['winner_entry_id']! as String;
         }
@@ -178,13 +188,13 @@ EliminationState foldElimination(
         if (status.containsKey(id)) {
           status[id] = EntryStatus.parse(p['status']! as String);
         } else {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         }
       case 'bracket.override':
         final m = p['match_id']! as String;
         final who = p['entry_id'] as String?;
         if (!knownMatch(m) || (who != null && !status.containsKey(who))) {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         } else {
           overrides['$m:${p['side']}'] = who;
         }
@@ -192,7 +202,7 @@ EliminationState foldElimination(
         final a = p['seed_a']! as int;
         final b = p['seed_b']! as int;
         if (a < 1 || b < 1 || a > snap.size || b > snap.size) {
-          flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
+          eventFlags.flag(FlagCode.invalidValue, e);
         } else {
           final t = seeds[a - 1];
           seeds[a - 1] = seeds[b - 1];
@@ -208,6 +218,7 @@ EliminationState foldElimination(
   for (final id in ledger.orphanEventIds) {
     flags.add(StageFlag(FlagCode.invalidValue, id));
   }
+  flags.addAll(eventFlags.flags);
 
   Set<String> scoredEntries(String matchId, int side) => {
     for (final s in ledger.subjects)

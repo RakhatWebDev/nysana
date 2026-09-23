@@ -229,6 +229,98 @@ void main() {
     ]);
   });
 
+  group('score.voided annuls stage-level events (P1c)', () {
+    test('annulling an override returns the side to the sticky logic', () {
+      final b = EventBuilder();
+      final a1 = b.roundArrows('m11', 1, 1, 'a', [1]);
+      final d1 = b.roundArrows('m11', 1, 2, 'd', [0]);
+      final base = [
+        a1,
+        b.roundSubmit('m11', 1, 1, 'a'),
+        d1,
+        b.roundSubmit('m11', 1, 2, 'd'),
+        b.matchCompleted('m11'),
+        ...play(b, 'm12', 'c', 'b', 0, 1),
+        ...play(b, 'm21', 'a', 'b', 1, 0),
+        b.correct(a1, arrows([0])),
+        b.correct(d1, arrows([1])),
+      ];
+      final keep = b.override('m21', 1, 'a');
+      expect(codes(fold(['a', 'b', 'c', 'd'], [...base, keep]).flags), [
+        'bracket_conflict:entry:a',
+      ]);
+      final annulled = fold(
+        ['a', 'b', 'c', 'd'],
+        [...base, keep, b.voidEvent(keep)],
+      );
+      expect(codes(annulled.flags), [
+        'bracket_conflict:entry:a',
+        'bracket_conflict:m21:1',
+      ]);
+      expect(annulled.bySlot('r2:p1').entry1, 'a', reason: 'sticky by score');
+    });
+
+    test('annulling a dns makes the entry active again', () {
+      final b = EventBuilder();
+      final dns = b.statusChanged('d', 'dns');
+      final s = fold(['a', 'b', 'c', 'd'], [dns, b.voidEvent(dns)]);
+      expect(view(s)[0], ['r1:p1', 'a', 'd', 'none', null]);
+      expect(s.statuses['d'], EntryStatus.active);
+      expect(s.flags, isEmpty);
+    });
+
+    test('annulling a seed swap and a legacy result', () {
+      final b = EventBuilder();
+      final swap = b.seedSwap(1, 2);
+      final legacy = b.legacyResult('m11', 'a');
+      final s = fold(
+        ['a', 'b', 'c', 'd'],
+        [swap, legacy, b.voidEvent(swap), b.voidEvent(legacy)],
+      );
+      expect(view(s).take(2), [
+        ['r1:p1', 'a', 'd', 'none', null],
+        ['r1:p2', 'c', 'b', 'none', null],
+      ]);
+      expect(s.flags, isEmpty);
+      expect(s.notes, isEmpty);
+    });
+
+    test('annulment does not depend on order', () {
+      final b = EventBuilder();
+      final swap = b.seedSwap(1, 2);
+      final annul = b.voidEvent(swap);
+      // Void «увидел» этап раньше, чем цель: в порядке свёртки он первый.
+      final early = Event.fromJson({
+        ...annul.toJson(),
+        'stage_event_no': null,
+        'unit_id': 'u:head',
+        'unit_event_no': 1,
+        'stage_event_no_seen': 0,
+      });
+      expect(orderEvents([swap, early]).first, early);
+      final s = fold(['a', 'b', 'c', 'd'], [swap, early]);
+      expect(view(s).first, ['r1:p1', 'a', 'd', 'none', null]);
+      expect(s.flags, isEmpty);
+    });
+
+    test('a void of an annulling void is a no-op', () {
+      final b = EventBuilder();
+      final swap = b.seedSwap(1, 2);
+      final annul = b.voidEvent(swap);
+      final s = fold(['a', 'b', 'c', 'd'], [swap, annul, b.voidEvent(annul)]);
+      expect(view(s).first, ['r1:p1', 'a', 'd', 'none', null]);
+      expect(s.flags, isEmpty);
+    });
+
+    test('voiding an unknown-match event clears its invalid_value', () {
+      final b = EventBuilder();
+      final unknown = b.matchCompleted('m99');
+      final v1 = b.voidEvent(unknown);
+      final s = fold(['a', 'b', 'c', 'd'], [unknown, v1, b.voidEvent(v1)]);
+      expect(s.flags, isEmpty);
+    });
+  });
+
   test('seed below 1 is an invalid reference, not a crash', () {
     final b = EventBuilder();
     final swap = b.seedSwap(0, 2);
