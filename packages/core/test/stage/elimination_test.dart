@@ -179,6 +179,24 @@ void main() {
     expect(codes(s.flags), ['match_completion_missing:m11']);
   });
 
+  test('voiding match.completed twice is a no-op, not an orphan', () {
+    final b = EventBuilder();
+    final events = play(b, 'm11', 'a', 'd', 1, 0);
+    final s = fold(
+      ['a', 'b', 'c', 'd'],
+      [...events, b.voidEvent(events.last), b.voidEvent(events.last)],
+    );
+    expect(codes(s.flags), ['match_completion_missing:m11']);
+  });
+
+  test('voiding a void of match.completed is a no-op, not an orphan', () {
+    final b = EventBuilder();
+    final events = play(b, 'm11', 'a', 'd', 1, 0);
+    final v1 = b.voidEvent(events.last);
+    final s = fold(['a', 'b', 'c', 'd'], [...events, v1, b.voidEvent(v1)]);
+    expect(codes(s.flags), ['match_completion_missing:m11']);
+  });
+
   test('unknown match and bad seed are invalid references', () {
     final b = EventBuilder();
     final unknown = b.matchCompleted('m99');

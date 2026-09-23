@@ -128,13 +128,16 @@ EliminationState foldElimination(
         ledger.apply(e);
       case 'score.voided':
         final target = e.supersedesEventId;
-        final m = matchEventOf.remove(target);
+        final m = matchEventOf[target];
         if (m == null) {
           ledger.apply(e);
         } else {
           completed[m]?.remove(target);
           measured[m]?.removeWhere((_, v) => v.$2 == target);
           if (judged[m]?.$2 == target) judged.remove(m);
+          // Как в книге: сам void регистрируется за матчем, поэтому
+          // повторный void и void-of-void — no-op, а не сирота.
+          matchEventOf[e.eventId] = m;
         }
       case 'match.completed':
         final m = p['match_id']! as String;
