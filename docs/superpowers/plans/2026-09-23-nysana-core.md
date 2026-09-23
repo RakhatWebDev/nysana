@@ -32,7 +32,8 @@
 
 ## Review Focus
 
-1. **Равные суммы на границе и внутри топ-N** — пользователь ожидает, что посев не построится, пока все такие группы не разрешены `tie.resolved`, и что изменение очков после решения делает его устаревшим, а не тихо переставляет посев. Тест — Task 8.
+1. **Равные суммы на границе и внутри топ-N** — пользователь ожидает, что посев не построится, пока все такие группы не разрешены `tie.resolved`, что изменение очков после решения делает его устаревшим, а не тихо переставляет посев, и что порядок, противоречащий записанному счёту перестрелки, не применяется. Тест — Task 8.
+1a. **Снявшийся после квалификации** — ожидание: он остаётся в таблице со своим итогом, а в сетку проходит следующий. Тест — Task 8.
 2. **Исправление матча после того, как следующий матч начался** — ожидание: участник следующего матча не меняется сам, появляется `bracket_conflict`. Тест — Task 11.
 3. **Отсутствующие участники в сетке** (меньше 32 заявок, dns/dsq посреди сетки, двойное отсутствие, ещё не сыгранный матч-источник) — ожидание: bye/walkover проводят оставшегося, пустой слот не ломает следующий раунд, а несыгранный источник не превращается в bye. Тесты — Task 10 и Task 11.
 4. **Порядок событий разных единиц** — ожидание: итог не зависит от того, в каком порядке закоммитились события разных мишеней; дубликат события ничего не меняет. Тест — Task 15.
@@ -917,6 +918,17 @@ final examples = <String, Map<String, Object?>>{
         'reason_code': 'draw_lots',
         'draw_entropy': '9f3a',
       },
+      {
+        'group_key': 'tb:40',
+        'members': [u1, u2],
+        'order': [u1, u2],
+        'method': 'shootoff',
+        'reason_code': 'repeated_shooting',
+        'shootoff_scores': [
+          {'entry_id': u1, 'total': 7, 'arrows': [1, 1, 1, 1, 1, 1, 1, 0, 0]},
+          {'entry_id': u2, 'total': 5},
+        ],
+      },
     ],
   },
   'entry.status_changed': {'entry_id': u1, 'status': 'dns', 'reason_code': 'did_not_start'},
@@ -1176,6 +1188,17 @@ const Map<String, ObjectSpec> payloadSpecs = {
         },
         optional: {
           'draw_entropy': StringSpec(maxLength: 512, pattern: r'^[0-9a-f]{2,512}$'),
+          // Счёт перестрелки для протокола (колонка Repeated Shooting).
+          // Только при method: shootoff; ядро его не пересчитывает, но
+          // проверяет, что порядок ему не противоречит (Task 8).
+          'shootoff_scores': ListSpec(
+            ObjectSpec(
+              required: {'entry_id': uuidSpec, 'total': IntSpec(min: 0, max: 1000)},
+              optional: {'arrows': ListSpec(IntSpec(min: 0, max: 10), maxItems: 20)},
+            ),
+            minItems: 2,
+            maxItems: 500,
+          ),
         },
       ),
       minItems: 1,
@@ -2570,7 +2593,7 @@ git commit -m "feat(core): ALTYN ORDA preset drafts (not frozen)"
   - `final class SubjectEntry {SubjectKey subject; List<Candidate> candidates; bool get submitted; bool get conflict; bool get invalid; ScoreValue? get value; Set<String> get entryIds}`.
   - `typedef ValueValidator = String? Function(SubjectKey subject, ScoreValue value)`.
   - `final class SubjectLedger {SubjectLedger(ValueValidator validator); void apply(Event e); SubjectEntry? operator [](String key); List<SubjectEntry> get subjects; List<String> get orphanEventIds}` — обрабатывает только `score.entered|submitted|corrected|voided`, остальное игнорирует.
-  - `final class StageFlag {String code; String ref; Map<String, Object?> toJson()}`; `abstract final class FlagCode` с константами `scoreConflict, invalidValue, tieUnresolved, tieResolutionStale, bracketConflict, matchCompletionMissing, matchCompletionInvalid, shootoffExhausted, legacyNoScore`; `List<StageFlag> sortedFlags(Iterable<StageFlag>)`.
+  - `final class StageFlag {String code; String ref; Map<String, Object?> toJson()}`; `abstract final class FlagCode` с константами `scoreConflict, invalidValue, tieUnresolved, tieResolutionStale, tieOrderContradictsScore, bracketConflict, matchCompletionMissing, matchCompletionInvalid, shootoffExhausted, legacyNoScore`; `List<StageFlag> sortedFlags(Iterable<StageFlag>)`.
   - `enum EntryStatus {active, dns, withdrawn, dsq}` + `EntryStatus.parse(String)`.
   - Тестовый `EventBuilder` (см. Step 1).
 
@@ -2897,6 +2920,10 @@ abstract final class FlagCode {
   static const matchCompletionMissing = 'match_completion_missing';
   static const matchCompletionInvalid = 'match_completion_invalid';
   static const shootoffExhausted = 'shootoff_exhausted';
+
+  /// Порядок в tie.resolved(method: shootoff) противоречит записанному
+  /// в нём же счёту перестрелки (у стоящего ниже счёт больше).
+  static const tieOrderContradictsScore = 'tie_order_contradicts_score';
 
   /// Неблокирующая пометка (идёт в notes, не во flags).
   static const legacyNoScore = 'legacy_no_score';
@@ -3266,27 +3293,41 @@ git commit -m "feat(core): event ordering, score values and subject ledger"
 **Interfaces:**
 - Consumes: `QualificationParams`, `TiebreakElement` (Task 5); `orderEvents`, `SubjectLedger`, `checkValue`, `EndSubject`, `ArrowsValue` (Task 7); `StageFlag`, `FlagCode`, `EntryStatus` (Task 7); `stableSorted`, `compareIntLists`, `checkedInt` (Task 1).
 - Produces:
-  - `final class QualificationSnapshot {String stageId; QualificationParams params; List<String> entryIds; int? advanceCount}` — `entryIds` в порядке снимка `stage.started`; `advanceCount` — размер сетки, `null`, если сетки нет.
+  - `final class QualificationSnapshot {String stageId; QualificationParams params; List<String> entryIds; int? advanceCount; String dsqEffect}` — `entryIds` в порядке снимка `stage.started`; `advanceCount` — размер сетки, `null`, если сетки нет; `dsqEffect` берётся из параметров сетки дисциплины, а без сетки равен `annul_all` (значение по умолчанию).
   - `final class StandingRow {String entryId; EntryStatus status; int? position; int total; List<int> tiebreak; List<int?> ends; String? tieGroupKey; bool qualified; Map<String, Object?> toJson()}`.
-  - `final class TieGroup {String key; List<String> members; int startPosition; bool needsResolution; String state; Map<String, Object?> toJson()}` — `state`: `resolved | unresolved | stale | not_needed`.
+  - `final class TieGroup {String key; List<String> members; int startPosition; bool needsResolution; String state; Map<String, Object?> toJson()}` — `state`: `resolved | unresolved | stale | contradicted | not_needed`.
   - `final class QualificationState {List<StandingRow> standings; List<TieGroup> tieGroups; List<StageFlag> flags; List<String>? seeds; SubjectLedger ledger; Map<String, Object?> toJson()}`.
   - `QualificationState foldQualification(QualificationSnapshot snap, Iterable<Event> events)`.
   - `ValueValidator qualificationValueValidator(QualificationParams p, Set<String> entryIds)`.
 
 Правила (§4.3, Review Focus 1):
-- **Кто ранжируется.** Только заявки со статусом `active`. Статусы `dns`, `withdrawn`, `dsq` идут после ранжированных, с `position = null` и `qualified = false`.
+- **Статусы учитывают момент:**
+
+  | Статус | В таблице квалификации | В отборе и посеве |
+  |---|---|---|
+  | `active` | ранжируется | да |
+  | `dns` (не вышел на первый подход) | без позиции, после ранжированных | нет |
+  | `withdrawn` (снялся после квалификации) | **ранжируется со своим итогом** | нет, вместо него проходит следующий |
+  | `dsq` при `annul_all` | без позиции, после ранжированных | нет |
+  | `dsq` при `forfeit_remaining` | ранжируется со своим итогом | нет |
+
+  «Проходит следующий» значит, что граница отбора и номера посева считаются **только по допущенным** (`active`) заявкам.
 - **Вектор тай-брейка** строится по цепочке до первого маркера (`shootoff` / `tie`).
 - **Ключ группы равных** — `tb:<вектор через запятую>`.
-- **Группа требует разрешения**, если в ней ≥2 заявки, есть `advanceCount` и начальная позиция группы ≤ `advanceCount`. Это покрывает и границу отбора, и равенства внутри топ-N.
+- **Группа требует разрешения**, если в ней ≥2 **допущенные** заявки, есть `advanceCount` и начальная позиция группы среди допущенных ≤ `advanceCount`. Это покрывает и границу отбора, и равенства внутри топ-N. Состав группы для `tie.resolved` — полный, вместе со снявшимися: так её видит таблица.
+- **Счёт перестрелки в `tie.resolved`.** Поле `shootoff_scores` допустимо только при `method: shootoff`, иначе — флаг `invalid_value` с `ref = eventId`. Если оно есть:
+  - его участники должны совпадать с `members`, иначе `invalid_value`;
+  - ядро не пересчитывает счёт, но проверяет, что в `order` никто не стоит выше участника с бо́льшим счётом. Иначе флаг `tie_order_contradicts_score` с `ref = group_key`, и решение не применяется.
+  - Равный счёт допускает любой порядок: его решает следующая фаза (центр, замер).
 - **Решение `tie.resolved` применяется**, только если его `members` совпадает с составом группы. Иначе:
   - группа требует разрешения → флаг `tie_resolution_stale`;
   - иначе игнорируется.
 - **Без решения** группа, требующая разрешения, даёт флаг `tie_unresolved`, и её участники делят начальную позицию.
-- **Кто проходит (`qualified`)**:
-  - позиция ≤ N;
+- **Кто проходит (`qualified`)** — только допущенные:
+  - место среди допущенных ≤ N;
   - у неразрешённой группы, пересекающей границу, у всех `qualified = false`;
   - неразрешённая группа целиком внутри топ-N проходит.
-- **`seeds`** — первые `min(N, ранжированных)` заявок итогового порядка, только если блокирующих флагов нет. Иначе `null`.
+- **`seeds`** — первые `min(N, допущенных)` допущенных заявок итогового порядка, только если блокирующих флагов нет. Иначе `null`.
 - **Некорректные ссылки** — `order` не перестановка `members`, статус неизвестной заявки — дают флаг `invalid_value` с `ref = eventId`.
 
 - [ ] **Step 1: Написать падающий тест**
@@ -3307,13 +3348,19 @@ const params = QualificationParams(
   tiebreak: [TotalTb(), MarkerTb('shootoff')],
 );
 
-QualificationState fold(List<String> entries, List<Event> events, {int? advance = 2}) =>
+QualificationState fold(
+  List<String> entries,
+  List<Event> events, {
+  int? advance = 2,
+  String dsqEffect = 'annul_all',
+}) =>
     foldQualification(
       QualificationSnapshot(
         stageId: 'stage-1',
         params: params,
         entryIds: entries,
         advanceCount: advance,
+        dsqEffect: dsqEffect,
       ),
       events,
     );
@@ -3443,7 +3490,7 @@ void main() {
     expect(s.flags, isEmpty);
   });
 
-  test('dns and dsq are listed after ranked entries without a position', () {
+  test('dns and dsq under annul_all are listed after ranked entries without a position', () {
     final b = EventBuilder();
     final s = fold(['a', 'b', 'c'], [
       ...scores(b, {
@@ -3459,6 +3506,109 @@ void main() {
       ['c', null, 'dns'],
     ]);
     expect(s.seeds, ['b']);
+  });
+
+  /// a=6, b=4, c=2, d=1; в сетку 2.
+  List<Event> fourEntries(EventBuilder b) => scores(b, {
+        'a': [[1, 1, 1], [1, 1, 1]],
+        'b': [[1, 1, 1], [1, 0, 0]],
+        'c': [[1, 1, 0], [0, 0, 0]],
+        'd': [[1, 0, 0], [0, 0, 0]],
+      });
+
+  test('withdrawn keeps its place in the table but the next entry advances', () {
+    final b = EventBuilder();
+    final s = fold(['a', 'b', 'c', 'd'], [...fourEntries(b), b.statusChanged('b', 'withdrawn')]);
+    expect(s.standings.map((r) => [r.entryId, r.position, r.total, r.qualified]), [
+      ['a', 1, 6, true],
+      ['b', 2, 4, false],
+      ['c', 3, 2, true],
+      ['d', 4, 1, false],
+    ]);
+    expect(s.seeds, ['a', 'c']);
+  });
+
+  test('dsq under forfeit_remaining keeps its total but does not advance', () {
+    final b = EventBuilder();
+    final s = fold(['a', 'b', 'c', 'd'], [...fourEntries(b), b.statusChanged('b', 'dsq')],
+        dsqEffect: 'forfeit_remaining');
+    expect(s.standings.map((r) => [r.entryId, r.position, r.qualified]), [
+      ['a', 1, true],
+      ['b', 2, false],
+      ['c', 3, true],
+      ['d', 4, false],
+    ]);
+    expect(s.seeds, ['a', 'c']);
+  });
+
+  test('a tie with only one eligible member needs no resolution', () {
+    final b = EventBuilder();
+    final s = fold(['a', 'b', 'c'], [
+      ...scores(b, {
+        'a': [[1, 1, 1], [1, 1, 1]], // 6
+        'b': [[1, 1, 1], [0, 0, 0]], // 3
+        'c': [[1, 1, 1], [0, 0, 0]], // 3
+      }),
+      b.statusChanged('b', 'withdrawn'),
+    ]);
+    expect(s.flags, isEmpty);
+    expect(s.tieGroups.single.needsResolution, isFalse);
+    expect(s.seeds, ['a', 'c']);
+  });
+
+  group('shootoff scores in tie.resolved', () {
+    /// a=6, b=2, c=2, в сетку 2 → группа tb:2 на границе.
+    List<Event> boundary(EventBuilder b) => scores(b, {
+          'a': [[1, 1, 1], [1, 1, 1]],
+          'b': [[1, 1, 0], [0, 0, 0]],
+          'c': [[1, 0, 1], [0, 0, 0]],
+        });
+
+    Map<String, Object?> resolvedGroup(List<String> order, Map<String, int> totals,
+            {String method = 'shootoff'}) =>
+        {
+          ...tieGroup('tb:2', ['b', 'c'], order, method: method),
+          'shootoff_scores': [
+            for (final t in totals.entries) {'entry_id': t.key, 'total': t.value},
+          ],
+        };
+
+    test('order consistent with the score is applied', () {
+      final b = EventBuilder();
+      final s = fold(['a', 'b', 'c'],
+          [...boundary(b), b.tieResolved([resolvedGroup(['c', 'b'], {'b': 5, 'c': 7})])]);
+      expect(s.flags, isEmpty);
+      expect(s.seeds, ['a', 'c']);
+    });
+
+    test('equal score allows either order (decided by a later phase)', () {
+      final b = EventBuilder();
+      final s = fold(['a', 'b', 'c'],
+          [...boundary(b), b.tieResolved([resolvedGroup(['b', 'c'], {'b': 5, 'c': 5})])]);
+      expect(s.flags, isEmpty);
+      expect(s.seeds, ['a', 'b']);
+    });
+
+    test('order contradicting the score is flagged and not applied', () {
+      final b = EventBuilder();
+      final s = fold(['a', 'b', 'c'],
+          [...boundary(b), b.tieResolved([resolvedGroup(['b', 'c'], {'b': 5, 'c': 7})])]);
+      expect(codes(s), ['tie_order_contradicts_score:tb:2']);
+      expect(s.seeds, isNull);
+      expect(s.tieGroups.single.state, 'contradicted');
+    });
+
+    test('scores with a non-shootoff method or wrong people are invalid', () {
+      final b = EventBuilder();
+      final wrongMethod = b.tieResolved([resolvedGroup(['c', 'b'], {'b': 5, 'c': 7}, method: 'protocol')]);
+      final s1 = fold(['a', 'b', 'c'], [...boundary(b), wrongMethod]);
+      expect(codes(s1), ['invalid_value:${wrongMethod.eventId}', 'tie_unresolved:tb:2']);
+
+      final b2 = EventBuilder();
+      final wrongPeople = b2.tieResolved([resolvedGroup(['c', 'b'], {'b': 5, 'a': 7})]);
+      final s2 = fold(['a', 'b', 'c'], [...boundary(b2), wrongPeople]);
+      expect(codes(s2), ['invalid_value:${wrongPeople.eventId}', 'tie_unresolved:tb:2']);
+    });
   });
 
   test('conflicts, invalid values and bad references become flags, not crashes', () {
@@ -3517,11 +3667,15 @@ final class QualificationSnapshot {
   final QualificationParams params;
   final List<String> entryIds;
   final int? advanceCount;
+
+  /// forfeit_remaining | annul_all — из параметров сетки дисциплины.
+  final String dsqEffect;
   const QualificationSnapshot({
     required this.stageId,
     required this.params,
     required this.entryIds,
     required this.advanceCount,
+    this.dsqEffect = 'annul_all',
   });
 }
 
@@ -3563,7 +3717,7 @@ final class TieGroup {
   final int startPosition;
   final bool needsResolution;
 
-  /// resolved | unresolved | stale | not_needed
+  /// resolved | unresolved | stale | contradicted | not_needed
   final String state;
   const TieGroup({
     required this.key,
@@ -3656,8 +3810,7 @@ QualificationState foldQualification(
   final p = snap.params;
   final ledger = SubjectLedger(qualificationValueValidator(p, snap.entryIds.toSet()));
   final status = {for (final id in snap.entryIds) id: EntryStatus.active};
-  final resolutions = <String, List<String>>{}; // group_key → order
-  final resolutionMembers = <String, List<String>>{};
+  final resolutions = <String, _Resolution>{}; // group_key → решение
   final flags = <StageFlag>[];
 
   for (final e in orderEvents(events.where((e) => e.stageId == snap.stageId))) {
@@ -3675,13 +3828,21 @@ QualificationState foldQualification(
         for (final g in (e.payload['groups']! as List).cast<Map<String, Object?>>()) {
           final members = (g['members']! as List).cast<String>();
           final order = (g['order']! as List).cast<String>();
-          if (!_samePeople(members, order)) {
+          final scoresJson = (g['shootoff_scores'] as List?)?.cast<Map<String, Object?>>();
+          final badScores = scoresJson != null &&
+              (g['method'] != 'shootoff' ||
+                  !_samePeople(members, [for (final s in scoresJson) s['entry_id']! as String]));
+          if (!_samePeople(members, order) || badScores) {
             flags.add(StageFlag(FlagCode.invalidValue, e.eventId));
             continue;
           }
-          final key = g['group_key']! as String;
-          resolutions[key] = order;
-          resolutionMembers[key] = members;
+          resolutions[g['group_key']! as String] = _Resolution(
+            members,
+            order,
+            scoresJson == null
+                ? null
+                : {for (final s in scoresJson) s['entry_id']! as String: s['total']! as int},
+          );
         }
     }
   }
@@ -3704,8 +3865,16 @@ QualificationState foldQualification(
     vectors[id] = _tiebreak(ends, p.tiebreak);
   }
 
+  // Кто стоит в таблице и кто допущен к отбору (таблица статусов выше).
+  bool isRanked(String id) => switch (status[id]!) {
+        EntryStatus.active || EntryStatus.withdrawn => true,
+        EntryStatus.dns => false,
+        EntryStatus.dsq => snap.dsqEffect == 'forfeit_remaining',
+      };
+  bool eligible(String id) => status[id] == EntryStatus.active;
+
   final ranked = stableSorted(
-    snap.entryIds.where((id) => status[id] == EntryStatus.active),
+    snap.entryIds.where(isRanked),
     (a, b) => compareIntLists(vectors[b]!, vectors[a]!),
   );
 
@@ -3713,7 +3882,10 @@ QualificationState foldQualification(
   final order = <String>[];
   final position = <String, int>{};
   final groupOf = <String, TieGroup>{};
+  final eligibleStartOf = <String, int>{};
+  final eligibleCountOf = <String, int>{};
   final tieGroups = <TieGroup>[];
+  var eligibleBefore = 0;
   var i = 0;
   while (i < ranked.length) {
     var j = i + 1;
@@ -3722,30 +3894,40 @@ QualificationState foldQualification(
     }
     final members = ranked.sublist(i, j);
     final start = i + 1;
+    final eligibleCount = members.where(eligible).length;
+    final eligibleStart = eligibleBefore + 1;
     if (members.length == 1) {
       order.add(members.single);
       position[members.single] = start;
     } else {
       final key = 'tb:${vectors[members.first]!.join(',')}';
-      final needs = n != null && start <= n;
-      final resMembers = resolutionMembers[key];
+      final needs = n != null && eligibleCount >= 2 && eligibleStart <= n;
+      final res = resolutions[key];
       final String state;
-      if (resMembers != null && _samePeople(resMembers, members)) {
+      if (res != null && _samePeople(res.members, members) && res.consistentWithScores) {
         state = 'resolved';
-        final resOrder = resolutions[key]!;
-        for (var k = 0; k < resOrder.length; k++) {
-          order.add(resOrder[k]);
-          position[resOrder[k]] = start + k;
+        for (var k = 0; k < res.order.length; k++) {
+          order.add(res.order[k]);
+          position[res.order[k]] = start + k;
         }
       } else {
-        state = resMembers != null ? 'stale' : (needs ? 'unresolved' : 'not_needed');
+        if (res == null) {
+          state = needs ? 'unresolved' : 'not_needed';
+        } else if (!_samePeople(res.members, members)) {
+          state = 'stale';
+        } else {
+          state = 'contradicted';
+        }
         for (final m in members) {
           order.add(m);
           position[m] = start;
         }
-        if (needs) {
+        if (state == 'contradicted') {
+          // Запись противоречит сама себе — флаг независимо от отбора.
+          flags.add(StageFlag(FlagCode.tieOrderContradictsScore, key));
+        } else if (needs) {
           flags.add(StageFlag(
-            resMembers != null ? FlagCode.tieResolutionStale : FlagCode.tieUnresolved,
+            state == 'stale' ? FlagCode.tieResolutionStale : FlagCode.tieUnresolved,
             key,
           ));
         }
@@ -3758,47 +3940,77 @@ QualificationState foldQualification(
         state: state,
       );
       tieGroups.add(group);
+      eligibleStartOf[key] = eligibleStart;
+      eligibleCountOf[key] = eligibleCount;
       for (final m in members) {
         groupOf[m] = group;
       }
     }
+    eligibleBefore += eligibleCount;
     i = j;
   }
 
+  // Граница отбора и посев — только по допущенным: снявшегося заменяет следующий.
+  final eligibleOrder = [
+    for (final id in order)
+      if (eligible(id)) id,
+  ];
+  final eligibleRank = {
+    for (var k = 0; k < eligibleOrder.length; k++) eligibleOrder[k]: k + 1,
+  };
+
   bool qualified(String id) {
-    if (n == null) return false;
-    final pos = position[id]!;
+    if (n == null || !eligible(id)) return false;
     final g = groupOf[id];
     if (g != null && g.state != 'resolved' && g.needsResolution) {
-      return g.startPosition + g.members.length - 1 <= n;
+      return eligibleStartOf[g.key]! + eligibleCountOf[g.key]! - 1 <= n;
     }
-    return pos <= n;
+    return eligibleRank[id]! <= n;
   }
 
-  StandingRow row(String id, {required bool ranked}) => StandingRow(
+  StandingRow row(String id, {required bool inTable}) => StandingRow(
         entryId: id,
         status: status[id]!,
-        position: ranked ? position[id] : null,
+        position: inTable ? position[id] : null,
         total: vectors[id]!.isEmpty ? 0 : vectors[id]!.first,
         tiebreak: vectors[id]!,
         ends: [for (final v in endValues[id]!) v?.total],
-        tieGroupKey: ranked ? groupOf[id]?.key : null,
-        qualified: ranked && qualified(id),
+        tieGroupKey: inTable ? groupOf[id]?.key : null,
+        qualified: inTable && qualified(id),
       );
 
   final standings = [
-    for (final id in order) row(id, ranked: true),
+    for (final id in order) row(id, inTable: true),
     for (final id in snap.entryIds)
-      if (status[id] != EntryStatus.active) row(id, ranked: false),
+      if (!isRanked(id)) row(id, inTable: false),
   ];
   final allFlags = sortedFlags(flags);
   return QualificationState(
     standings: standings,
     tieGroups: tieGroups,
     flags: allFlags,
-    seeds: n != null && allFlags.isEmpty ? order.take(n).toList() : null,
+    seeds: n != null && allFlags.isEmpty ? eligibleOrder.take(n).toList() : null,
     ledger: ledger,
   );
+}
+
+final class _Resolution {
+  final List<String> members;
+  final List<String> order;
+
+  /// entry_id → счёт перестрелки из shootoff_scores; null — счёт не записан.
+  final Map<String, int>? scores;
+  const _Resolution(this.members, this.order, this.scores);
+
+  /// Никто не стоит выше участника с бо́льшим счётом (равный — любой порядок).
+  bool get consistentWithScores {
+    final s = scores;
+    if (s == null) return true;
+    for (var k = 1; k < order.length; k++) {
+      if (s[order[k]]! > s[order[k - 1]]!) return false;
+    }
+    return true;
+  }
 }
 ```
 
@@ -5019,8 +5231,8 @@ git commit -m "feat(core): elimination fold with walkovers, bracket conflicts an
 2. Проигравший финала.
 3. С боем за 3-е место — его победитель, затем проигравший. Без боя за 3-е — проигравшие полуфиналов делят место.
 4. Проигравшие каждого более раннего круга (от поздних к ранним), каждый круг — общее место. У `void`-матча проигравшими считаются оба участника.
-5. Не прошедшие в сетку — по позициям квалификации; равные позиции делят место.
-6. Без места (`excluded`): `dns`, `withdrawn`, а также `dsq` при `forfeit_remaining`.
+5. Не попавшие в сетку, у которых есть позиция в квалификации, — по этим позициям; равные позиции делят место. Сюда же попадают снявшиеся (`withdrawn`) и `dsq` при `forfeit_remaining`: в таблице квалификации они остаются со своим итогом (Task 8).
+6. Без места (`excluded`): заявки без позиции в квалификации, то есть `dns`. `dsq` при `annul_all` не выводится вовсе.
 
 **Нумерация:** место = 1 + число участников в предыдущих группах. При `annul_all` заявки `dsq` удаляются **до** нумерации, поэтому места ниже сдвигаются (§4.2). Внутри группы участники упорядочены по позиции квалификации — это только отображение, место у них общее.
 
@@ -5820,6 +6032,7 @@ Map<String, Object?> scenarioOutputs() {
     params: discipline.qualification,
     entryIds: entries,
     advanceCount: 32,
+    dsqEffect: discipline.bracket!.dsqEffect,
   );
   var q = foldQualification(qSnap, qEvents);
   final pending = [
