@@ -26,5 +26,6 @@ export 'src/stage/flags.dart';
 export 'src/stage/entry_status.dart';
 export 'src/stage/qualification.dart';
 export 'src/stage/match_state.dart';
+export 'src/stage/elimination.dart';
 export 'src/bracket/seeding.dart';
 export 'src/bracket/structure.dart';
