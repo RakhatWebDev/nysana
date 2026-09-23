@@ -30,3 +30,4 @@ export 'src/stage/elimination.dart';
 export 'src/bracket/seeding.dart';
 export 'src/bracket/structure.dart';
 export 'src/ranking/final_ranking.dart';
+export 'src/ranking/team_standing.dart';
