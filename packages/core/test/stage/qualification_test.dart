@@ -485,4 +485,29 @@ void main() {
     expect(s.seeds, isNull);
     expect(s.standings.map((r) => r.qualified), [false, false]);
   });
+
+  test('a submitted but incomplete end blocks seeding', () {
+    final b = EventBuilder();
+    final full = scores(b, {
+      'a': [
+        [1, 1, 1],
+        [1, 1, 1],
+      ],
+      'c': [
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+    });
+    final entered = b.endArrows('b', 1, [1, 0, null]);
+    final bEnd2 = b.end('b', 2, [1, 1, 0]);
+    final open = fold(['a', 'b', 'c'], [...full, entered, ...bEnd2]);
+    expect(codes(open), isEmpty, reason: 'entered, not submitted');
+
+    final submitted = fold(
+      ['a', 'b', 'c'],
+      [...full, entered, ...bEnd2, b.endSubmit('b', 1)],
+    );
+    expect(codes(submitted), ['incomplete_value:end:b:1']);
+    expect(submitted.seeds, isNull);
+  });
 }

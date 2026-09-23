@@ -187,8 +187,14 @@ MatchResult decideMatch(
               } else if (measure == 'mm') {
                 final d1 = m.measuredMm[1];
                 final d2 = m.measuredMm[2];
-                if (d1 != null && d2 != null && d1 != d2) {
-                  decided(d1 < d2 ? 1 : 2, 'measured');
+                if (d1 != null && d2 != null) {
+                  if (d1 != d2) {
+                    decided(d1 < d2 ? 1 : 2, 'measured');
+                  } else {
+                    // Равные замеры: дальше решает только судья
+                    // (shootoff.judged); сигнал персоналу, блок валидации.
+                    flags.add(StageFlag(FlagCode.shootoffExhausted, id));
+                  }
                 }
               }
           }

@@ -29,7 +29,7 @@ BracketParams bParams({required bool third}) => BracketParams(
 );
 
 /// a..f с суммами 6..1 → топ-4 в сетку.
-QualificationState qualification() {
+QualificationState qualification({List<String> dsq = const []}) {
   final b = EventBuilder(stageId: 'q');
   const totals = {'a': 6, 'b': 5, 'c': 4, 'd': 3, 'e': 2, 'f': 1};
   return foldQualification(
@@ -42,6 +42,7 @@ QualificationState qualification() {
     [
       for (final t in totals.entries)
         ...b.end(t.key, 1, [for (var i = 0; i < 6; i++) i < t.value ? 1 : 0]),
+      for (final id in dsq) b.statusChanged(id, 'dsq'),
     ],
   );
 }
@@ -207,6 +208,35 @@ void main() {
     );
   });
 
+  test('dsq recorded in qualification wins over active in the bracket', () {
+    final e = bracket(
+      q,
+      (b) => [
+        ...play(b, 'm11', 'a', 'd', 1, 0),
+        ...play(b, 'm12', 'c', 'b', 0, 1),
+        ...play(b, 'm21', 'a', 'b', 1, 0),
+        ...play(b, 'm3', 'd', 'c', 0, 1),
+      ],
+    );
+    expect(e.statuses['a'], EntryStatus.active);
+    expect(
+      view(
+        finalRanking(
+          qualification: qualification(dsq: ['a']),
+          elimination: e,
+          dsqEffect: 'annul_all',
+        ),
+      ),
+      [
+        ['b', 1, 'bracket'],
+        ['c', 2, 'bracket'],
+        ['d', 3, 'bracket'],
+        ['e', 4, 'qualification'],
+        ['f', 5, 'qualification'],
+      ],
+    );
+  });
+
   test('without a third-place match semi-final losers share third', () {
     final e = bracket(
       q,
@@ -359,6 +389,28 @@ void main() {
         ['i', 9, 'qualification'],
         ['j', 10, 'qualification'],
       ],
+    );
+  });
+
+  test('an entry in two bracket places (and one in none) gives no ranking', () {
+    // a — в финале и (через override) в бою за 3-е; d не попадает никуда.
+    final e = bracket(
+      q,
+      (b) => [
+        ...play(b, 'm11', 'a', 'd', 1, 0),
+        ...play(b, 'm12', 'c', 'b', 0, 1),
+        b.override('m3', 1, 'a'),
+        ...play(b, 'm21', 'a', 'b', 1, 0),
+        ...play(b, 'm3', 'a', 'c', 1, 0),
+      ],
+    );
+    expect(e.matches.every((m) => m.result.status == 'decided'), isTrue);
+    expect(e.flags.map((f) => '${f.code}:${f.ref}'), [
+      'bracket_conflict:entry:a',
+    ]);
+    expect(
+      finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+      isNull,
     );
   });
 

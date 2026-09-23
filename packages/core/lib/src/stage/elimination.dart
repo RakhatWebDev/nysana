@@ -291,6 +291,29 @@ EliminationState foldElimination(
     bySlot[slot.key] = BracketMatch(matchId, slot, who[1], who[2], result);
   }
 
+  // Один участник не может занимать два живых слота: два матча одного круга
+  // или одновременно финал и бой за 3-е (override или «прилипание» по очкам).
+  final seenInRound = <int, Set<String>>{};
+  for (final m in bySlot.values) {
+    if (m.slot.third) continue;
+    final seen = seenInRound[m.slot.round] ??= {};
+    for (final id in [m.entry1, m.entry2].whereType<String>()) {
+      if (!seen.add(id)) {
+        flags.add(StageFlag(FlagCode.bracketConflict, 'entry:$id'));
+      }
+    }
+  }
+  if (structure.thirdPlace && structure.rounds >= 2) {
+    final fin = bySlot['r${structure.rounds}:p1']!;
+    final third = bySlot[MatchSlot.thirdPlace.key]!;
+    final inFinal = {fin.entry1, fin.entry2}.whereType<String>().toSet();
+    for (final id in {third.entry1, third.entry2}.whereType<String>()) {
+      if (inFinal.contains(id)) {
+        flags.add(StageFlag(FlagCode.bracketConflict, 'entry:$id'));
+      }
+    }
+  }
+
   return EliminationState(
     structure: structure,
     matches: [for (final s in structure.slots) bySlot[s.key]!],

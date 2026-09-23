@@ -212,6 +212,10 @@ QualificationState foldQualification(
   for (final s in ledger.subjects) {
     if (s.conflict) flags.add(StageFlag(FlagCode.scoreConflict, s.subject.key));
     if (s.invalid) flags.add(StageFlag(FlagCode.invalidValue, s.subject.key));
+    final v = s.value;
+    if (s.submitted && v != null && !isComplete(v, p.arrowsPerEnd)) {
+      flags.add(StageFlag(FlagCode.incompleteValue, s.subject.key));
+    }
   }
   for (final id in ledger.orphanEventIds) {
     flags.add(StageFlag(FlagCode.invalidValue, id));

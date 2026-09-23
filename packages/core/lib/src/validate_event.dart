@@ -52,6 +52,15 @@ EventCheck validateEvent(Event e, {ValueValidator? values}) {
       }
     }
   }
+  // Цель (тот же этап и та же единица) проверяет триггер приёма (§2.9);
+  // здесь — только наличие ссылки.
+  final supersedes = e.type == 'score.corrected' || e.type == 'score.voided';
+  if (supersedes && e.supersedesEventId == null) {
+    reasons.add('supersedes_required');
+  }
+  if (!supersedes && e.supersedesEventId != null) {
+    reasons.add('supersedes_not_allowed');
+  }
   if (e.source == 'paper' && e.onBehalfOfPersonId == null) {
     reasons.add('paper_requires_on_behalf_of');
   }

@@ -14,7 +14,11 @@ void main() {
     )
     ..writeln('const Map<String, String> goldenDigests = {');
   for (final e in scenarioOutputs().entries) {
-    out.writeln("  '${e.key}': '${digestOf(e.value)}',");
+    // Раскладка как у dart format: ключ и 64-символьный дайджест не влезают
+    // в 80 колонок одной строкой.
+    out
+      ..writeln("  '${e.key}':")
+      ..writeln("      '${digestOf(e.value)}',");
   }
   out.writeln('};');
   File('test/golden/digests.g.dart').writeAsStringSync(out.toString());

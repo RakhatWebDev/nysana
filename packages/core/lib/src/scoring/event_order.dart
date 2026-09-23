@@ -4,7 +4,8 @@ import '../util/stable_sort.dart';
 /// Порядок свёртки (§5.2): событие этапа k — после событий единиц,
 /// видевших k-1, и до видевших k; внутри единицы — по unit_event_no;
 /// между разными единицами — детерминированно по unit_id (итог от этого
-/// порядка не зависит — проверяется свойствами в Task 15).
+/// порядка не зависит — проверяется свойствами в Task 15); при равенстве
+/// всего этого — по seq (null последним), затем по event_id.
 List<Event> orderEvents(Iterable<Event> events) {
   final seen = <String>{};
   final unique = <Event>[
@@ -25,5 +26,17 @@ int _compare(Event a, Event b) {
   final ub = b.unitId ?? '';
   final u = ua.compareTo(ub);
   if (u != 0) return u;
-  return (a.unitEventNo ?? 0).compareTo(b.unitEventNo ?? 0);
+  final n = (a.unitEventNo ?? 0).compareTo(b.unitEventNo ?? 0);
+  if (n != 0) return n;
+  // События без unit_event_no (уровень матча до выделения единицы) — по seq
+  // сервера (null последним), затем по event_id: порядок полностью
+  // определён и не зависит от порядка входа.
+  final sa = a.seq;
+  final sb = b.seq;
+  if (sa != sb) {
+    if (sa == null) return 1;
+    if (sb == null) return -1;
+    return sa.compareTo(sb);
+  }
+  return a.eventId.compareTo(b.eventId);
 }

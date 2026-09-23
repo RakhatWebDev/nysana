@@ -31,6 +31,124 @@ const bp = BracketParams(
   ),
 );
 
+const bpMeasured = BracketParams(
+  size: FixedBracketSize(8),
+  thirdPlace: true,
+  dsqEffect: 'annul_all',
+  match: MatchCumulativeParams(
+    rounds: 1,
+    arrowsPerRound: 1,
+    arrowValues: [0, 1],
+    input: 'per_arrow',
+    entryMode: 'single',
+    shootoff: [ClosestToCenterPhase(measure: 'mm')],
+  ),
+);
+
+/// Сетка, где события уровня матча (match.completed, shootoff.measured,
+/// shootoff.judged и void завершения) идут без единицы и без unit_event_no —
+/// их порядок задаёт только seq сервера.
+List<Event> randomMatchLevelBracket(
+  Random r,
+  EliminationSnapshot snap,
+  EventBuilder b,
+) {
+  var seq = 0;
+  Event matchLevel(
+    String type,
+    Map<String, Object?> payload, {
+    String? supersedes,
+  }) {
+    seq++;
+    return Event(
+      eventId: 'mx-${r.nextInt(1 << 30)}-$seq',
+      type: type,
+      stageId: snap.stageId,
+      authorPersonId: 'judge-1',
+      source: 'device',
+      supersedesEventId: supersedes,
+      stageEventNoSeen: 0,
+      seq: seq,
+      effectiveAtMs: seq * 1000,
+      payload: payload,
+    );
+  }
+
+  final events = <Event>[];
+  for (var guard = 0; guard < 64; guard++) {
+    final state = foldElimination(snap, events);
+    final playable = [
+      for (final x in state.matches)
+        if (x.result.status == 'pending' &&
+            x.entry1 != null &&
+            x.entry2 != null)
+          x,
+    ];
+    if (playable.isEmpty) break;
+    for (final x in playable) {
+      final m = x.matchId;
+      final tie = r.nextBool();
+      final w = r.nextInt(2) + 1;
+      events
+        ..addAll(b.round(m, 1, 1, x.entry1!, [if (tie || w == 1) 1 else 0]))
+        ..addAll(b.round(m, 1, 2, x.entry2!, [if (tie || w == 2) 1 else 0]));
+      if (tie) {
+        // Несколько замеров на сторону: действует последний по seq.
+        for (var k = r.nextInt(3) + 1; k > 0; k--) {
+          final side = r.nextInt(2) + 1;
+          events.add(
+            matchLevel('shootoff.measured', {
+              'match_id': m,
+              'side': side,
+              'entry_id': side == 1 ? x.entry1 : x.entry2,
+              'distance_mm': r.nextInt(40) + 1,
+            }),
+          );
+        }
+        for (final side in const [1, 2]) {
+          events.add(
+            matchLevel('shootoff.measured', {
+              'match_id': m,
+              'side': side,
+              'entry_id': side == 1 ? x.entry1 : x.entry2,
+              'distance_mm': side == w ? 5 : 30,
+            }),
+          );
+        }
+        if (r.nextBool()) {
+          events
+            ..add(
+              matchLevel('shootoff.judged', {
+                'match_id': m,
+                'winner_side': 3 - w,
+                'reason_code': 'closest_to_center',
+              }),
+            )
+            ..add(
+              matchLevel('shootoff.judged', {
+                'match_id': m,
+                'winner_side': w,
+                'reason_code': 'closest_to_center',
+              }),
+            );
+        }
+      }
+      final done = matchLevel('match.completed', {'match_id': m});
+      events.add(done);
+      if (r.nextInt(3) == 0) {
+        events
+          ..add(
+            matchLevel('score.voided', {
+              'reason_code': 'entered_by_mistake',
+            }, supersedes: done.eventId),
+          )
+          ..add(matchLevel('match.completed', {'match_id': m}));
+      }
+    }
+  }
+  return events;
+}
+
 Event withUnit(Event e, String? unit) => Event(
   eventId: e.eventId,
   type: e.type,
@@ -44,6 +162,7 @@ Event withUnit(Event e, String? unit) => Event(
   unitEventNo: e.unitEventNo,
   stageEventNo: e.stageEventNo,
   stageEventNoSeen: e.stageEventNoSeen,
+  seq: e.seq,
   effectiveAtMs: e.effectiveAtMs,
   payload: e.payload,
 );
@@ -150,6 +269,33 @@ void main() {
         EventBuilder(stageId: 'e'),
         (_) => r.nextInt(2) + 1,
       );
+      checkProperties(
+        r,
+        events,
+        (es) => digestOf(foldElimination(snap, es).toJson()),
+      );
+    }
+  });
+
+  test('match-level events without unit counters are ordered by seq', () {
+    final structure = BracketStructure(8, thirdPlace: true);
+    for (var seed = 0; seed < 100; seed++) {
+      final r = Random(seed);
+      final seeds = [...entries.take(8)]..shuffle(r);
+      final snap = EliminationSnapshot(
+        stageId: 'e',
+        params: bpMeasured,
+        size: 8,
+        seeds: seeds,
+        matchSlots: generatedMatchSlots(structure),
+      );
+      final events = randomMatchLevelBracket(
+        r,
+        snap,
+        EventBuilder(stageId: 'e'),
+      );
+      final state = foldElimination(snap, events);
+      expect(state.flags, isEmpty, reason: 'seed $seed');
       checkProperties(
         r,
         events,

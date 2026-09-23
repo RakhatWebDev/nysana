@@ -23,10 +23,17 @@ List<FinalPlace>? finalRanking({
   EliminationState? elimination,
   required String dsqEffect,
 }) {
+  // Статус сетки поверх квалификационного, но `dsq` из любого источника
+  // сильнее: дисквалификация в квалификации не «снимается» статусом active,
+  // с которым участник вошёл в сетку.
   final status = <String, EntryStatus>{
     for (final r in qualification.standings) r.entryId: r.status,
-    if (elimination != null) ...elimination.statuses,
   };
+  if (elimination != null) {
+    for (final MapEntry(:key, :value) in elimination.statuses.entries) {
+      if (status[key] != EntryStatus.dsq) status[key] = value;
+    }
+  }
   bool removed(String id) =>
       dsqEffect == 'annul_all' && status[id] == EntryStatus.dsq;
   final qualPos = {
@@ -85,6 +92,17 @@ List<FinalPlace>? finalRanking({
       groups.add((byQual(losers(round(r))), 'bracket', 0));
     }
     inBracket.addAll(elimination.statuses.keys);
+    // Каждый участник сетки — ровно в одной группе мест. Иначе сетка
+    // противоречива (дубль или пропажа, bracket_conflict), и итог не считается.
+    final seen = <String, int>{};
+    for (final (members, _, _) in groups) {
+      for (final id in members) {
+        seen[id] = (seen[id] ?? 0) + 1;
+      }
+    }
+    for (final id in elimination.statuses.keys) {
+      if (!removed(id) && seen[id] != 1) return null;
+    }
   }
 
   // Не прошедшие в сетку: по позициям квалификации, равные делят место.

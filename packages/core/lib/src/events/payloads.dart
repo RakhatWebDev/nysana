@@ -94,7 +94,7 @@ const Map<String, ObjectSpec> payloadSpecs = {
       'groups': ListSpec(
         ObjectSpec(
           required: {
-            'group_key': StringSpec(maxLength: 200),
+            'group_key': StringSpec(maxLength: 200, pattern: r'^tb:[0-9,]*$'),
             'members': ListSpec(uuidSpec, minItems: 2, maxItems: 500),
             'order': ListSpec(uuidSpec, minItems: 2, maxItems: 500),
             'method': EnumSpec(['shootoff', 'draw', 'protocol', 'other']),

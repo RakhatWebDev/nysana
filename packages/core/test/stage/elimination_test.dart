@@ -140,14 +140,25 @@ void main() {
         'a',
         reason: 'no silent rewrite',
       );
-      expect(codes(conflicted.flags), ['bracket_conflict:m21:1']);
+      // a «прилип» к финалу и одновременно — расчётный проигравший m11 в
+      // бою за 3-е: два живых слота.
+      expect(codes(conflicted.flags), [
+        'bracket_conflict:entry:a',
+        'bracket_conflict:m21:1',
+      ]);
 
-      final keep = fold(
-        ['a', 'b', 'c', 'd'],
-        [...base, b.override('m21', 1, 'a')],
-      );
-      expect(keep.flags, isEmpty);
+      final keepEvents = [...base, b.override('m21', 1, 'a')];
+      final keep = fold(['a', 'b', 'c', 'd'], keepEvents);
+      expect(codes(keep.flags), ['bracket_conflict:entry:a']);
       expect(keep.bySlot('r2:p1').entry1, 'a');
+      expect(keep.bySlot('third').entry1, 'a');
+
+      final keepFixed = fold(
+        ['a', 'b', 'c', 'd'],
+        [...keepEvents, b.override('m3', 1, 'd')],
+      );
+      expect(keepFixed.flags, isEmpty);
+      expect(keepFixed.bySlot('third').entry1, 'd');
 
       final redo = fold(
         ['a', 'b', 'c', 'd'],
@@ -162,6 +173,16 @@ void main() {
       expect(redo.bySlot('r2:p1').entry1, 'd');
     },
   );
+
+  test('an entry overridden into two slots of one round is a conflict', () {
+    final b = EventBuilder();
+    final s = fold(['a', 'b', 'c', 'd'], [b.override('m12', 1, 'a')]);
+    expect(view(s).take(2), [
+      ['r1:p1', 'a', 'd', 'none', null],
+      ['r1:p2', 'a', 'b', 'none', null],
+    ]);
+    expect(codes(s.flags), ['bracket_conflict:entry:a']);
+  });
 
   test('seed swap changes first-round pairs', () {
     final b = EventBuilder();

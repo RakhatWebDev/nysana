@@ -168,6 +168,25 @@ void main() {
     );
   });
 
+  test('tie.resolved group_key must look like a core tie-group key', () {
+    Map<String, Object?> withKey(String key) => {
+      'groups': [
+        {
+          'group_key': key,
+          'members': [u1, u2],
+          'order': [u2, u1],
+          'method': 'protocol',
+          'reason_code': 'x',
+        },
+      ],
+    };
+    expect(validatePayload('tie.resolved', withKey('tb:')), isEmpty);
+    expect(validatePayload('tie.resolved', withKey('tb:45,3,0')), isEmpty);
+    expect(validatePayload('tie.resolved', withKey('group-1')), [
+      '\$.groups[0].group_key: does not match pattern',
+    ]);
+  });
+
   test('deferred features are marked not enabled in v1', () {
     expect(eventCatalog['appeal.filed']!.enabledInV1, isFalse);
     expect(eventCatalog['appeal.decided']!.enabledInV1, isFalse);

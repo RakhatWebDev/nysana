@@ -9,6 +9,7 @@ Event ev(
   Map<String, Object?> payload, {
   String source = 'device',
   String? onBehalfOf,
+  String? supersedes,
 }) => Event(
   eventId: 'e1',
   type: type,
@@ -16,6 +17,7 @@ Event ev(
   authorPersonId: 'p',
   onBehalfOfPersonId: onBehalfOf,
   source: source,
+  supersedesEventId: supersedes,
   effectiveAtMs: 0,
   payload: payload,
 );
@@ -50,7 +52,7 @@ void main() {
   });
 
   test('schema, v1 and legacy rules', () {
-    expect(reasons(validateEvent(ev('score.voided', {}))), [
+    expect(reasons(validateEvent(ev('score.voided', {}, supersedes: 'e0'))), [
       '\$.reason_code: required',
     ]);
     expect(
@@ -75,7 +77,12 @@ void main() {
     expect(
       reasons(
         validateEvent(
-          ev('score.voided', {'reason_code': 'x'}, source: 'legacy_import'),
+          ev(
+            'score.voided',
+            {'reason_code': 'x'},
+            source: 'legacy_import',
+            supersedes: 'e0',
+          ),
         ),
       ),
       ['not_allowed_for_legacy_import'],
@@ -97,6 +104,44 @@ void main() {
         ),
       ),
       ['draw_not_allowed_for_legacy_import'],
+    );
+  });
+
+  test('corrections and voids must supersede; nothing else may', () {
+    expect(reasons(validateEvent(ev('score.voided', {'reason_code': 'x'}))), [
+      'supersedes_required',
+    ]);
+    expect(
+      reasons(
+        validateEvent(
+          ev('score.corrected', {
+            'value': {
+              'kind': 'arrows',
+              'arrows': [1],
+            },
+            'reason_code': 'x',
+          }),
+        ),
+      ),
+      ['supersedes_required'],
+    );
+    expect(
+      validateEvent(ev('score.voided', {'reason_code': 'x'}, supersedes: 'e0')),
+      isA<EventOk>(),
+    );
+    expect(
+      reasons(
+        validateEvent(ev('score.entered', entered([1]), supersedes: 'e0')),
+      ),
+      ['supersedes_not_allowed'],
+    );
+    expect(
+      reasons(
+        validateEvent(
+          ev('match.completed', {'match_id': match}, supersedes: 'e0'),
+        ),
+      ),
+      ['supersedes_not_allowed'],
     );
   });
 

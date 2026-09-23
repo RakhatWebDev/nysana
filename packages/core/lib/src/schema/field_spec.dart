@@ -32,8 +32,11 @@ final class IntSpec extends FieldSpec {
   }
 
   @override
-  Map<String, Object?> toJsonSchema() =>
-      {'type': 'integer', 'minimum': min, 'maximum': max};
+  Map<String, Object?> toJsonSchema() => {
+    'type': 'integer',
+    'minimum': min,
+    'maximum': max,
+  };
 }
 
 final class StringSpec extends FieldSpec {
@@ -58,22 +61,23 @@ final class StringSpec extends FieldSpec {
 
   @override
   Map<String, Object?> toJsonSchema() => {
-        'type': 'string',
-        'minLength': minLength,
-        'maxLength': maxLength,
-        if (pattern != null) 'pattern': pattern,
-      };
+    'type': 'string',
+    'minLength': minLength,
+    'maxLength': maxLength,
+    if (pattern != null) 'pattern': pattern,
+  };
 }
 
 const StringSpec uuidSpec = StringSpec(
   minLength: 36,
   maxLength: 36,
-  pattern:
-      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  pattern: r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
 );
 
-const StringSpec reasonCodeSpec =
-    StringSpec(maxLength: 64, pattern: r'^[a-z0-9_]{1,64}$');
+const StringSpec reasonCodeSpec = StringSpec(
+  maxLength: 64,
+  pattern: r'^[a-z0-9_]{1,64}$',
+);
 
 final class BoolSpec extends FieldSpec {
   const BoolSpec();
@@ -123,11 +127,11 @@ final class ListSpec extends FieldSpec {
 
   @override
   Map<String, Object?> toJsonSchema() => {
-        'type': 'array',
-        'items': item.toJsonSchema(),
-        'minItems': minItems,
-        'maxItems': maxItems,
-      };
+    'type': 'array',
+    'items': item.toJsonSchema(),
+    'minItems': minItems,
+    'maxItems': maxItems,
+  };
 }
 
 final class NullableSpec extends FieldSpec {
@@ -142,11 +146,11 @@ final class NullableSpec extends FieldSpec {
 
   @override
   Map<String, Object?> toJsonSchema() => {
-        'oneOf': [
-          {'type': 'null'},
-          inner.toJsonSchema(),
-        ],
-      };
+    'oneOf': [
+      {'type': 'null'},
+      inner.toJsonSchema(),
+    ],
+  };
 }
 
 final class ObjectSpec extends FieldSpec {
@@ -198,10 +202,10 @@ Map<String, Object?> _objectSchema(
     'type': 'object',
     'additionalProperties': false,
     'properties': properties,
-    'required': stableSorted(
-      [...required.keys, ...extraRequired],
-      (a, b) => a.compareTo(b),
-    ),
+    'required': stableSorted([
+      ...required.keys,
+      ...extraRequired,
+    ], (a, b) => a.compareTo(b)),
   };
 }
 
@@ -232,16 +236,16 @@ final class UnionSpec extends FieldSpec {
 
   @override
   Map<String, Object?> toJsonSchema() => {
-        'oneOf': [
-          for (final e in variants.entries)
-            _objectSchema(
-              e.value.required,
-              e.value.optional,
-              extraProperties: {
-                discriminator: {'const': e.key},
-              },
-              extraRequired: [discriminator],
-            ),
-        ],
-      };
+    'oneOf': [
+      for (final e in variants.entries)
+        _objectSchema(
+          e.value.required,
+          e.value.optional,
+          extraProperties: {
+            discriminator: {'const': e.key},
+          },
+          extraRequired: [discriminator],
+        ),
+    ],
+  };
 }

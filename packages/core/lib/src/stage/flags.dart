@@ -10,6 +10,9 @@ abstract final class FlagCode {
   static const matchCompletionInvalid = 'match_completion_invalid';
   static const shootoffExhausted = 'shootoff_exhausted';
 
+  /// Подход квалификации отправлен (score.submitted), но значение неполное.
+  static const incompleteValue = 'incomplete_value';
+
   /// Порядок в tie.resolved(method: shootoff) противоречит записанному
   /// в нём же счёту перестрелки (у стоящего ниже счёт больше).
   static const tieOrderContradictsScore = 'tie_order_contradicts_score';

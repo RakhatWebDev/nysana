@@ -4,8 +4,12 @@ import 'package:test/test.dart';
 void main() {
   test('stableSorted keeps input order of equal elements', () {
     final items = [
-      (k: 2, id: 'a'), (k: 1, id: 'b'), (k: 2, id: 'c'),
-      (k: 1, id: 'd'), (k: 2, id: 'e'), (k: 1, id: 'f'),
+      (k: 2, id: 'a'),
+      (k: 1, id: 'b'),
+      (k: 2, id: 'c'),
+      (k: 1, id: 'd'),
+      (k: 2, id: 'e'),
+      (k: 1, id: 'f'),
     ];
     final sorted = stableSorted(items, (x, y) => x.k.compareTo(y.k));
     expect(sorted.map((e) => e.id).join(), 'bdface');

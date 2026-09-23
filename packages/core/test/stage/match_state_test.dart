@@ -164,8 +164,12 @@ void main() {
     expect([measured.method, measured.winnerSide], ['measured', 2]);
     final equal = decide(tied, mm: {1: 20, 2: 20});
     expect([equal.status, equal.winnerSide], ['in_progress', null]);
+    expect(codes(equal.flags), ['shootoff_exhausted:m']);
+    final unmeasured = decide(tied, mm: {1: 20});
+    expect(unmeasured.flags, isEmpty, reason: 'one distance is not a tie');
     final judged = decide(tied, mm: {1: 20, 2: 20}, judged: 1, completed: true);
     expect([judged.method, judged.winnerSide], ['judged', 1]);
+    expect(judged.flags, isEmpty);
   });
 
   test('exhausted phases flag shootoff_exhausted until judged', () {

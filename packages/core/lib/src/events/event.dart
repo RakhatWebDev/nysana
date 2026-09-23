@@ -16,6 +16,10 @@ final class Event {
   final int? stageEventNo;
   final int? stageEventNoSeen;
 
+  /// Порядок сервера (колонка `event_log.seq`): последний ключ сортировки
+  /// перед event_id для событий без unit_event_no.
+  final int? seq;
+
   /// Эффективное время (§2.8), миллисекунды UTC. Единственное время в ядре.
   final int effectiveAtMs;
   final Map<String, Object?> payload;
@@ -33,6 +37,7 @@ final class Event {
     this.unitEventNo,
     this.stageEventNo,
     this.stageEventNoSeen,
+    this.seq,
     required this.effectiveAtMs,
     required this.payload,
   });
@@ -57,6 +62,7 @@ final class Event {
     unitEventNo: j['unit_event_no'] as int?,
     stageEventNo: j['stage_event_no'] as int?,
     stageEventNoSeen: j['stage_event_no_seen'] as int?,
+    seq: j['seq'] as int?,
     effectiveAtMs: j['effective_at_ms'] as int,
     payload: Map<String, Object?>.from(j['payload'] as Map),
   );
@@ -74,6 +80,7 @@ final class Event {
     'unit_event_no': unitEventNo,
     'stage_event_no': stageEventNo,
     'stage_event_no_seen': stageEventNoSeen,
+    'seq': seq,
     'effective_at_ms': effectiveAtMs,
     'payload': payload,
   };

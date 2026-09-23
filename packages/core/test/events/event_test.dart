@@ -16,12 +16,14 @@ void main() {
       'unit_event_no': 1,
       'stage_event_no': null,
       'stage_event_no_seen': 0,
+      'seq': 42,
       'effective_at_ms': 1757570400000,
       'payload': {'x': 1},
     };
     final e = Event.fromJson(json);
     expect(e.isStageEvent, isFalse);
     expect(e.effectiveAuthor, '00000000-0000-7000-8000-0000000000cc');
+    expect(e.seq, 42);
     expect(e.toJson(), json);
   });
 
