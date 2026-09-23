@@ -222,6 +222,15 @@ void main() {
     expect(codes(parseDisciplineParams(d)), ['semantic@\$.stages[0].advance']);
   });
 
+  test('match.sets is not enabled in v1', () {
+    final b = bracket();
+    (b['match'] as Map)['format'] = 'match.sets@1';
+    (b['match'] as Map)['params'] = <String, Object?>{};
+    expect(codes(parseDisciplineParams(discipline(qual(), b))), [
+      'not_enabled_in_v1@\$.stages[1].params.match.format',
+    ]);
+  });
+
   test('team standing: points mode needs points; medals mode forbids them', () {
     expect(
       parseTeamStandingParams({'group_by': 'country', 'mode': 'medals'}),

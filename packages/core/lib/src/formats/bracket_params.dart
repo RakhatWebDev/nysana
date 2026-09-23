@@ -28,13 +28,13 @@ const ObjectSpec bracketSpec = ObjectSpec(
     'third_place': BoolSpec(),
     'byes': EnumSpec(['top_seeds']),
     'dsq_effect': EnumSpec(['forfeit_remaining', 'annul_all']),
-    'match': ObjectSpec(
-      required: {
-        // v1: только match.cumulative@1; match.sets — после v1 (§11).
-        'format': EnumSpec(['match.cumulative@1']),
-        'params': matchCumulativeSpec,
-      },
-    ),
+    // match.sets присутствует в схеме, но не включён в v1 (§11).
+    'match': UnionSpec('format', {
+      'match.cumulative@1': ObjectSpec(
+        required: {'params': matchCumulativeSpec},
+      ),
+      'match.sets@1': ObjectSpec(required: {'params': ObjectSpec()}),
+    }),
   },
   optional: {'protest_window': protestWindowSpec},
 );
@@ -155,15 +155,35 @@ final class BracketParams {
     }
     final mj = j['match'] as Map<String, Object?>;
     final pw = j['protest_window'] as Map<String, Object?>?;
+    final MatchCumulativeParams match;
+    if (mj['format'] == 'match.sets@1') {
+      out.add(
+        ParamError(
+          '$path.match.format',
+          'not_enabled_in_v1',
+          'match.sets is after v1',
+        ),
+      );
+      match = const MatchCumulativeParams(
+        rounds: 1,
+        arrowsPerRound: 1,
+        arrowValues: [0],
+        input: 'per_arrow',
+        entryMode: 'single',
+        shootoff: [],
+      );
+    } else {
+      match = MatchCumulativeParams.parse(
+        mj['params'] as Map<String, Object?>,
+        '$path.match.params',
+        out,
+      );
+    }
     return BracketParams(
       size: size,
       thirdPlace: j['third_place'] as bool,
       dsqEffect: j['dsq_effect'] as String,
-      match: MatchCumulativeParams.parse(
-        mj['params'] as Map<String, Object?>,
-        '$path.match.params',
-        out,
-      ),
+      match: match,
       protestWindow: pw == null ? null : ProtestWindow.fromJson(pw),
     );
   }
