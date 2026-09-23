@@ -17,3 +17,4 @@ export 'src/formats/bracket_params.dart';
 export 'src/formats/team_params.dart';
 export 'src/formats/discipline_params.dart';
 export 'src/formats/registry.dart';
+export 'src/presets/altyn_orda.dart';
