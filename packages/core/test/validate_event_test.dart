@@ -20,9 +20,10 @@ Event ev(
   payload: payload,
 );
 
-Map<String, Object?> entered(List<int?> a) => {
+Map<String, Object?> entered(List<int?> a, {String? reasonCode}) => {
   'subject': {'subject': 'end', 'entry_id': entry, 'end': 1},
   'value': {'kind': 'arrows', 'arrows': a},
+  if (reasonCode != null) 'reason_code': reasonCode,
 };
 
 List<String> reasons(EventCheck c) => switch (c) {
@@ -99,18 +100,43 @@ void main() {
     );
   });
 
-  test('paper entry must name the judge', () {
+  test('paper entry must name the judge and give a reason', () {
     expect(
       reasons(
-        validateEvent(ev('score.entered', entered([1]), source: 'paper')),
+        validateEvent(
+          ev(
+            'score.entered',
+            entered([1], reasonCode: 'paper_card'),
+            source: 'paper',
+          ),
+        ),
       ),
       ['paper_requires_on_behalf_of'],
     );
     expect(
+      reasons(
+        validateEvent(
+          ev('score.entered', entered([1]), source: 'paper', onBehalfOf: 'j'),
+        ),
+      ),
+      ['paper_requires_reason'],
+    );
+    expect(
       validateEvent(
-        ev('score.entered', entered([1]), source: 'paper', onBehalfOf: 'j'),
+        ev(
+          'score.entered',
+          entered([1], reasonCode: 'paper_card'),
+          source: 'paper',
+          onBehalfOf: 'j',
+        ),
       ),
       isA<EventOk>(),
+    );
+    expect(
+      reasons(
+        validateEvent(ev('score.entered', entered([1]), onBehalfOf: 'j')),
+      ),
+      ['on_behalf_requires_paper'],
     );
   });
 

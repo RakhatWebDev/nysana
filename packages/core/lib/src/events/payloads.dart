@@ -45,8 +45,12 @@ const _outcome = EnumSpec(['upheld', 'rejected']);
 const Map<String, ObjectSpec> payloadSpecs = {
   'score.entered': ObjectSpec(
     required: {'subject': subjectSpec, 'value': valueSpec},
+    optional: {'reason_code': reasonCodeSpec},
   ),
-  'score.submitted': ObjectSpec(required: {'subject': subjectSpec}),
+  'score.submitted': ObjectSpec(
+    required: {'subject': subjectSpec},
+    optional: {'reason_code': reasonCodeSpec},
+  ),
   'score.corrected': ObjectSpec(
     required: {'value': valueSpec, 'reason_code': reasonCodeSpec},
   ),

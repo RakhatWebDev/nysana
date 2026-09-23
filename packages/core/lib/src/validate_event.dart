@@ -55,6 +55,12 @@ EventCheck validateEvent(Event e, {ValueValidator? values}) {
   if (e.source == 'paper' && e.onBehalfOfPersonId == null) {
     reasons.add('paper_requires_on_behalf_of');
   }
+  if (e.source == 'paper' && !e.payload.containsKey('reason_code')) {
+    reasons.add('paper_requires_reason');
+  }
+  if (e.onBehalfOfPersonId != null && e.source != 'paper') {
+    reasons.add('on_behalf_requires_paper');
+  }
   if (reasons.isEmpty && values != null && e.type == 'score.entered') {
     final r = values(
       parseSubject(e.payload['subject']! as Map<String, Object?>),
