@@ -1,0 +1,131 @@
+import '../events/event.dart';
+import 'score_value.dart';
+import 'subject.dart';
+
+typedef ValueValidator = String? Function(SubjectKey subject, ScoreValue value);
+
+final class Candidate {
+  final String eventId;
+  final String author;
+  final ScoreValue value;
+  final String? entryId;
+  final String? invalidReason;
+  const Candidate({
+    required this.eventId,
+    required this.author,
+    required this.value,
+    required this.entryId,
+    required this.invalidReason,
+  });
+}
+
+final class SubjectEntry {
+  SubjectEntry(this.subject);
+
+  final SubjectKey subject;
+  final List<Candidate> candidates = [];
+
+  /// eventId события score.submitted → автор.
+  final Map<String, String> _submits = {};
+
+  bool get submitted => _submits.isNotEmpty;
+  bool get invalid => candidates.any((c) => c.invalidReason != null);
+
+  List<Candidate> get _valid => [
+    for (final c in candidates)
+      if (c.invalidReason == null) c,
+  ];
+
+  bool get conflict {
+    final v = _valid;
+    for (var i = 1; i < v.length; i++) {
+      if (!sameValue(v[0].value, v[i].value)) return true;
+    }
+    return false;
+  }
+
+  /// Действующее значение: null, если значений нет, есть конфликт или
+  /// все значения негодные.
+  ScoreValue? get value {
+    final v = _valid;
+    if (v.isEmpty || conflict) return null;
+    return v.first.value;
+  }
+
+  Set<String> get entryIds => {
+    for (final c in candidates)
+      if (c.entryId != null) c.entryId!,
+  };
+}
+
+/// Книга значений по субъектам (§2.6). Чистая, пополняется событиями
+/// строго в порядке orderEvents.
+final class SubjectLedger {
+  SubjectLedger(this._validator);
+
+  final ValueValidator _validator;
+  final Map<String, SubjectEntry> _subjects = {};
+
+  /// eventId → ключ субъекта (для supersedes).
+  final Map<String, String> _eventSubject = {};
+  final List<String> orphanEventIds = [];
+
+  SubjectEntry? operator [](String key) => _subjects[key];
+  List<SubjectEntry> get subjects => List.unmodifiable(_subjects.values);
+
+  SubjectEntry _entry(SubjectKey s) =>
+      _subjects.putIfAbsent(s.key, () => SubjectEntry(s));
+
+  Candidate _candidate(Event e, SubjectKey s, ScoreValue v, String? entryId) =>
+      Candidate(
+        eventId: e.eventId,
+        author: e.effectiveAuthor,
+        value: v,
+        entryId: entryId,
+        invalidReason: _validator(s, v),
+      );
+
+  void apply(Event e) {
+    switch (e.type) {
+      case 'score.entered':
+        final s = parseSubject(e.payload['subject']! as Map<String, Object?>);
+        final v = parseValue(e.payload['value']! as Map<String, Object?>);
+        final entry = _entry(s);
+        entry.candidates.removeWhere((c) => c.author == e.effectiveAuthor);
+        entry.candidates.add(_candidate(e, s, v, subjectEntryId(s)));
+        _eventSubject[e.eventId] = s.key;
+      case 'score.submitted':
+        final s = parseSubject(e.payload['subject']! as Map<String, Object?>);
+        _entry(s)._submits[e.eventId] = e.effectiveAuthor;
+        _eventSubject[e.eventId] = s.key;
+      case 'score.corrected':
+        final entry = _target(e);
+        if (entry == null) return;
+        final v = parseValue(e.payload['value']! as Map<String, Object?>);
+        final target = entry.candidates.where(
+          (c) => c.eventId == e.supersedesEventId,
+        );
+        final entryId = target.isNotEmpty
+            ? target.first.entryId
+            : subjectEntryId(entry.subject);
+        entry.candidates
+          ..clear()
+          ..add(_candidate(e, entry.subject, v, entryId));
+        _eventSubject[e.eventId] = entry.subject.key;
+      case 'score.voided':
+        final entry = _target(e);
+        if (entry == null) return;
+        entry.candidates.removeWhere((c) => c.eventId == e.supersedesEventId);
+        entry._submits.remove(e.supersedesEventId);
+    }
+  }
+
+  SubjectEntry? _target(Event e) {
+    final key = _eventSubject[e.supersedesEventId];
+    if (key == null) {
+      orphanEventIds.add(e.eventId);
+      return null;
+    }
+    return _subjects[key];
+  }
+}
