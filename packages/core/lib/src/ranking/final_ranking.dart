@@ -38,7 +38,11 @@ List<FinalPlace>? finalRanking({
     (a, b) => (qualPos[a] ?? unranked).compareTo(qualPos[b] ?? unranked),
   );
 
-  final groups = <(List<String>, String)>[];
+  // (участники, основание, вакансия). Вакансия — место, которое никто не
+  // занял: у `void`-матча (двойная неявка) нет победителя, но его место не
+  // достаётся проигравшим — они берут место проигравшего своего круга (§4.2).
+  // Удаление `dsq` при annul_all вакансии не создаёт: места ниже сдвигаются.
+  final groups = <(List<String>, String, int)>[];
   final inBracket = <String>{};
 
   if (elimination != null) {
@@ -56,21 +60,29 @@ List<FinalPlace>? finalRanking({
         elimination.matches.where((m) => !m.slot.third && m.slot.round == r);
 
     final fin = elimination.bySlot('r${s.rounds}:p1');
-    groups.add(([if (fin.winner != null) fin.winner!], 'bracket'));
-    groups.add((losers([fin]), 'bracket'));
+    groups.add((
+      [if (fin.winner != null) fin.winner!],
+      'bracket',
+      fin.result.status == 'void' ? 1 : 0,
+    ));
+    groups.add((byQual(losers([fin])), 'bracket', 0));
     var firstUnplacedRound = s.rounds - 1;
     if (s.rounds >= 2) {
       if (s.thirdPlace) {
         final third = elimination.bySlot('third');
-        groups.add(([if (third.winner != null) third.winner!], 'bracket'));
-        groups.add((losers([third]), 'bracket'));
+        groups.add((
+          [if (third.winner != null) third.winner!],
+          'bracket',
+          third.result.status == 'void' ? 1 : 0,
+        ));
+        groups.add((byQual(losers([third])), 'bracket', 0));
       } else {
-        groups.add((byQual(losers(round(s.rounds - 1))), 'bracket'));
+        groups.add((byQual(losers(round(s.rounds - 1))), 'bracket', 0));
       }
       firstUnplacedRound = s.rounds - 2;
     }
     for (var r = firstUnplacedRound; r >= 1; r--) {
-      groups.add((byQual(losers(round(r))), 'bracket'));
+      groups.add((byQual(losers(round(r))), 'bracket', 0));
     }
     inBracket.addAll(elimination.statuses.keys);
   }
@@ -88,18 +100,22 @@ List<FinalPlace>? finalRanking({
     groups.add((
       [for (final r in rest.sublist(i, j)) r.entryId],
       'qualification',
+      0,
     ));
     i = j;
   }
 
   final out = <FinalPlace>[];
   var placed = 0;
-  for (final (members, basis) in groups) {
+  for (final (members, basis, vacancy) in groups) {
     final kept = [
       for (final id in members)
         if (!removed(id)) id,
     ];
-    if (kept.isEmpty) continue;
+    if (kept.isEmpty) {
+      placed += vacancy;
+      continue;
+    }
     for (final id in kept) {
       out.add(FinalPlace(id, placed + 1, basis));
     }
