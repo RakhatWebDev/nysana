@@ -35,6 +35,21 @@ abstract final class FlagCode {
     matchCompletionInvalid,
     shootoffExhausted,
   };
+
+  /// Все коды ядра, включая неблокирующую пометку legacyNoScore.
+  static const Set<String> all = {
+    scoreConflict,
+    invalidValue,
+    tieUnresolved,
+    tieResolutionStale,
+    bracketConflict,
+    matchCompletionMissing,
+    matchCompletionInvalid,
+    shootoffExhausted,
+    incompleteValue,
+    tieOrderContradictsScore,
+    legacyNoScore,
+  };
 }
 
 /// Флаг этапа (§2.8). Блокирующие флаги запрещают stage.validated.

@@ -55,20 +55,28 @@ final class StageAnnulments {
 final class EventKeyedFlags {
   final Map<String, StageFlag> _byEvent = {};
 
+  /// События, чей флаг уже снят: повторный void такой цели — no-op.
+  final Set<String> _clearedTargets = {};
+
   /// void, снявшие флаг, и void от них (no-op).
   final Set<String> _clearing = {};
 
   void flag(String code, Event e) =>
       _byEvent[e.eventId] = StageFlag(code, e.eventId);
 
-  /// true — void поглощён (снял флаг или void-of-void такого снятия).
+  /// true — void поглощён: снял флаг, повторил снятие или это void-of-void
+  /// такого снятия.
   bool absorbVoid(Event v) {
     final target = v.supersedesEventId;
-    if (_byEvent.remove(target) != null || _clearing.contains(target)) {
-      _clearing.add(v.eventId);
-      return true;
+    if (target == null) return false;
+    if (_byEvent.remove(target) != null) {
+      _clearedTargets.add(target);
+    } else if (!_clearedTargets.contains(target) &&
+        !_clearing.contains(target)) {
+      return false;
     }
-    return false;
+    _clearing.add(v.eventId);
+    return true;
   }
 
   Iterable<StageFlag> get flags => _byEvent.values;

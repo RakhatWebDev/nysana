@@ -75,6 +75,9 @@ final class SubjectLedger {
   /// void, снявшие сироту, и void от них.
   final Set<String> _orphanVoids = {};
 
+  /// Сироты (и void-цели), уже снятые void: повторный void — no-op.
+  final Set<String> _clearedOrphans = {};
+
   SubjectEntry? operator [](String key) => _subjects[key];
   List<SubjectEntry> get subjects => List.unmodifiable(_subjects.values);
 
@@ -133,11 +136,15 @@ final class SubjectLedger {
   SubjectEntry? _target(Event e) {
     final key = _eventSubject[e.supersedesEventId];
     if (key == null) {
+      final target = e.supersedesEventId;
       if (e.type == 'score.voided' &&
-          (orphanEventIds.remove(e.supersedesEventId) ||
-              _orphanVoids.contains(e.supersedesEventId))) {
+          target != null &&
+          (orphanEventIds.remove(target) ||
+              _clearedOrphans.contains(target) ||
+              _orphanVoids.contains(target))) {
         // Void сироты снимает её флаг и сам сиротой не становится;
-        // void от такого void — no-op.
+        // повторный void той же сироты и void от такого void — no-op.
+        _clearedOrphans.add(target);
         _orphanVoids.add(e.eventId);
       } else {
         orphanEventIds.add(e.eventId);

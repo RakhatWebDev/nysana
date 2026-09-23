@@ -313,6 +313,14 @@ void main() {
     expect(FlagCode.blocking, isNot(contains(FlagCode.legacyNoScore)));
   });
 
+  test('every flag code except the legacy note is blocking', () {
+    expect(FlagCode.all, contains(FlagCode.legacyNoScore));
+    expect(
+      FlagCode.all.difference({FlagCode.legacyNoScore}),
+      FlagCode.blocking,
+    );
+  });
+
   for (final entry in clearingTable.entries) {
     for (final c in entry.value) {
       test('${entry.key}: ${c.name}', () {

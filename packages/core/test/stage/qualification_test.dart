@@ -512,6 +512,29 @@ void main() {
       expect(s.flags, isEmpty);
     });
 
+    test('two voids of a status for an unknown entry leave no flags', () {
+      final b = EventBuilder();
+      final ghost = b.statusChanged('ghost', 'dns');
+      final s = fold(
+        ['a', 'b'],
+        [ghost, b.voidEvent(ghost), b.voidEvent(ghost)],
+        advance: null,
+      );
+      expect(s.flags, isEmpty);
+    });
+
+    test('two voids of an orphan correction leave no flags', () {
+      final b = EventBuilder();
+      final lost = b.endArrows('a', 1, [1, 0, 0]); // в журнал не попал
+      final orphan = b.correct(lost, arrows([1, 1, 0]));
+      final s = fold(
+        ['a', 'b'],
+        [orphan, b.voidEvent(orphan), b.voidEvent(orphan)],
+        advance: null,
+      );
+      expect(s.flags, isEmpty);
+    });
+
     test('a void of an annulling void is a no-op, not an orphan', () {
       final b = EventBuilder();
       final ghost = b.statusChanged('ghost', 'dns');

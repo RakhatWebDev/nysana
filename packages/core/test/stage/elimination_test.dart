@@ -312,6 +312,26 @@ void main() {
       expect(s.flags, isEmpty);
     });
 
+    test('two voids of an unknown-match completion leave no flags', () {
+      final b = EventBuilder();
+      final unknown = b.matchCompleted('m99');
+      final s = fold(
+        ['a', 'b', 'c', 'd'],
+        [unknown, b.voidEvent(unknown), b.voidEvent(unknown)],
+      );
+      expect(s.flags, isEmpty);
+    });
+
+    test('two voids of a status for an unknown entry leave no flags', () {
+      final b = EventBuilder();
+      final ghost = b.statusChanged('ghost', 'dns');
+      final s = fold(
+        ['a', 'b', 'c', 'd'],
+        [ghost, b.voidEvent(ghost), b.voidEvent(ghost)],
+      );
+      expect(s.flags, isEmpty);
+    });
+
     test('voiding an unknown-match event clears its invalid_value', () {
       final b = EventBuilder();
       final unknown = b.matchCompleted('m99');

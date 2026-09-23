@@ -139,6 +139,17 @@ void main() {
     expect(ledgerOf([orphan, v1, b.voidEvent(v1)]).orphanEventIds, isEmpty);
   });
 
+  test(
+    'two voids of the same orphan: the second is a no-op, not an orphan',
+    () {
+      final b = EventBuilder();
+      final lost = b.endArrows('a', 1, [1, 0, 0]); // в журнал не попал
+      final orphan = b.correct(lost, arrows([1, 1, 0]));
+      final l = ledgerOf([orphan, b.voidEvent(orphan), b.voidEvent(orphan)]);
+      expect(l.orphanEventIds, isEmpty);
+    },
+  );
+
   test('round subjects remember which entry the scores were entered for', () {
     final b = EventBuilder();
     final l = ledgerOf([
