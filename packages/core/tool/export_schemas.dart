@@ -10,5 +10,8 @@ void main(List<String> args) {
   File(
     '$outDir/event_payload_schemas.json',
   ).writeAsStringSync(canonicalJson(exportPayloadSchemas()));
+  File(
+    '$outDir/param_schemas.json',
+  ).writeAsStringSync(canonicalJson(exportParamSchemas()));
   stdout.writeln('schemas written to $outDir');
 }

@@ -36,4 +36,11 @@ void main() {
       expect(canonicalJson(current), canonicalJson(golden));
     },
   );
+
+  test('param schema snapshot is up to date', () {
+    final goldenParams = File(
+      'test/golden/param_schemas.json',
+    ).readAsStringSync();
+    expect(canonicalJson(exportParamSchemas()), goldenParams);
+  });
 }
