@@ -3,7 +3,7 @@ const Map<String, String> goldenDigests = {
   'qualification':
       '9b7217913458c1af8777e3f67614260c6d33bd8a3e7cc33bf1c18f8fafb2eb54',
   'elimination':
-      'e64e8ce4e4f296d06338e90dabdbbbd9ffbb35f6b2d15f7d46442042d485bcae',
+      '0dbb9fa04f875bf88aa5537da4fc93e65a1ab0a80754b6f537be78db57c9af6e',
   'final_ranking':
       '382b679dd84e0d667ae4d2410eab3389ab457a587a5b2f9870d0fadf7508a662',
   'team_medals':

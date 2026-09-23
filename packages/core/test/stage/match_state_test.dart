@@ -53,7 +53,8 @@ MatchResult decide(
       measuredMm: mm,
       judgedWinnerSide: judged,
       legacyWinnerEntry: legacy,
-      completed: completed,
+      completedEventId: completed ? 'done-1' : null,
+      completedAtMs: completed ? 7000 : null,
     ),
     p,
     ledger,
@@ -246,6 +247,18 @@ void main() {
     expect(ok.flags, isEmpty);
     final bad = decide([], legacy: 'zzz');
     expect(codes(bad.flags), ['invalid_value:m']);
+  });
+
+  test('completion in force is carried into the result and its JSON', () {
+    final done = decide([], a2: false, completed: true);
+    expect(
+      [done.method, done.completedEventId, done.completedAtMs],
+      ['walkover', 'done-1', 7000],
+    );
+    expect(done.toJson(), containsPair('completed_event_id', 'done-1'));
+    expect(done.toJson(), containsPair('completed_at_ms', 7000));
+    final none = decide([]);
+    expect([none.completedEventId, none.completedAtMs], [null, null]);
   });
 
   test('completion flags', () {

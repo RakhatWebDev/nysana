@@ -279,6 +279,8 @@ EliminationState foldElimination(
     }
     bool available(String? id) =>
         id != null && status[id] == EntryStatus.active;
+    final done = completed[matchId];
+    final inForce = done == null || done.isEmpty ? null : done.entries.last;
     final result = decideMatch(
       MatchInputs(
         matchId: matchId,
@@ -292,7 +294,9 @@ EliminationState foldElimination(
         },
         judgedWinnerSide: judged[matchId]?.$1,
         legacyWinnerEntry: legacy[matchId],
-        completed: completed[matchId]?.isNotEmpty ?? false,
+        // Действует последнее не аннулированное match.completed (§2.5).
+        completedEventId: inForce?.key,
+        completedAtMs: inForce?.value,
       ),
       snap.params.match,
       ledger,

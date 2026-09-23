@@ -46,8 +46,13 @@ final class MatchInputs {
   final int? judgedWinnerSide;
   final String? legacyWinnerEntry;
 
-  /// Есть действующее событие match.completed.
-  final bool completed;
+  /// Действующее match.completed — последнее по порядку свёртки, не
+  /// аннулированное (§2.5); null — действующего нет.
+  final String? completedEventId;
+
+  /// effective_at действующего match.completed: от него отсчитывается
+  /// окно протеста.
+  final int? completedAtMs;
 
   const MatchInputs({
     required this.matchId,
@@ -59,7 +64,8 @@ final class MatchInputs {
     this.measuredMm = const {},
     this.judgedWinnerSide,
     this.legacyWinnerEntry,
-    this.completed = false,
+    this.completedEventId,
+    this.completedAtMs,
   });
 }
 
@@ -73,6 +79,11 @@ final class MatchResult {
   final int total2;
   final List<StageFlag> flags;
   final List<StageFlag> notes;
+
+  /// Действующее match.completed и его effective_at; null — его нет
+  /// (в том числе у walkover/void без такого события).
+  final String? completedEventId;
+  final int? completedAtMs;
   const MatchResult({
     required this.status,
     required this.winnerSide,
@@ -83,6 +94,8 @@ final class MatchResult {
     required this.total2,
     required this.flags,
     required this.notes,
+    this.completedEventId,
+    this.completedAtMs,
   });
 
   Map<String, Object?> toJson() => {
@@ -95,6 +108,8 @@ final class MatchResult {
     'total2': total2,
     'flags': [for (final f in flags) f.toJson()],
     'notes': [for (final n in notes) n.toJson()],
+    'completed_event_id': completedEventId,
+    'completed_at_ms': completedAtMs,
   };
 }
 
@@ -222,12 +237,11 @@ MatchResult decideMatch(
     }
   }
 
-  if (status == 'decided' &&
-      _needsCompletion.contains(method) &&
-      !m.completed) {
+  final completed = m.completedEventId != null;
+  if (status == 'decided' && _needsCompletion.contains(method) && !completed) {
     flags.add(StageFlag(FlagCode.matchCompletionMissing, id));
   }
-  if (m.completed && status != 'decided' && status != 'void') {
+  if (completed && status != 'decided' && status != 'void') {
     flags.add(StageFlag(FlagCode.matchCompletionInvalid, id));
   }
   // Флаг shootoff_exhausted снимается, когда матч решён судьёй — уже учтено.
@@ -242,5 +256,7 @@ MatchResult decideMatch(
     total2: total2,
     flags: sortedFlags(flags),
     notes: sortedFlags(notes),
+    completedEventId: m.completedEventId,
+    completedAtMs: m.completedEventId == null ? null : m.completedAtMs,
   );
 }
