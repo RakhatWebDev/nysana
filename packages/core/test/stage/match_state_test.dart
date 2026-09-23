@@ -1,0 +1,270 @@
+import 'package:nysana_core/nysana_core.dart';
+import 'package:test/test.dart';
+
+import '../support/event_builder.dart';
+
+const puta = MatchCumulativeParams(
+  rounds: 2,
+  arrowsPerRound: 3,
+  arrowValues: [0, 1],
+  input: 'per_arrow',
+  entryMode: 'single',
+  shootoff: [
+    ArrowsPhase(arrows: 3, arrowValues: [0, 1]),
+    ArrowsPhase(arrows: 1, arrowValues: [0, 1]),
+    ClosestToCenterPhase(measure: 'mm'),
+  ],
+);
+
+const jamby = MatchCumulativeParams(
+  rounds: 1,
+  arrowsPerRound: 1,
+  arrowValues: [0, 1],
+  input: 'per_arrow',
+  entryMode: 'single',
+  shootoff: [
+    ArrowsPhase(arrows: 1, arrowValues: [0, 1, 2, 3, 4, 5]),
+  ],
+);
+
+MatchResult decide(
+  List<Event> events, {
+  MatchCumulativeParams p = puta,
+  String? e1 = 'x',
+  String? e2 = 'y',
+  bool a1 = true,
+  bool a2 = true,
+  Map<int, int> mm = const {},
+  int? judged,
+  String? legacy,
+  bool completed = false,
+}) {
+  final ledger = SubjectLedger(matchValueValidator(p, {'m'}));
+  for (final e in orderEvents(events)) {
+    ledger.apply(e);
+  }
+  return decideMatch(
+    MatchInputs(
+      matchId: 'm',
+      entry1: e1,
+      entry2: e2,
+      available1: a1,
+      available2: a2,
+      measuredMm: mm,
+      judgedWinnerSide: judged,
+      legacyWinnerEntry: legacy,
+      completed: completed,
+    ),
+    p,
+    ledger,
+  );
+}
+
+List<Event> rounds(
+  EventBuilder b,
+  List<List<int?>> side1,
+  List<List<int?>> side2,
+) => [
+  for (var r = 0; r < side1.length; r++)
+    ...b.round('m', r + 1, 1, 'x', side1[r]),
+  for (var r = 0; r < side2.length; r++)
+    ...b.round('m', r + 1, 2, 'y', side2[r]),
+];
+
+List<String> codes(List<StageFlag> f) => [
+  for (final x in f) '${x.code}:${x.ref}',
+];
+
+void main() {
+  test('decided by score once both sides submitted every round', () {
+    final b = EventBuilder();
+    final r = decide([
+      ...rounds(
+        b,
+        [
+          [1, 1, 1],
+          [1, 0, 0],
+        ],
+        [
+          [1, 0, 0],
+          [0, 0, 0],
+        ],
+      ),
+    ], completed: true);
+    expect(
+      [r.status, r.method, r.winnerSide, r.total1, r.total2],
+      ['decided', 'score', 1, 4, 1],
+    );
+    expect(r.flags, isEmpty);
+  });
+
+  test('live totals include unsubmitted input but do not decide', () {
+    final b = EventBuilder();
+    final r = decide([
+      ...b.round('m', 1, 1, 'x', [1, 1, 1]),
+      b.roundArrows('m', 1, 2, 'y', [0, 0, null]),
+    ]);
+    expect(
+      [r.status, r.total1, r.total2, r.rounds2],
+      [
+        'in_progress',
+        3,
+        0,
+        [0, null],
+      ],
+    );
+    expect(r.winnerSide, isNull);
+  });
+
+  test('tie goes through shootoff phases in order', () {
+    final b = EventBuilder();
+    final base = rounds(
+      b,
+      [
+        [1, 1, 0],
+        [0, 0, 0],
+      ],
+      [
+        [0, 1, 1],
+        [0, 0, 0],
+      ],
+    );
+    final phase1Tie = [
+      ...b.shootoff('m', 1, 'x', 1, [1, 0, 0]),
+      ...b.shootoff('m', 2, 'y', 1, [0, 0, 1]),
+    ];
+    final phase2 = [
+      ...b.shootoff('m', 1, 'x', 2, [0]),
+      ...b.shootoff('m', 2, 'y', 2, [1]),
+    ];
+    final r = decide([...base, ...phase1Tie, ...phase2], completed: true);
+    expect([r.status, r.method, r.winnerSide], ['decided', 'shootoff', 2]);
+  });
+
+  test('closest to center: smaller distance wins, equal waits for judge', () {
+    final b = EventBuilder();
+    final tied = [
+      ...rounds(
+        b,
+        [
+          [1, 0, 0],
+          [0, 0, 0],
+        ],
+        [
+          [0, 0, 1],
+          [0, 0, 0],
+        ],
+      ),
+      ...b.shootoff('m', 1, 'x', 1, [1, 1, 1]),
+      ...b.shootoff('m', 2, 'y', 1, [1, 1, 1]),
+      ...b.shootoff('m', 1, 'x', 2, [1]),
+      ...b.shootoff('m', 2, 'y', 2, [1]),
+    ];
+    final measured = decide(tied, mm: {1: 40, 2: 12}, completed: true);
+    expect([measured.method, measured.winnerSide], ['measured', 2]);
+    final equal = decide(tied, mm: {1: 20, 2: 20});
+    expect([equal.status, equal.winnerSide], ['in_progress', null]);
+    final judged = decide(tied, mm: {1: 20, 2: 20}, judged: 1, completed: true);
+    expect([judged.method, judged.winnerSide], ['judged', 1]);
+  });
+
+  test('exhausted phases flag shootoff_exhausted until judged', () {
+    final b = EventBuilder();
+    final events = [
+      ...b.round('m', 1, 1, 'x', [1]),
+      ...b.round('m', 1, 2, 'y', [1]),
+      ...b.shootoff('m', 1, 'x', 1, [4]),
+      ...b.shootoff('m', 2, 'y', 1, [4]),
+    ];
+    final open = decide(events, p: jamby);
+    expect(codes(open.flags), ['shootoff_exhausted:m']);
+    final closed = decide(events, p: jamby, judged: 2, completed: true);
+    expect(
+      [closed.method, closed.winnerSide, closed.flags],
+      ['judged', 2, isEmpty],
+    );
+  });
+
+  test('walkover, bye and double walkover', () {
+    final b = EventBuilder();
+    expect(
+      [decide([], a2: false).method, decide([], a2: false).winnerSide],
+      ['walkover', 1],
+    );
+    final bye = decide(
+      [],
+      e1: null,
+      a1: false,
+    ); // пустой слот всегда недоступен
+    expect([bye.method, bye.winnerSide], ['bye', 2]);
+    final dbl = decide([], a1: false, a2: false);
+    expect(
+      [dbl.status, dbl.method, dbl.winnerSide],
+      ['void', 'double_walkover', null],
+    );
+    // Сторона ждёт матч-источник — это не bye.
+    final waiting = decideMatch(
+      const MatchInputs(
+        matchId: 'm',
+        entry1: 'x',
+        entry2: null,
+        available1: true,
+        available2: false,
+        sidePending: true,
+      ),
+      puta,
+      SubjectLedger(matchValueValidator(puta, {'m'})),
+    );
+    expect([waiting.status, waiting.winnerSide], ['pending', null]);
+    // Уже решённый по очкам матч не превращается в walkover при поздней дисквалификации.
+    final played = decide(
+      rounds(
+        b,
+        [
+          [1, 1, 1],
+          [1, 1, 1],
+        ],
+        [
+          [0, 0, 0],
+          [0, 0, 0],
+        ],
+      ),
+      a1: false,
+      completed: true,
+    );
+    expect([played.method, played.winnerSide], ['score', 1]);
+  });
+
+  test('legacy result decides with a note; unknown winner is invalid', () {
+    final ok = decide([], legacy: 'y');
+    expect([ok.status, ok.method, ok.winnerSide], ['decided', 'legacy', 2]);
+    expect(codes(ok.notes), ['legacy_no_score:m']);
+    expect(ok.flags, isEmpty);
+    final bad = decide([], legacy: 'zzz');
+    expect(codes(bad.flags), ['invalid_value:m']);
+  });
+
+  test('completion flags', () {
+    final b = EventBuilder();
+    final decided = rounds(
+      b,
+      [
+        [1, 1, 1],
+        [1, 1, 1],
+      ],
+      [
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+    );
+    expect(codes(decide(decided).flags), ['match_completion_missing:m']);
+    expect(codes(decide([], completed: true).flags), [
+      'match_completion_invalid:m',
+    ]);
+    expect(
+      decide([], a2: false).flags,
+      isEmpty,
+      reason: 'walkover needs no completion',
+    );
+  });
+}
