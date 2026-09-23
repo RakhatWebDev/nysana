@@ -204,7 +204,7 @@ entered → submitted → confirmed ──────────────�
 - Момент отсчёта — **эффективное время** события `effective_at` (§3.6), а не часы устройства.
 - `match.completed` пишет судья, когда по его локальной свёртке матч решён. Триггер не вычисляет победителя: он только ставит дедлайн по этому событию. Воркер сверяет событие с ядром (§2.2).
   - **`match_completion_missing`** — ядро считает матч решённым, а события нет. Окно протеста не открыто. `head_judge` может поставить `match.completed` сам (право `score.correct`).
-  - **`match_completion_invalid`** — событие есть, а матч по ядру не решён. Флаг снимается новым `match.completed`, когда матч решён, либо `score.voided` ошибочного события.
+  - **`match_completion_invalid`** — событие есть, а матч по ядру не решён. Когда матч решён, флаг снимается сам — действующим уже записанным `match.completed`; ошибочное событие снимает `score.voided`. Новое `match.completed` для снятия флага не нужно: оно только переносит начало окна протеста (действует последнее, см. ниже).
   - Действует последнее `match.completed` матча по порядку свёртки ядра (§5.2), не аннулированное `score.voided`; окно протеста отсчитывается от его `effective_at`. Триггер и ядро используют одно и то же правило: при новом `match.completed` или аннулировании действующего триггер **пересчитывает дедлайн** всех единиц матча. Ядро отдаёт действующее событие в результате матча (`completed_event_id`, `completed_at_ms`).
   - Оба флага блокируют `stage.validated`: они входят в проверку актуальности §2.8.
 - ALTYN ORDA в сетке: `{duration: 30 min, anchor: match_completed}` — по регламенту, 30 минут после окончания встречи. Для квалификации см. открытый вопрос в §10.
@@ -236,7 +236,7 @@ entered → submitted → confirmed ──────────────�
   - `bracket_conflict` по стороне матча ставится, когда участники, по которым на этой стороне есть очки, отличаются от «законного» участника: `bracket.override`, если он есть, иначе расчётного по сетке. На экране остаётся участник с очками («прилипание»), без тихой перезаписи.
   - `bracket_conflict` по участнику (`entry:<id>`) ставится, когда один участник занимает два живых слота: два матча одного круга или одновременно финал и бой за 3-е место. Пока такой флаг есть, итоговые места не считаются.
 - **Аннулирование аннулирования:** `score.voided`, цель которого — сам `score.voided`, ничего не меняет (no-op).
-- **Отмена ошибочного аннулирования:** `score.corrected`, цель которого — `score.voided`, заменяет значение; так и отменяется ошибочный void.
+- **Отмена ошибочного аннулирования очков:** `score.corrected`, цель которого — `score.voided` события очков, заменяет значение; так и отменяется ошибочный void. Правило действует только для void уровня очков. Аннулирование решения этапа отменяется только новым решением; `score.corrected` аннулирующего void триггер отклоняет (§2.9).
 - **Два автора одной стрелы** без `supersedes` в режиме `single` — оба события принимаются, проекция ставит `score_conflict`, единица не считается подтверждённой до `score.corrected` от `head_judge`.
 
 **Инвариант снятия флагов.** У каждого блокирующего флага ядра (`FlagCode.blocking`) есть снимающее его событие человека. CI проверяет это табличным тестом (`test/stage/flag_clearing_test.dart`): ключи таблицы совпадают с `FlagCode.blocking`, поэтому новый флаг без пути снятия роняет сборку.
@@ -253,13 +253,13 @@ entered → submitted → confirmed ──────────────�
 | `bracket_conflict` по стороне | `bracket.override` |
 | `bracket_conflict` по участнику | `bracket.override` второго слота (например, боя за 3-е место) |
 | `match_completion_missing` | `match.completed` |
-| `match_completion_invalid` | `score.voided` ошибочного `match.completed` или новое `match.completed` после решения матча |
+| `match_completion_invalid` | `score.voided` ошибочного `match.completed` (либо флаг снимается сам, когда матч решён) |
 | `shootoff_exhausted` | `shootoff.judged` |
 
 Правила, на которых держится инвариант:
 
 - **Флаг по id события.** `invalid_value` с `ref = eventId` ставится событию с неизвестной ссылкой: исправлению без известной цели («сироте»), неверному `tie.resolved`, `entry.status_changed` на чужого участника, `match.completed` / `shootoff.measured` / `shootoff.judged` / `match.legacy_result` на неизвестный матч, `bracket.override` на неизвестный матч или участника, `seed.swapped` вне сетки. `score.voided` такого события снимает флаг; сам void сиротой не считается, а void от него — no-op.
-- **Аннулирование решения этапа.** `score.voided`, цель которого — событие класса этапа того же этапа, аннулирует его целиком: свёртка пропускает это событие, как отсутствующее. Аннулирование не зависит от порядка: ядро сначала собирает цели всех таких void этапа, затем сворачивает без них. Void от аннулирующего void — no-op (как и любой void-of-void). Последствия: после аннулирования override сторона снова считается по сетке (или «прилипает» по очкам с `bracket_conflict`); после аннулирования `entry.status_changed(dns)` участник снова активен; после аннулирования `tie.resolved` группа снова не разрешена.
+- **Аннулирование решения этапа.** `score.voided`, цель которого — событие класса этапа того же этапа, аннулирует его целиком: свёртка пропускает это событие, как отсутствующее. Аннулирование не зависит от порядка: ядро сначала собирает цели всех таких void этапа, затем сворачивает без них. Void от аннулирующего void — no-op (как и любой void-of-void), поэтому аннулирование решения этапа отменяется только новым решением. Повторный void той же цели (сироты, события с флагом по id или решения этапа) — тоже no-op, а не сирота. Последствия: после аннулирования override сторона снова считается по сетке (или «прилипает» по очкам с `bracket_conflict`); после аннулирования `entry.status_changed(dns)` участник снова активен; после аннулирования `tie.resolved` группа снова не разрешена.
 
 ### 2.7 Бумажный резерв
 
@@ -290,7 +290,7 @@ entered → submitted → confirmed ──────────────�
 
 | Класс события | Блокировки |
 |---|---|
-| lifecycle: `stage.started/scoring_closed/validated/certified/published`, `certification.revoked`, `stage.protest_window_changed`, `bracket.override`, `seed.swapped`, `tie.resolved`, `rules.reapproval_signed` | `stage FOR UPDATE` |
+| lifecycle: `stage.started/scoring_closed/validated/certified/published`, `certification.revoked`, `stage.protest_window_changed`, `bracket.override`, `seed.swapped`, `tie.resolved`, `rules.reapproval_signed`, `score.voided` события класса этапа (аннулирование) | `stage FOR UPDATE` |
 | `match.completed` | `stage FOR SHARE` + все `result_unit` матча `FOR UPDATE` в порядке `id` |
 | очки, исправления, подтверждения, протесты, решения по единице | `stage FOR SHARE` + `result_unit FOR UPDATE` |
 
@@ -314,8 +314,10 @@ entered → submitted → confirmed ──────────────�
    - `method: draw` — только из `draw_lots`.
 2. `entry.status_changed` / `bracket.override` / `target.reassigned`: участник принадлежит полю этого этапа (а не просто существует в турнире).
 3. `seed.swapped`: `seed_a` / `seed_b` в пределах 1..фактический размер сетки.
-4. `score.corrected` / `score.voided`: `supersedes_event_id` обязателен и указывает на событие того же этапа и той же единицы (для событий уровня матча — той же единицы матча).
-   - `score.voided`, цель которого — событие класса этапа (`bracket.override`, `seed.swapped`, `entry.status_changed`, `match.legacy_result`, `tie.resolved`), допускается только от `head_judge` с `authority_ref` и аннулирует это событие (§2.6); триггер проверяет право и то, что цель — событие того же этапа. Override можно и заменить новым override.
+4. `score.corrected` / `score.voided`: `supersedes_event_id` обязателен и указывает на событие того же этапа. Для цели уровня очков — ещё и той же единицы (для событий уровня матча — той же единицы матча).
+   - `score.voided`, цель которого — событие класса этапа (`bracket.override`, `seed.swapped`, `entry.status_changed`, `match.legacy_result`, `tie.resolved`), допускается только от `head_judge` с `authority_ref` и аннулирует это событие (§2.6); триггер проверяет право и то, что цель — событие того же этапа. Это событие уровня этапа (без единицы). Override можно и заменить новым override.
+   - `score.voided` аннулирующего void принимается на уровне этапа и ничего не меняет (no-op).
+   - `score.corrected`, цель которого — аннулирующий void, отклоняется: аннулирование решения этапа отменяется только новым решением.
 5. `quarantine.resolved`:
    - нужен `event_ids` или `filter`;
    - `client_seq_from <= client_seq_to`.
