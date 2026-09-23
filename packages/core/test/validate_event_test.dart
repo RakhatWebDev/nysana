@@ -1,0 +1,132 @@
+import 'package:nysana_core/nysana_core.dart';
+import 'package:test/test.dart';
+
+const entry = '00000000-0000-7000-8000-000000000001';
+const match = '00000000-0000-7000-8000-000000000002';
+
+Event ev(
+  String type,
+  Map<String, Object?> payload, {
+  String source = 'device',
+  String? onBehalfOf,
+}) => Event(
+  eventId: 'e1',
+  type: type,
+  stageId: 's',
+  authorPersonId: 'p',
+  onBehalfOfPersonId: onBehalfOf,
+  source: source,
+  effectiveAtMs: 0,
+  payload: payload,
+);
+
+Map<String, Object?> entered(List<int?> a) => {
+  'subject': {'subject': 'end', 'entry_id': entry, 'end': 1},
+  'value': {'kind': 'arrows', 'arrows': a},
+};
+
+List<String> reasons(EventCheck c) => switch (c) {
+  EventOk() => const [],
+  EventInvalid(:final reasons) => reasons,
+};
+
+void main() {
+  const p = QualificationParams(
+    ends: 7,
+    arrowsPerEnd: 9,
+    arrowValues: [0, 1],
+    input: 'per_arrow',
+    entryMode: 'single',
+    tiebreak: [TotalTb()],
+  );
+  final values = qualificationValueValidator(p, {entry});
+
+  test('valid entry passes', () {
+    expect(
+      validateEvent(ev('score.entered', entered([1, 0, 1])), values: values),
+      isA<EventOk>(),
+    );
+  });
+
+  test('schema, v1 and legacy rules', () {
+    expect(reasons(validateEvent(ev('score.voided', {}))), [
+      '\$.reason_code: required',
+    ]);
+    expect(
+      reasons(
+        validateEvent(
+          ev('appeal.filed', {'appeal_id': entry, 'protest_id': match}),
+        ),
+      ),
+      ['not_enabled_in_v1'],
+    );
+    expect(
+      reasons(
+        validateEvent(
+          ev('match.legacy_result', {
+            'match_id': match,
+            'winner_entry_id': entry,
+          }),
+        ),
+      ),
+      ['legacy_only'],
+    );
+    expect(
+      reasons(
+        validateEvent(
+          ev('score.voided', {'reason_code': 'x'}, source: 'legacy_import'),
+        ),
+      ),
+      ['not_allowed_for_legacy_import'],
+    );
+    expect(
+      reasons(
+        validateEvent(
+          ev('tie.resolved', {
+            'groups': [
+              {
+                'group_key': 'tb:1',
+                'members': [entry, match],
+                'order': [match, entry],
+                'method': 'draw',
+                'reason_code': 'x',
+              },
+            ],
+          }, source: 'legacy_import'),
+        ),
+      ),
+      ['draw_not_allowed_for_legacy_import'],
+    );
+  });
+
+  test('paper entry must name the judge', () {
+    expect(
+      reasons(
+        validateEvent(ev('score.entered', entered([1]), source: 'paper')),
+      ),
+      ['paper_requires_on_behalf_of'],
+    );
+    expect(
+      validateEvent(
+        ev('score.entered', entered([1]), source: 'paper', onBehalfOf: 'j'),
+      ),
+      isA<EventOk>(),
+    );
+  });
+
+  test('value validator catches arrows the schema allows', () {
+    expect(
+      reasons(validateEvent(ev('score.entered', entered([2])), values: values)),
+      ['arrow_value_not_allowed'],
+    );
+    expect(
+      reasons(
+        validateEvent(
+          ev('score.entered', entered(List.filled(10, 1))),
+          values: values,
+        ),
+      ),
+      ['too_many_arrows'],
+    );
+  });
+}

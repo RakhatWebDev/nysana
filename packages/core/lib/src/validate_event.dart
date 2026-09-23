@@ -1,0 +1,66 @@
+import 'events/catalog.dart';
+import 'events/event.dart';
+import 'scoring/ledger.dart';
+import 'scoring/score_value.dart';
+import 'scoring/subject.dart';
+
+sealed class EventCheck {
+  const EventCheck();
+}
+
+final class EventOk extends EventCheck {
+  const EventOk();
+}
+
+final class EventInvalid extends EventCheck {
+  final List<String> reasons;
+  const EventInvalid(this.reasons);
+}
+
+/// Типы, которые может писать роль nysana_import (§2.2).
+const Set<String> legacyImportTypes = {
+  'score.entered',
+  'score.submitted',
+  'confirmation.recorded',
+  'tie.resolved',
+  'stage.started',
+  'match.legacy_result',
+  'protest.filed',
+  'protest.legacy_decided',
+  'stage.legacy_certified',
+};
+
+/// Проверка без БД: схема, срез v1, правила импорта, бумажный ввод,
+/// значение стрел. Права и аренду проверяет триггер приёма.
+EventCheck validateEvent(Event e, {ValueValidator? values}) {
+  final reasons = [...validatePayload(e.type, e.payload)];
+  final spec = eventCatalog[e.type];
+  if (spec != null) {
+    if (!spec.enabledInV1) reasons.add('not_enabled_in_v1');
+    if (spec.legacyOnly && e.source != 'legacy_import') {
+      reasons.add('legacy_only');
+    }
+  }
+  if (e.source == 'legacy_import') {
+    if (!legacyImportTypes.contains(e.type)) {
+      reasons.add('not_allowed_for_legacy_import');
+    } else if (e.type == 'tie.resolved' && reasons.isEmpty) {
+      final groups = (e.payload['groups']! as List)
+          .cast<Map<String, Object?>>();
+      if (groups.any((g) => g['method'] == 'draw')) {
+        reasons.add('draw_not_allowed_for_legacy_import');
+      }
+    }
+  }
+  if (e.source == 'paper' && e.onBehalfOfPersonId == null) {
+    reasons.add('paper_requires_on_behalf_of');
+  }
+  if (reasons.isEmpty && values != null && e.type == 'score.entered') {
+    final r = values(
+      parseSubject(e.payload['subject']! as Map<String, Object?>),
+      parseValue(e.payload['value']! as Map<String, Object?>),
+    );
+    if (r != null) reasons.add(r);
+  }
+  return reasons.isEmpty ? const EventOk() : EventInvalid(reasons);
+}
