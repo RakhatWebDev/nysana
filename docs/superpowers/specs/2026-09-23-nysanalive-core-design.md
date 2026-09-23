@@ -1,6 +1,6 @@
 # NysanaLive — ядро платформы: дизайн
 
-- **Статус:** на вычитке владельцем
+- **Статус:** на вычитке владельцем (редакция 2)
 - **Дата:** 2026-09-23
 - **Область:** модель данных, многоарендность и доступ, ядро правил и подсчёта, воркер, офлайн-синхронизация, импорт ALTYN ORDA и приёмка, тестирование. Интерфейсы (судейский ввод, админка, TV/OBS, публичный сайт) — **вне** этой спецификации, проектируются последними отдельным циклом поверх ядра.
 - **Предшественник:** приложение ALTYN ORDA (Flutter + Firebase), заморожено: только багфиксы, остаётся деплоябельным; Firebase-проект не удаляется и не отключается, пока новая система не проведёт хотя бы один реальный турнир.
@@ -11,7 +11,7 @@
 
 Перейти от «одна организация, один активный турнир на весь бэкенд» к платформе, на которой несколько федераций и организаторов одновременно ведут свои турниры по своим регламентам без правки кода, с единым реестром людей, судейской сетью и официальными итогами, которые считает сервер.
 
-Порядок работ: БД → многоарендность и доступ → ядро и логика → интерфейс.
+Порядок работ (совпадает с §11): ядро (`nysana_core`) → схема, триггер приёма и доступ → воркер → синхронизация → импорт и приёмка → интерфейсы.
 
 ### Критерии успеха
 
@@ -66,11 +66,13 @@ nysana/
 Права — фиксированный enum в ядре:
 
 ```
-tournament.configure  rules.approve        staff.manage
-entry.submit          entry.approve        draw.manage
+tournament.configure  rules.approve        rules.reapprove      staff.manage
+entry.submit          entry.approve        entry.status_change  draw.manage
 score.write           score.correct        score.enter_on_behalf
 confirmation.record   tie.resolve
-stage.validate        result.certify       result.publish
+stage.start           stage.protest_window stage.validate
+result.certify        certification.revoke result.publish
+bracket.override
 protest.file          protest.sign         appeal.decide
 timer.control         broadcast.control    quarantine.resolve
 delegation.read       protocol.export
@@ -84,9 +86,9 @@ delegation.read       protocol.export
 
 | Роль | Права | Область |
 |---|---|---|
-| `director` | tournament.configure, staff.manage, entry.approve, draw.manage, result.publish, protocol.export | турнир |
-| `technical_delegate` | rules.approve, stage.validate, result.certify, quarantine.resolve | турнир |
-| `head_judge` | score.correct, score.enter_on_behalf, tie.resolve, protest.sign, stage.validate, result.certify, quarantine.resolve | турнир или дисциплина |
+| `director` | tournament.configure, staff.manage, entry.approve, draw.manage, stage.start, result.publish, protocol.export | турнир |
+| `technical_delegate` | rules.approve, rules.reapprove, stage.validate, result.certify, certification.revoke, quarantine.resolve | турнир |
+| `head_judge` | score.correct, score.enter_on_behalf, tie.resolve, entry.status_change, bracket.override, stage.start, stage.protest_window, stage.validate, result.certify, certification.revoke, rules.reapprove, protest.sign, quarantine.resolve | турнир или дисциплина |
 | `judge` | score.write, confirmation.record | дисциплины / категории / мишени |
 | `jury` | appeal.decide | турнир |
 | `chief_secretary` | protest.sign, entry.approve, draw.manage, protocol.export, result.publish | турнир |
@@ -99,6 +101,50 @@ delegation.read       protocol.export
 Уровень организации: `org_membership(org_id, user_id, role owner|admin)`. Уровень платформы: `platform_staff(user_id, role operator)`.
 
 Проверка прав — одна функция `has_perm(tournament, perm, target_scope, at timestamptz DEFAULT now())`, используется RLS и приёмом событий.
+
+**Тип события → требуемое право.** Триггер приёма отклоняет (`rejected`) событие неизвестного типа и событие, у автора которого нет права из этой таблицы на область события. «+ условие» проверяется там же, под блокировкой.
+
+| Событие | Право | Дополнительное условие |
+|---|---|---|
+| `score.entered`, `score.submitted` | `score.write` в области | или `score.enter_on_behalf` с `on_behalf_of_person_id`, `reason`, `source: paper` |
+| `match.completed` | `score.write` в области матча | воркер сверяет с ядром; несогласие → флаг `match_completion_invalid` |
+| `shootoff.measured` | `score.write` в области | — |
+| `shootoff.judged` | `score.correct` | — |
+| `score.corrected`, `score.voided` | свои события в entered/submitted — `score.write`; иначе `score.correct` | `authority_ref` по таблице §2.6 |
+| `confirmation.recorded` | `confirmation.record` | атлет по QR-токену — после v1 |
+| `protest.filed` | `protest.file` (только своя делегация) | в окне протеста; при `disputed` создаётся автоматически от автора подтверждения |
+| `protest.decision_signed` | `protest.sign` | роль автора входит в `protest_board.roles`; один `person` — одна подпись |
+| `appeal.filed` | `protest.file` | `appeals.enabled` |
+| `appeal.decided` | `appeal.decide` | `appeals.enabled`; автор не подписывал решение коллегии |
+| `tie.resolved` | `tie.resolve` | этап не `validated`; `method: draw` — только через серверную функцию жребия (§4.3) |
+| `entry.status_changed` | `entry.status_change` | только после `stage.started`; до старта статус меняется в конфигурации с `entry.approve` |
+| `target.reassigned` | `draw.manage` | только после `stage.started` |
+| `seed.swapped`, `bracket.override` | `bracket.override` | обязателен `authority_ref` |
+| `stage.started` | `stage.start` | предыдущий этап `certified`; все группы равных, влияющие на посев, разрешены |
+| `stage.protest_window_changed` | `stage.protest_window` | только после старта; до старта — конфигурация с `tournament.configure` |
+| `stage.scoring_closed` | `stage.validate` | все единицы этапа в `submitted` или дальше |
+| `stage.validated` | `stage.validate` | проверка актуальности §2.8 |
+| `stage.certified` | `result.certify` | роль автора — в списке подписантов; подписи от разных `person` |
+| `certification.revoked` | `certification.revoke` | этап certified — `authority_ref` на решение окончательной инстанции; этап validated — без него |
+| `stage.published` | `result.publish` | этап `certified` |
+| `rules.approve` | `rules.approve` | `params_validated_hash = hash(params)` |
+| `rules.reapproval_signed` | `rules.reapprove` | роль автора — в списке подписантов переутверждения; разные `person` |
+| `quarantine.resolved` | `quarantine.resolve` | — |
+| `timer.*` | `timer.control` в области | — |
+| `stage.legacy_certified`, `match.legacy_result`, `protest.legacy_decided` | только `nysana_import` | `source: legacy_import` |
+
+Действия над реестром (`person.merged`, `person.unmerged`, обезличивание) не относятся к турниру. Это серверные функции только для `platform operator`, они пишутся в `config_audit`, а не в `event_log`.
+
+**Служебная роль `nysana_import`** — роль Postgres, а не строка в `role`. Назначить её через интерфейс или `staff_assignment` нельзя, выдаёт её только оператор на время импорта.
+
+- **Где действует:** только в турнирах с `settings.import_mode = true`, созданных ею же.
+- **Что может писать:**
+  - конфигурацию этих турниров: организация, турнир, категории, программы, этапы, делегации, заявки, мишени;
+  - в журнал — только `source: legacy_import`, событие без аренды и устройства;
+  - типы событий: `score.entered`, `score.submitted`, `confirmation.recorded`, `tie.resolved` (кроме `method: draw`), `stage.started`, `match.legacy_result`, `protest.filed`, `protest.legacy_decided`, `stage.legacy_certified`.
+- **Что не может:** всё остальное, в том числе любые события без `source: legacy_import`, события вне своих турниров и `person.merged`.
+- **Обратное правило:** `source: legacy_import` от любой другой роли отклоняется.
+- **Выход из режима:** после импорта `import_mode` выключается, и роль теряет запись в турнир.
 
 ### 2.3 Межорганизационная подача заявок
 
@@ -144,7 +190,19 @@ entered → submitted → confirmed ──────────────�
 - `appeals.enabled` (ALTYN ORDA: `false`). Независимость апелляции: триггер отклоняет `appeal.decided`, если его автор подписывал оспариваемое решение коллегии.
 - **Окончательная инстанция турнира** — `jury`, если апелляции включены, иначе коллегия по протестам.
 
-**Окно протеста — по этапам:** `stage.protest_window interval`. По умолчанию — из параметров формата; директор переопределяет до старта этапа, после старта — только `stage.protest_window_changed` от `head_judge`. Отсчёт — от серверного времени `submitted`.
+**Окно протеста — по этапам:** `stage.protest_window = {duration, anchor}`.
+- Значение по умолчанию берётся из параметров формата. Директор переопределяет его до старта этапа, после старта — только событием `stage.protest_window_changed` (§2.2).
+- `anchor` — от какого момента идёт отсчёт:
+
+| `anchor` | Момент отсчёта | Кто ставит дедлайн |
+|---|---|---|
+| `unit_submitted` | `score.submitted` единицы | триггер, для этой единицы |
+| `match_completed` | событие `match.completed` | триггер, для всех единиц матча |
+| `stage_completed` | событие `stage.scoring_closed` | триггер, для всех единиц этапа |
+
+- Момент отсчёта — **эффективное время** события `effective_at` (§3.6), а не часы устройства.
+- `match.completed` пишет судья, когда по его локальной свёртке матч решён. Триггер не вычисляет победителя: он только ставит дедлайн по этому событию. Воркер сверяет его с ядром (§2.2).
+- ALTYN ORDA в сетке: `{duration: 30 min, anchor: match_completed}` — по регламенту, 30 минут после окончания встречи. Для квалификации см. открытый вопрос в §10.
 
 ### 2.6 Компенсирующие события
 
@@ -177,7 +235,7 @@ entered → submitted → confirmed ──────────────�
 
 ### 2.8 Приём событий, аренда и офлайн
 
-**Аренда** `scoring_lease(id, tournament_id, person_id, device_id, scope, issued_at, expires_at, revoked_at)` выдаётся онлайн при «Начать работу»; область — пересечение запроса и назначения; срок — до конца соревновательного дня плюс запас (веб-устройства — не дольше 2 часов). Аренда — серверная правда о том, что устройству разрешено вводить без связи.
+**Аренда** `scoring_lease(id, tournament_id, org_id, person_id, device_id, scope, issued_at, expires_at, revoked_at)` выдаётся онлайн при «Начать работу»; область — пересечение запроса и назначения; срок — до конца соревновательного дня плюс запас (веб-устройства — не дольше 2 часов). Аренда — серверная правда о том, что устройству разрешено вводить без связи.
 
 **Отправка** — RPC `submit_events(batch)`; на каждое событие статус `accepted | quarantined | rejected | duplicate | duplicate_mismatch`. RLS на вставку проверяет только то, что честно проверяемо всегда: автор = `auth.uid()`, устройство принадлежит автору, аренда (если указана) принадлежит автору и устройству. Поэтому очередь устройства всегда опустошается.
 
@@ -191,7 +249,7 @@ entered → submitted → confirmed ──────────────�
 | `quarantined` | аренда истекла/отозвана до получения; устройство отозвано (`device_revoked`); событие вне текущего назначения, но в области аренды; исправление без нужного `authority_ref`; ручная загрузка очереди (`manual_import`) |
 | `rejected` | структурно негодное: чужая аренда, неизвестная сущность, область целиком вне аренды |
 
-- **Время:** официальное — только `server_received_at`; `client_recorded_at` — для разбора; выход `client_recorded_at` за отрезок [выдача аренды, получение] — повод для карантина.
+- **Время:** официальное время события — `effective_at`. Для всех источников, кроме `legacy_import`, это `server_received_at`; для `legacy_import` — `client_recorded_at` из полей аудита старой системы (§7.5). `client_recorded_at` живых событий служит только для разбора; выход его за отрезок [выдача аренды, получение] — повод для карантина.
 - **Карантин** разбирает `head_judge` / `technical_delegate` событием `quarantine.resolved`, в том числе **массово**: `event_ids[]` или фильтр `{device_id, lease_id, client_seq от–до, reason}`; исход по каждому событию — `quarantine_outcome`.
 - **Проекции** строятся из `accepted` и из принятых после карантина.
 
@@ -199,7 +257,8 @@ entered → submitted → confirmed ──────────────�
 
 | Класс события | Блокировки |
 |---|---|
-| lifecycle: `stage.started/validated/certified/published`, `certification.revoked`, `stage.protest_window_changed`, `bracket.override`, `seed.swapped`, `tie.resolved`, `rules.reapproval_signed` | `stage FOR UPDATE` |
+| lifecycle: `stage.started/scoring_closed/validated/certified/published`, `certification.revoked`, `stage.protest_window_changed`, `bracket.override`, `seed.swapped`, `tie.resolved`, `rules.reapproval_signed` | `stage FOR UPDATE` |
+| `match.completed` | `stage FOR SHARE` + все `result_unit` матча `FOR UPDATE` в порядке `id` |
 | очки, исправления, подтверждения, протесты, решения по единице | `stage FOR SHARE` + `result_unit FOR UPDATE` |
 
 Под блокировками триггер присваивает `unit_event_no` (счётчик единицы), `stage_event_no` (счётчик этапа) и записывает в обычное событие `stage_event_no_seen`.
@@ -235,10 +294,16 @@ scoring_lease    (id, tournament_id, org_id, person_id, device_id, scope jsonb, 
 
 ```
 person             (id, family_name, given_name, patronymic NULL, latin_name, name_order,
-                    birth_date, sex, country, merged_into NULL, verified_by_org NULL, created_at)
+                    birth_date, sex, country, merged_into NULL, verified_by_org NULL,
+                    consent_status granted|withdrawn|unknown, consent_scope text[],
+                    consent_source paper_form|delegation|federation|app|legacy,
+                    consent_recorded_by, consent_at, anonymized_at NULL, created_at)
 person_identifier  (person_id, kind federation_id|wa_id|doc_hash, value, key_version)  UNIQUE(kind, value)
-person_claim       (id, tournament_id, delegation_id, submitted_by, payload jsonb,
-                    status pending|linked|created|rejected, resolved_person_id, resolved_by)
+person_claim       (id, tournament_id, delegation_id, submitted_by,
+                    family_name, given_name, patronymic NULL, latin_name, birth_date, sex, country,
+                    doc_hash NULL, key_version NULL,
+                    status pending|linked|created|rejected, resolved_person_id, resolved_by, purged_at NULL)
+event_note         (event_id, text, anonymized_at NULL)   -- свободный текст к событию, вне журнала
 claim_candidates   (claim_id, person_id, score, reasons jsonb)          -- пишет воркер
 judge_accreditation(id, person_id, issuer_org_id NULL, country NULL, level, valid_from, valid_until)
 ```
@@ -266,7 +331,7 @@ tournament   (id, org_id, slug, name jsonb, starts_on, ends_on, venue, timezone,
 category     (id, tournament_id, org_id, key, name jsonb, sex, age_class)
 competition  (id, tournament_id, org_id, tournament_discipline_id, category_id, kind individual|team)
 stage        (id, competition_id, tournament_id, org_id, kind qualification|elimination|aggregate, seq,
-              params jsonb, protest_window interval, started_at NULL,
+              params jsonb, protest_window jsonb {duration, anchor}, started_at NULL,
               lifecycle open|validated|certified|published,   -- ведёт триггер
               stage_event_no)                                  -- ведёт триггер
 match        (id, stage_id, tournament_id, org_id, round, position)   -- только структура
@@ -305,6 +370,7 @@ event_log (
   type text, payload jsonb, payload_hash bytea,
   supersedes_event_id uuid NULL, authority_ref uuid NULL,
   client_recorded_at NULL, server_received_at timestamptz NOT NULL DEFAULT now(),
+  effective_at         timestamptz NOT NULL,   -- ставит триггер: legacy_import → client_recorded_at, иначе server_received_at
   ingest_status accepted|quarantined|rejected, ingest_reason text,
   UNIQUE (device_id, client_seq)
 )
@@ -342,6 +408,31 @@ recompute_job       (id, scope, reason, priority, status, requested_by, report j
 - **Публичные снимки:** представления `public_*` поверх проекций, справочников и `live_timer`, с RLS-политиками для `anon` «турнир публичный». К `event_log`, `result_unit` и полным данным `person` у `anon` доступа нет.
 - **Публичный realtime — Broadcast-каналы, не Postgres Changes:** воркер после записи проекций в той же транзакции публикует `realtime.send()` в `t:{tournament_id}:public` сообщение `{kind, ids, computed_at_seq}`. Клиент, заметивший пропуск по `computed_at_seq`, перечитывает снимок через REST.
 - **Служебный канал** `t:{tournament_id}:staff` — приватный, доступ через RLS на `realtime.messages`, содержимое фильтруется по области.
+
+### 3.9 Персональные данные
+
+**Журнал содержит только идентификаторы.** В `payload` событий нет персональных данных открытым текстом: только id (`entry_id`, `person_id`, `unit_id`), значения стрел, коды причин и решения.
+- Свободный текст к событию (пояснение к `reason`, текст протеста) хранится в `event_note`, а событие ссылается на заметку. Журнал остаётся неизменным, а заметку можно обезличить.
+- Триггер приёма отклоняет событие, если в его `payload` есть ключи из запрещённого списка (`name`, `birth_date`, `doc_number`…). Тесты — в §8.2.
+
+**`person_claim` — типизированные колонки вместо свободного `payload`.**
+- Номер документа хешируется **сразу** в RPC `submit_person_claim`: в `doc_hash` через HMAC (§3.2). Открытым текстом он не хранится ни в заявке, ни в логах, ни в журнале.
+- После разбора заявки её личные поля очищаются (`purged_at`), остаются связь с `person` и решение.
+
+**Согласие атлета** — поля `consent_*` у `person`:
+- статус, область (`results_publication`, `photo`, `broadcast`), источник и кто его записал;
+- при импорте ALTYN ORDA — `consent_source: legacy`, `consent_status: unknown`;
+- публичные представления не показывают имя человека с `consent_status = withdrawn` для области `results_publication`: вместо имени — «Участник № <bib>». Результаты при этом остаются в таблицах.
+
+**Удаление — это обезличивание `person`.** Серверная функция, только для `platform operator`, по обращению человека, записывается в `config_audit`:
+- имена, дата рождения и страна заменяются обезличенными значениями;
+- `person_identifier` удаляется;
+- связанные `person_claim` и `event_note` очищаются;
+- ставится `anonymized_at`.
+
+Журнал и заявки ссылаются только на id, поэтому остаются целыми, итоги не меняются. В протоколах и проекциях человек отображается как «обезличено».
+
+**Бэкапы** содержат персональные данные до истечения срока хранения. Это прописано в политике бэкапов (§9). После восстановления из бэкапа обезличивания повторяются по `config_audit`.
 
 ---
 
@@ -392,7 +483,20 @@ recompute_job       (id, scope, reason, priority, status, requested_by, report j
 
 Элементы цепочки: `total`, `shootoff`, `count_end_value(v)`, `count_arrow_value(v)`, `tie`. Порядка «по фамилии» в ядре нет.
 
-**`tie.resolved(stage_id, group_key, order, method: shootoff | draw | protocol | other, reason)`** — единственный способ упорядочить группу равных, влияющую на посев или отбор (граница отбора **и** равенства внутри топ-N). Право `tie.resolve`. `stage.validated` квалификации и `stage.started` сетки блокируются, пока все такие группы не разрешены. Если после решения исправили очки и состав группы изменился — флаг `tie_resolution_stale`. Будущее правило федерации станет значением `method` по умолчанию, а не зашитым порядком.
+**`tie.resolved(stage_id, groups: [{group_key, members, order, method, reason}])`** — единственный способ упорядочить группы равных, влияющие на посев или отбор: и границу отбора, и равенства внутри топ-N.
+- Одно событие разрешает **одну или несколько** групп, у каждой свой `method: shootoff | draw | protocol | other`. Типичный случай — все группы этапа сразу перед `stage.validated`.
+- `members` — состав группы на момент решения.
+- Право — `tie.resolve`.
+- Пока все такие группы не разрешены, блокируются `stage.validated` квалификации и `stage.started` сетки.
+- Если после решения исправили очки и состав группы изменился, воркер ставит флаг `tie_resolution_stale` на эту группу.
+
+**Жребий (`method: draw`)** проводит только сервер. Клиент не может передать порядок для жребия.
+- Серверная функция `draw_lots(stage_id, group_keys[])` (security definer, право вызывающего — `tie.resolve`) генерирует порядок через `gen_random_bytes` и сама пишет событие `tie.resolved`.
+- Автор события — вызывающий. В каждой группе сохраняются полученный порядок и `draw_entropy`: байты, из которых выведен порядок, для проверки.
+- Ядро только читает записанный порядок, поэтому свёртка остаётся детерминированной.
+- Событие `tie.resolved` с `method: draw`, пришедшее не из `draw_lots`, триггер отклоняет.
+
+Будущее правило федерации станет значением `method` по умолчанию, а не зашитым порядком.
 
 ### 4.4 API ядра
 
@@ -427,7 +531,7 @@ StageState.standings / .bracket / .matches / .flags
 | Дуэль | `match.cumulative`, 3 раунда × 9 | 3 × 9 | 3 × 5 |
 | `end_time_s` | 180 | 180 | 100 |
 | Перестрелка, фаза 1 | 9 стрел `[0,1]` | 9 стрел `[0,1]` | 5 стрел `[0,1]` |
-| Перестрелка, фаза 2 | 1 стрела `[0,1]` | 1 стрела `[0,1]` | 1 стрела по мишени Орта Азия, `[1..5]` |
+| Перестрелка, фаза 2 | 1 стрела `[0,1]` | 1 стрела `[0,1]` | 1 стрела по мишени Орта Азия, `[0..5]` |
 | Решающая фаза | ближе к центру, замер в мм | ближе к центру, решение судьи | открытый вопрос |
 | countback / порядок по фамилии | нет | нет | нет |
 | Сетка | фиксированная 32 (1/16), бой за 3-е | то же | то же |
@@ -597,14 +701,17 @@ TV/OBS/сайт — без офлайна: Broadcast + REST-снимок. Адм
 
 ### 7.5 События
 
-Синтезируются из итогового состояния: устройство `legacy-import`, роль `nysana_import`, `source: legacy_import`, `client_recorded_at` из полей аудита. **Импорт идёт через тот же триггер приёма**, что и живые события.
+Синтезируются из итогового состояния: роль `nysana_import` (права и ограничения — §2.2), `source: legacy_import`, без аренды и устройства. **Импорт идёт через тот же триггер приёма**, что и живые события.
+
+**Эффективное время.** `client_recorded_at` берётся из полей аудита старой системы (`updatedAt` / `openedAt` и т. п.; если поля нет — время ближайшего связанного события с пометкой `time_inferred`), и триггер ставит `effective_at = client_recorded_at`. Окна протеста и дедлайны импортированных единиц считаются от этого времени. Поэтому к моменту импорта все они давно истекли, и импорт не открывает окна протеста задним числом.
 
 - Квалификация: `score.entered` по подходам (стрелы из `shots`, иначе `input: end_total`) → `score.submitted` → подтверждение с пометкой `legacy`.
 - Равенства внутри топ-N: `tie.resolved(method: protocol)` — порядок из протокола.
 - Граница отбора: `tie.resolved(method: shootoff)` из `shootOffScore_*`.
 - Посев сетки строит ядро по свёрнутой квалификации; `athlete1Data.rank` не копируется.
-- Матчи: `roundScores`, `shootOff1/2` → события; победитель без счёта → walkover через `entry.status_changed` (каждый случай — в отчёт).
-- Протесты → `protest.filed` / решения как история.
+- Матчи: `roundScores`, `shootOff1/2` → события.
+- **Победитель без счёта** → `match.legacy_result(match_id, winner_entry, flags: [legacy_no_score])`. Ядро принимает его как итог матча без очков: в статистику он не идёт, в сетке победитель продвигается. Каждый такой случай попадает в отчёт. Статус заявки не меняется: неизвестно, был ли это walkover.
+- **Протесты** → `protest.filed` + `protest.legacy_decided(outcome)`. Решение переносится как есть, без кворума коллегии: в старой системе его принимал один админ-аккаунт. В протоколе отметка «решение перенесено из ALTYN ORDA 2026».
 - Этапы → `stage.legacy_certified` (только `nysana_import`; в протоколе «перенесено из ALTYN ORDA 2026»).
 - Прочие `archives` (тестовые прогоны и очистки) не импортируются, перечисляются в отчёте.
 
@@ -648,6 +755,13 @@ TV/OBS/сайт — без офлайна: Broadcast + REST-снимок. Адм
 - Триггер приёма: таблица случаев с ожидаемым статусом и причиной.
 - Жизненный цикл: разные подписанты, кворум и расхождение коллегии, независимость апелляции, `appeals.enabled = false`, заморозка после `stage.started`, проверка актуальности.
 - Реестр: схлопывание `merged_into`; номер документа не хранится открытым текстом.
+- Персональные данные:
+  - событие с запрещёнными ключами в `payload` отклоняется;
+  - после разбора в `person_claim` не остаётся личных полей;
+  - после обезличивания журнал и итоги не меняются, а публичные представления не показывают данные человека;
+  - `consent_status = withdrawn` скрывает имя в публичных представлениях.
+- Права событий: для каждой строки таблицы «событие → право» (§2.2) — событие от роли без права отклоняется; событие с правом, но без дополнительного условия, тоже отклоняется; `nysana_import` вне `import_mode` отклоняется; `tie.resolved(method: draw)` не из `draw_lots` отклоняется.
+- Окно протеста: для каждого `anchor` дедлайн ставится от нужного события и от `effective_at`.
 
 ### 8.3 Конкурентность
 
@@ -707,6 +821,16 @@ Fencing (два воркера, зомби отклоняется); падени
 - **Таймауты:** роли приложения — `statement_timeout = 5s`, `idle_in_transaction_session_timeout = 10s`, `lock_timeout = 3s`; воркер — `lock_timeout = 2s` с повтором и экспоненциальной задержкой. Импорт и массовые операции — пачками коротких транзакций.
 - **Алерты:** возраст горизонта > 5 с — предупреждение, > 30 с — тревога; этапы с `error`; рост карантина; `recompute_report` с изменением итогов.
 - **Старая система:** Firebase-проект не удаляется и не отключается до первого реального турнира на новой системе; бэкапы Firestore хранятся отдельно от репозиториев.
+- **Политика бэкапов** (предлагаемые значения, утверждаются владельцем вместе с §10 п. 8):
+
+| Что | Значение |
+|---|---|
+| Непрерывный архив WAL (PITR) | всегда включён, окно восстановления на любой момент — 14 дней |
+| Полный бэкап | ежедневно; на время турнира дополнительно в конце каждого соревновательного дня |
+| Хранение полных бэкапов | ежедневные — 30 дней, помесячные — 12 месяцев |
+| Копия на другой площадке | каждая полная копия и архив WAL уходят на вторую площадку в РК; хранилище шифруется, ключи хранятся отдельно от данных |
+| Проверка | учение по восстановлению §8.9 на копии со второй площадки |
+| Персональные данные в бэкапах | удаляются по истечении срока хранения; обезличивания повторяются после восстановления (§3.9) |
 
 ---
 
@@ -718,7 +842,8 @@ Fencing (два воркера, зомби отклоняется); падени
 | 2 | Жамбы: что после фазы «1 стрела по Орта Азия» при новом равенстве | @1 |
 | 3 | Кворум коллегии по протестам ALTYN ORDA: все или большинство | @1 |
 | 4 | Совпадает ли прочтение `annul_all` (§4.2) с текстом регламента | @1 |
-| 5 | Правило командного зачёта ALTYN ORDA | включение командного зачёта в пресетах |
+| 5 | Правило командного зачёта ALTYN ORDA | командный зачёт в v1 |
+| 5a | Окно протеста в квалификации ALTYN ORDA: длительность и `anchor` (в сетке — 30 минут от `match_completed`) | @1 |
 | 6 | Правило порядка равных внутри топ-N для будущих турниров (вопрос к федерации) | значение `tie.resolved.method` по умолчанию; не блокирует @1 — порядок задаётся событием |
 | 7 | Формат дуэли Орта Азия | пресет Орта Азия |
 | 8 | Зашифрованное хранилище для выгрузки Firestore и оригиналов протоколов | начало импорта |
@@ -737,6 +862,38 @@ Fencing (два воркера, зомби отклоняется); падени
 5. Импорт и приёмка Атырау.
 6. Интерфейсы — последними, отдельной спецификацией.
 
+### Срез v1 — первый небольшой старт
+
+Модель данных, схема и права строятся **полностью** по этой спецификации. Отложенные функции не выбрасываются из модели: их таблицы, поля, события и права есть с первой миграции. Не реализуются только их пути в коде и интерфейсах. Триггер отклоняет события отложенных функций с причиной `not_enabled_in_v1`.
+
+**Входит в v1:**
+- одна организация и её турниры; при этом RLS проверяется pgTAP на двух организациях, критерий успеха 1;
+- три дисциплины ALTYN ORDA (Пута, Қалқан, Жамбы) на пресетах @1: квалификация, сетка 32, `match.cumulative`, перестрелки по фазам, `tie.resolved` с жребием;
+- офлайн-ввод на установленном приложении Android/iOS: аренда, очередь, карантин, отзыв устройства, бумажный резерв;
+- жизненный цикл результата и подписи сертификации;
+- коллегия по протестам (апелляции выключены);
+- командный зачёт (`aggregate.team_standing`);
+- воркер, публичные снимки и Broadcast;
+- импорт Атырау и приёмка;
+- персональные данные (§3.9) и политика бэкапов (§9).
+
+**После v1 (в модели есть, реализация позже):**
+
+| Функция | Что остаётся выключенным |
+|---|---|
+| Межорганизационные заявки | `delegation.home_org_id`, `team_manager` от другого арендатора |
+| Апелляции | `appeal.*`, `appeals.enabled` всегда `false` |
+| Двойной ввод | `entry_mode: double` |
+| Общий планшет | сохранённые сессии нескольких авторов; в v1 одно устройство — один автор |
+| Веб-ввод | аренда в вебе; веб в v1 — только админка, TV и сайт |
+| `match.sets` | шаблон |
+| Орта Азия | пресет |
+| Подтверждение атлетом по QR | `confirmation.recorded` от атлета |
+
+Тесты отложенных функций (§8) пишутся вместе с их реализацией. Тесты, которые проверяют, что в v1 они выключены, входят в v1.
+
+**Блокеры v1** из §10: пункты 1–5a и 8.
+
 ---
 
 ## 12. Глоссарий
@@ -748,5 +905,7 @@ Fencing (два воркера, зомби отклоняется); падени
 - **Карантин** — принятое, но не засчитанное событие, ждущее решения человека.
 - **Проекция** — таблица итогов, вычисленная воркером из журнала.
 - **Горизонт** — `pg_snapshot_xmin`: все транзакции ниже него завершены.
+- **Эффективное время (`effective_at`)** — официальное время события: `server_received_at`, а для импорта из старой системы — время из её аудита.
+- **Срез v1** — функции первого небольшого старта (§11); остальное есть в модели, но выключено.
 - **Эпоха воркера** — номер активного воркера для fencing.
 - **Окончательная инстанция** — жюри, если апелляции включены, иначе коллегия по протестам.
