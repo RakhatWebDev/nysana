@@ -99,16 +99,33 @@ void main() {
   test('invalid values are kept but not counted; orphans are reported', () {
     final b = EventBuilder();
     final bogus = b.endArrows('zzz', 9, [1]);
-    final l = ledgerOf([
-      b.endArrows('a', 1, [2, 1, 1]),
-      b.endArrows('a', 2, [1, 1, 1, 1]),
-      b.correct(bogus, total(1)), // bogus не в журнале → orphan
-    ]);
+    final a1 = b.endArrows('a', 1, [2, 1, 1]);
+    final a2 = b.endArrows('a', 2, [1, 1, 1, 1]);
+    final orphan = b.correct(bogus, total(1)); // bogus не в журнале → orphan
+    final l = ledgerOf([a1, a2, orphan]);
     expect(l[key]!.invalid, isTrue);
     expect(l[key]!.value, isNull);
     expect(l[key]!.candidates.single.invalidReason, 'arrow_value_not_allowed');
     expect(l['end:a:2']!.candidates.single.invalidReason, 'too_many_arrows');
-    expect(l.orphanEventIds, hasLength(1));
+    expect(l.orphanEventIds, [orphan.eventId]);
+  });
+
+  test('void of a void resolves its target and changes nothing', () {
+    final b = EventBuilder();
+    final entered = b.endArrows('a', 1, [1, 1, 1]);
+    final v1 = b.voidEvent(entered);
+    final l = ledgerOf([entered, v1, b.voidEvent(v1)]);
+    expect(l.orphanEventIds, isEmpty);
+    expect(l[key]!.value, isNull);
+  });
+
+  test('correction of a void replaces the subject value', () {
+    final b = EventBuilder();
+    final entered = b.endArrows('a', 1, [1, 1, 1]);
+    final v1 = b.voidEvent(entered);
+    final l = ledgerOf([entered, v1, b.correct(v1, total(2))]);
+    expect(l.orphanEventIds, isEmpty);
+    expect(l[key]!.value!.total, 2);
   });
 
   test('round subjects remember which entry the scores were entered for', () {

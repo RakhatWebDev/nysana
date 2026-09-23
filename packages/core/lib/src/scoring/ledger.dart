@@ -115,6 +115,11 @@ final class SubjectLedger {
       case 'score.voided':
         final entry = _target(e);
         if (entry == null) return;
+        // Void записывается за субъектом, чтобы на него можно было сослаться.
+        // Void of a void — no-op: цель не кандидат и не submit, удалять
+        // нечего. score.corrected(supersedes void) заменяет кандидатов
+        // субъекта (entryId — из subjectEntryId).
+        _eventSubject[e.eventId] = entry.subject.key;
         entry.candidates.removeWhere((c) => c.eventId == e.supersedesEventId);
         entry._submits.remove(e.supersedesEventId);
     }
