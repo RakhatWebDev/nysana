@@ -7,7 +7,9 @@ create extension if not exists pgtap with schema extensions;
 -- она пересоздаётся (и откатывается вместе с тестом).
 drop schema if exists tests cascade;
 create schema tests;
-grant usage on schema tests to anon, authenticated;
+grant usage on schema tests to anon, authenticated, nysana_import, nysana_worker;
+-- pgTAP живёт в extensions; у служебных ролей USAGE на неё нет (откатывается с тестом).
+grant usage on schema extensions to nysana_import, nysana_worker;
 
 -- Вход: подставляет JWT-claims, которые читает auth.uid().
 create function tests.login(p_user uuid, p_session uuid default null)
@@ -189,4 +191,47 @@ create function tests.match_id(p_stage uuid, p_kind text, p_round int, p_positio
 returns uuid language sql stable as $$
   select id from public.match
   where stage_id = p_stage and kind = p_kind and round = p_round and position = p_position
+$$;
+
+-- Значения между шагами теста — в GUC: их видит любая роль, в отличие от
+-- временных таблиц postgres.
+create function tests.put(p_key text, p_value text) returns text
+language sql as $$ select set_config('tests.v_' || p_key, p_value, false) $$;
+
+create function tests.val(p_key text) returns text
+language sql stable as $$ select current_setting('tests.v_' || p_key) $$;
+
+create function tests.ev(p_type text, p_payload jsonb default '{}',
+                         p_extra jsonb default '{}', p_world text default 'a')
+returns jsonb language sql as $$
+  select jsonb_build_object(
+    'event_id', gen_random_uuid(),
+    'tournament_id', tests.wid('t', p_world),
+    'type', p_type,
+    'payload', p_payload,
+    'source', 'device') || p_extra
+$$;
+
+create function tests.submit(p_event jsonb) returns jsonb
+language sql as $$ select public.submit_events(jsonb_build_array(p_event)) -> 0 $$;
+
+create function tests.sub(p_event jsonb) returns text
+language sql as $$
+  select r ->> 'status' || coalesce(':' || (r ->> 'reason'), '')
+  from (select tests.submit(p_event) r) s
+$$;
+
+create function tests.device(p_user uuid, p_platform public.device_platform default 'android')
+returns uuid language sql as $$
+  insert into public.device (user_id, label, platform)
+  values (p_user, 'tablet', p_platform) returning id
+$$;
+
+create function tests.lease(p_user uuid, p_device uuid, p_scope jsonb default '{}',
+                            p_ttl interval default '8 hours', p_world text default 'a')
+returns uuid language sql as $$
+  insert into public.scoring_lease (tournament_id, person_id, device_id, scope, issued_at, expires_at)
+  values (tests.wid('t', p_world), tests.person_of(p_user), p_device, p_scope,
+          now() - interval '1 minute', now() - interval '1 minute' + p_ttl)
+  returning id
 $$;

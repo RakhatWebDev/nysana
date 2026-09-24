@@ -17,7 +17,8 @@ select has_column('public', 'proj_standing', 'seed', 'proj_standing.seed');
 
 select is((select epoch from public.worker_lease), 0::bigint, 'worker lease starts at epoch 0');
 
-do $$ begin perform tests.world(); end $$;
+-- С задачи 8 вставку проводит триггер приёма: автор должен быть вошедшим пользователем.
+do $$ begin perform tests.world(); perform tests.login(tests.wid('u_hj')); end $$;
 insert into public.event_log (event_id, tournament_id, org_id, author_user_id,
   author_person_id, source, type, payload, payload_hash, effective_at, ingest_status)
 values (gen_random_uuid(), tests.wid('t'), tests.wid('org'), tests.wid('u_hj'),
