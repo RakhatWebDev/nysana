@@ -52,3 +52,141 @@ returns uuid language sql as $$
   insert into public.organization (kind, name, country)
   values (p_kind, '{"en": "Org"}', 'KZ') returning id
 $$;
+
+create function tests.assign(p_t uuid, p_user uuid, p_role text,
+                             p_scope jsonb default '{}')
+returns uuid language sql as $$
+  insert into public.staff_assignment (tournament_id, person_id, role_id, scope)
+  values (p_t, tests.person_of(p_user),
+          (select id from public.role where org_id is null and key = p_role),
+          p_scope)
+  returning id
+$$;
+
+-- Мир — один турнир с программой (квалификация + сетка на 4), двумя
+-- делегациями, четырьмя заявками и персоналом. Сохраняется в GUC
+-- tests.world_<name>, чтобы tests.wid читался от любой роли.
+create function tests.world(p_name text default 'a', p_org uuid default null)
+returns jsonb language plpgsql as $$
+declare
+  w jsonb;
+  v_org uuid := coalesce(p_org, tests.new_org());
+  v_t uuid; v_cat uuid; v_disc uuid; v_td uuid; v_comp uuid;
+  v_s1 uuid; v_s2 uuid; v_d1 uuid; v_d2 uuid; v_e uuid; v_p uuid; v_u uuid;
+  i int;
+  r record;
+begin
+  insert into public.tournament
+    (org_id, slug, name, starts_on, ends_on, venue, timezone, visibility,
+     status, settings)
+  values (v_org, 't-' || left(gen_random_uuid()::text, 8), '{"en": "T"}',
+          current_date, current_date + 2, 'Venue', 'Asia/Almaty', 'public',
+          'running',
+          '{"certification": {"required_signers": 1,
+                              "signer_roles": ["technical_delegate", "head_judge"]},
+            "protest_board": {"roles": ["credentials_chair", "head_judge", "chief_secretary"],
+                              "quorum": "all"},
+            "appeals": {"enabled": false},
+            "reapproval": {"signer_roles": ["technical_delegate", "head_judge"]},
+            "lease_day_end_local": "22:00",
+            "lease_grace": "2 hours",
+            "min_core_version": "0.1.0"}')
+  returning id into v_t;
+  insert into public.category (tournament_id, key, name, sex)
+  values (v_t, 'men', '{"en": "Men"}', 'm') returning id into v_cat;
+  insert into public.discipline (org_id, key, name, format_key, format_version, params)
+  values (v_org, 'puta-' || left(gen_random_uuid()::text, 8), '{"en": "Puta"}',
+          'altyn_orda.puta', 1, '{}')
+  returning id into v_disc;
+  insert into public.tournament_discipline (tournament_id, discipline_id, params, format_version)
+  values (v_t, v_disc, '{}', 1) returning id into v_td;
+  insert into public.competition (tournament_id, tournament_discipline_id, category_id, kind)
+  values (v_t, v_td, v_cat, 'individual') returning id into v_comp;
+  insert into public.stage (competition_id, tournament_id, kind, seq, protest_window)
+  values (v_comp, v_t, 'qualification', 1, '{"duration_s": 1800, "anchor": "unit_submitted"}')
+  returning id into v_s1;
+  insert into public.stage (competition_id, tournament_id, kind, seq, protest_window)
+  values (v_comp, v_t, 'elimination', 2, '{"duration_s": 1800, "anchor": "match_completed"}')
+  returning id into v_s2;
+  insert into public.delegation (tournament_id, name, country)
+  values (v_t, '{"en": "D1"}', 'KZ') returning id into v_d1;
+  insert into public.delegation (tournament_id, name, country)
+  values (v_t, '{"en": "D2"}', 'KG') returning id into v_d2;
+  w := jsonb_build_object('org', v_org, 't', v_t, 'cat', v_cat, 'td', v_td,
+    'comp', v_comp, 's1', v_s1, 's2', v_s2, 'd1', v_d1, 'd2', v_d2);
+
+  for i in 1..4 loop
+    insert into public.person (family_name, given_name)
+    values ('A-' || i, 'x') returning id into v_p;
+    insert into public.entry (tournament_id, competition_id, delegation_id, kind, bib)
+    values (v_t, v_comp, case when i <= 2 then v_d1 else v_d2 end,
+            'individual', i::text)
+    returning id into v_e;
+    insert into public.entry_member (entry_id, tournament_id, person_id)
+    values (v_e, v_t, v_p);
+    insert into public.target_assignment (entry_id, stage_id, tournament_id, target_no, position)
+    values (v_e, v_s1, v_t, (i + 1) / 2, case when i % 2 = 1 then 'A' else 'B' end);
+    w := w || jsonb_build_object('e' || i, v_e, 'p' || i, v_p);
+  end loop;
+  insert into public.target_assignment (entry_id, stage_id, tournament_id, target_no, position)
+  values ((w ->> 'e1')::uuid, v_s2, v_t, 1, 'A'),
+         ((w ->> 'e4')::uuid, v_s2, v_t, 1, 'B'),
+         ((w ->> 'e2')::uuid, v_s2, v_t, 2, 'A'),
+         ((w ->> 'e3')::uuid, v_s2, v_t, 2, 'B');
+
+  for r in
+    select * from (values
+      ('u_director', 'director', '{}'::jsonb),
+      ('u_td', 'technical_delegate', '{}'),
+      ('u_hj', 'head_judge', '{}'),
+      ('u_j1', 'judge', '{"targets": [1]}'),
+      ('u_j2', 'judge', '{"targets": [2]}'),
+      ('u_sec', 'secretary', '{}'),
+      ('u_csec', 'chief_secretary', '{}'),
+      ('u_cred', 'credentials_chair', '{}'),
+      ('u_tm1', 'team_manager', jsonb_build_object('delegation_id', v_d1)),
+      ('u_time', 'timekeeper', jsonb_build_object('disciplines', jsonb_build_array(v_td))),
+      ('u_jury', 'jury', '{}')
+    ) v (k, role_key, scope)
+  loop
+    v_u := tests.new_user(r.k);
+    perform tests.assign(v_t, v_u, r.role_key, r.scope);
+    w := w || jsonb_build_object(r.k, v_u);
+  end loop;
+  w := w || jsonb_build_object('u_none', tests.new_user('u_none'));
+
+  perform set_config('tests.world_' || p_name, w::text, false);
+  return w;
+end $$;
+
+create function tests.wid(p_key text, p_name text default 'a') returns uuid
+language sql stable as $$
+  select (current_setting('tests.world_' || p_name)::jsonb ->> p_key)::uuid
+$$;
+
+-- Старт этапа в обход журнала: для задач до 14, где stage.started ещё не
+-- реализован. Поле = назначенные мишени; сетка — 2 матча 1/2, финал и 3-е место.
+create function tests.force_start(p_stage uuid) returns void
+language plpgsql as $$
+declare s public.stage;
+begin
+  select * into s from public.stage where id = p_stage;
+  insert into public.stage_field (stage_id, entry_id, tournament_id)
+  select p_stage, ta.entry_id, s.tournament_id
+  from public.target_assignment ta where ta.stage_id = p_stage;
+  if s.kind = 'elimination' then
+    insert into public.match (stage_id, tournament_id, kind, round, position) values
+      (p_stage, s.tournament_id, 'main', 1, 1),
+      (p_stage, s.tournament_id, 'main', 1, 2),
+      (p_stage, s.tournament_id, 'main', 2, 1),
+      (p_stage, s.tournament_id, 'third', 2, 1);
+    update public.stage set bracket_size = 4 where id = p_stage;
+  end if;
+  update public.stage set started_at = now() where id = p_stage;
+end $$;
+
+create function tests.match_id(p_stage uuid, p_kind text, p_round int, p_position int)
+returns uuid language sql stable as $$
+  select id from public.match
+  where stage_id = p_stage and kind = p_kind and round = p_round and position = p_position
+$$;
