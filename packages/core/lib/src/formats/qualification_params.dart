@@ -1,0 +1,174 @@
+import '../schema/field_spec.dart';
+import 'param_error.dart';
+import 'protest_window.dart';
+import 'shootoff.dart';
+
+const UnionSpec tiebreakElementSpec = UnionSpec('kind', {
+  'total': ObjectSpec(),
+  'count_end_value': ObjectSpec(
+    required: {'value': IntSpec(min: 0, max: 1000)},
+  ),
+  'count_arrow_value': ObjectSpec(
+    required: {'value': IntSpec(min: 0, max: 10)},
+  ),
+  'shootoff': ObjectSpec(),
+  'tie': ObjectSpec(),
+});
+
+const ObjectSpec qualificationSpec = ObjectSpec(
+  required: {
+    'ends': IntSpec(min: 1, max: 50),
+    'arrows_per_end': IntSpec(min: 1, max: 20),
+    'arrow_values': arrowValuesSpec,
+    'input': EnumSpec(['per_arrow', 'end_total']),
+    'entry_mode': EnumSpec(['single', 'double']),
+    'tiebreak': ListSpec(tiebreakElementSpec, minItems: 1, maxItems: 10),
+  },
+  optional: {
+    'end_time_s': IntSpec(min: 1, max: 3600),
+    'end_schedule': ListSpec(
+      StringSpec(maxLength: 32, pattern: r'^[a-z0-9_]{1,32}$'),
+      maxItems: 50,
+    ),
+    'arrows_per_member': IntSpec(min: 1, max: 20),
+    'protest_window': protestWindowSpec,
+  },
+);
+
+/// Элемент цепочки тай-брейков (§4.3). `shootoff` и `tie` — маркеры:
+/// дальше равенство разрешается только событием tie.resolved.
+sealed class TiebreakElement {
+  const TiebreakElement();
+
+  static TiebreakElement fromJson(Map<String, Object?> j) =>
+      switch (j['kind']) {
+        'total' => const TotalTb(),
+        'count_end_value' => CountEndValueTb(j['value'] as int),
+        'count_arrow_value' => CountArrowValueTb(j['value'] as int),
+        _ => MarkerTb(j['kind'] as String),
+      };
+}
+
+final class TotalTb extends TiebreakElement {
+  const TotalTb();
+}
+
+final class CountEndValueTb extends TiebreakElement {
+  final int value;
+  const CountEndValueTb(this.value);
+}
+
+final class CountArrowValueTb extends TiebreakElement {
+  final int value;
+  const CountArrowValueTb(this.value);
+}
+
+final class MarkerTb extends TiebreakElement {
+  final String kind;
+  const MarkerTb(this.kind);
+}
+
+final class QualificationParams {
+  final int ends;
+  final int arrowsPerEnd;
+  final List<int> arrowValues;
+
+  /// per_arrow | end_total
+  final String input;
+
+  /// single (v1) | double (после v1)
+  final String entryMode;
+  final List<TiebreakElement> tiebreak;
+  final int? endTimeS;
+  final List<String>? endSchedule;
+  final ProtestWindow? protestWindow;
+
+  const QualificationParams({
+    required this.ends,
+    required this.arrowsPerEnd,
+    required this.arrowValues,
+    required this.input,
+    required this.entryMode,
+    required this.tiebreak,
+    this.endTimeS,
+    this.endSchedule,
+    this.protestWindow,
+  });
+
+  int get maxArrowValue => arrowValues.last;
+  int get maxEndTotal => arrowsPerEnd * maxArrowValue;
+
+  /// Вход уже прошёл qualificationSpec.
+  static QualificationParams parse(
+    Map<String, Object?> j,
+    String path,
+    List<ParamError> out,
+  ) {
+    final arrowValues = (j['arrow_values'] as List).cast<int>();
+    checkArrowValues(arrowValues, '$path.arrow_values', out);
+    if (j['entry_mode'] == 'double') {
+      out.add(
+        ParamError(
+          '$path.entry_mode',
+          'not_enabled_in_v1',
+          'double entry is after v1',
+        ),
+      );
+    }
+    if (j.containsKey('arrows_per_member')) {
+      out.add(
+        ParamError(
+          '$path.arrows_per_member',
+          'not_enabled_in_v1',
+          'team programs are after v1',
+        ),
+      );
+    }
+    final tbJson = (j['tiebreak'] as List).cast<Map<String, Object?>>();
+    final tiebreak = [for (final t in tbJson) TiebreakElement.fromJson(t)];
+    if (tiebreak.first is! TotalTb) {
+      out.add(
+        ParamError(
+          '$path.tiebreak[0]',
+          'semantic',
+          'tiebreak must start with total',
+        ),
+      );
+    }
+    for (var i = 0; i < tiebreak.length; i++) {
+      final t = tiebreak[i];
+      if (t is CountArrowValueTb && !arrowValues.contains(t.value)) {
+        out.add(
+          ParamError(
+            '$path.tiebreak[$i]',
+            'semantic',
+            'value is not an allowed arrow value',
+          ),
+        );
+      }
+    }
+    final ends = j['ends'] as int;
+    final schedule = (j['end_schedule'] as List?)?.cast<String>();
+    if (schedule != null && schedule.length != ends) {
+      out.add(
+        ParamError(
+          '$path.end_schedule',
+          'semantic',
+          'end_schedule length must equal ends',
+        ),
+      );
+    }
+    final pw = j['protest_window'] as Map<String, Object?>?;
+    return QualificationParams(
+      ends: ends,
+      arrowsPerEnd: j['arrows_per_end'] as int,
+      arrowValues: arrowValues,
+      input: j['input'] as String,
+      entryMode: j['entry_mode'] as String,
+      tiebreak: tiebreak,
+      endTimeS: j['end_time_s'] as int?,
+      endSchedule: schedule,
+      protestWindow: pw == null ? null : ProtestWindow.fromJson(pw),
+    );
+  }
+}
