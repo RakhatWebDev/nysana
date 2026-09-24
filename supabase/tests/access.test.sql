@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(24);
+select plan(31);
 
 -- scope_covers
 select ok(nysana_private.scope_covers('{}', '{"target_no": 3}'), 'empty scope covers anything');
@@ -15,6 +15,20 @@ select ok(not nysana_private.scope_covers(
 
 do $$ begin perform tests.world(); end $$;
 
+-- staff_assignment_scope_valid / scoring_lease_scope_valid
+select throws_ok(
+  $$insert into public.staff_assignment (tournament_id, person_id, role_id, scope)
+    values (tests.wid('t'), tests.person_of(tests.wid('u_j2')),
+      (select id from public.role where org_id is null and key = 'judge'),
+      '{"target": [1]}')$$,
+  '23514', null, 'unknown scope key fails the shape check');
+select throws_ok(
+  $$insert into public.staff_assignment (tournament_id, person_id, role_id, scope)
+    values (tests.wid('t'), tests.person_of(tests.wid('u_j2')),
+      (select id from public.role where org_id is null and key = 'judge'),
+      '{"targets": 3}')$$,
+  '23514', null, 'non-array targets value fails the shape check');
+
 select is(nysana_private.area_of(tests.wid('s1'), tests.wid('e1')),
   jsonb_build_object('tournament_discipline_id', tests.wid('td'),
     'category_id', tests.wid('cat'), 'target_no', 1, 'delegation_id', tests.wid('d1')),
@@ -24,6 +38,31 @@ select is(nysana_private.area_of(tests.wid('s2'), tests.wid('e4')) -> 'target_no
 select is(nysana_private.area_of(tests.wid('s1'), null),
   jsonb_build_object('tournament_discipline_id', tests.wid('td'), 'category_id', tests.wid('cat')),
   'stage-level area');
+
+select ok(nysana_private.scope_covers(
+    jsonb_build_object('disciplines', jsonb_build_array(tests.wid('td'))),
+    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))),
+  'disciplines scope covers a matching tournament_discipline_id');
+select ok(not nysana_private.scope_covers(
+    jsonb_build_object('disciplines', jsonb_build_array(tests.wid('td'))),
+    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))
+      || jsonb_build_object('tournament_discipline_id', gen_random_uuid())),
+  'disciplines scope does not cover another tournament_discipline_id');
+
+select ok(nysana_private.scope_covers(
+    jsonb_build_object('categories', jsonb_build_array(tests.wid('cat'))),
+    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))),
+  'categories scope covers a matching category_id');
+select ok(not nysana_private.scope_covers(
+    jsonb_build_object('categories', jsonb_build_array(tests.wid('cat'))),
+    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))
+      || jsonb_build_object('category_id', gen_random_uuid())),
+  'categories scope does not cover another category_id');
+
+select is(nysana_private.scope_covers(
+    jsonb_build_object('delegation_id', tests.wid('d1')),
+    nysana_private.area_of(tests.wid('s1'), null)),
+  false, 'a delegation-limited scope does not cover a stage-level area (fails closed, not null)');
 
 create function pg_temp.hp(p_user text, p_perm public.permission, p_area jsonb,
                            p_at timestamptz default now())

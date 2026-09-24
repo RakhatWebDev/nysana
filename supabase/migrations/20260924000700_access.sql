@@ -1,6 +1,55 @@
 -- nysana:migration expand
 -- Область назначения и проверка прав (§2.2, дополнение §4).
 
+-- Форма области назначения: объект с известными ключами, uuid-строки в
+-- disciplines/categories/delegation_id, целые >= 1 в targets (§2.2).
+create function nysana_private.scope_valid(s jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select
+    jsonb_typeof(s) = 'object'
+    and not exists (
+      select 1 from jsonb_object_keys(s) k
+      where k not in ('disciplines', 'categories', 'targets', 'delegation_id'))
+    and (
+      nullif(s -> 'disciplines', 'null'::jsonb) is null
+      or (
+        jsonb_typeof(s -> 'disciplines') = 'array'
+        and not exists (
+          select 1 from jsonb_array_elements(s -> 'disciplines') e
+          where jsonb_typeof(e) <> 'string'
+            or (e #>> '{}') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))
+    and (
+      nullif(s -> 'categories', 'null'::jsonb) is null
+      or (
+        jsonb_typeof(s -> 'categories') = 'array'
+        and not exists (
+          select 1 from jsonb_array_elements(s -> 'categories') e
+          where jsonb_typeof(e) <> 'string'
+            or (e #>> '{}') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))
+    and (
+      nullif(s -> 'targets', 'null'::jsonb) is null
+      or (
+        jsonb_typeof(s -> 'targets') = 'array'
+        and not exists (
+          select 1 from jsonb_array_elements(s -> 'targets') e
+          where jsonb_typeof(e) <> 'number'
+            or (e #>> '{}')::numeric <> trunc((e #>> '{}')::numeric)
+            or (e #>> '{}')::numeric < 1)))
+    and (
+      nullif(s -> 'delegation_id', 'null'::jsonb) is null
+      or (
+        jsonb_typeof(s -> 'delegation_id') = 'string'
+        and (
+          s ->> 'delegation_id' = ''
+          or (s ->> 'delegation_id') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))
+$$;
+revoke execute on function nysana_private.scope_valid(jsonb) from public;
+
+alter table public.staff_assignment
+  add constraint staff_assignment_scope_valid check (nysana_private.scope_valid(scope));
+alter table public.scoring_lease
+  add constraint scoring_lease_scope_valid check (nysana_private.scope_valid(scope));
+
 create function nysana_private.scope_covers(s jsonb, area jsonb) returns boolean
 language sql immutable set search_path = '' as $$
   select
@@ -11,7 +60,7 @@ language sql immutable set search_path = '' as $$
     and (coalesce(jsonb_array_length(nullif(s -> 'targets', 'null'::jsonb)), 0) = 0
       or (s -> 'targets') @> jsonb_build_array(area -> 'target_no'))
     and (coalesce(s ->> 'delegation_id', '') = ''
-      or s ->> 'delegation_id' = area ->> 'delegation_id')
+      or coalesce(s ->> 'delegation_id' = area ->> 'delegation_id', false))
 $$;
 revoke execute on function nysana_private.scope_covers(jsonb, jsonb) from public;
 grant execute on function nysana_private.scope_covers(jsonb, jsonb) to anon, authenticated;
@@ -75,6 +124,7 @@ returns text[] language sql stable security definer set search_path = '' as $$
     and a.valid_from <= p_at
     and (a.valid_to is null or p_at < a.valid_to)
     and not (r.scope_required and nysana_private.scope_is_empty(a.scope))
+    and cardinality(r.permissions) > 0
 $$;
 revoke execute on function nysana_private.role_keys(uuid, uuid, timestamptz) from public;
 
