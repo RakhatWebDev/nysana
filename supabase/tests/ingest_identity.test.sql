@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(29);
+select plan(33);
 
 do $$
 declare v_rate uuid;
@@ -122,6 +122,9 @@ select is(tests.sub(tests.ev('timer.stopped', '{}', jsonb_build_object('stage_id
     'source', 'manual_import', 'author_user_id', tests.wid('u_time'),
     'device_id', tests.val('d1'), 'client_seq', 10))),
   'quarantined:manual_import', 'head judge uploads a judge queue into quarantine');
+select is(tests.sub(tests.ev('timer.stopped', '{}', jsonb_build_object('stage_id', tests.wid('s1'),
+    'source', 'manual_import', 'author_user_id', tests.wid('u_none'), 'client_seq', 12))),
+  'rejected:not_authorized', 'manual upload names an author who is not a tournament member');
 reset role;
 do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
 set local role authenticated;
@@ -129,6 +132,34 @@ select is(tests.sub(tests.ev('timer.stopped', '{}', jsonb_build_object('stage_id
     'source', 'manual_import', 'author_user_id', tests.wid('u_time'), 'client_seq', 11))),
   'rejected:not_authorized', 'manual upload needs quarantine.resolve');
 reset role;
+
+-- хеш повтора не зависит от TimeZone сессии
+do $$
+begin
+  perform tests.login(tests.wid('u_time'));
+  perform tests.put('ev_tz', tests.ev('timer.stopped', '{}', jsonb_build_object(
+    'stage_id', tests.wid('s1'), 'client_recorded_at', '2026-09-11T10:00:00.123456Z'))::text);
+  perform tests.put('forged', gen_random_uuid()::text);
+end $$;
+set local role authenticated;
+select is(tests.sub(tests.val('ev_tz')::jsonb), 'accepted', 'event with a device clock is accepted');
+set local timezone = 'Asia/Almaty';
+select is(tests.sub(tests.val('ev_tz')::jsonb), 'duplicate',
+  'the same envelope under another session TimeZone is a duplicate');
+reset timezone;
+
+-- серверные столбцы задаёт приём, а не клиент
+insert into public.event_log (seq, event_id, tournament_id, org_id, stage_id, level,
+  uploaded_by, author_user_id, source, type, payload, payload_hash, effective_at, ingest_status)
+values (1, tests.val('forged')::uuid, tests.wid('t'), tests.wid('org'), tests.wid('s1'), 'stage',
+  tests.wid('u_hj'), tests.wid('u_time'), 'device', 'timer.stopped', '{}', decode('', 'hex'), now(), 'accepted');
+reset role;
+select is(
+  (select jsonb_build_object('seq_forged', seq = 1, 'uploaded_by', uploaded_by, 'level', level,
+            'status', ingest_status)
+   from public.event_log where event_id = tests.val('forged')::uuid),
+  jsonb_build_object('seq_forged', false, 'uploaded_by', null, 'level', null, 'status', 'accepted'),
+  'forged seq, level and uploaded_by are replaced by the ingest');
 
 -- Review Focus 1: лимит частоты, затем следующее окно (свежий пользователь u_rate).
 update public.platform_setting set value = '2' where key = 'ingest_rate_per_user';

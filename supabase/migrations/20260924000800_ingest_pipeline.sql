@@ -13,23 +13,31 @@ $$;
 revoke execute on function nysana_private.current_uid() from public;
 grant execute on function nysana_private.current_uid() to authenticated, nysana_import;
 
+-- Ответ внешнего события. Внутренние события (вставка из триггера,
+-- pg_trigger_depth() > 1) его не перезаписывают.
 create function nysana_private.set_result(p_status text, p_reason text, p_retry_ms int default null)
-returns void language sql set search_path = '' as $$
-  select set_config('nysana.ingest_result',
+returns void language plpgsql set search_path = '' as $$
+begin
+  if pg_trigger_depth() > 1 then
+    return;
+  end if;
+  perform set_config('nysana.ingest_result',
     jsonb_strip_nulls(jsonb_build_object(
       'status', p_status, 'reason', p_reason, 'retry_after_ms', p_retry_ms))::text,
     true);
-$$;
+end $$;
 revoke execute on function nysana_private.set_result(text, text, int) from public;
 
 -- Хеш конверта для распознавания повторов. Без source и lease_id:
 -- событие из ручной выгрузки и то же событие с устройства — повтор (§6.8).
+-- client_recorded_at — текстом в UTC: хеш не зависит от TimeZone сессии.
 create function nysana_private.event_hash(e public.event_log) returns bytea
 language sql stable set search_path = '' as $$
   select extensions.digest(convert_to(jsonb_build_array(
     e.type, e.tournament_id, e.stage_id, e.device_id, e.client_seq,
     e.on_behalf_of_person_id, e.supersedes_event_id, e.authority_ref,
-    e.client_recorded_at, e.payload)::text, 'UTF8'), 'sha256')
+    to_char(e.client_recorded_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+    e.payload)::text, 'UTF8'), 'sha256')
 $$;
 revoke execute on function nysana_private.event_hash(public.event_log) from public;
 
@@ -74,7 +82,7 @@ begin
       delete from public.ingest_rate
       where key = v_key and window_start < v_window - interval '1 hour';
     end if;
-    if v_n > coalesce(v_limit, 600) then
+    if v_n > coalesce(v_limit, case when v_key like 'u:%' then 1200 else 600 end) then
       return greatest(1, ceil(extract(epoch from
         (v_window + interval '1 minute' - clock_timestamp())) * 1000))::int;
     end if;
@@ -168,6 +176,16 @@ begin
   if pg_trigger_depth() < 1 then
     raise exception 'ingest is trigger-only' using errcode = '42501';
   end if;
+  -- Серверные столбцы: что бы ни вставил клиент, их задаёт приём.
+  e.seq := nextval('public.event_log_seq_seq');
+  e.uploaded_by := null;
+  e.unit_id := null;
+  e.side := null;
+  e.level := null;
+  e.unit_event_no := null;
+  e.stage_event_no := null;
+  e.stage_event_no_seen := null;
+  e.ingest_reason := null;
   e.server_received_at := now();
   e.tx_id := pg_current_xact_id();
 
@@ -233,7 +251,9 @@ begin
   elsif e.source = 'manual_import' then
     if not nysana_private.has_perm_person(e.tournament_id,
         (select u.person_id from public.app_user u where u.id = e.uploaded_by),
-        'quarantine.resolve', '{}', e.server_received_at) then
+        'quarantine.resolve', '{}', e.server_received_at)
+       or not nysana_private.is_member(e.tournament_id, e.author_person_id,
+         e.server_received_at, e.server_received_at) then
       perform nysana_private.set_result('rejected', 'not_authorized');
       return null;
     end if;
@@ -377,9 +397,41 @@ create function nysana_private.submit_one(p jsonb) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
   v_event_id text := p ->> 'event_id';
+  v public.event_log;
   v_res text;
+  v_constraint text;
 begin
   perform set_config('nysana.ingest_result', '', true);
+
+  -- Разбор конверта: только его ошибки — malformed_envelope (не пишется).
+  begin
+    if jsonb_typeof(p) is distinct from 'object'
+       or p ->> 'event_id' is null or p ->> 'tournament_id' is null
+       or p ->> 'type' is null then
+      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
+        'reason', 'malformed_envelope');
+    end if;
+    v.event_id := (p ->> 'event_id')::uuid;
+    v.tournament_id := (p ->> 'tournament_id')::uuid;
+    v.stage_id := (p ->> 'stage_id')::uuid;
+    v.device_id := (p ->> 'device_id')::uuid;
+    v.lease_id := (p ->> 'lease_id')::uuid;
+    v.author_user_id := coalesce((p ->> 'author_user_id')::uuid, nysana_private.current_uid());
+    v.on_behalf_of_person_id := (p ->> 'on_behalf_of_person_id')::uuid;
+    v.source := coalesce(p ->> 'source', 'device')::public.event_source;
+    v.client_seq := (p ->> 'client_seq')::bigint;
+    v.type := p ->> 'type';
+    v.payload := coalesce(p -> 'payload', 'null'::jsonb);
+    v.supersedes_event_id := (p ->> 'supersedes_event_id')::uuid;
+    v.authority_ref := (p ->> 'authority_ref')::uuid;
+    v.client_recorded_at := (p ->> 'client_recorded_at')::timestamptz;
+  exception
+    when data_exception then
+      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
+        'reason', 'malformed_envelope');
+  end;
+
+  -- Вставка: всё, кроме перечисленного, — ошибка сервера, не ответ.
   begin
     insert into public.event_log (
       event_id, tournament_id, org_id, stage_id, device_id, lease_id,
@@ -387,40 +439,24 @@ begin
       client_seq, type, payload, payload_hash, supersedes_event_id,
       authority_ref, client_recorded_at, effective_at, ingest_status)
     values (
-      (p ->> 'event_id')::uuid,
-      (p ->> 'tournament_id')::uuid,
-      null,
-      (p ->> 'stage_id')::uuid,
-      (p ->> 'device_id')::uuid,
-      (p ->> 'lease_id')::uuid,
-      coalesce((p ->> 'author_user_id')::uuid, nysana_private.current_uid()),
-      null,
-      (p ->> 'on_behalf_of_person_id')::uuid,
-      coalesce(p ->> 'source', 'device')::public.event_source,
-      (p ->> 'client_seq')::bigint,
-      p ->> 'type',
-      coalesce(p -> 'payload', 'null'::jsonb),
-      '\x'::bytea,
-      (p ->> 'supersedes_event_id')::uuid,
-      (p ->> 'authority_ref')::uuid,
-      (p ->> 'client_recorded_at')::timestamptz,
-      now(),
-      'rejected');
+      v.event_id, v.tournament_id, null, v.stage_id, v.device_id, v.lease_id,
+      v.author_user_id, null, v.on_behalf_of_person_id, v.source,
+      v.client_seq, v.type, v.payload, '\x'::bytea, v.supersedes_event_id,
+      v.authority_ref, v.client_recorded_at, now(), 'rejected');
   exception
     when lock_not_available then
       return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
         'reason', 'lock_timeout', 'retry_after_ms', 500);
     when unique_violation then
-      return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
-        'reason', 'concurrent_duplicate', 'retry_after_ms', 100);
+      get stacked diagnostics v_constraint = constraint_name;
+      if v_constraint in ('event_log_event_id_key', 'event_log_device_id_client_seq_key') then
+        return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
+          'reason', 'concurrent_duplicate', 'retry_after_ms', 100);
+      end if;
+      raise;
     when insufficient_privilege then
       return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
         'reason', 'not_authorized');
-    when invalid_text_representation or invalid_datetime_format
-         or datetime_field_overflow or not_null_violation
-         or numeric_value_out_of_range then
-      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
-        'reason', 'malformed_envelope');
   end;
   v_res := nullif(current_setting('nysana.ingest_result', true), '');
   if v_res is null then
