@@ -1,6 +1,6 @@
 # NysanaLive — подпроект 2: схема БД, триггер приёма, RLS, pgTAP. Дополнение к спецификации
 
-- **Статус:** черновик на утверждение владельцу
+- **Статус:** утверждено владельцем 2026-09-24 (с правками: личность раньше содержимого, размер и частота, сверка посева, срок аренды по дням)
 - **Дата:** 2026-09-24
 - **Основная спецификация:** [2026-09-23-nysanalive-core-design.md](2026-09-23-nysanalive-core-design.md), редакция 4. Здесь только то, чего там нет или что уточняется для подпроекта 2. Где этот документ молчит, действует основная спецификация.
 - **Входы:** журнал подпроекта 1 ([sdd/2026-09-23-nysana-core-progress.md](../sdd/2026-09-23-nysana-core-progress.md)) с требованиями к триггеру; долг ядра ([debt/2026-09-24-nysana-core-polish.md](../debt/2026-09-24-nysana-core-polish.md), Issue #2) — в подпроект 2 не входит, кроме п. 1.6.
@@ -141,32 +141,46 @@ result_unit_side (unit_id, side 1|2, entry_id, authority_state, submitted_at, pr
 
 - `security invoker`; до 100 событий; каждое — в своей подтранзакции (`BEGIN … EXCEPTION`), ошибка одного не откатывает пачку.
 - Вставка в `event_log` через RLS (§2.8: автор, устройство, аренда); решение принимает триггер `BEFORE INSERT`.
-- **Повтор:** `event_id` уже есть → сравнение `payload_hash` (SHA-256 канонического JSON конверта и payload) → `duplicate` или `duplicate_mismatch`; новая строка не пишется. Повтор той же пары `(device_id, client_seq)` с другим `event_id` → `duplicate_mismatch`.
-- **Ответ** на событие: `{event_id, status, reason}`. К статусам §2.8 добавляется транзиентный **`retry`** (`lock_not_available` / `lock_timeout`): событие не записано, клиент повторяет молча (§6.3). Статус `retry` в `event_log` не хранится.
-- **Где хранится `rejected`:** в `event_log`, со статусом и причиной — очередь устройства всегда опустошается, а разбор возможен. Исключение — событие с неизвестным `tournament_id`: у него нет арендатора, оно не пишется, ответ `rejected: unknown_tournament`.
+- **Ответ** на событие: `{event_id, status, reason, retry_after_ms?}`. К статусам §2.8 добавляется транзиентный **`retry`**: событие не записано, клиент повторяет молча, не раньше `retry_after_ms` (§6.3 основной спецификации). Причины `retry`: `lock_timeout` (`lock_not_available`) и `rate_limited`. Статус `retry` в `event_log` не хранится.
+- **Повтор:** проверяется после личности (§6.2, шаг 5). `event_id` уже есть → сравнение `payload_hash` (SHA-256 канонического JSON конверта и payload) → `duplicate` или `duplicate_mismatch`; новая строка не пишется. Повтор той же пары `(device_id, client_seq)` с другим `event_id` → `duplicate_mismatch`. Если существующая строка другого автора — всегда `duplicate_mismatch`, без подробностей.
+- **Где хранится `rejected`:** отказ по **содержимому** (шаги 6 и дальше в §6.2) пишется в `event_log` со статусом и причиной — очередь устройства опустошается, разбор возможен. Отказ по **личности, размеру или лимиту** (шаги 1–4) в журнал не пишется: только ответ. Так посторонний не может ни писать в журнал чужого турнира, ни узнать, существует ли он.
+
+**Размер и частота.**
+- `payload` не больше **16 КБ** (`octet_length` канонического текста) → `rejected: payload_too_large`, без записи. Окончательный отказ, а не `retry`: повтор того же события не пройдёт никогда. Пачка — не больше 100 событий, иначе ошибка вызова целиком.
+- **Лимит частоты** — окно в 1 минуту, отдельно на устройство и на пользователя: `ingest_rate(key, window_start, count)`, `insert … on conflict do update … returning count`. Сверх лимита → `retry: rate_limited` с `retry_after_ms` до конца окна, без записи в журнал. Значения — в `platform_setting` (`ingest_rate_per_device`, `ingest_rate_per_user`); по умолчанию 600 и 1200 событий в минуту. Досылка дневной очереди после обрыва сети (§8.7 основной спецификации) растягивается на несколько окон, но не теряется. Счётчик растёт и для отклонённых событий. `nysana_import` и `nysana_worker` лимитом не ограничены.
 
 ### 6.2 Порядок проверок триггера
 
-Первая сработавшая проверка определяет статус и `ingest_reason`; дальнейшие не выполняются.
+**Сначала личность, потом содержимое.** Пока не установлено, что автор вправе писать в этот турнир, триггер не смотрит ни на payload, ни на сущности турнира. Первая сработавшая проверка определяет статус и `ingest_reason`; дальнейшие не выполняются.
 
-| # | Проверка | Исход |
-|---|---|---|
-| 1 | тип есть в `event_payload_schema` | `rejected: unknown_type` |
-| 2 | `enabled_in_v1` | `rejected: not_enabled_in_v1` |
-| 3 | `pg_jsonschema` | `rejected: payload_schema` |
-| 4 | проверки `validateEvent` без БД (`supersedes_*`, `paper_*`, `on_behalf_requires_paper`, `legacy_only`, `not_allowed_for_legacy_import`, `draw_not_allowed_for_legacy_import`) | `rejected: <код ядра>` |
-| 5 | источник `legacy_import` ⇔ роль `nysana_import` и `import_mode` турнира | `rejected: legacy_source_mismatch` |
-| 6 | сущности: этап, матч, заявка в поле этапа, цель `supersedes` (§6.3) | `rejected: unknown_entity` / `not_in_stage_field` / `supersedes_target_*` |
-| 7 | структурные проверки §2.9 | `rejected: <код>` (§6.3) |
-| 8 | автор: `person` есть | `rejected: no_person` |
-| 9 | устройство отозвано | `quarantined: device_revoked` |
-| 10 | аренда: чужая → `rejected: foreign_lease`; область события целиком вне аренды → `rejected: outside_lease`; истекла/отозвана к `server_received_at` → `quarantined: lease_expired` | |
-| 11 | права: с арендой — `has_perm(server_received_at)`, вне назначения, но в аренде → `quarantined: outside_assignment`; без аренды — `has_perm(now())`, нет → `rejected: no_permission` | |
-| 12 | блокировки по классу (§6.4), затем дополнительные условия §2.2 | `rejected: <код условия>`; исправление без нужного `authority_ref` → `quarantined: authority_required` |
-| 13 | `client_recorded_at` вне [выдача аренды, получение] | `quarantined: client_time_out_of_lease` |
-| 14 | принято: счётчики, `effective_at`, переходы состояния (§6.5), `live_timer`, `pg_notify('events', tournament_id)` | `accepted` |
+| # | Проверка | Исход | Пишется в журнал |
+|---|---|---|---|
+| 1 | лимит частоты (§6.1) | `retry: rate_limited` | нет |
+| 2 | размер `payload` ≤ 16 КБ | `rejected: payload_too_large` | нет |
+| 3 | **личность:** вызывающий = автор (`auth.uid()`), у него есть `person` (иначе `no_person`); устройство (если указано) принадлежит автору; аренда (если указана) принадлежит автору и устройству и выдана на этот турнир | `rejected: not_authorized` / `no_person` | нет |
+| 4 | **членство в турнире:** на `server_received_at` у автора есть назначение в турнире (действующее или отозванное не раньше выдачи указанной аренды), либо он `nysana_import` в турнире с `import_mode`; источник `legacy_import` ⇔ роль `nysana_import` | `rejected: not_authorized` / `legacy_source_mismatch` | нет |
+| 5 | повтор `event_id` / `(device_id, client_seq)` (§6.1) | `duplicate` / `duplicate_mismatch` | нет (уже есть) |
+| 6 | устройство отозвано | `quarantined: device_revoked` | да |
+| 7 | аренда истекла или отозвана к `server_received_at` | `quarantined: lease_expired` | да |
+| 8 | тип есть в `event_payload_schema` | `rejected: unknown_type` | да |
+| 9 | `enabled_in_v1` | `rejected: not_enabled_in_v1` | да |
+| 10 | `pg_jsonschema` | `rejected: payload_schema` | да |
+| 11 | проверки `validateEvent` без БД (`supersedes_*`, `paper_*`, `on_behalf_requires_paper`, `legacy_only`, `not_allowed_for_legacy_import`, `draw_not_allowed_for_legacy_import`) | `rejected: <код ядра>` | да |
+| 12 | сущности **этого турнира**: этап, матч, заявка в поле этапа, цель `supersedes` (§6.3) | `rejected: unknown_entity` / `not_in_stage_field` / `supersedes_target_*` | да |
+| 13 | структурные проверки §2.9 | `rejected: <код>` (§6.3) | да |
+| 14 | область события в аренде: целиком вне → `rejected: outside_lease` | | да |
+| 15 | права: с арендой — `has_perm(server_received_at)`; вне назначения, но в аренде → `quarantined: outside_assignment`; без аренды — `has_perm(now())`, нет → `rejected: no_permission` | | да |
+| 16 | блокировки по классу (§6.4), затем дополнительные условия §2.2 | `rejected: <код условия>`; исправление без нужного `authority_ref` → `quarantined: authority_required` | да |
+| 17 | `client_recorded_at` вне [выдача аренды, получение] | `quarantined: client_time_out_of_lease` | да |
+| 18 | принято: счётчики, `effective_at`, переходы состояния (§6.5), `live_timer`, `pg_notify('events', tournament_id)` | `accepted` | да |
 
-Ручная загрузка очереди (`source: manual_import`) проходит 1–8 и затем всегда `quarantined: manual_import`.
+**Причины не раскрывают чужой турнир:**
+- на шагах 3–4 неизвестный турнир, чужой турнир, чужая аренда и чужое устройство дают **одну и ту же** причину `not_authorized` без подробностей;
+- все поиски сущностей на шаге 12 ограничены `tournament_id` события: этап, матч, заявка или цель `supersedes` из другого турнира неотличимы от несуществующих (`unknown_entity`, `supersedes_target_unknown`);
+- ответ содержит только код причины; в `ingest_reason` и ответе нет id, имён и значений из чужих строк;
+- pgTAP проверяет это отдельно (§10.1): для каждой причины шагов 3–4 и 12 ответ на «чужое» и «несуществующее» совпадает побайтно.
+
+Ручная загрузка очереди (`source: manual_import`) проходит 1–13 и затем всегда `quarantined: manual_import`.
 
 **Счётчики** (`unit_event_no`, `stage_event_no`, `stage_event_no_seen`) присваиваются событиям `accepted` и `quarantined` — оба входят в проверку актуальности §2.8. `rejected` счётчиков не получает. Переходы состояния — только от `accepted`; от `quarantined` — при `quarantine.resolved(accept)` (§6.5).
 
@@ -206,7 +220,8 @@ result_unit_side (unit_id, side 1|2, entry_id, authority_state, submitted_at, pr
 ### 6.5 Переходы состояния и дополнительные условия
 
 - **Этап:** `open → validated → certified → published`; `certification.revoked` возвращает в `open` (из `validated`) или в `open` с требованием повторной сертификации (из `certified`/`published`, с `authority_ref`).
-- **`stage.started`:** предыдущий этап программы `certified` (из сертификации следует, что группы равных разрешены: флаги пусты); `entries` — заявки программы, не повторяются, места на мишенях не повторяются; `seeds` — подмножество `entries`; `matches` — полная структура сетки по размеру. Триггер создаёт строки `match` из `matches` и ставит `started_at`. После этого `entry` и `target_assignment` программы закрыты для изменения (§3.5). Согласованность `seeds` со свёрткой квалификации сверяет воркер (подпроект 3).
+- **`stage.started`:** предыдущий этап программы `certified` (из сертификации следует, что группы равных разрешены: флаги пусты); `entries` — заявки программы, не повторяются, места на мишенях не повторяются; `seeds` — подмножество `entries`; `matches` — полная структура сетки по размеру. Триггер создаёт строки `match` из `matches` и ставит `started_at`. После этого `entry` и `target_assignment` программы закрыты для изменения (§3.5).
+- **`stage.started` сетки — сверка посева с сертифицированной квалификацией.** Воркер пишет номер посева в `proj_standing.seed` (новая колонка, `NULL` — не проходит): это `QualificationState.seeds` ядра. Под блокировкой предыдущего этапа (`FOR SHARE`, он `certified`) триггер требует: длина `seeds` = размер сетки; `seeds[i]` = заявка с `seed = i + 1`, а `NULL` — там, где такой заявки нет; ни одна заявка с `seed` не пропущена. Иначе `rejected: seeds_mismatch`. Сверка надёжна: сертификация прошла проверку актуальности (§2.8), а новые события квалификации после неё возможны только через `certification.revoked`, который снимает `certified` — и `stage.started` сетки тогда отклоняется раньше (`previous_stage_not_certified`). Следствие для импорта (подпроект 5): воркер должен построить проекции квалификации до `stage.started` сетки.
 - **Проверка актуальности** (`stage.validated`, `stage.certified`) — §2.8: курсор `proj_stage_status`, неразобранный карантин, пустые флаги.
 - **Подписи:** `stage.certified` — роль автора в списке подписантов турнира, `person` автора ещё не подписывал текущую сертификацию; переход в `certified` — по `required_signers`-й подписи. Так же `rules.reapproval_signed` и `protest.decision_signed` (кворум `all | majority`, расхождение исходов → запись в состояние протеста, флаг `protest_board_disagreement` ставит воркер).
 - **Окно протеста:** `protest.filed` — только если `now() < protest_deadline` стороны; дедлайны по §2.5 и §5.2. При новом `match.completed` или аннулировании действующего триггер пересчитывает дедлайны всех сторон всех единиц матча: действует последнее по `unit_event_no` неаннулированное `match.completed` единицы уровня матча.
@@ -220,7 +235,14 @@ result_unit_side (unit_id, side 1|2, entry_id, authority_state, submitted_at, pr
 
 - **`device.platform`** `android | ios | web` — новая колонка. `start_work` для `web` в v1 отказывает `not_enabled_in_v1` (веб-ввод после v1).
 - **`register_device(label, platform)`** → `device_id`; `session_id` — из JWT (`auth.jwt()->>'session_id'`).
-- **`start_work(tournament_id, scope)`** → аренда: область = пересечение запроса и действующих назначений; срок — `settings.lease_until` соревновательного дня турнира (время турнира в `timezone`) + запас `settings.lease_grace`; требует `core_version` клиента ≥ минимальной турнира (аргумент).
+- **`start_work(tournament_id, scope)`** → аренда: область = пересечение запроса и действующих назначений; требует `core_version` клиента ≥ минимальной турнира (аргумент).
+- **Срок аренды вычисляется для каждой аренды.** Настройки турнира: `settings.lease_day_end_local` (локальное время конца соревновательного дня, `HH:MM`, по `tournament.timezone`) и `settings.lease_grace` (интервал).
+  - Для локальной даты `d` конец дня — `(d + lease_day_end_local) AT TIME ZONE timezone`.
+  - `expires_at` = самый ранний момент «конец дня `d` + `lease_grace`», который позже `issued_at`, где `d` пробегает дни турнира `starts_on..ends_on`. Выдача после конца дня, но до конца запаса, даёт аренду до конца запаса; позже — до конца следующего дня.
+  - После `ends_on` + запас аренда не выдаётся (`tournament_ended`).
+  - Многодневный турнир работает по дням: утром каждого дня «Начать работу» выдаёт новую аренду; продление — та же функция.
+  - Переходы на летнее время учитываются через `AT TIME ZONE`; тест — с часовым поясом, где переход есть.
+  - Веб — не дольше 2 часов (после v1; в v1 веб-аренда не выдаётся).
 - **`revoke_lease(lease_id)`**, **`revoke_device(device_id)`** — `revoked_at`, `revoked_by`; `revoke_device` также удаляет сессию из `auth.sessions` и отзывает аренды устройства.
 - **`events_since(scope, cursor)`** — `security definer`: события `accepted` и принятые из карантина в области назначения вызывающего, после курсора `(tx_id, seq)`, ниже горизонта.
 - **`submit_person_claim(...)`** — `doc_hash = HMAC-SHA256(ключ из Vault 'doc_hash_key', normalize(номер))`; номер не пишется никуда, включая `config_audit` и логи ошибок.
@@ -273,6 +295,10 @@ result_unit_side (unit_id, side 1|2, entry_id, authority_state, submitted_at, pr
 - **Срез v1:** `appeal.*` → `not_enabled_in_v1`; аренда для `web` → отказ; параметры с `entry_mode: double` и `match.sets` — `rules.approve` отклоняется (нет `params_validated_hash`, фикстура воркера с `params_errors`).
 - **RLS:** матрица роль × таблица × операция на двух организациях (`anon`, чужой арендатор, `team_manager` чужой делегации, судья вне области); представления `security_invoker`; каналы Realtime `public`/`staff`.
 - **Реестр и ПДн:** схлопывание `merged_into`, запрет слияния в слитую запись; номер документа нигде не хранится открытым текстом (поиск по всем текстовым колонкам и `config_audit`); после разбора заявки личных полей нет; `consent_status = withdrawn | unknown` скрывает имя в `public_*`.
+- **Личность раньше содержимого:** событие постороннего с заведомо негодным payload получает `not_authorized`, а не `payload_schema`; ответы на чужой и несуществующий турнир, этап, заявку, аренду совпадают; отказы шагов 1–4 не оставляют строк в `event_log`.
+- **Размер и частота:** payload 16 КБ + 1 байт → `payload_too_large`, без записи; событие сверх лимита устройства и сверх лимита пользователя (два устройства одного пользователя) → `retry: rate_limited` с `retry_after_ms`, без записи; в следующем окне проходит.
+- **Посев сетки:** совпадающие `seeds` принимаются; перестановка двух посевов, лишний или пропущенный участник, неверная длина → `seeds_mismatch`; квалификация не `certified` → `previous_stage_not_certified`.
+- **Срок аренды:** выдача днём, после конца дня в пределах запаса, после запаса, в последний день, после окончания турнира, многодневный турнир, часовой пояс с переходом на летнее время.
 - **Повторы:** `duplicate`, `duplicate_mismatch` (тот же `event_id`, другой payload; та же `(device_id, client_seq)`, другой `event_id`).
 
 ### 10.2 `server/db_it` (Dart, `package:postgres`, два соединения)
@@ -290,9 +316,10 @@ result_unit_side (unit_id, side 1|2, entry_id, authority_state, submitted_at, pr
 - §3.1: `device(…, platform android|ios|web, …)`; `role(…, scope_required bool, …)`.
 - §3.4: `result_unit(…, kind end|round|shootoff|match, …)` и новая таблица `result_unit_side` (§5.2 здесь).
 - §2.8: транзиентный статус ответа `retry`.
+- §3.7: `proj_standing(…, seed NULL, …)` — номер посева по свёртке ядра.
 - `quarantine.resolved.filter.reason` → `reason_code` (ядро, payload v1 — до релиза, golden перегенерируется).
 - В шапке основной спецификации — ссылка на это дополнение.
 
 ## 12. Вне подпроекта 2
 
-Обезличивание и `reapply_anonymizations`; скрипт деплоя; воркер и всё, что пишет проекции (кроме фикстур тестов); сверка посева со свёрткой квалификации; синхронизация; импорт; интерфейсы; нагрузочные тесты; долг Issue #2 (кроме п. 1.6).
+Обезличивание и `reapply_anonymizations`; скрипт деплоя; воркер и всё, что пишет проекции (кроме фикстур тестов); синхронизация; импорт; интерфейсы; нагрузочные тесты; долг Issue #2 (кроме п. 1.6).

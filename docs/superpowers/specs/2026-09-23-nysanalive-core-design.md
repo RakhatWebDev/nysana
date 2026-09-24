@@ -271,7 +271,7 @@ entered → submitted → confirmed ──────────────�
 
 **Аренда** `scoring_lease(id, tournament_id, org_id, person_id, device_id, scope, issued_at, expires_at, revoked_at)` выдаётся онлайн при «Начать работу»; область — пересечение запроса и назначения; срок — до конца соревновательного дня плюс запас (веб-устройства — не дольше 2 часов). Аренда — серверная правда о том, что устройству разрешено вводить без связи.
 
-**Отправка** — RPC `submit_events(batch)`; на каждое событие статус `accepted | quarantined | rejected | duplicate | duplicate_mismatch`; транзиентный `retry` (истёк `lock_timeout`, событие не записано) не хранится. RLS на вставку проверяет только то, что честно проверяемо всегда: автор = `auth.uid()`, устройство принадлежит автору, аренда (если указана) принадлежит автору и устройству. Поэтому очередь устройства всегда опустошается.
+**Отправка** — RPC `submit_events(batch)`; на каждое событие статус `accepted | quarantined | rejected | duplicate | duplicate_mismatch`; транзиентный `retry` (истёк `lock_timeout` или превышен лимит частоты; событие не записано) не хранится. RLS на вставку проверяет только то, что честно проверяемо всегда: автор = `auth.uid()`, устройство принадлежит автору, аренда (если указана) принадлежит автору и устройству. Поэтому очередь устройства всегда опустошается.
 
 **Онлайн-события** (решения, конфигурация, ввод за другого) идут с `lease_id NULL`: права — `has_perm(now())`; нет прав → `rejected` сразу.
 
@@ -451,7 +451,7 @@ live_timer         (stage_id, state jsonb, updated_at)   -- зеркалит т�
 ```
 proj_stage_status   (stage_id, cursor_tx, cursor_seq, computed_at_stage_event_no, flags text[], error NULL)
 proj_unit_score     (unit_id, side, arrows jsonb, total, flags jsonb)
-proj_standing       (stage_id, entry_id, rank, total, tiebreak jsonb, tie_group NULL, qualified bool)
+proj_standing       (stage_id, entry_id, rank, total, tiebreak jsonb, tie_group NULL, qualified bool, seed NULL)
 proj_match          (match_id, entry1, entry2, state jsonb, status, winner_entry, live jsonb)
 proj_bracket_slot   (stage_id, round, position, entry_id, source, conflict bool)
 proj_final_ranking  (competition_id, entry_id, place)
