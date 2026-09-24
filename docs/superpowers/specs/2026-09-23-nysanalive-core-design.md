@@ -2,6 +2,7 @@
 
 - **Статус:** утверждена владельцем 2026-09-23 (редакция 3 — с четырьмя уточнениями при утверждении; редакция 4 — статусы заявки по моменту и счёт перестрелки в `tie.resolved`, при утверждении плана подпроекта 1)
 - **Дата:** 2026-09-23
+- **Дополнения:** подпроект 2 (схема, триггер приёма, RLS) — [2026-09-24-nysana-db-design.md](2026-09-24-nysana-db-design.md)
 - **Область:** модель данных, многоарендность и доступ, ядро правил и подсчёта, воркер, офлайн-синхронизация, импорт ALTYN ORDA и приёмка, тестирование. Интерфейсы (судейский ввод, админка, TV/OBS, публичный сайт) — **вне** этой спецификации, проектируются последними отдельным циклом поверх ядра.
 - **Предшественник:** приложение ALTYN ORDA (Flutter + Firebase), заморожено: только багфиксы, остаётся деплоябельным; Firebase-проект не удаляется и не отключается, пока новая система не проведёт хотя бы один реальный турнир.
 
@@ -270,7 +271,7 @@ entered → submitted → confirmed ──────────────�
 
 **Аренда** `scoring_lease(id, tournament_id, org_id, person_id, device_id, scope, issued_at, expires_at, revoked_at)` выдаётся онлайн при «Начать работу»; область — пересечение запроса и назначения; срок — до конца соревновательного дня плюс запас (веб-устройства — не дольше 2 часов). Аренда — серверная правда о том, что устройству разрешено вводить без связи.
 
-**Отправка** — RPC `submit_events(batch)`; на каждое событие статус `accepted | quarantined | rejected | duplicate | duplicate_mismatch`. RLS на вставку проверяет только то, что честно проверяемо всегда: автор = `auth.uid()`, устройство принадлежит автору, аренда (если указана) принадлежит автору и устройству. Поэтому очередь устройства всегда опустошается.
+**Отправка** — RPC `submit_events(batch)`; на каждое событие статус `accepted | quarantined | rejected | duplicate | duplicate_mismatch`; транзиентный `retry` (истёк `lock_timeout`, событие не записано) не хранится. RLS на вставку проверяет только то, что честно проверяемо всегда: автор = `auth.uid()`, устройство принадлежит автору, аренда (если указана) принадлежит автору и устройству. Поэтому очередь устройства всегда опустошается.
 
 **Онлайн-события** (решения, конфигурация, ввод за другого) идут с `lease_id NULL`: права — `has_perm(now())`; нет прав → `rejected` сразу.
 
@@ -340,8 +341,8 @@ organization     (id, kind, name jsonb, country, default_locale, created_at)
 app_user         (id = auth.uid, person_id NULL, locale)
 platform_staff   (user_id, role)
 org_membership   (org_id, user_id, role owner|admin)
-device           (id, user_id, label, session_id, registered_at, revoked_at, revoked_by)
-role             (id, org_id NULL, key, name jsonb, permissions permission[])
+device           (id, user_id, label, platform android|ios|web, session_id, registered_at, revoked_at, revoked_by)
+role             (id, org_id NULL, key, name jsonb, permissions permission[], scope_required bool)
 staff_assignment (id, tournament_id, org_id, person_id, role_id, scope jsonb, valid_from, valid_to, granted_by)
 scoring_lease    (id, tournament_id, org_id, person_id, device_id, scope jsonb, issued_at, expires_at, revoked_at)
 ```
@@ -391,8 +392,11 @@ stage        (id, competition_id, tournament_id, org_id, kind qualification|elim
               lifecycle open|validated|certified|published,   -- ведёт триггер
               stage_event_no)                                  -- ведёт триггер
 match        (id, stage_id, tournament_id, org_id, round, position)   -- только структура
-result_unit  (id, stage_id, tournament_id, org_id, entry_id NULL, match_id NULL, seq,
+result_unit  (id, stage_id, tournament_id, org_id, kind end|round|shootoff|match,
+              entry_id NULL, match_id NULL, seq,
               authority_state, unit_event_no, submitted_at, protest_deadline)  -- ведёт триггер
+result_unit_side (unit_id, side, entry_id, authority_state, submitted_at, protest_deadline)
+                                                   -- ведёт триггер; дополнение подпроекта 2, §5
 ```
 
 ### 3.5 Заявки и поле
