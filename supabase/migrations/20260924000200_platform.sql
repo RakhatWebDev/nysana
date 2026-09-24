@@ -56,7 +56,8 @@ begin
   v_row_id := coalesce(
     v_row ->> 'id',
     (select string_agg(value #>> '{}', ':' order by key)
-       from jsonb_each(v_row) where key like '%\_id'));
+       from jsonb_each(v_row) where key like '%\_id') ||
+      case when v_row ? 'kind' then ':' || (v_row ->> 'kind') else '' end);
   insert into public.config_audit
     (table_name, row_id, op, old_row, new_row, changed_columns, actor_user_id)
   values (
@@ -163,17 +164,25 @@ alter table public.role enable row level security;
 -- Слияние без цепочек (§3.2).
 create function nysana_private.person_merge_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_old_merged_into uuid;
+  v_target uuid;
 begin
+  if tg_op = 'UPDATE' then
+    v_old_merged_into := old.merged_into;
+  end if;
   if new.merged_into is not null
-     and new.merged_into is distinct from old.merged_into then
-    if exists (select 1 from public.person p
-               where p.id = new.merged_into and p.merged_into is not null) then
+     and new.merged_into is distinct from v_old_merged_into then
+    select p.merged_into into v_target from public.person p
+      where p.id = new.merged_into for share;
+    if v_target is not null then
       raise exception 'merge_into_merged' using errcode = 'P0001';
     end if;
   end if;
   return new;
 end $$;
-create trigger person_merge_guard before update of merged_into on public.person
+create trigger person_merge_guard before insert or update of merged_into
+  on public.person
   for each row execute function nysana_private.person_merge_guard();
 revoke execute on function nysana_private.person_merge_guard() from public;
 

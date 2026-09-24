@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(18);
+select plan(20);
 
 select has_table('public', t, 'table ' || t) from unnest(array[
   'organization', 'person', 'person_identifier', 'app_user',
@@ -75,6 +75,25 @@ select throws_ok(
   format('update public.person set merged_into = %L where id = %L',
     (select b from t_p), (select d from t_p)),
   'P0001', 'merge_into_merged', 'cannot merge into a merged person');
+
+-- вставка со ссылкой на уже слитого человека отклоняется
+select throws_ok(
+  format($f$ insert into public.person (family_name, given_name, merged_into)
+             values ('P-ins', 'ins', %L) $f$, (select b from t_p)),
+  'P0001', 'merge_into_merged',
+  'insert with merged_into pointing at an already-merged person is refused');
+
+-- цикл: слияние B в A, когда A уже слит в B, отклоняется
+create temp table t_cycle as
+  select tests.person_of(tests.new_user('e')) e,
+         tests.person_of(tests.new_user('f')) f;
+update public.person set merged_into = (select f from t_cycle)
+  where id = (select e from t_cycle);
+select throws_ok(
+  format('update public.person set merged_into = %L where id = %L',
+    (select e from t_cycle), (select f from t_cycle)),
+  'P0001', 'merge_into_merged',
+  'merging B into A when A is already merged into B (cycle) is refused');
 
 select * from finish();
 rollback;
