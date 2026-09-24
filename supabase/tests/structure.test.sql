@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(40);
+select plan(43);
 
 select has_table('public', t, 'table ' || t) from unnest(array[
   'person_claim', 'event_note', 'claim_candidates', 'judge_accreditation',
@@ -26,6 +26,10 @@ select throws_ok(
   format('update public.entry set org_id = %L where id = %L',
     tests.new_org(), tests.wid('e1')),
   'P0001', 'tournament_id and org_id are immutable', 'org_id is immutable');
+select throws_ok(
+  format('update public.tournament set org_id = %L where id = %L',
+    tests.new_org(), tests.wid('t')),
+  'P0001', 'tournament_id and org_id are immutable', 'tournament org_id is immutable');
 
 -- составные FK: категория другого турнира
 do $$ begin perform tests.world('b'); end $$;
@@ -35,6 +39,21 @@ select throws_ok(
     values (%L, %L, %L, 'individual')$f$,
     tests.wid('t'), tests.wid('td'), tests.wid('cat', 'b')),
   '23503', null, 'a competition cannot use a category of another tournament');
+
+-- составные FK: result_unit_side не может ссылаться на entry чужого турнира
+create temp table t_ru as
+  with ins as (
+    insert into public.result_unit (stage_id, tournament_id, kind, entry_id, seq)
+    values (tests.wid('s1'), tests.wid('t'), 'end', tests.wid('e1'), 100)
+    returning id
+  )
+  select id from ins;
+select throws_ok(
+  format($f$insert into public.result_unit_side (unit_id, side, entry_id, tournament_id)
+    values (%L, 1, %L, %L)$f$,
+    (select id from t_ru), tests.wid('e1', 'b'), tests.wid('t')),
+  '23503', null,
+  'result_unit_side cannot reference an entry of another tournament');
 
 -- параметры дисциплины
 update public.tournament_discipline
@@ -103,6 +122,16 @@ select throws_ok(
     values (%L, %L, %L, 'team', '77')$f$,
     tests.wid('t'), tests.wid('comp'), tests.wid('d1')),
   'P0001', 'frozen_after_stage_started', 'no new entries after stage start');
+select throws_ok(
+  format($f$with new_comp as (
+      insert into public.competition
+        (tournament_id, tournament_discipline_id, category_id, kind)
+      values (%L, %L, %L, 'individual') returning id)
+    update public.entry set competition_id = (select id from new_comp)
+    where id = %L$f$,
+    tests.wid('t'), tests.wid('td'), tests.wid('cat'), tests.wid('e1')),
+  'P0001', 'frozen_after_stage_started',
+  're-pointing an entry away from a started competition is refused');
 select is((select count(*)::int from public.stage_field where stage_id = tests.wid('s1')),
   4, 'force_start fills the stage field');
 

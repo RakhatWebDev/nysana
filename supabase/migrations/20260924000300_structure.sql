@@ -14,11 +14,13 @@ create type public.entry_status as enum ('active', 'withdrawn', 'dns', 'dsq');
 create type public.claim_status as enum ('pending', 'linked', 'created', 'rejected');
 
 -- Пустая область: нет ни одного непустого измерения (дополнение §4.1).
+-- Пустой считается и '{}' на месте значения измерения, и '{}' на месте
+-- всей области (fix round 1, #4).
 create function nysana_private.scope_is_empty(s jsonb) returns boolean
 language sql immutable set search_path = '' as $$
   select not exists (
     select 1 from jsonb_each(coalesce(s, '{}')) e
-    where e.value not in ('null'::jsonb, '[]'::jsonb, '""'::jsonb))
+    where e.value not in ('null'::jsonb, '[]'::jsonb, '""'::jsonb, '{}'::jsonb))
 $$;
 revoke execute on function nysana_private.scope_is_empty(jsonb) from public;
 grant execute on function nysana_private.scope_is_empty(jsonb) to anon, authenticated;
@@ -41,16 +43,22 @@ create table public.tournament (
 );
 
 -- invoker: current_user — роль вызывающего (nysana_import у импорта).
+-- На UPDATE та же функция только защищает org_id (fix round 1, #2):
+-- у турнира нет своего tournament_id, поэтому неизменяем только org_id.
 create function nysana_private.tournament_bi() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  new.import_owned := (current_user = 'nysana_import');
-  if not exists (select 1 from pg_timezone_names where name = new.timezone) then
-    raise exception 'unknown timezone %', new.timezone using errcode = '22023';
+  if tg_op = 'INSERT' then
+    new.import_owned := (current_user = 'nysana_import');
+    if not exists (select 1 from pg_timezone_names where name = new.timezone) then
+      raise exception 'unknown timezone %', new.timezone using errcode = '22023';
+    end if;
+  elsif new.org_id is distinct from old.org_id then
+    raise exception 'tournament_id and org_id are immutable' using errcode = 'P0001';
   end if;
   return new;
 end $$;
-create trigger tournament_bi before insert on public.tournament
+create trigger tournament_bi before insert or update on public.tournament
   for each row execute function nysana_private.tournament_bi();
 revoke execute on function nysana_private.tournament_bi() from public;
 
@@ -184,6 +192,7 @@ create table public.person_claim (
   resolved_by uuid references public.app_user (id),
   purged_at timestamptz,
   check (purged_at is not null or (family_name is not null and given_name is not null)),
+  unique (id, tournament_id),
   foreign key (delegation_id, tournament_id) references public.delegation (id, tournament_id)
 );
 
@@ -196,13 +205,14 @@ create table public.event_note (
 );
 
 create table public.claim_candidates (
-  claim_id uuid not null references public.person_claim (id),
+  claim_id uuid not null,
   person_id uuid not null references public.person (id),
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
   score int not null,
   reasons jsonb not null default '{}',
-  primary key (claim_id, person_id)
+  primary key (claim_id, person_id),
+  foreign key (claim_id, tournament_id) references public.person_claim (id, tournament_id)
 );
 
 create table public.judge_accreditation (
@@ -223,13 +233,14 @@ create table public.entry_request (
   delegation_id uuid not null,
   competition_id uuid not null,
   person_id uuid references public.person (id),
-  claim_id uuid references public.person_claim (id),
+  claim_id uuid,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   submitted_by uuid not null references public.app_user (id),
   decided_by uuid references public.app_user (id),
   check (person_id is not null or claim_id is not null),
   foreign key (delegation_id, tournament_id) references public.delegation (id, tournament_id),
-  foreign key (competition_id, tournament_id) references public.competition (id, tournament_id)
+  foreign key (competition_id, tournament_id) references public.competition (id, tournament_id),
+  foreign key (claim_id, tournament_id) references public.person_claim (id, tournament_id)
 );
 
 create table public.entry (
@@ -290,7 +301,7 @@ create table public.result_unit (
   org_id uuid not null references public.organization (id),
   kind public.unit_kind not null,
   entry_id uuid,
-  match_id uuid references public.match (id),
+  match_id uuid,
   seq int not null check (seq >= 0),
   authority_state public.authority_state not null default 'entered',
   unit_event_no int not null default 0,
@@ -298,7 +309,10 @@ create table public.result_unit (
   protest_deadline timestamptz,
   check ((kind = 'end') = (entry_id is not null and match_id is null)),
   check (kind = 'end' or match_id is not null),
-  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id)
+  unique (id, tournament_id),
+  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id),
+  foreign key (entry_id, tournament_id) references public.entry (id, tournament_id),
+  foreign key (match_id, tournament_id) references public.match (id, tournament_id)
 );
 create unique index result_unit_end_key on public.result_unit (stage_id, entry_id, seq)
   where kind = 'end';
@@ -306,7 +320,7 @@ create unique index result_unit_match_key on public.result_unit (match_id, kind,
   where match_id is not null;
 
 create table public.result_unit_side (
-  unit_id uuid not null references public.result_unit (id),
+  unit_id uuid not null,
   side smallint not null check (side in (1, 2)),
   entry_id uuid not null,
   tournament_id uuid not null references public.tournament (id),
@@ -314,7 +328,9 @@ create table public.result_unit_side (
   authority_state public.authority_state not null default 'entered',
   submitted_at timestamptz,
   protest_deadline timestamptz,
-  primary key (unit_id, side)
+  primary key (unit_id, side),
+  foreign key (unit_id, tournament_id) references public.result_unit (id, tournament_id),
+  foreign key (entry_id, tournament_id) references public.entry (id, tournament_id)
 );
 
 create table public.staff_assignment (
@@ -390,22 +406,30 @@ create trigger td_params_guard before update on public.tournament_discipline
 revoke execute on function nysana_private.td_params_guard() from public;
 
 -- Индивидуальная заявка — ровно один участник (§3.5), проверка при коммите.
+-- entry_member.entry_id может смениться при UPDATE (переносе членства между
+-- заявками), поэтому проверяются оба конца — старый и новый (fix round 1, #4).
 create function nysana_private.individual_entry_check() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_entry uuid;
+declare v_entry uuid; v_ids uuid[];
 begin
   if tg_table_name = 'entry' then
-    v_entry := new.id;
+    v_ids := array[new.id];
   else
-    v_entry := coalesce(new.entry_id, old.entry_id);
+    v_ids := array_remove(array[
+      case when tg_op <> 'INSERT' then old.entry_id end,
+      case when tg_op <> 'DELETE' then new.entry_id end
+    ], null);
   end if;
-  if exists (select 1 from public.entry e where e.id = v_entry and e.kind = 'individual')
-     and (select count(*) from public.entry_member m where m.entry_id = v_entry) <> 1 then
-    raise exception 'individual_entry_needs_one_member' using errcode = 'P0001';
-  end if;
+  foreach v_entry in array v_ids loop
+    if exists (select 1 from public.entry e where e.id = v_entry and e.kind = 'individual')
+       and (select count(*) from public.entry_member m where m.entry_id = v_entry) <> 1 then
+      raise exception 'individual_entry_needs_one_member' using errcode = 'P0001';
+    end if;
+  end loop;
   return null;
 end $$;
-create constraint trigger individual_entry_check after insert on public.entry
+create constraint trigger individual_entry_check after insert or update of kind
+  on public.entry
   deferrable initially deferred
   for each row execute function nysana_private.individual_entry_check();
 create constraint trigger individual_entry_check
@@ -416,24 +440,40 @@ revoke execute on function nysana_private.individual_entry_check() from public;
 
 -- Заморозка после stage.started (§3.5). Изменения из триггера приёма
 -- (target.reassigned) идут с глубиной триггеров > 1.
+-- На UPDATE проверяются и старый, и новый родитель (fix round 1, #1):
+-- иначе перевод строки на непустой соревнование/этап обходил бы заморозку.
 create function nysana_private.freeze_after_start() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_competition uuid;
+declare v_old_competition uuid; v_new_competition uuid;
 begin
   if pg_trigger_depth() > 1 then
     return coalesce(new, old);
   end if;
   if tg_table_name = 'entry' then
-    v_competition := coalesce(new.competition_id, old.competition_id);
+    if tg_op <> 'INSERT' then v_old_competition := old.competition_id; end if;
+    if tg_op <> 'DELETE' then v_new_competition := new.competition_id; end if;
   elsif tg_table_name = 'entry_member' then
-    select e.competition_id into v_competition
-    from public.entry e where e.id = coalesce(new.entry_id, old.entry_id);
+    if tg_op <> 'INSERT' then
+      select e.competition_id into v_old_competition
+      from public.entry e where e.id = old.entry_id;
+    end if;
+    if tg_op <> 'DELETE' then
+      select e.competition_id into v_new_competition
+      from public.entry e where e.id = new.entry_id;
+    end if;
   else
-    select s.competition_id into v_competition
-    from public.stage s where s.id = coalesce(new.stage_id, old.stage_id);
+    if tg_op <> 'INSERT' then
+      select s.competition_id into v_old_competition
+      from public.stage s where s.id = old.stage_id;
+    end if;
+    if tg_op <> 'DELETE' then
+      select s.competition_id into v_new_competition
+      from public.stage s where s.id = new.stage_id;
+    end if;
   end if;
   if exists (select 1 from public.stage s
-             where s.competition_id = v_competition and s.started_at is not null) then
+             where s.competition_id in (v_old_competition, v_new_competition)
+               and s.started_at is not null) then
     raise exception 'frozen_after_stage_started' using errcode = 'P0001';
   end if;
   return coalesce(new, old);
