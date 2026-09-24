@@ -1,0 +1,26 @@
+-- Помощники pgTAP. Подключаются из каждого теста через \ir и живут
+-- только в транзакции теста (схема tests откатывается вместе с ним).
+create extension if not exists pgtap with schema extensions;
+
+-- Dart-тесты server/db_it фиксируют эту же схему в БД; в транзакции pgTAP
+-- она пересоздаётся (и откатывается вместе с тестом).
+drop schema if exists tests cascade;
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+
+-- Вход: подставляет JWT-claims, которые читает auth.uid().
+create function tests.login(p_user uuid, p_session uuid default null)
+returns void language sql as $$
+  select set_config(
+    'request.jwt.claims',
+    jsonb_build_object(
+      'sub', p_user,
+      'role', 'authenticated',
+      'session_id', coalesce(p_session, p_user)
+    )::text,
+    true);
+$$;
+
+create function tests.logout() returns void language sql as $$
+  select set_config('request.jwt.claims', '', true);
+$$;

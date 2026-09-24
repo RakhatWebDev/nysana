@@ -1,0 +1,42 @@
+name: db
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.10.7
+      - name: Restore Docker image cache
+        id: images
+        uses: actions/cache@v4
+        with:
+          path: ~/docker-images
+          key: supabase-images-${{ runner.os }}-${{ hashFiles('package-lock.json', 'supabase/config.toml') }}
+      - name: Load cached images
+        if: steps.images.outputs.cache-hit == 'true'
+        run: for f in ~/docker-images/*.tar; do docker load -i "$f"; done
+      - name: Start Supabase
+        run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta
+      - name: pgTAP
+        run: npx supabase test db
+      - name: db_it
+        working-directory: server/db_it
+        run: dart pub get && dart test
+      - name: Save Docker images for the cache
+        if: steps.images.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/docker-images
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep supabase | while read -r img; do
+            docker save "$img" -o ~/docker-images/"$(echo "$img" | tr '/:' '__')".tar
+          done
