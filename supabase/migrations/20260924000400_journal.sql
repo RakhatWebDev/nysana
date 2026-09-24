@@ -100,19 +100,22 @@ create trigger quarantine_outcome_append_only before update or delete
   for each row execute function nysana_private.deny_mutation();
 
 create table public.live_timer (
-  stage_id uuid primary key references public.stage (id),
+  stage_id uuid primary key,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
   state jsonb not null,
-  updated_at timestamptz not null
+  updated_at timestamptz not null,
+  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.live_timer
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.protest_case (
   id uuid primary key,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
-  stage_id uuid not null references public.stage (id),
-  unit_id uuid not null references public.result_unit (id),
+  stage_id uuid not null,
+  unit_id uuid not null,
   side smallint not null check (side in (1, 2)),
   -- FK отложены: строку пишет BEFORE-триггер события protest.filed.
   filed_event_id uuid not null references public.event_log (event_id)
@@ -120,8 +123,13 @@ create table public.protest_case (
   status text not null default 'open' check (status in ('open', 'decided', 'disagreement')),
   outcome text check (outcome in ('upheld', 'rejected')),
   decided_event_id uuid references public.event_log (event_id)
-    deferrable initially deferred
+    deferrable initially deferred,
+  unique (filed_event_id),
+  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id),
+  foreign key (unit_id, tournament_id) references public.result_unit (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.protest_case
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.ingest_rate (
   key text not null,
@@ -136,7 +144,7 @@ create table public.draw_ticket (
 );
 
 create table public.proj_stage_status (
-  stage_id uuid primary key references public.stage (id),
+  stage_id uuid primary key,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
   cursor_tx xid8 not null,
@@ -145,11 +153,14 @@ create table public.proj_stage_status (
   flags text[] not null default '{}',
   error text,
   computed_at_seq bigint not null,
-  core_version text not null
+  core_version text not null,
+  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_stage_status
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.proj_unit_score (
-  unit_id uuid not null references public.result_unit (id),
+  unit_id uuid not null,
   side smallint not null check (side in (1, 2)),
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
@@ -158,12 +169,15 @@ create table public.proj_unit_score (
   flags jsonb not null default '[]',
   computed_at_seq bigint not null,
   core_version text not null,
-  primary key (unit_id, side)
+  primary key (unit_id, side),
+  foreign key (unit_id, tournament_id) references public.result_unit (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_unit_score
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.proj_standing (
-  stage_id uuid not null references public.stage (id),
-  entry_id uuid not null references public.entry (id),
+  stage_id uuid not null,
+  entry_id uuid not null,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
   rank int,
@@ -175,11 +189,15 @@ create table public.proj_standing (
   computed_at_seq bigint not null,
   core_version text not null,
   primary key (stage_id, entry_id),
-  unique (stage_id, seed)
+  unique (stage_id, seed) deferrable initially immediate,
+  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id),
+  foreign key (entry_id, tournament_id) references public.entry (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_standing
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.proj_match (
-  match_id uuid primary key references public.match (id),
+  match_id uuid primary key,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
   entry1 uuid,
@@ -189,11 +207,14 @@ create table public.proj_match (
   winner_entry uuid,
   live jsonb,
   computed_at_seq bigint not null,
-  core_version text not null
+  core_version text not null,
+  foreign key (match_id, tournament_id) references public.match (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_match
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.proj_bracket_slot (
-  stage_id uuid not null references public.stage (id),
+  stage_id uuid not null,
   kind text not null default 'main' check (kind in ('main', 'third')),
   round int not null,
   position int not null,
@@ -204,22 +225,29 @@ create table public.proj_bracket_slot (
   conflict boolean not null default false,
   computed_at_seq bigint not null,
   core_version text not null,
-  primary key (stage_id, kind, round, position)
+  primary key (stage_id, kind, round, position),
+  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_bracket_slot
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.proj_final_ranking (
-  competition_id uuid not null references public.competition (id),
-  entry_id uuid not null references public.entry (id),
+  competition_id uuid not null,
+  entry_id uuid not null,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
   place int not null check (place >= 1),
   computed_at_seq bigint not null,
   core_version text not null,
-  primary key (competition_id, entry_id)
+  primary key (competition_id, entry_id),
+  foreign key (competition_id, tournament_id) references public.competition (id, tournament_id),
+  foreign key (entry_id, tournament_id) references public.entry (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_final_ranking
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.proj_team_standing (
-  stage_id uuid not null references public.stage (id),
+  stage_id uuid not null,
   group_key text not null,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
@@ -228,21 +256,27 @@ create table public.proj_team_standing (
   breakdown jsonb,
   computed_at_seq bigint not null,
   core_version text not null,
-  primary key (stage_id, group_key)
+  primary key (stage_id, group_key),
+  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_team_standing
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.proj_protest (
   protest_event_id uuid primary key,
   tournament_id uuid not null references public.tournament (id),
   org_id uuid not null references public.organization (id),
-  unit_id uuid references public.result_unit (id),
+  unit_id uuid,
   status text,
   deadline timestamptz,
   signatures jsonb,
   appeal_status text,
   computed_at_seq bigint not null,
-  core_version text not null
+  core_version text not null,
+  foreign key (unit_id, tournament_id) references public.result_unit (id, tournament_id)
 );
+create trigger aa_set_org before insert or update on public.proj_protest
+  for each row execute function nysana_private.set_org_from_tournament();
 
 create table public.worker_cursor (
   tournament_id uuid primary key references public.tournament (id),
