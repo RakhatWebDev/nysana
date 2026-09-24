@@ -25,3 +25,30 @@ $$;
 create function tests.logout() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
+
+-- Пользователь = строка auth.users + person + app_user. Имён людей в
+-- тестах нет: фамилия — код из uuid.
+create function tests.new_user(p_label text default 'u') returns uuid
+language plpgsql as $$
+declare
+  v_user uuid := gen_random_uuid();
+  v_person uuid;
+begin
+  insert into auth.users (id, email, aud, role)
+  values (v_user, p_label || '-' || v_user || '@test.local',
+          'authenticated', 'authenticated');
+  insert into public.person (family_name, given_name)
+  values ('P-' || left(v_user::text, 8), p_label)
+  returning id into v_person;
+  insert into public.app_user (id, person_id) values (v_user, v_person);
+  return v_user;
+end $$;
+
+create function tests.person_of(p_user uuid) returns uuid
+language sql as $$ select person_id from public.app_user where id = p_user $$;
+
+create function tests.new_org(p_kind public.org_kind default 'organizer')
+returns uuid language sql as $$
+  insert into public.organization (kind, name, country)
+  values (p_kind, '{"en": "Org"}', 'KZ') returning id
+$$;
