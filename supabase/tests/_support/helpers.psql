@@ -1,5 +1,6 @@
 -- Помощники pgTAP. Подключаются из каждого теста через \ir и живут
 -- только в транзакции теста (схема tests откатывается вместе с ним).
+set client_min_messages = warning;
 create extension if not exists pgtap with schema extensions;
 
 -- Dart-тесты server/db_it фиксируют эту же схему в БД; в транзакции pgTAP

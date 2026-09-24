@@ -32,7 +32,7 @@ jobs:
         run: npx supabase test db
       - name: db_it
         working-directory: server/db_it
-        run: dart pub get && dart test
+        run: dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test
       - name: Save Docker images for the cache
         if: steps.images.outputs.cache-hit != 'true'
         run: |
