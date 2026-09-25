@@ -200,3 +200,8 @@ Task 18: fix round 2 (b102e60): triple cursor, last-scanned-row marker, tourname
 Task 18: fix round 2/5 verified by re-review (triple cursor proven complete: no admitted event skippable when the full triple is threaded; 20 paging combos equal full listing); commits 026b887..b102e60
 Task 18: complete (commits 4fc9db0..b102e60, review clean after fix rounds 1–2)
 Task 18: minor (deferred → folded into 17b): out-of-range p_after_tx raises 22003 not 22023; can_read_tournament per row (perf); scope growth does not resend passed-invisible events (design; document for sync subproject). SYNC CONTRACT: events_since cursor = (eff_tx, eff_seq, own_seq) — record in Task 24 addendum.
+OWNER DIRECTIVE (2026-09-25, cloud credit budget): task reviews and re-reviews for 17b and 19–24 run on sonnet; the final whole-branch review stays on opus.
+Task 17b: implemented ac3e515..e0a5916 (sonnet). Concerns: authority_ref only non-null (not validated); authorized redraw leaves earlier draw in force (core fold takes the latest tie.resolved per group); draw_lots drop+recreate with default p_authority_ref.
+Task 17b: review — Approved; Important (controller-brief-mandated): authority_ref accepted at face value (random uuid passes). Ruling: validate with nysana_private.authority_ok(e) like seed.swapped/bracket.override; invalid or missing → rejected redraw_requires_authority; test with a random uuid refused and a real authority event accepted.
+Task 17b: fix verified by controller (diff: authority_ok instead of non-null; 710 PASS reported; commits e0a5916..a5fd352)
+Task 17b: complete (commits ac3e515..a5fd352). Note: an authorized redraw does not retire the earlier draw — the core fold takes the latest tie.resolved per group (worker contract).

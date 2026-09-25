@@ -1,0 +1,299 @@
+## Commits
+e0a5916 feat(db): owner decision — redraw of a drawn tie group requires authority
+## Stat
+ .../migrations/20260924001850_redraw_guard.sql     | 197 +++++++++++++++++++++
+ supabase/tests/redraw_guard.test.sql               |  83 +++++++++
+ 2 files changed, 280 insertions(+)
+## Diff
+diff --git a/supabase/migrations/20260924001850_redraw_guard.sql b/supabase/migrations/20260924001850_redraw_guard.sql
+new file mode 100644
+index 0000000..7c27192
+--- /dev/null
++++ b/supabase/migrations/20260924001850_redraw_guard.sql
+@@ -0,0 +1,197 @@
++-- nysana:migration expand
++-- Владелец, решение 2026-09-25: без полномочия — без переигровки. Жребий
++-- группы, уже имеющей действующий жребий в этом же этапе, отклоняется
++-- (redraw_requires_authority), если событие не несёт authority_ref.
++-- Аннулированный (score.voided уровня этапа, admitted) прежний жребий не
++-- считается действующим — новый жребий той же группы тогда как первый.
++-- Правка проверки — в шаге условий этапных решений (задача 17б, продолжение
++-- задачи 17); ниже её последнее определение (задача 14), без иных изменений.
++
++create or replace function nysana_private.cond_stage_decisions(e public.event_log, ctx jsonb)
++returns nysana_private.verdict language plpgsql security definer set search_path = '' as $$
++declare
++  s public.stage;
++  v_prev public.stage;
++  v_seeds jsonb;
++  v_size int;
++begin
++  select * into s from public.stage where id = e.stage_id;
++  if e.type = 'stage.started' then
++    if s.started_at is not null then
++      return ('stage_already_started', null)::nysana_private.verdict;
++    end if;
++    select * into v_prev from public.stage p
++    where p.competition_id = s.competition_id and p.seq < s.seq
++    order by p.seq desc limit 1
++    for share;
++    if found and v_prev.lifecycle not in ('certified', 'published') then
++      return ('previous_stage_not_certified', null)::nysana_private.verdict;
++    end if;
++    if exists (
++        select 1 from jsonb_array_elements(e.payload -> 'entries') x
++        where not exists (select 1 from public.entry en
++                          where en.id = (x ->> 'entry_id')::uuid
++                            and en.competition_id = s.competition_id))
++       or (select count(*) from jsonb_array_elements(e.payload -> 'entries'))
++          <> (select count(distinct x ->> 'entry_id') from jsonb_array_elements(e.payload -> 'entries') x)
++       or exists (
++        select 1 from jsonb_array_elements(e.payload -> 'entries') x
++        where (x ? 'target_no') <> (x ? 'position'))
++       or exists (
++        select 1 from jsonb_array_elements(e.payload -> 'entries') x
++        where x ? 'target_no'
++        group by x ->> 'target_no', x ->> 'position' having count(*) > 1) then
++      return ('snapshot_invalid', null)::nysana_private.verdict;
++    end if;
++    if s.kind = 'elimination' then
++      if not nysana_private.bracket_snapshot_ok(e) then
++        return ('snapshot_invalid', null)::nysana_private.verdict;
++      end if;
++      v_seeds := e.payload -> 'seeds';
++      v_size := jsonb_array_length(v_seeds);
++      if v_prev.id is not null and (
++          exists (
++            select 1 from generate_series(1, v_size) i
++            where (v_seeds ->> (i - 1)) is distinct from (
++              select ps.entry_id::text from public.proj_standing ps
++              where ps.stage_id = v_prev.id and ps.seed = i))
++          or exists (select 1 from public.proj_standing ps
++                     where ps.stage_id = v_prev.id and ps.seed > v_size)) then
++        return ('seeds_mismatch', null)::nysana_private.verdict;
++      end if;
++    elsif e.payload ? 'seeds' or e.payload ? 'matches' then
++      return ('snapshot_invalid', null)::nysana_private.verdict;
++    end if;
++    return (null, null)::nysana_private.verdict;
++  end if;
++  if e.type in ('seed.swapped', 'bracket.override') and s.kind <> 'elimination' then
++    return ('not_elimination_stage', null)::nysana_private.verdict;
++  end if;
++  if s.lifecycle <> 'open' then
++    return ('stage_not_open', null)::nysana_private.verdict;
++  end if;
++  if e.type in ('seed.swapped', 'bracket.override') and not nysana_private.authority_ok(e) then
++    return (null, 'authority_required')::nysana_private.verdict;
++  end if;
++  if e.type = 'target.reassigned' and exists (
++      select 1 from public.target_assignment ta
++      where ta.stage_id = s.id and ta.target_no = (e.payload ->> 'target_no')::int
++        and ta.position = e.payload ->> 'position'
++        and ta.entry_id <> (e.payload ->> 'entry_id')::uuid) then
++    return ('target_occupied', null)::nysana_private.verdict;
++  end if;
++  -- Владелец, решение 2026-09-25: жребий (method: draw) группы, уже имеющей
++  -- действующий жребий в этом этапе (тот же group_key, method: draw,
++  -- admitted, не аннулированный admitted stage-level score.voided — см.
++  -- nysana_private.in_force), требует authority_ref. Аннулированный прежний
++  -- жребий переигровку разрешает как первый жребий группы. Методы, отличные
++  -- от draw, не затронуты.
++  if e.type = 'tie.resolved' and e.authority_ref is null and exists (
++      select 1 from jsonb_array_elements(e.payload -> 'groups') g
++      where g ->> 'method' = 'draw'
++        and exists (
++          select 1 from public.event_log l
++          where l.type = 'tie.resolved' and l.stage_id = e.stage_id
++            and nysana_private.in_force(l)
++            and exists (
++              select 1 from jsonb_array_elements(l.payload -> 'groups') lg
++              where lg ->> 'group_key' = g ->> 'group_key' and lg ->> 'method' = 'draw'))) then
++    return ('redraw_requires_authority', null)::nysana_private.verdict;
++  end if;
++  return (null, null)::nysana_private.verdict;
++end $$;
++revoke execute on function nysana_private.cond_stage_decisions(public.event_log, jsonb) from public;
++
++-- draw_lots (задача 17) с добавленным необязательным p_authority_ref: старая
++-- 2-аргументная форма звалась бы неоднозначно рядом с трёхаргументной с
++-- default (проверено), поэтому старая сигнатура заменяется этой же функцией
++-- с третьим параметром по умолчанию null — вызов с двумя аргументами
++-- по-прежнему работает. Тело иначе байт-в-байт, только authority_ref
++-- передаётся в конверт события.
++drop function public.draw_lots(uuid, text[]);
++create function public.draw_lots(p_stage uuid, p_group_keys text[], p_authority_ref uuid default null)
++returns jsonb
++language plpgsql security definer set search_path = '' as $$
++declare
++  s public.stage;
++  v_token uuid := gen_random_uuid();
++  v_groups jsonb := '[]';
++  v_key text;
++  v_members uuid[];
++  v_bytes bytea;
++  v_order uuid[];
++  v_res jsonb;
++begin
++  select * into s from public.stage where id = p_stage;
++  if not found or not nysana_private.has_perm(s.tournament_id, 'tie.resolve',
++                                              nysana_private.area_of(s.id, null)) then
++    raise exception 'not_authorized' using errcode = '42501';
++  end if;
++  if coalesce(cardinality(p_group_keys), 0) = 0 then
++    raise exception 'group keys required' using errcode = '22023';
++  end if;
++  if cardinality(p_group_keys) <> (select count(distinct k) from unnest(p_group_keys) k) then
++    raise exception 'group keys must be distinct and not null' using errcode = '22023';
++  end if;
++  foreach v_key in array p_group_keys loop
++    select array_agg(ps.entry_id order by ps.entry_id) into v_members
++    from public.proj_standing ps where ps.stage_id = p_stage and ps.tie_group = v_key;
++    if coalesce(cardinality(v_members), 0) < 2 then
++      raise exception 'unknown tie group %', v_key using errcode = '22023';
++    end if;
++    if cardinality(v_members) > 256 then
++      raise exception 'tie group too large' using errcode = '22023';
++    end if;
++    v_bytes := extensions.gen_random_bytes(2 * cardinality(v_members));
++    select array_agg(m order by k, m) into v_order from (
++      select u.m, (get_byte(v_bytes, 2 * (u.n::int - 1)) << 8)
++                  | get_byte(v_bytes, 2 * (u.n::int - 1) + 1) as k
++      from unnest(v_members) with ordinality u (m, n)) q;
++    v_groups := v_groups || jsonb_build_array(jsonb_build_object(
++      'group_key', v_key, 'members', to_jsonb(v_members), 'order', to_jsonb(v_order),
++      'method', 'draw', 'reason_code', 'draw', 'draw_entropy', encode(v_bytes, 'hex')));
++  end loop;
++  insert into public.draw_ticket (token) values (v_token);
++  perform set_config('nysana.draw_ticket', v_token::text, true);
++  v_res := nysana_private.submit_one(jsonb_build_object(
++    'event_id', nysana_private.uuid_v7(), 'tournament_id', s.tournament_id,
++    'stage_id', s.id, 'type', 'tie.resolved', 'source', 'device',
++    'authority_ref', p_authority_ref,
++    'payload', jsonb_build_object('groups', v_groups)));
++  delete from public.draw_ticket where token = v_token;
++  perform set_config('nysana.draw_ticket', '', true);
++  return v_res;
++end $$;
++revoke execute on function public.draw_lots(uuid, text[], uuid) from public, anon;
++grant execute on function public.draw_lots(uuid, text[], uuid) to authenticated;
++
++-- Правка ревью задачи 18: неразобранный p_after_tx также раскладывается в
++-- ошибку значения вне диапазона (numeric_value_out_of_range), не только в
++-- неверный синтаксис текста — обе дают клиенту invalid_cursor/22023. Тело
++-- иначе байт-в-байт.
++create or replace function public.events_since(p_tournament uuid, p_after_tx text default null,
++  p_after_seq bigint default null, p_limit int default 1000, p_after_own_seq bigint default null)
++returns table (event_id uuid, tx_id text, seq bigint, own_seq bigint, type text, stage_id uuid,
++               unit_id uuid, side smallint, level text, author_person_id uuid,
++               on_behalf_of_person_id uuid, source text, payload jsonb,
++               supersedes_event_id uuid, effective_at timestamptz, unit_event_no int,
++               stage_event_no int, stage_event_no_seen int)
++language plpgsql stable security definer set search_path = '' as $$
++declare v_after_tx xid8;
++begin
++  if p_limit is not null and p_limit < 0 then
++    raise exception 'invalid_limit' using errcode = '22023';
++  end if;
++  begin
++    v_after_tx := p_after_tx::xid8;
++  exception
++    when invalid_text_representation or numeric_value_out_of_range then
++      raise exception 'invalid_cursor' using errcode = '22023';
++  end;
++  return query
++    select * from nysana_private.events_visible(p_tournament, v_after_tx, p_after_seq,
++      pg_snapshot_xmin(pg_current_snapshot()), least(coalesce(p_limit, 1000), 1000),
++      p_after_own_seq);
++end $$;
++revoke execute on function public.events_since(uuid, text, bigint, int, bigint) from public, anon;
++grant execute on function public.events_since(uuid, text, bigint, int, bigint) to authenticated;
+diff --git a/supabase/tests/redraw_guard.test.sql b/supabase/tests/redraw_guard.test.sql
+new file mode 100644
+index 0000000..71c72f9
+--- /dev/null
++++ b/supabase/tests/redraw_guard.test.sql
+@@ -0,0 +1,83 @@
++begin;
++\ir _support/helpers.psql
++select plan(10);
++
++-- G1 = tb:0,1 (e1,e2): первая жеребьёвка, повтор без полномочия, повтор с ним,
++-- protocol того же G1 не задет.
++-- G2 = tb:2,3 (e3,e4): жеребьёвка, аннулирование (score.voided уровня этапа,
++-- с полномочием), новая жеребьёвка после аннулирования — снова как первая.
++do $$
++begin
++  perform tests.world();
++  perform tests.force_start(tests.wid('s1'));
++  insert into public.proj_standing
++    (stage_id, entry_id, tournament_id, rank, tie_group, computed_at_seq, core_version)
++  values (tests.wid('s1'), tests.wid('e1'), tests.wid('t'), 1, 'tb:0,1', 0, 'test'),
++         (tests.wid('s1'), tests.wid('e2'), tests.wid('t'), 1, 'tb:0,1', 0, 'test'),
++         (tests.wid('s1'), tests.wid('e3'), tests.wid('t'), 3, 'tb:2,3', 0, 'test'),
++         (tests.wid('s1'), tests.wid('e4'), tests.wid('t'), 3, 'tb:2,3', 0, 'test');
++end $$;
++
++do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
++set local role authenticated;
++
++-- первая жеребьёвка G1 — как первая, без полномочия
++select tests.put('d1', public.draw_lots(tests.wid('s1'), array['tb:0,1'])::text);
++select is(tests.val('d1')::jsonb ->> 'status', 'accepted', 'first draw of group G is accepted');
++
++-- повторная жеребьёвка G1 без authority_ref — отклонена
++select tests.put('d1b', public.draw_lots(tests.wid('s1'), array['tb:0,1'])::text);
++select is(tests.val('d1b')::jsonb ->> 'status', 'rejected',
++  'a second draw of the same group via draw_lots is rejected');
++select is(tests.val('d1b')::jsonb ->> 'reason', 'redraw_requires_authority',
++  'the rejection reason is redraw_requires_authority');
++
++-- повторная жеребьёвка G1 с authority_ref — принята (значение не проверяется
++-- цепочкой полномочий, только его наличие — решение владельца дословно)
++select tests.put('d1c',
++  public.draw_lots(tests.wid('s1'), array['tb:0,1'], gen_random_uuid())::text);
++select is(tests.val('d1c')::jsonb ->> 'status', 'accepted',
++  'a redraw of G carrying a non-null authority_ref is accepted');
++
++-- tie.resolved(protocol) той же уже разыгранной группы не задет проверкой
++select is(tests.sub(tests.ev('tie.resolved', jsonb_build_object('groups', jsonb_build_array(
++    jsonb_build_object('group_key', 'tb:0,1', 'members',
++      jsonb_build_array(tests.wid('e1'), tests.wid('e2')),
++      'order', jsonb_build_array(tests.wid('e2'), tests.wid('e1')), 'method', 'protocol',
++      'reason_code', 'protocol_rule'))),
++    jsonb_build_object('stage_id', tests.wid('s1')))),
++  'accepted', 'a protocol-method tie.resolved of an already drawn G is unaffected');
++
++-- G2: жеребьёвка, аннулирование с полномочием, новая жеребьёвка — как первая
++select tests.put('d2', public.draw_lots(tests.wid('s1'), array['tb:2,3'])::text);
++select is(tests.val('d2')::jsonb ->> 'status', 'accepted', 'first draw of group G2 is accepted');
++
++reset role;
++-- решение окончательной инстанции для authority_ok — вставлено напрямую
++-- (nysana_private.admitted, тип из списка authority_ok), не через полный
++-- разбор карантина: тестируем только само аннулирование жребия
++select tests.put('auth', tests.raw_event('quarantine.resolved', tests.wid('s1'),
++  '{"stage_id": null, "level": "tournament"}'::jsonb)::text);
++
++set local role authenticated;
++select is(tests.sub(tests.ev('score.voided', '{"reason_code": "redraw_correction"}',
++    jsonb_build_object('stage_id', tests.wid('s1'),
++      'supersedes_event_id', tests.val('d2')::jsonb ->> 'event_id',
++      'authority_ref', tests.val('auth')))),
++  'accepted', 'a stage-level score.voided of the G2 draw, with authority, is accepted');
++
++select tests.put('d2b', public.draw_lots(tests.wid('s1'), array['tb:2,3'])::text);
++select is(tests.val('d2b')::jsonb ->> 'status', 'accepted',
++  'after the annulment, a new draw of G2 is accepted like a first one');
++
++reset role;
++select is((select count(*)::int from public.draw_ticket), 0,
++  'draw_lots never leaves a ticket behind, accepted or rejected');
++
++set local role authenticated;
++select throws_ok(
++  format('select public.events_since(%L, %L)', tests.wid('t'), '99999999999999999999999'),
++  '22023', 'invalid_cursor', 'an out-of-range p_after_tx also raises 22023');
++
++select * from finish();
++rollback;
