@@ -66,6 +66,22 @@ final class StageInputs {
 final class ProjectionSet {
   const ProjectionSet({this.tables = const {}});
 
+  /// Свёртка этапа упала (§5.5, §12): единственная строка `proj_stage_status`
+  /// с текстом исключения и без строк остальных таблиц — `fold.foldStage`
+  /// ловит исключение ядра, а не роняет цикл.
+  factory ProjectionSet.error(String stageId, String message, StackTrace st) =>
+      ProjectionSet(
+        tables: {
+          'proj_stage_status': [
+            {
+              'stage_id': stageId,
+              'flags': const <String>[],
+              'error': '$message\n$st',
+            },
+          ],
+        },
+      );
+
   final Map<String, List<Map<String, Object?>>> tables;
 
   List<Map<String, Object?>> operator [](String table) =>

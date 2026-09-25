@@ -56,28 +56,42 @@ final class FinalRankingSource {
 /// для счёта (это работа `fold`).
 sealed class StageSnapshot {
   const StageSnapshot();
+
+  String get stageId;
 }
 
 final class QualSnap extends StageSnapshot {
   const QualSnap(this.core);
 
   final QualificationSnapshot core;
+
+  @override
+  String get stageId => core.stageId;
 }
 
 final class ElimSnap extends StageSnapshot {
-  const ElimSnap(this.core, this.feeding);
+  const ElimSnap(this.core, this.feeding, {required this.competitionId});
 
   final EliminationSnapshot core;
+
+  /// `proj_final_ranking.competition_id` (§7): не часть ядра, но нужен, чтобы
+  /// записать места программы, а не только этапа.
+  final String competitionId;
 
   /// Квалификация, из которой этот этап отбирал (§6, §7): заполняется
   /// оркестратором, у которого есть входные данные обоих этапов —
   /// [buildSnapshot] видит только один этап за раз и оставляет `null`.
   final QualificationStateRef? feeding;
+
+  @override
+  String get stageId => core.stageId;
 }
 
 final class AggregateSnap extends StageSnapshot {
-  const AggregateSnap(this.params, this.sources);
+  const AggregateSnap(this.stageId, this.params, this.sources);
 
+  @override
+  final String stageId;
   final TeamStandingParams params;
 
   /// Итоговые места программ турнира (§6) — как и [ElimSnap.feeding],
@@ -94,9 +108,17 @@ StageSnapshot? buildSnapshot(StageInputs inputs) {
     case 'qualification':
       return QualSnap(_qualificationSnapshot(inputs));
     case 'elimination':
-      return ElimSnap(_eliminationSnapshot(inputs), null);
+      return ElimSnap(
+        _eliminationSnapshot(inputs),
+        null,
+        competitionId: inputs.competitionId,
+      );
     case 'aggregate':
-      return AggregateSnap(_teamStandingParams(inputs), const []);
+      return AggregateSnap(
+        inputs.stageId,
+        _teamStandingParams(inputs),
+        const [],
+      );
     default:
       return null;
   }
