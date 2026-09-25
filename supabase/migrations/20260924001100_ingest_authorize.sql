@@ -13,16 +13,28 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function nysana_private.match_entries(uuid) from public;
 
--- Заявка стороны, известная серверу: строка стороны единицы, иначе проекция матча.
+-- Заявка стороны матча, известная серверу: строка этой стороны в единицах матча
+-- (сначала единица уровня матча), иначе проекция матча по номеру стороны.
+create function nysana_private.match_side_entry(p_match uuid, p_side int) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select s.entry_id from public.result_unit_side s
+     join public.result_unit u on u.id = s.unit_id
+     where u.match_id = p_match and s.side = p_side
+     order by u.kind = 'match' desc, u.seq, u.id limit 1),
+    (select case p_side when 1 then p.entry1 when 2 then p.entry2 end
+     from public.proj_match p where p.match_id = p_match))
+$$;
+revoke execute on function nysana_private.match_side_entry(uuid, int) from public;
+
+-- Заявка стороны, известная серверу: строка стороны единицы, иначе сторона матча.
 create function nysana_private.side_entry(p_unit uuid, p_match uuid, p_side int) returns uuid
 language sql stable security definer set search_path = '' as $$
   select coalesce(
     (select s.entry_id from public.result_unit_side s
      where s.unit_id = p_unit and s.side = p_side),
-    (select case p_side when 1 then p.entry1 when 2 then p.entry2 end
-     from public.proj_match p
-     where p.match_id = coalesce(p_match,
-       (select u.match_id from public.result_unit u where u.id = p_unit))))
+    nysana_private.match_side_entry(coalesce(p_match,
+      (select u.match_id from public.result_unit u where u.id = p_unit)), p_side))
 $$;
 revoke execute on function nysana_private.side_entry(uuid, uuid, int) from public;
 
@@ -36,6 +48,7 @@ declare
   v_match uuid := (ctx ->> 'match_id')::uuid;
   v_known uuid[];
   v_claimed uuid;
+  v_side_known uuid;
 begin
   if ctx ->> 'level' = 'tournament' then
     return array[case when e.payload ? 'tournament_discipline_id'
@@ -52,7 +65,15 @@ begin
       (select u.match_id from public.result_unit u where u.id = v_unit));
     v_known := nysana_private.match_entries(v_match);
     v_claimed := (e.payload ->> 'entry_id')::uuid;
-    if v_claimed is not null then
+    if v_claimed is not null and e.payload ? 'side' then
+      -- заявка названной стороны (shootoff.measured): если сторона известна
+      -- серверу, заявленная должна совпасть с ней
+      v_side_known := nysana_private.match_side_entry(v_match, (e.payload ->> 'side')::int);
+      if v_side_known is not null and v_claimed <> v_side_known then
+        return '{}'::jsonb[];
+      end if;
+      v_entries := array[v_claimed];
+    elsif v_claimed is not null then
       if cardinality(v_known) > 0 and not v_claimed = any (v_known) then
         return '{}'::jsonb[];
       end if;

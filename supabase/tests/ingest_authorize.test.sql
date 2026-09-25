@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(35 + 2 * (select count(*)::int from public.event_type_rule
+select plan(37 + 2 * (select count(*)::int from public.event_type_rule
   where permission is not null and type not in ('score.corrected', 'score.voided'))
   + (select count(*)::int from public.event_type_rule where alt_permission is not null));
 
@@ -121,6 +121,17 @@ select is(pg_temp.az('u_j2', jsonb_build_object('type', 'match.completed', 'stag
 select is(pg_temp.az('u_j2', pg_temp.measured(2, 'e2')), 'reject:no_permission',
   'a shoot-off measure must name a server-known match entry');
 select is(pg_temp.az('u_j1', pg_temp.round(2, 'e4')), 'ok', 'judge of the side target still scores it');
+-- (в) у матча e2–e3 (мишень 2) серверу известна только сторона 1
+insert into public.proj_match (match_id, tournament_id, entry1, entry2, computed_at_seq, core_version)
+values (tests.match_id(tests.wid('s2'), 'main', 1, 2), tests.wid('t'), tests.wid('e2'), null, 0, 'test');
+select is(pg_temp.az('u_j2', jsonb_build_object('type', 'shootoff.measured', 'stage_id', tests.wid('s2'),
+    'payload', jsonb_build_object('match_id', tests.match_id(tests.wid('s2'), 'main', 1, 2),
+      'side', 2, 'entry_id', tests.wid('e3'), 'distance_mm', 10))), 'ok',
+  'a shoot-off measure for the unknown side uses the claimed entry');
+select is(pg_temp.az('u_j2', jsonb_build_object('type', 'shootoff.measured', 'stage_id', tests.wid('s2'),
+    'payload', jsonb_build_object('match_id', tests.match_id(tests.wid('s2'), 'main', 1, 2),
+      'side', 1, 'entry_id', tests.wid('e3'), 'distance_mm', 10))), 'reject:no_permission',
+  'a shoot-off measure must name the known entry of its side');
 
 -- протесты: только своя делегация
 select is(pg_temp.az('u_tm1', jsonb_build_object('type', 'protest.filed', 'stage_id', tests.wid('s1'),
