@@ -6,3 +6,5 @@ Owner directive: execute now in the cloud; implementers and task reviews on sonn
 Plan format: interfaces + exact DB contracts + concrete test cases (no full bodies) — reviewers must check behaviour against the spec, not only the brief.
 
 ## Progress
+Tasks 1–3: implemented (sonnet) fbc29e2 feat(core): coreVersion; b4dbf26 migration; 755da85 scaffold. Notes: placeholder it test (remove in Task 5); defaults httpPort/selfCheckEvery/holder chosen by implementer.
+Tasks 1–3: complete (review Approved, no fix round). Defaults httpPort 8080, selfCheckEvery 500, holder 'worker' accepted (recommend setting NYSANA_WORKER_HOLDER per instance). Placeholder it test to be removed by Task 5.
