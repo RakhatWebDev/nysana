@@ -59,34 +59,108 @@ revoke execute on function nysana_private.reapproval_stages(uuid) from public;
 -- затем их единицы в порядке id. Выпуск правил трогает дисциплину и все её
 -- этапы (порядок как у discipline_stages: дисциплина, затем этапы); выпуск
 -- события матча пересчитывает все единицы матча — они в том же наборе.
-create or replace function nysana_private.lock_quarantine(e public.event_log) returns void
+-- Возвращает выборку, зафиксированную под блокировками (ревью 1): события
+-- предварительной выборки, у которых всё ещё нет исхода, в порядке seq.
+-- Условия и применение разбора работают только с ней, фильтр больше не
+-- пересчитывается.
+drop function nysana_private.lock_quarantine(public.event_log);
+create function nysana_private.lock_quarantine(e public.event_log) returns uuid[]
 language plpgsql security definer set search_path = '' as $$
-declare v_tds uuid[];
+declare
+  v_pre public.event_log[];
+  v_tds uuid[];
 begin
+  select coalesce(array_agg(q order by q.seq), '{}') into v_pre
+  from nysana_private.quarantine_selection(e) q;
   select coalesce(array_agg(distinct (q.payload ->> 'tournament_discipline_id')::uuid), '{}')
   into v_tds
-  from nysana_private.quarantine_selection(e) q
+  from unnest(v_pre) q
   where q.type in ('rules.approve', 'rules.reapproval_signed');
   perform 1 from public.tournament_discipline td
   where td.id = any (v_tds) and td.tournament_id = e.tournament_id
   order by td.id for update;
   perform 1 from public.stage s
-  where s.id in (select q.stage_id from nysana_private.quarantine_selection(e) q)
+  where s.id in (select q.stage_id from unnest(v_pre) q)
      or s.id in (select r.id from unnest(v_tds) t (id), nysana_private.reapproval_stages(t.id) r)
   order by s.id for update;
   perform 1 from public.result_unit u
-  where u.id in (select q.unit_id from nysana_private.quarantine_selection(e) q)
-     or u.match_id in (select m.match_id from nysana_private.quarantine_selection(e) q
+  where u.id in (select q.unit_id from unnest(v_pre) q)
+     or u.match_id in (select m.match_id from unnest(v_pre) q
                        join public.result_unit m on m.id = q.unit_id
                        where q.level = 'match')
   order by u.id for update;
+  return array(
+    select l.event_id from public.event_log l
+    where l.event_id in (select q.event_id from unnest(v_pre) q)
+      and not exists (select 1 from public.quarantine_outcome o where o.event_id = l.event_id)
+    order by l.seq);
 end $$;
 revoke execute on function nysana_private.lock_quarantine(public.event_log) from public;
+
+create or replace function nysana_private.ingest_lock(e public.event_log, ctx jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_class text;
+  v_stage public.stage;
+  v_unit uuid := (ctx ->> 'unit_id')::uuid;
+  v_match uuid;
+  v_td uuid := (e.payload ->> 'tournament_discipline_id')::uuid;
+begin
+  select r.lock_class into v_class from public.event_type_rule r where r.type = e.type;
+  if v_class = 'by_target' then
+    v_class := case ctx ->> 'level' when 'unit' then 'unit'
+                                    when 'match' then 'match_units'
+                                    else 'stage_exclusive' end;
+  end if;
+  if v_class = 'unit' then
+    select * into v_stage from public.stage s where s.id = e.stage_id for share;
+    if v_unit is null and ctx ? 'unit_kind' then
+      v_unit := nysana_private.ensure_unit(e.stage_id, e.tournament_id, ctx);
+    end if;
+    if v_unit is null then
+      raise exception 'unit_required' using errcode = 'P0001';
+    end if;
+    perform 1 from public.result_unit u where u.id = v_unit for update;
+  elsif v_class = 'match_units' then
+    select * into v_stage from public.stage s where s.id = e.stage_id for share;
+    if v_unit is null and ctx ? 'unit_kind' then
+      v_unit := nysana_private.ensure_unit(e.stage_id, e.tournament_id, ctx);
+    end if;
+    if v_unit is null then
+      raise exception 'unit_required' using errcode = 'P0001';
+    end if;
+    v_match := coalesce((ctx ->> 'match_id')::uuid,
+      (select u.match_id from public.result_unit u where u.id = v_unit));
+    perform 1 from public.result_unit u where u.match_id = v_match order by u.id for update;
+  elsif v_class = 'stage_exclusive' then
+    select * into v_stage from public.stage s where s.id = e.stage_id for update;
+  elsif v_class = 'timer' then
+    -- этап FOR UPDATE сразу: счётчик этапа (ingest_counters) обновляет эту
+    -- строку, повышение FOR SHARE → UPDATE дало бы взаимную блокировку
+    select * into v_stage from public.stage s where s.id = e.stage_id for update;
+    perform 1 from public.live_timer t where t.stage_id = e.stage_id for update;
+  elsif v_class = 'discipline_row' then
+    perform 1 from public.tournament_discipline td where td.id = v_td for update;
+  elsif v_class = 'discipline_stages' then
+    perform 1 from public.tournament_discipline td where td.id = v_td for update;
+    perform 1 from public.stage s
+      join public.competition c on c.id = s.competition_id
+      where c.tournament_discipline_id = v_td
+      order by s.id for update of s;
+  elsif v_class = 'quarantine' then
+    -- выборка разбора фиксируется один раз, под блокировками (ревью 1)
+    return ctx || jsonb_build_object('unit_id', v_unit,
+      'quarantine_ids', to_jsonb(nysana_private.lock_quarantine(e)));
+  end if;
+  return ctx || jsonb_build_object('unit_id', v_unit);
+end $$;
+revoke execute on function nysana_private.ingest_lock(public.event_log, jsonb) from public;
 
 -- Решение плана 2: при accept условия события проверяются заново, под
 -- блокировками разбора. Возвращает контекст события; отказ — в ключе reject.
 -- Событие этапа, который уже не open, не принимается (stage_not_open): разбор
--- не открывает закрытый этап; события цикла этапа проверяют состояние сами.
+-- не открывает закрытый этап; события цикла этапа проверяют состояние сами,
+-- stage.protest_window_changed — как живое (только начатый этап).
 -- Карантинный вердикт повторной проверки не мешает — решение главного судьи
 -- и есть основание (§2.6), кроме certification.revoked: закрытый этап
 -- открывает только решение окончательной инстанции (authority_required).
@@ -96,13 +170,19 @@ declare
   v_ctx jsonb;
   v_verdict nysana_private.verdict;
 begin
+  -- вложенный разбор не выпускается (ревью 1): его выборка уже не та, что
+  -- видел автор, и повторный разбор тех же событий зацикливался
+  if l.type = 'quarantine.resolved' then
+    return '{"reject": "resolution_not_releasable"}'::jsonb;
+  end if;
   v_ctx := nysana_private.ingest_resolve(l) || jsonb_build_object('internal', false);
   if v_ctx ? 'reject' then
     return v_ctx;
   end if;
   if l.stage_id is not null
      and l.type not in ('stage.scoring_closed', 'stage.validated', 'stage.certified',
-                        'stage.published', 'certification.revoked', 'stage.legacy_certified')
+                        'stage.published', 'certification.revoked', 'stage.legacy_certified',
+                        'stage.protest_window_changed')
      and exists (select 1 from public.stage s where s.id = l.stage_id and s.lifecycle <> 'open') then
     return v_ctx || '{"reject": "stage_not_open"}';
   end if;
@@ -129,7 +209,7 @@ declare
   v_signers text[];
 begin
   if e.type = 'quarantine.resolved' then
-    if not exists (select 1 from nysana_private.quarantine_selection(e)) then
+    if coalesce(jsonb_array_length(ctx -> 'quarantine_ids'), 0) = 0 then
       return ('nothing_to_resolve', null)::nysana_private.verdict;
     end if;
     return (null, null)::nysana_private.verdict;
@@ -170,7 +250,11 @@ begin
     -- решение окончательной инстанции; без него событие отклоняется
     if exists (select 1 from nysana_private.reapproval_stages(td.id) s
                where s.lifecycle in ('certified', 'published'))
-       and not nysana_private.final_instance_ok(e) then
+       and not (nysana_private.final_instance_ok(e)
+                -- решение — по этапу этой дисциплины (ревью 1)
+                and exists (select 1 from public.event_log a
+                            where a.event_id = e.authority_ref
+                              and a.stage_id in (select s.id from nysana_private.reapproval_stages(td.id) s))) then
       return ('authority_required', null)::nysana_private.verdict;
     end if;
   end if;
@@ -221,7 +305,11 @@ begin
         and lifecycle in ('validated', 'certified', 'published');
     end if;
   elsif e.type = 'quarantine.resolved' then
-    for l in select * from nysana_private.quarantine_selection(e) loop
+    for l in select q.* from public.event_log q
+             where q.event_id in (select x::uuid from jsonb_array_elements_text(ctx -> 'quarantine_ids') x)
+             order by q.seq loop
+      -- исход мог появиться после открытия цикла
+      continue when exists (select 1 from public.quarantine_outcome o where o.event_id = l.event_id);
       v_ctx := null;
       v_reason := null;
       v_outcome := 'reject';
@@ -240,17 +328,18 @@ begin
         -- как ingest_after живого события: действующее match.completed
         perform nysana_private.after_protests(l);
         -- автопротест при disputed (§2.5); подаёт его разбирающий (аренда и
-        -- устройство подтверждения к нему не относятся)
+        -- устройство подтверждения к нему не относятся), authority_ref —
+        -- выпущенное подтверждение
         if l.type = 'confirmation.recorded' and l.payload ->> 'outcome' = 'disputed'
            and l.source <> 'legacy_import' then
           insert into public.event_log (
             event_id, tournament_id, org_id, stage_id, author_user_id, author_person_id,
-            source, type, payload, payload_hash, effective_at, ingest_status)
+            source, type, payload, payload_hash, authority_ref, effective_at, ingest_status)
           values (
             nysana_private.uuid_v7(), l.tournament_id, l.org_id, l.stage_id,
             e.author_user_id, e.author_person_id, 'device', 'protest.filed',
             jsonb_build_object('protest_id', nysana_private.uuid_v7(), 'subject', l.payload -> 'subject'),
-            '\x'::bytea, now(), 'rejected');
+            '\x'::bytea, l.event_id, now(), 'rejected');
         end if;
       end if;
     end loop;
@@ -698,3 +787,206 @@ begin
   end if;
 end $$;
 revoke execute on function nysana_private.apply_lifecycle(public.event_log, jsonb) from public;
+
+-- Задача 10 без изменений, кроме: цель с исходом карантина reject — как
+-- отклонённая (supersedes_target_rejected).
+create or replace function nysana_private.ingest_resolve(e public.event_log) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_level text;
+  s public.stage;
+  v_ctx jsonb;
+  v_sub jsonb;
+  v_entry uuid;
+  v_match public.match;
+  v_kind text;
+  v_seq int;
+  v_target public.event_log;
+  v_case public.protest_case;
+  v_id uuid;
+begin
+  select r.level into v_level from public.event_type_rule r where r.type = e.type;
+
+  -- только персонал этого турнира (любое окно действия): иначе поле
+  -- стало бы оракулом существования людей других турниров
+  if e.on_behalf_of_person_id is not null
+     and not exists (select 1 from public.staff_assignment a
+                     where a.tournament_id = e.tournament_id
+                       and a.person_id = e.on_behalf_of_person_id) then
+    return jsonb_build_object('stage_id', null, 'reject', 'unknown_entity');
+  end if;
+
+  -- уровень турнира
+  if v_level = 'tournament' then
+    if e.stage_id is not null then
+      return jsonb_build_object('stage_id', null, 'level', 'tournament', 'reject', 'unknown_entity');
+    end if;
+    if e.type in ('rules.approve', 'rules.reapproval_signed') and not exists (
+        select 1 from public.tournament_discipline td
+        where td.id = (e.payload ->> 'tournament_discipline_id')::uuid
+          and td.tournament_id = e.tournament_id) then
+      return jsonb_build_object('level', 'tournament', 'reject', 'unknown_entity');
+    end if;
+    return jsonb_build_object('level', 'tournament');
+  end if;
+
+  -- этап только этого турнира: чужой неотличим от несуществующего
+  select * into s from public.stage st
+  where st.id = e.stage_id and st.tournament_id = e.tournament_id;
+  if not found then
+    return jsonb_build_object('stage_id', null, 'reject', 'unknown_entity');
+  end if;
+  v_ctx := jsonb_build_object('stage_id', s.id, 'stage_kind', s.kind);
+
+  -- исправления: уровень и единица — от цели
+  if e.type in ('score.corrected', 'score.voided') then
+    select * into v_target from public.event_log l
+    where l.event_id = e.supersedes_event_id and l.tournament_id = e.tournament_id;
+    if not found then
+      return v_ctx || '{"level": "stage", "reject": "supersedes_target_unknown"}';
+    end if;
+    if v_target.ingest_status = 'rejected' or exists (
+        select 1 from public.quarantine_outcome q
+        where q.event_id = v_target.event_id and q.outcome = 'reject') then
+      return v_ctx || '{"level": "stage", "reject": "supersedes_target_rejected"}';
+    end if;
+    if v_target.stage_id is distinct from s.id then
+      return v_ctx || '{"level": "stage", "reject": "supersedes_target_other_stage"}';
+    end if;
+    v_ctx := v_ctx || jsonb_build_object(
+      'target_event_id', v_target.event_id, 'target_type', v_target.type,
+      'target_level', v_target.level, 'target_author_person_id', v_target.author_person_id,
+      'target_unit_id', v_target.unit_id);
+    if v_target.type in ('score.entered', 'score.submitted', 'score.corrected')
+       or (v_target.type = 'score.voided' and v_target.level = 'unit') then
+      return v_ctx || jsonb_build_object('level', 'unit', 'unit_id', v_target.unit_id,
+        'side', v_target.side);
+    end if;
+    if v_target.type in ('match.completed', 'shootoff.measured', 'shootoff.judged')
+       or (v_target.type = 'score.voided' and v_target.level = 'match') then
+      if e.type = 'score.corrected' then
+        return v_ctx || '{"level": "match", "reject": "supersedes_target_invalid"}';
+      end if;
+      return v_ctx || jsonb_build_object('level', 'match', 'unit_id', v_target.unit_id);
+    end if;
+    if v_target.type = any (nysana_private.stage_class_types()) then
+      if e.type = 'score.corrected' then
+        return v_ctx || '{"level": "stage", "reject": "supersedes_target_invalid"}';
+      end if;
+      return v_ctx || '{"level": "stage"}';
+    end if;
+    if v_target.type = 'score.voided' and v_target.level = 'stage' then
+      if e.type = 'score.corrected' then
+        return v_ctx || '{"level": "stage", "reject": "correct_of_stage_annulment"}';
+      end if;
+      return v_ctx || '{"level": "stage"}';
+    end if;
+    return v_ctx || '{"level": "stage", "reject": "supersedes_target_invalid"}';
+  end if;
+
+  -- события по subject (§5.1 дополнения)
+  if e.payload ? 'subject' then
+    v_sub := e.payload -> 'subject';
+    v_entry := (v_sub ->> 'entry_id')::uuid;
+    if s.started_at is null then
+      return v_ctx || '{"level": "unit", "reject": "stage_not_started"}';
+    end if;
+    if not nysana_private.in_field(s.id, v_entry) then
+      return v_ctx || '{"level": "unit", "reject": "not_in_stage_field"}';
+    end if;
+    if v_sub ->> 'subject' = 'end' then
+      if s.kind <> 'qualification' then
+        return v_ctx || '{"level": "unit", "reject": "unknown_entity"}';
+      end if;
+      v_seq := (v_sub ->> 'end')::int;
+      select u.id into v_id from public.result_unit u
+      where u.kind = 'end' and u.stage_id = s.id and u.entry_id = v_entry and u.seq = v_seq;
+      v_ctx := v_ctx || jsonb_build_object('level', 'unit', 'unit_kind', 'end',
+        'unit_seq', v_seq, 'unit_entry_id', v_entry, 'side', 1, 'entry_id', v_entry,
+        'unit_id', v_id);
+    else
+      select * into v_match from public.match m
+      where m.id = (v_sub ->> 'match_id')::uuid and m.stage_id = s.id;
+      if not found then
+        return v_ctx || '{"level": "unit", "reject": "unknown_entity"}';
+      end if;
+      v_kind := v_sub ->> 'subject';
+      v_seq := coalesce((v_sub ->> 'round')::int, (v_sub ->> 'phase')::int);
+      select u.id into v_id from public.result_unit u
+      where u.match_id = v_match.id and u.kind = v_kind::public.unit_kind and u.seq = v_seq;
+      v_ctx := v_ctx || jsonb_build_object('level', 'unit', 'unit_kind', v_kind,
+        'unit_seq', v_seq, 'match_id', v_match.id, 'side', (v_sub ->> 'side')::int,
+        'entry_id', v_entry, 'unit_id', v_id);
+    end if;
+    if e.type = 'protest.filed' then
+      v_ctx := v_ctx || jsonb_build_object('protest_id', e.payload ->> 'protest_id');
+    end if;
+    return v_ctx;
+  end if;
+
+  -- события уровня матча
+  if e.type in ('match.completed', 'shootoff.measured', 'shootoff.judged') then
+    if s.started_at is null then
+      return v_ctx || '{"level": "match", "reject": "stage_not_started"}';
+    end if;
+    select * into v_match from public.match m
+    where m.id = (e.payload ->> 'match_id')::uuid and m.stage_id = s.id;
+    if not found then
+      return v_ctx || '{"level": "match", "reject": "unknown_entity"}';
+    end if;
+    if e.type = 'shootoff.measured'
+       and not nysana_private.in_field(s.id, (e.payload ->> 'entry_id')::uuid) then
+      return v_ctx || '{"level": "match", "reject": "not_in_stage_field"}';
+    end if;
+    select u.id into v_id from public.result_unit u
+    where u.match_id = v_match.id and u.kind = 'match' and u.seq = 0;
+    return v_ctx || jsonb_build_object('level', 'match', 'unit_kind', 'match',
+      'unit_seq', 0, 'match_id', v_match.id, 'unit_id', v_id);
+  end if;
+
+  -- решения по протесту
+  if e.type in ('protest.decision_signed', 'protest.legacy_decided') then
+    select * into v_case from public.protest_case c
+    where c.id = (e.payload ->> 'protest_id')::uuid and c.tournament_id = e.tournament_id;
+    if not found or v_case.stage_id <> s.id then
+      return v_ctx || '{"level": "unit", "reject": "unknown_entity"}';
+    end if;
+    return v_ctx || jsonb_build_object('level', 'unit', 'unit_id', v_case.unit_id,
+      'side', v_case.side, 'protest_id', v_case.id);
+  end if;
+
+  -- уровень этапа
+  v_ctx := v_ctx || '{"level": "stage"}';
+  if e.type in ('entry.status_changed', 'target.reassigned') then
+    if s.started_at is null then
+      return v_ctx || '{"reject": "stage_not_started"}';
+    end if;
+    if not nysana_private.in_field(s.id, (e.payload ->> 'entry_id')::uuid) then
+      return v_ctx || '{"reject": "not_in_stage_field"}';
+    end if;
+  elsif e.type in ('bracket.override', 'match.legacy_result') then
+    if s.started_at is null then
+      return v_ctx || '{"reject": "stage_not_started"}';
+    end if;
+    if not exists (select 1 from public.match m
+                   where m.id = (e.payload ->> 'match_id')::uuid and m.stage_id = s.id) then
+      return v_ctx || '{"reject": "unknown_entity"}';
+    end if;
+    v_entry := coalesce(e.payload ->> 'entry_id', e.payload ->> 'winner_entry_id')::uuid;
+    if v_entry is not null and not nysana_private.in_field(s.id, v_entry) then
+      return v_ctx || '{"reject": "not_in_stage_field"}';
+    end if;
+  elsif e.type = 'tie.resolved' then
+    if exists (
+        select 1
+        from jsonb_array_elements(e.payload -> 'groups') g,
+             lateral (select jsonb_array_elements_text(g -> 'members') x
+                      union all select jsonb_array_elements_text(g -> 'order')
+                      union all select jsonb_array_elements(coalesce(g -> 'shootoff_scores', '[]')) ->> 'entry_id') ids
+        where not nysana_private.in_field(s.id, ids.x::uuid)) then
+      return v_ctx || '{"reject": "not_in_stage_field"}';
+    end if;
+  end if;
+  return v_ctx;
+end $$;
+revoke execute on function nysana_private.ingest_resolve(public.event_log) from public;

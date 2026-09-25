@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(37);
+select plan(47);
 
 do $$
 begin
@@ -90,6 +90,27 @@ do $$ begin perform tests.login(tests.wid('u_td')); end $$;
 set local role authenticated;
 select is(tests.sub(pg_temp.td('rules.reapproval_signed', '{"from_version": 2, "to_version": 3, "reason_code": "bug"}')),
   'rejected:authority_required', 'a published stage needs the final-instance decision');
+reset role;
+-- решение по этапу другой дисциплины переутверждение не разрешает (ревью 1)
+do $$
+declare v_disc uuid; v_td uuid; v_comp uuid; v_s uuid;
+begin
+  insert into public.discipline (org_id, key, name, format_key, format_version, params)
+  values (tests.wid('org'), 'other-' || left(gen_random_uuid()::text, 8), '{"en": "Other"}',
+          'altyn_orda.puta', 1, '{}')
+  returning id into v_disc;
+  insert into public.tournament_discipline (tournament_id, discipline_id, params, format_version)
+  values (tests.wid('t'), v_disc, '{}', 1) returning id into v_td;
+  insert into public.competition (tournament_id, tournament_discipline_id, category_id, kind)
+  values (tests.wid('t'), v_td, tests.wid('cat'), 'individual') returning id into v_comp;
+  insert into public.stage (competition_id, tournament_id, kind, seq)
+  values (v_comp, tests.wid('t'), 'qualification', 1) returning id into v_s;
+  perform tests.put('auth_other', tests.raw_event('protest.legacy_decided', v_s, '{"level": "unit"}')::text);
+end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.td('rules.reapproval_signed', '{"from_version": 2, "to_version": 3, "reason_code": "bug"}',
+    jsonb_build_object('authority_ref', tests.val('auth_other')))),
+  'rejected:authority_required', 'a decision on a stage of another discipline does not authorize');
 select is(tests.sub(pg_temp.td('rules.reapproval_signed', '{"from_version": 2, "to_version": 3, "reason_code": "bug"}',
     jsonb_build_object('authority_ref', tests.val('auth')))),
   'accepted', 'with the final-instance decision the first signature is accepted');
@@ -240,6 +261,9 @@ select is((select string_agg(c.status || ':' || sd.authority_state::text, ',')
            join public.result_unit_side sd on sd.unit_id = c.unit_id and sd.side = c.side
            where u.kind = 'end' and u.entry_id = tests.wid('e1') and u.seq = 3),
   'open:disputed', 'the released dispute files the automatic protest');
+select ok(exists (select 1 from public.event_log where type = 'protest.filed' and ingest_status = 'accepted'
+                  and authority_ref = tests.val('qe')::uuid),
+  'the automatic protest refers to the released confirmation');
 
 -- выпущенная подпись коллегии считается наравне с принятой
 do $$
@@ -336,6 +360,99 @@ select is((select array_agg(distinct s.protest_deadline) from public.result_unit
            join public.result_unit u on u.id = s.unit_id where u.match_id = tests.val('m11')::uuid),
   array[(select effective_at from public.event_log where event_id = tests.val('qg')::uuid) + interval '30 minutes'],
   'the released completion recomputes the match deadlines');
+
+-- ревью 1: цель с исходом reject — как отклонённая
+do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+set local role authenticated;
+select is(tests.sub(tests.ev('score.voided', '{"reason_code": "error"}',
+    jsonb_build_object('stage_id', tests.wid('s1'), 'supersedes_event_id', tests.val('qc')))),
+  'rejected:supersedes_target_rejected', 'a target rejected from quarantine cannot be corrected');
+
+-- фильтры client_seq (включительно), lease_id; смешанный список id
+do $$ begin
+  perform tests.put('q10', tests.submit(pg_temp.endev('score.entered', 'e1', 4, 10)) ->> 'event_id');
+  perform tests.put('q11', tests.submit(pg_temp.endev('score.entered', 'e1', 5, 11)) ->> 'event_id');
+  perform tests.put('q12', tests.submit(pg_temp.endev('score.entered', 'e1', 6, 12)) ->> 'event_id');
+  perform tests.put('q13', tests.submit(pg_temp.endev('score.entered', 'e1', 7, 13)) ->> 'event_id');
+end $$;
+reset role;
+do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.submit(pg_temp.resolve('reject', jsonb_build_object('filter', jsonb_build_object(
+    'device_id', tests.val('d1'), 'client_seq_from', 10, 'client_seq_to', 11))));
+end $$;
+reset role;
+select is(array[pg_temp.outcome('q10'), pg_temp.outcome('q11'), coalesce(pg_temp.outcome('q12'), '-')],
+  array['reject', 'reject', '-'], 'client_seq_from/to select an inclusive range');
+set local role authenticated;
+do $$ begin
+  perform tests.submit(pg_temp.resolve('reject', jsonb_build_object('event_ids',
+    jsonb_build_array(tests.val('q13'), tests.val('foreign')))));
+end $$;
+reset role;
+select is(pg_temp.outcome('q13') || ':' || coalesce(
+    (select outcome from public.quarantine_outcome where event_id = tests.val('foreign')::uuid), '-'),
+  'reject:-', 'foreign ids in a mixed list are ignored like non-existent ones');
+set local role authenticated;
+do $$ begin
+  perform tests.submit(pg_temp.resolve('accept', jsonb_build_object('filter', jsonb_build_object(
+    'lease_id', tests.val('stale')))));
+end $$;
+reset role;
+select is(pg_temp.outcome('q12'), 'accept', 'the lease filter selects the rest of the lease queue');
+
+-- ревью 1: разбор в карантине не выпускается; внешний разбор не зацикливается
+do $$
+begin
+  perform tests.put('dh', tests.device(tests.wid('u_hj'))::text);
+  update public.device set revoked_at = now() - interval '1 second' where id = tests.val('dh')::uuid;
+  perform tests.login(tests.wid('u_j1'));
+end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.put('e0', tests.submit(pg_temp.endev('score.entered', 'e1', 8, 20)) ->> 'event_id');
+end $$;
+reset role;
+do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.resolve('reject', jsonb_build_object('filter',
+    jsonb_build_object('device_id', tests.val('d1')))) || jsonb_build_object('device_id', tests.val('dh'))),
+  'quarantined:device_revoked', 'a resolution from a revoked device is quarantined');
+reset role;
+do $$ begin
+  perform tests.put('q1', (select event_id::text from public.event_log
+    where type = 'quarantine.resolved' and device_id = tests.val('dh')::uuid));
+end $$;
+do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.put('ee', tests.submit(pg_temp.endev('score.entered', 'e1', 9, 21)) ->> 'event_id');
+end $$;
+reset role;
+do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.resolve('accept', jsonb_build_object('event_ids',
+    jsonb_build_array(tests.val('q1'), tests.val('ee'))))),
+  'accepted', 'releasing a quarantined resolution together with a device event terminates');
+reset role;
+select is(array[pg_temp.outcome('q1'), pg_temp.outcome('ee'), coalesce(pg_temp.outcome('e0'), '-')],
+  array['reject:resolution_not_releasable', 'accept', '-'],
+  'the nested resolution is not released; the listed event is');
+
+-- ревью 1: stage.protest_window_changed из карантина — по живому правилу
+update public.stage set lifecycle = 'validated' where id = tests.wid('s1');
+set local role authenticated;
+do $$ begin
+  perform tests.put('qw', tests.submit(tests.ev('stage.protest_window_changed',
+    '{"duration_s": 600, "anchor": "unit_submitted"}',
+    jsonb_build_object('stage_id', tests.wid('s1'), 'device_id', tests.val('dh')))) ->> 'event_id');
+  perform tests.submit(pg_temp.resolve('accept', jsonb_build_object('event_ids', jsonb_build_array(tests.val('qw')))));
+end $$;
+reset role;
+select is(pg_temp.outcome('qw') || ':' || (select (protest_window ->> 'duration_s') || ':' || lifecycle::text
+                                           from public.stage where id = tests.wid('s1')),
+  'accept:600:validated', 'a released protest window change applies to a validated stage');
 
 select * from finish();
 rollback;
