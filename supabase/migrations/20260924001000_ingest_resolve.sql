@@ -33,8 +33,12 @@ declare
 begin
   select r.level into v_level from public.event_type_rule r where r.type = e.type;
 
+  -- только персонал этого турнира (любое окно действия): иначе поле
+  -- стало бы оракулом существования людей других турниров
   if e.on_behalf_of_person_id is not null
-     and not exists (select 1 from public.person p where p.id = e.on_behalf_of_person_id) then
+     and not exists (select 1 from public.staff_assignment a
+                     where a.tournament_id = e.tournament_id
+                       and a.person_id = e.on_behalf_of_person_id) then
     return jsonb_build_object('stage_id', null, 'reject', 'unknown_entity');
   end if;
 
@@ -185,6 +189,9 @@ begin
       return v_ctx || '{"reject": "not_in_stage_field"}';
     end if;
   elsif e.type in ('bracket.override', 'match.legacy_result') then
+    if s.started_at is null then
+      return v_ctx || '{"reject": "stage_not_started"}';
+    end if;
     if not exists (select 1 from public.match m
                    where m.id = (e.payload ->> 'match_id')::uuid and m.stage_id = s.id) then
       return v_ctx || '{"reject": "unknown_entity"}';
@@ -234,7 +241,7 @@ begin
       end if;
       if g ->> 'method' = 'draw' and not exists (
           select 1 from public.draw_ticket t
-          where t.token = nullif(current_setting('nysana.draw_ticket', true), '')::uuid
+          where t.token::text = current_setting('nysana.draw_ticket', true)
             and t.tx_id = pg_current_xact_id()) then
         return 'draw_outside_draw_lots';
       end if;
@@ -247,7 +254,8 @@ begin
     end if;
   elsif e.type = 'quarantine.resolved' then
     -- нужен event_ids или непустой filter (пустой filter разрешил бы весь карантин)
-    if not (e.payload ? 'event_ids' or (e.payload -> 'filter') <> '{}'::jsonb) then
+    if not (coalesce(e.payload ? 'event_ids', false)
+            or coalesce(e.payload -> 'filter', '{}'::jsonb) <> '{}'::jsonb) then
       return 'quarantine_selector_invalid';
     end if;
     if (e.payload #>> '{filter,client_seq_from}')::bigint
