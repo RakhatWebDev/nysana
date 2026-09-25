@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(13);
+select plan(15);
 
 do $$ begin perform tests.world(); perform tests.force_start(tests.wid('s1')); end $$;
 
@@ -49,6 +49,12 @@ update public.tournament set settings = settings || '{"import_mode": false}' whe
 select throws_ok(format($f$insert into public.category (tournament_id, key, name, sex)
     values (%L, 'women', '{"en": "Women"}', 'f')$f$, tests.val('imp_t')),
   '42501', null, 'after import mode is off the role loses write access');
+select throws_ok(format($f$update public.tournament set settings = settings || '{"import_mode": true}'
+    where id = %L$f$, tests.val('imp_t')),
+  'P0001', 'import_mode_one_way', 'import cannot turn import_mode back on (§2.2: the exit is one-way)');
+select throws_ok(format($f$insert into public.category (tournament_id, key, name, sex)
+    values (%L, 'women2', '{"en": "Women"}', 'f')$f$, tests.val('imp_t')),
+  '42501', null, 'config write stays refused after the reversal attempt');
 select throws_ok(format($f$insert into public.category (tournament_id, key, name, sex)
     values (%L, 'x', '{"en": "X"}', 'x')$f$, tests.wid('t')),
   '42501', null, 'import never writes other tournaments');

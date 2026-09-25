@@ -1,6 +1,9 @@
 -- nysana:migration expand
 -- Роль воркера (§5.1) с fencing, роль импорта (§2.2), таймауты (§9).
 
+-- GUC nysana.proj_tx воркер (владелец собственной сессии) мог бы выставить и
+-- сам, минуя proj_begin — fencing защищает не от скомпрометированной сессии
+-- воркера, а от зомби-воркера со старой эпохой (см. proj_guard ниже).
 create function nysana_private.proj_begin(p_epoch bigint) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v bigint;
@@ -14,7 +17,10 @@ end $$;
 revoke execute on function nysana_private.proj_begin(bigint) from public;
 grant execute on function nysana_private.proj_begin(bigint) to nysana_worker;
 
--- invoker: current_user — роль пишущего
+-- invoker: current_user — роль пишущего. Как и proj_begin выше, это не
+-- защита от подделки GUC самим воркером (та же сессия может выставить
+-- nysana.proj_tx и без вызова proj_begin) — только гарантия, что каждая
+-- пишущая транзакция воркера явно прошла проверку эпохи один раз.
 create function nysana_private.proj_guard() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -42,16 +48,20 @@ begin
     execute format('grant select on public.%I to nysana_worker', t);
     execute format('create policy worker_read on public.%I for select to nysana_worker using (true)', t);
   end loop;
-  -- и пишет только своё
+  -- и пишет только своё. worker_lease без delete — воркер обновляет свою
+  -- аренду (epoch/holder/heartbeat_at), но не удаляет единственную строку.
   foreach t in array array[
     'proj_stage_status', 'proj_unit_score', 'proj_standing', 'proj_match', 'proj_bracket_slot',
-    'proj_final_ranking', 'proj_team_standing', 'proj_protest', 'worker_cursor', 'worker_lease',
+    'proj_final_ranking', 'proj_team_standing', 'proj_protest', 'worker_cursor',
     'recompute_job', 'claim_candidates'
   ] loop
     execute format('grant insert, update, delete on public.%I to nysana_worker', t);
     execute format('create policy worker_write on public.%I for all to nysana_worker
                     using (true) with check (true)', t);
   end loop;
+  execute 'grant insert, update on public.worker_lease to nysana_worker';
+  execute 'create policy worker_write on public.worker_lease for all to nysana_worker
+           using (true) with check (true)';
 end $$;
 grant update (params_validated_hash, params_errors) on public.tournament_discipline to nysana_worker;
 create policy worker_validate on public.tournament_discipline for update to nysana_worker
@@ -78,6 +88,23 @@ create policy import_tournament_own on public.tournament for select to nysana_im
   using (import_owned);
 create policy import_tournament_update on public.tournament for update to nysana_import
   using (import_owned) with check (import_owned);
+
+-- §2.2: выход из режима импорта необратим — nysana_import не должен снова
+-- включить import_mode на своём же турнире, чтобы вернуть себе доступ на
+-- запись после того, как его выключили.
+create function nysana_private.import_mode_one_way() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if current_user = 'nysana_import'
+     and coalesce((old.settings ->> 'import_mode')::boolean, false) = false
+     and coalesce((new.settings ->> 'import_mode')::boolean, false) = true then
+    raise exception 'import_mode_one_way' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke execute on function nysana_private.import_mode_one_way() from public;
+create trigger import_mode_one_way before update on public.tournament
+  for each row execute function nysana_private.import_mode_one_way();
 
 -- Конфигурация своих турниров — только пока import_mode = true (import_tournament,
 -- задача 8). category/competition/delegation/entry/entry_member/target_assignment

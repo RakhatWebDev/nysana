@@ -1,5 +1,51 @@
 # Task 22 report — Роли `nysana_worker` и `nysana_import`, fencing `proj_begin`, таймауты
 
+## Fix report — review round 1
+
+Findings addressed, all in `supabase/migrations/20260924002200_roles_worker.sql` and
+`supabase/tests/roles_worker.test.sql`:
+
+1. **`import_mode` one-way exit (important, verified live).** Added
+   `nysana_private.import_mode_one_way()` — a `before update on public.tournament` trigger
+   function (`revoke ... from public` right after creation, matching the controller's
+   convention) that raises `P0001 import_mode_one_way` when `current_user = 'nysana_import'`
+   and `old.settings->>'import_mode'` was false/absent while `new.settings->>'import_mode'`
+   is `'true'`. This runs independently of RLS (RLS's `import_tournament_update` policy only
+   checks `import_owned`, which stays true, so without this trigger the UPDATE would have
+   gone through and reopened write access via `import_tournament()`). Added two assertions to
+   `roles_worker.test.sql`: turning `import_mode` back to `true` as `nysana_import` throws
+   `P0001 import_mode_one_way`, and a subsequent config insert on the same tournament still
+   throws `42501` (plan bumped from 13 to 15).
+2. **Fencing comments (folded).** Added a short note above both `proj_begin` and
+   `proj_guard` clarifying that the `nysana.proj_tx` GUC is settable by the worker's own
+   session without going through `proj_begin` — the mechanism fences against a zombie worker
+   holding a stale epoch, not against a compromised/malicious worker session forging the GUC.
+   No behavior change.
+3. **`worker_lease` DELETE (folded).** Removed `worker_lease` from the `foreach` loop that
+   grants `insert, update, delete`; it now gets its own `grant insert, update on
+   public.worker_lease to nysana_worker` (kept the same `worker_write` `for all` policy —
+   harmless since `DELETE` now fails on the table-privilege check before RLS is reached).
+   Verified directly: `has_table_privilege('nysana_worker', 'public.worker_lease', 'DELETE')`
+   → `f`; `INSERT`/`UPDATE` → `t`/`t`.
+
+### Re-run
+
+- `npx supabase db reset && npx supabase test db` (whole-directory pgTAP):
+  ```
+  Files=23, Tests=841,  6 wallclock secs
+  All tests successful.
+  Result: PASS
+  ```
+  (`roles_worker.test.sql` alone: `ok 1`..`ok 15`, all passing — the two new assertions are
+  11 and 12: "import cannot turn import_mode back on (§2.2: the exit is one-way)" and
+  "config write stays refused after the reversal attempt".)
+- `cd server/db_it && dart test`:
+  ```
+  +1: All tests passed!
+  ```
+
+No other files touched; no deviation from the coordinator's findings.
+
 ## Implemented
 
 - `supabase/migrations/20260924002200_roles_worker.sql`:
