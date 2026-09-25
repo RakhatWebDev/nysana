@@ -5,35 +5,67 @@ import 'snapshot.dart';
 import 'store.dart';
 
 /// Полная свёртка этапа [snap] ядром по его действующим событиям [admitted]
-/// (§5.2 шаг 5, §7) и сборка строк проекций. Исключение ядра не роняет цикл
-/// (§5.5, §12): этап получает `error` — единственная строка
-/// `proj_stage_status`, без строк остальных таблиц.
+/// (§5.2 шаг 5, §7) и сборка строк проекций. `own`/`computedAtSeq`/
+/// `computedAtStageEventNo` считаются один раз, до `try` — они не зависят от
+/// ядра (чистая работа со списком [StoredEvent]) и нужны в обеих ветках:
+/// исключение ядра не роняет цикл (§5.5, §12), но `proj_stage_status`
+/// получает ровно те же `computed_at_seq`/`computed_at_stage_event_no`/
+/// `core_version`, что получила бы успешная свёртка тех же событий — иначе
+/// строка не пройдёт `not null` (`journal.sql`) и вообще не вставится.
 ProjectionSet foldStage(
   StageSnapshot snap,
   List<StoredEvent> admitted, {
   required String coreVersion,
 }) {
+  final own = _ownEvents(admitted, snap.stageId);
+  final computedAtSeq = _computedAtSeq(own);
+  final computedAtStageEventNo = _computedAtStageEventNo(own);
   try {
     return switch (snap) {
-      QualSnap() => _foldQualification(snap, admitted, coreVersion),
-      ElimSnap() => _foldElimination(snap, admitted, coreVersion),
-      AggregateSnap() => _foldAggregate(snap, admitted, coreVersion),
+      QualSnap() => _foldQualification(
+        snap,
+        own,
+        computedAtSeq,
+        computedAtStageEventNo,
+        coreVersion,
+      ),
+      ElimSnap() => _foldElimination(
+        snap,
+        own,
+        computedAtSeq,
+        computedAtStageEventNo,
+        coreVersion,
+      ),
+      AggregateSnap() => _foldAggregate(
+        snap,
+        own,
+        computedAtSeq,
+        computedAtStageEventNo,
+        coreVersion,
+      ),
     };
   } on Object catch (error, stack) {
-    return ProjectionSet.error(snap.stageId, error.toString(), stack);
+    return ProjectionSet.error(
+      snap.stageId,
+      error.toString(),
+      stack,
+      computedAtSeq: computedAtSeq,
+      computedAtStageEventNo: computedAtStageEventNo,
+      coreVersion: coreVersion,
+    );
   }
 }
 
 ProjectionSet _foldQualification(
   QualSnap snap,
-  List<StoredEvent> admitted,
+  List<StoredEvent> own,
+  int computedAtSeq,
+  int computedAtStageEventNo,
   String coreVersion,
 ) {
-  final own = _ownEvents(admitted, snap.stageId);
   final state = foldQualification(snap.core, [
     for (final e in own) e.toCoreEvent(),
   ]);
-  final computedAtSeq = _computedAtSeq(own);
   return ProjectionSet(
     tables: {
       'proj_stage_status': [
@@ -42,7 +74,7 @@ ProjectionSet _foldQualification(
           flags: state.flags,
           error: null,
           computedAtSeq: computedAtSeq,
-          computedAtStageEventNo: _computedAtStageEventNo(own),
+          computedAtStageEventNo: computedAtStageEventNo,
           coreVersion: coreVersion,
         ),
       ],
@@ -65,14 +97,14 @@ ProjectionSet _foldQualification(
 
 ProjectionSet _foldElimination(
   ElimSnap snap,
-  List<StoredEvent> admitted,
+  List<StoredEvent> own,
+  int computedAtSeq,
+  int computedAtStageEventNo,
   String coreVersion,
 ) {
-  final own = _ownEvents(admitted, snap.stageId);
   final state = foldElimination(snap.core, [
     for (final e in own) e.toCoreEvent(),
   ]);
-  final computedAtSeq = _computedAtSeq(own);
 
   final tables = <String, List<Map<String, Object?>>>{
     'proj_stage_status': [
@@ -81,7 +113,7 @@ ProjectionSet _foldElimination(
         flags: state.flags,
         error: null,
         computedAtSeq: computedAtSeq,
-        computedAtStageEventNo: _computedAtStageEventNo(own),
+        computedAtStageEventNo: computedAtStageEventNo,
         coreVersion: coreVersion,
       ),
     ],
@@ -101,6 +133,10 @@ ProjectionSet _foldElimination(
     ),
   };
 
+  // proj_final_ranking входит в результат, только когда есть с чем считать
+  // finalRanking (§7): без feeding таблица отсутствует ключом — эта свёртка
+  // её не ведёт, диф не должен стирать то, что записал кто-то другой
+  // (Task 9: отсутствие ключа ≠ пустой список).
   final feeding = snap.feeding;
   if (feeding != null) {
     final qualification = foldQualification(feeding.snapshot, [
@@ -131,12 +167,11 @@ ProjectionSet _foldElimination(
 
 ProjectionSet _foldAggregate(
   AggregateSnap snap,
-  List<StoredEvent> admitted,
+  List<StoredEvent> own,
+  int computedAtSeq,
+  int computedAtStageEventNo,
   String coreVersion,
 ) {
-  final own = _ownEvents(admitted, snap.stageId);
-  final computedAtSeq = _computedAtSeq(own);
-
   final competitions = <List<FinalPlace>>[];
   final groupOfEntry = <String, String>{};
   for (final source in snap.sources) {
@@ -162,32 +197,37 @@ ProjectionSet _foldAggregate(
     groupOfEntry: groupOfEntry,
   );
 
-  return ProjectionSet(
-    tables: {
-      'proj_stage_status': [
-        _stageStatusRow(
-          stageId: snap.stageId,
-          flags: const [],
-          error: null,
-          computedAtSeq: computedAtSeq,
-          computedAtStageEventNo: _computedAtStageEventNo(own),
-          coreVersion: coreVersion,
-        ),
-      ],
-      'proj_team_standing': [
-        for (final r in rows)
-          {
-            'stage_id': snap.stageId,
-            'group_key': r.groupKey,
-            'rank': r.rank,
-            'points': r.points,
-            'breakdown': {'medals': r.medals},
-            'computed_at_seq': computedAtSeq,
-            'core_version': coreVersion,
-          },
-      ],
-    },
-  );
+  final tables = <String, List<Map<String, Object?>>>{
+    'proj_stage_status': [
+      _stageStatusRow(
+        stageId: snap.stageId,
+        flags: const [],
+        error: null,
+        computedAtSeq: computedAtSeq,
+        computedAtStageEventNo: computedAtStageEventNo,
+        coreVersion: coreVersion,
+      ),
+    ],
+  };
+  // Как proj_final_ranking у ElimSnap: без источников эта свёртка не ведёт
+  // proj_team_standing вовсе (ключ отсутствует), а не «ведёт и строк нет» —
+  // buildSnapshot сегодня всегда отдаёт sources пустым (см. отчёт задачи 7),
+  // так что различие пока чисто содержательное, но важно для diffStage.
+  if (snap.sources.isNotEmpty) {
+    tables['proj_team_standing'] = [
+      for (final r in rows)
+        {
+          'stage_id': snap.stageId,
+          'group_key': r.groupKey,
+          'rank': r.rank,
+          'points': r.points,
+          'breakdown': {'medals': r.medals},
+          'computed_at_seq': computedAtSeq,
+          'core_version': coreVersion,
+        },
+    ];
+  }
+  return ProjectionSet(tables: tables);
 }
 
 List<StoredEvent> _ownEvents(List<StoredEvent> admitted, String stageId) => [
@@ -364,9 +404,16 @@ List<Map<String, Object?>> _bracketSlotRows(
     final round = slot.third ? structure.rounds : slot.round;
     for (final side in const [1, 2]) {
       final entryId = side == 1 ? m.entry1 : m.entry2;
+      // bracket_conflict помечает либо сторону матча ('matchId:side' — очки
+      // конфликтуют со слотом), либо участника напрямую ('entry:id' — один
+      // и тот же участник занял два живых слота, elimination.dart §строки
+      // «Один участник не может занимать два живых слота»); слот-строка
+      // отражает конфликт своего участника в любом из этих видов.
       final conflict = state.flags.any(
         (f) =>
-            f.code == FlagCode.bracketConflict && f.ref == '${m.matchId}:$side',
+            f.code == FlagCode.bracketConflict &&
+            (f.ref == '${m.matchId}:$side' ||
+                (entryId != null && f.ref == 'entry:$entryId')),
       );
       rows.add({
         'stage_id': stageId,

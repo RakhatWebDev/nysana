@@ -63,26 +63,49 @@ final class StageInputs {
 /// сверткой, для сравнения с новой при записи (`writeStage`). Ключ — имя
 /// таблицы (`proj_unit_score`, `proj_standing`, …), значение — её строки как
 /// в БД. Сборка дифа — забота модуля `projection` (последующая задача).
+/// Строки проекций одной свёртки этапа, по таблице (§7). Ключ, которого нет
+/// в [tables], означает «эта свёртка таблицу не ведёт» — диф (`projection.
+/// diffStage`, Task 9) её не трогает, ни upsert, ни delete; пустой список —
+/// «строк больше нет», диф удаляет всё, что было записано для этапа раньше
+/// (решение контролёра после ревью задач 7–8, см. `task-9-brief.md`).
+/// [has] различает эти два случая; `tables[x]`/`operator []` — нет
+/// (`null`/`[]` выглядят одинаково пусто), так что дифу нужен именно [has].
 final class ProjectionSet {
   const ProjectionSet({this.tables = const {}});
 
   /// Свёртка этапа упала (§5.5, §12): единственная строка `proj_stage_status`
-  /// с текстом исключения и без строк остальных таблиц — `fold.foldStage`
-  /// ловит исключение ядра, а не роняет цикл.
-  factory ProjectionSet.error(String stageId, String message, StackTrace st) =>
-      ProjectionSet(
-        tables: {
-          'proj_stage_status': [
-            {
-              'stage_id': stageId,
-              'flags': const <String>[],
-              'error': '$message\n$st',
-            },
-          ],
+  /// с текстом исключения и без строк остальных таблиц (только эта таблица
+  /// входит в [tables]) — `fold.foldStage` ловит исключение ядра, а не роняет
+  /// цикл. Несёт все свои `not null`-колонки (`journal.sql`), иначе строка
+  /// не вставится: `computedAtSeq`/`computedAtStageEventNo`/`coreVersion` —
+  /// те же значения, что были бы у успешной свёртки этих же событий.
+  factory ProjectionSet.error(
+    String stageId,
+    String message,
+    StackTrace st, {
+    required int computedAtSeq,
+    required int computedAtStageEventNo,
+    required String coreVersion,
+  }) => ProjectionSet(
+    tables: {
+      'proj_stage_status': [
+        {
+          'stage_id': stageId,
+          'flags': const <String>[],
+          'error': '$message\n$st',
+          'computed_at_seq': computedAtSeq,
+          'computed_at_stage_event_no': computedAtStageEventNo,
+          'core_version': coreVersion,
         },
-      );
+      ],
+    },
+  );
 
   final Map<String, List<Map<String, Object?>>> tables;
+
+  /// `true` — эта свёртка ведёт [table] (даже если сейчас в ней нет строк);
+  /// `false` — таблица вообще не часть этого результата, диф её не трогает.
+  bool has(String table) => tables.containsKey(table);
 
   List<Map<String, Object?>> operator [](String table) =>
       tables[table] ?? const [];

@@ -173,7 +173,23 @@ EliminationSnapshot _eliminationSnapshot(StageInputs inputs) {
   final round1 = inputs.matches
       .where((m) => m.kind == 'main' && m.round == 1)
       .length;
+  if (round1 <= 0) {
+    throw SnapshotError(
+      inputs.stageId,
+      'no round-1 matches found for elimination stage',
+    );
+  }
   final size = round1 * 2;
+  // BracketStructure's own assert (power of two, >= 2) is stripped in
+  // release builds — a corrupt match table must not silently build a
+  // nonsensical bracket, so this is checked explicitly here.
+  if (size < 2 || (size & (size - 1)) != 0) {
+    throw SnapshotError(
+      inputs.stageId,
+      'bracket size $size (from $round1 round-1 matches) is not a power of '
+      'two',
+    );
+  }
   return EliminationSnapshot(
     stageId: inputs.stageId,
     params: bracket,

@@ -20,6 +20,27 @@ Map<String, Object?> _withoutBracket(Map<String, Object?> params) {
   };
 }
 
+/// Заменяет `bracket_size` в параметрах сетки дисциплины [params], не трогая
+/// общий (переиспользуемый в других тестах) объект `altynOrdaPresetDrafts`.
+Map<String, Object?> _withBracketSize(
+  Map<String, Object?> params,
+  Object? bracketSize,
+) {
+  final stages = (params['stages'] as List).cast<Map<String, Object?>>();
+  final bracketStage = stages[1];
+  final bracketParams = Map<String, Object?>.from(
+    bracketStage['params']! as Map,
+  );
+  bracketParams['bracket_size'] = bracketSize;
+  return {
+    ...params,
+    'stages': [
+      stages[0],
+      {...bracketStage, 'params': bracketParams},
+    ],
+  };
+}
+
 StoredEvent _stageStarted(
   String stageId, {
   required List<String?> seeds,
@@ -104,6 +125,31 @@ void main() {
         throwsA(isA<SnapshotError>().having((e) => e.stageId, 'stageId', 'q')),
       );
     });
+
+    test(
+      'a rule-based bracket size resolves against the qualification field',
+      () {
+        final params = _withBracketSize(_putaParams(), {
+          'kind': 'rule',
+          'rule': [
+            {'size': 16, 'lte': 8},
+            {'size': 32},
+          ],
+        });
+
+        final small = _qualificationInputs(
+          entryIds: [for (var i = 1; i <= 6; i++) 'e$i'],
+          disciplineParams: params,
+        );
+        final big = _qualificationInputs(
+          entryIds: [for (var i = 1; i <= 12; i++) 'e$i'],
+          disciplineParams: params,
+        );
+
+        expect((buildSnapshot(small)! as QualSnap).core.advanceCount, 16);
+        expect((buildSnapshot(big)! as QualSnap).core.advanceCount, 32);
+      },
+    );
   });
 
   group('buildSnapshot: elimination', () {
@@ -171,6 +217,65 @@ void main() {
 
       expect(() => buildSnapshot(inputs), throwsA(isA<SnapshotError>()));
     });
+
+    test('no round-1 matches is a SnapshotError, not a bad assert', () {
+      final inputs = StageInputs(
+        stageId: 'e',
+        tournamentId: 't-1',
+        competitionId: 'c-1',
+        stageKind: 'elimination',
+        stageSeq: 2,
+        stageParams: const {},
+        disciplineParams: _putaParams(),
+        fieldEntryIds: const [],
+        matches: const [],
+        events: const [],
+      );
+
+      expect(
+        () => buildSnapshot(inputs),
+        throwsA(
+          isA<SnapshotError>().having(
+            (e) => e.message,
+            'message',
+            contains('no round-1 matches'),
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a round-1 match count that is not a power of two is a SnapshotError',
+      () {
+        final matches = [
+          for (var p = 1; p <= 3; p++)
+            StageMatch(matchId: 'm$p', kind: 'main', round: 1, position: p),
+        ];
+        final inputs = StageInputs(
+          stageId: 'e',
+          tournamentId: 't-1',
+          competitionId: 'c-1',
+          stageKind: 'elimination',
+          stageSeq: 2,
+          stageParams: const {},
+          disciplineParams: _putaParams(),
+          fieldEntryIds: const [],
+          matches: matches,
+          events: const [],
+        );
+
+        expect(
+          () => buildSnapshot(inputs),
+          throwsA(
+            isA<SnapshotError>().having(
+              (e) => e.message,
+              'message',
+              contains('not a power of two'),
+            ),
+          ),
+        );
+      },
+    );
   });
 
   group('buildSnapshot: aggregate', () {

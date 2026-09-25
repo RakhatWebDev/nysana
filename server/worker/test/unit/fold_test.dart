@@ -159,6 +159,158 @@ void main() {
     );
   });
 
+  group('foldStage: absent table key vs empty list', () {
+    // Task 9's controller ruling: a table key ABSENT from ProjectionSet.
+    // tables means "this fold doesn't manage the table" (diff must not
+    // touch it); an EMPTY list means "no rows" (diff deletes what's there).
+    test('proj_final_ranking is absent (not just empty) without feeding', () {
+      const bracketParams = BracketParams(
+        size: FixedBracketSize(2),
+        thirdPlace: false,
+        dsqEffect: 'annul_all',
+        match: MatchCumulativeParams(
+          rounds: 1,
+          arrowsPerRound: 1,
+          arrowValues: [0, 1],
+          input: 'end_total',
+          entryMode: 'single',
+          shootoff: [],
+        ),
+      );
+      final snap = ElimSnap(
+        const EliminationSnapshot(
+          stageId: 'e',
+          params: bracketParams,
+          size: 2,
+          seeds: ['e1', 'e2'],
+          matchSlots: {'m1': 'r1:p1'},
+        ),
+        null, // без feeding
+        competitionId: 'c-1',
+      );
+
+      final result = foldStage(snap, const [], coreVersion: _cv);
+
+      expect(result.has('proj_final_ranking'), isFalse);
+      expect(result.tables.containsKey('proj_final_ranking'), isFalse);
+    });
+
+    test('proj_team_standing is absent (not just empty) with no sources', () {
+      final snap = AggregateSnap(
+        'agg',
+        const TeamStandingParams(groupBy: 'delegation', mode: 'medals'),
+        const [],
+      );
+
+      final result = foldStage(snap, const [], coreVersion: _cv);
+
+      expect(result.has('proj_team_standing'), isFalse);
+    });
+
+    test('proj_team_standing is present once there is at least one source', () {
+      const params = QualificationParams(
+        ends: 1,
+        arrowsPerEnd: 1,
+        arrowValues: [0, 1, 2, 3],
+        input: 'end_total',
+        entryMode: 'single',
+        tiebreak: [TotalTb()],
+      );
+      const qSnap = QualificationSnapshot(
+        stageId: 'q',
+        params: params,
+        entryIds: ['e1', 'e2'],
+        advanceCount: null,
+        dsqEffect: 'annul_all',
+      );
+      final b = EventBuilder(stageId: 'q');
+      final qEvents = [b.endTotal('e1', 1, 2), b.endTotal('e2', 1, 1)];
+      final source = FinalRankingSource(
+        qualification: QualificationStateRef(
+          snapshot: qSnap,
+          events: wrapAll(qEvents),
+        ),
+        dsqEffect: 'annul_all',
+        groupOfEntry: const {'e1': 'G1', 'e2': 'G2'},
+      );
+      final snap = AggregateSnap(
+        'agg',
+        const TeamStandingParams(groupBy: 'delegation', mode: 'medals'),
+        [source],
+      );
+
+      final result = foldStage(snap, const [], coreVersion: _cv);
+
+      expect(result.has('proj_team_standing'), isTrue);
+      final rows = result.tables['proj_team_standing']!;
+      expect(rows, isNotEmpty);
+      // e1 total(2) > e2 total(1), so e1/G1 places first without a
+      // bracket — one gold medal for its group in `medals` mode.
+      final g1 = rows.singleWhere((r) => r['group_key'] == 'G1');
+      expect(g1['rank'], 1);
+    });
+  });
+
+  group('foldStage: elimination bracket_slot conflict', () {
+    const matchParams = MatchCumulativeParams(
+      rounds: 1,
+      arrowsPerRound: 1,
+      arrowValues: [0, 1],
+      input: 'end_total',
+      entryMode: 'single',
+      shootoff: [],
+    );
+    const bracketParams = BracketParams(
+      size: FixedBracketSize(4),
+      thirdPlace: false,
+      dsqEffect: 'annul_all',
+      match: matchParams,
+    );
+    final snap = ElimSnap(
+      const EliminationSnapshot(
+        stageId: 'e',
+        params: bracketParams,
+        size: 4,
+        seeds: ['e1', 'e2', 'e3', 'e4'],
+        matchSlots: {'m1': 'r1:p1', 'm2': 'r1:p2', 'm3': 'r2:p1'},
+      ),
+      null,
+      competitionId: 'c-1',
+    );
+
+    test("an 'entry:<id>' flag (same entrant, two live slots) marks every "
+        'slot row that entrant occupies as conflict, not just the '
+        "'matchId:side' pair", () {
+      // e1 (seed 1) already occupies r1:p1 side1; override forces it into
+      // r1:p2 side1 too — elimination.dart flags this as bracket_conflict
+      // with ref 'entry:e1' (no match/side in the ref at all).
+      final eb = EventBuilder(stageId: 'e');
+      final result = foldStage(
+        snap,
+        wrapAll([eb.override('m2', 1, 'e1')]),
+        coreVersion: _cv,
+      );
+
+      final rows = result.tables['proj_bracket_slot']!;
+      Map<String, Object?> at(int round, int position) => rows.singleWhere(
+        (r) => r['round'] == round && r['position'] == position,
+      );
+
+      final m1Side1 = at(1, 1); // r1:p1, side 1 → position 1
+      final m2Side1 = at(1, 3); // r1:p2, side 1 → position 3
+      final m1Side2 = at(1, 2); // r1:p1, side 2 → position 2
+      final m2Side2 = at(1, 4); // r1:p2, side 2 → position 4
+
+      expect(m1Side1['entry_id'], 'e1');
+      expect(m2Side1['entry_id'], 'e1');
+      expect(m1Side1['conflict'], isTrue);
+      expect(m2Side1['conflict'], isTrue);
+      // Стороны без e1 не задеты этим флагом.
+      expect(m1Side2['conflict'], isFalse);
+      expect(m2Side2['conflict'], isFalse);
+    });
+  });
+
   group('foldStage: exceptions become an error-only ProjectionSet', () {
     test('a broken elimination snapshot yields only proj_stage_status', () {
       const badSnap = ElimSnap(
@@ -185,12 +337,58 @@ void main() {
         competitionId: 'c-1',
       );
 
-      final result = foldStage(badSnap, const [], coreVersion: _cv);
+      // Пара событий этапа с известными seq/stage_event_no — чтобы проверить,
+      // что error-строка несёт ровно то же computed_at_seq/computed_at_stage
+      // _event_no, что получила бы успешная свёртка тех же событий.
+      final admitted = [
+        StoredEvent(
+          seq: 5,
+          txId: '1',
+          eventId: 'ev-1',
+          tournamentId: 't-1',
+          stageId: 'e',
+          type: 'stage.started',
+          level: 'stage',
+          payload: const {},
+          authorPersonId: 'p1',
+          source: 'device',
+          stageEventNo: 2,
+          effectiveAt: DateTime.utc(2026),
+          ingestStatus: 'accepted',
+          admitted: true,
+        ),
+        StoredEvent(
+          seq: 9,
+          txId: '1',
+          eventId: 'ev-2',
+          tournamentId: 't-1',
+          stageId: 'e',
+          type: 'entry.status_changed',
+          level: 'stage',
+          payload: const {},
+          authorPersonId: 'p1',
+          source: 'device',
+          stageEventNo: 3,
+          effectiveAt: DateTime.utc(2026),
+          ingestStatus: 'accepted',
+          admitted: true,
+        ),
+      ];
+
+      final result = foldStage(badSnap, admitted, coreVersion: _cv);
 
       expect(result.tables.keys, ['proj_stage_status']);
+      expect(result.has('proj_stage_status'), isTrue);
+      expect(result.has('proj_unit_score'), isFalse);
       final status = result.tables['proj_stage_status']!.single;
       expect(status['stage_id'], 'e');
       expect(status['error'], contains('snapshot has no match for slot'));
+      // §5.5/§12: не только текст, но и все not-null колонки
+      // proj_stage_status (journal.sql) — иначе строка не вставится.
+      expect(status['computed_at_seq'], 9);
+      expect(status['computed_at_stage_event_no'], 3);
+      expect(status['core_version'], _cv);
+      expect(status['flags'], isEmpty);
     });
   });
 
