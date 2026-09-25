@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(72);
+select plan(74);
 
 do $$
 begin
@@ -100,6 +100,12 @@ select lives_ok(format($f$insert into public.tournament_discipline
 -- 'staff sees own tournament'.
 select throws_ok(format('select nysana_private.tournament_org(%L)', tests.wid('t')),
   '42501', null, 'tournament_org is not callable directly by clients');
+-- ревью раунда 2, #2: UPDATE тоже держал полный набор колонок — tournament_bi
+-- на UPDATE защищает только org_id, import_owned оставался подделываемым.
+select throws_ok(format('update public.tournament set import_owned = true where id = %L', tests.wid('t')),
+  '42501', null, 'a forged import_owned on update is rejected');
+select lives_ok(format('update public.tournament set venue = %L where id = %L', 'New venue', tests.wid('t')),
+  'a normal tournament settings update still works');
 reset role;
 
 -- 3) руководитель делегации: сырые результаты только своей делегации

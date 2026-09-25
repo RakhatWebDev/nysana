@@ -109,6 +109,15 @@ grant insert (id, org_id, slug, name, starts_on, ends_on, venue, timezone, visib
               status, settings)
   on public.tournament to authenticated;
 
+-- Ревью раунда 2, #2: UPDATE на tournament тоже держал полный набор колонок —
+-- tournament_bi на UPDATE защищает только неизменность org_id, ничего не
+-- перезаписывает, так что import_owned (и id) оставались подделываемыми
+-- через обычный UPDATE (can_configure). Сужаем так же, как INSERT выше:
+-- id/org_id/import_owned из грантов исключены.
+revoke update on public.tournament from authenticated;
+grant update (slug, name, starts_on, ends_on, venue, timezone, visibility, status, settings)
+  on public.tournament to authenticated;
+
 -- event_note: за пределами таблицы RLS-матрицы брифа (§8.2 её не называет);
 -- следуя правилу "всё, что не разрешено — запрещено", клиентских грантов
 -- не выдаём вовсе (RLS без единой политики и так не пускает ни строки, но
