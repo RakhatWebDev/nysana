@@ -1,9 +1,10 @@
 begin;
 \ir _support/helpers.psql
-select plan(10);
+select plan(12);
 
--- G1 = tb:0,1 (e1,e2): первая жеребьёвка, повтор без полномочия, повтор с ним,
--- protocol того же G1 не задет.
+-- G1 = tb:0,1 (e1,e2): первая жеребьёвка, повтор без полномочия, повтор с
+-- authority_ref, который authority_ok не примет, повтор с authority_ref,
+-- который примет, protocol того же G1 не задет.
 -- G2 = tb:2,3 (e3,e4): жеребьёвка, аннулирование (score.voided уровня этапа,
 -- с полномочием), новая жеребьёвка после аннулирования — снова как первая.
 do $$
@@ -17,6 +18,13 @@ begin
          (tests.wid('s1'), tests.wid('e3'), tests.wid('t'), 3, 'tb:2,3', 0, 'test'),
          (tests.wid('s1'), tests.wid('e4'), tests.wid('t'), 3, 'tb:2,3', 0, 'test');
 end $$;
+
+-- Полномочие, которое nysana_private.authority_ok примет (её текущий список
+-- типов, задача 16): admitted quarantine.resolved этого турнира, вставленный
+-- напрямую, минуя полный разбор карантина — тестируем только саму проверку
+-- redraw_requires_authority / аннулирование, не путь карантина.
+select tests.put('auth', tests.raw_event('quarantine.resolved', tests.wid('s1'),
+  '{"stage_id": null, "level": "tournament"}'::jsonb)::text);
 
 do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
 set local role authenticated;
@@ -32,12 +40,21 @@ select is(tests.val('d1b')::jsonb ->> 'status', 'rejected',
 select is(tests.val('d1b')::jsonb ->> 'reason', 'redraw_requires_authority',
   'the rejection reason is redraw_requires_authority');
 
--- повторная жеребьёвка G1 с authority_ref — принята (значение не проверяется
--- цепочкой полномочий, только его наличие — решение владельца дословно)
-select tests.put('d1c',
+-- повторная жеребьёвка G1 с authority_ref, который authority_ok не примет
+-- (не ссылается ни на одно событие) — тоже отклонена
+select tests.put('d1x',
   public.draw_lots(tests.wid('s1'), array['tb:0,1'], gen_random_uuid())::text);
+select is(tests.val('d1x')::jsonb ->> 'status', 'rejected',
+  'a redraw with an authority_ref that authority_ok rejects is still rejected');
+select is(tests.val('d1x')::jsonb ->> 'reason', 'redraw_requires_authority',
+  'the reason is still redraw_requires_authority');
+
+-- повторная жеребьёвка G1 с authority_ref, который authority_ok примет —
+-- принята
+select tests.put('d1c',
+  public.draw_lots(tests.wid('s1'), array['tb:0,1'], tests.val('auth')::uuid)::text);
 select is(tests.val('d1c')::jsonb ->> 'status', 'accepted',
-  'a redraw of G carrying a non-null authority_ref is accepted');
+  'a redraw of G carrying an authority_ok-satisfying authority_ref is accepted');
 
 -- tie.resolved(protocol) той же уже разыгранной группы не задет проверкой
 select is(tests.sub(tests.ev('tie.resolved', jsonb_build_object('groups', jsonb_build_array(
@@ -52,14 +69,6 @@ select is(tests.sub(tests.ev('tie.resolved', jsonb_build_object('groups', jsonb_
 select tests.put('d2', public.draw_lots(tests.wid('s1'), array['tb:2,3'])::text);
 select is(tests.val('d2')::jsonb ->> 'status', 'accepted', 'first draw of group G2 is accepted');
 
-reset role;
--- решение окончательной инстанции для authority_ok — вставлено напрямую
--- (nysana_private.admitted, тип из списка authority_ok), не через полный
--- разбор карантина: тестируем только само аннулирование жребия
-select tests.put('auth', tests.raw_event('quarantine.resolved', tests.wid('s1'),
-  '{"stage_id": null, "level": "tournament"}'::jsonb)::text);
-
-set local role authenticated;
 select is(tests.sub(tests.ev('score.voided', '{"reason_code": "redraw_correction"}',
     jsonb_build_object('stage_id', tests.wid('s1'),
       'supersedes_event_id', tests.val('d2')::jsonb ->> 'event_id',

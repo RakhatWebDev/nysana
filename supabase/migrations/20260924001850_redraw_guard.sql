@@ -1,11 +1,14 @@
 -- nysana:migration expand
 -- Владелец, решение 2026-09-25: без полномочия — без переигровки. Жребий
 -- группы, уже имеющей действующий жребий в этом же этапе, отклоняется
--- (redraw_requires_authority), если событие не несёт authority_ref.
--- Аннулированный (score.voided уровня этапа, admitted) прежний жребий не
--- считается действующим — новый жребий той же группы тогда как первый.
--- Правка проверки — в шаге условий этапных решений (задача 17б, продолжение
--- задачи 17); ниже её последнее определение (задача 14), без иных изменений.
+-- (redraw_requires_authority), если событие не проходит ту же проверку
+-- полномочия, что seed.swapped/bracket.override в этой функции —
+-- nysana_private.authority_ok (ревью: непустой authority_ref было слишком
+-- слабым условием). Аннулированный (score.voided уровня этапа, admitted)
+-- прежний жребий не считается действующим — новый жребий той же группы
+-- тогда как первый. Правка проверки — в шаге условий этапных решений
+-- (задача 17б, продолжение задачи 17); ниже её последнее определение
+-- (задача 14), без иных изменений.
 
 create or replace function nysana_private.cond_stage_decisions(e public.event_log, ctx jsonb)
 returns nysana_private.verdict language plpgsql security definer set search_path = '' as $$
@@ -80,13 +83,17 @@ begin
         and ta.entry_id <> (e.payload ->> 'entry_id')::uuid) then
     return ('target_occupied', null)::nysana_private.verdict;
   end if;
-  -- Владелец, решение 2026-09-25: жребий (method: draw) группы, уже имеющей
-  -- действующий жребий в этом этапе (тот же group_key, method: draw,
+  -- Владелец, решение 2026-09-25 (правка ревью: та же проверка полномочия,
+  -- что у seed.swapped/bracket.override в этой же функции — authority_ok, не
+  -- просто непустой authority_ref): жребий (method: draw) группы, уже
+  -- имеющей действующий жребий в этом этапе (тот же group_key, method: draw,
   -- admitted, не аннулированный admitted stage-level score.voided — см.
-  -- nysana_private.in_force), требует authority_ref. Аннулированный прежний
+  -- nysana_private.in_force), без действующего полномочия — отклонён
+  -- (redraw_requires_authority), не в карантин. Отсутствующий или
+  -- недействительный authority_ref — тоже отказ. Аннулированный прежний
   -- жребий переигровку разрешает как первый жребий группы. Методы, отличные
   -- от draw, не затронуты.
-  if e.type = 'tie.resolved' and e.authority_ref is null and exists (
+  if e.type = 'tie.resolved' and not nysana_private.authority_ok(e) and exists (
       select 1 from jsonb_array_elements(e.payload -> 'groups') g
       where g ->> 'method' = 'draw'
         and exists (
