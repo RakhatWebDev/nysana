@@ -1,0 +1,153 @@
+## Commits
+0a5ad29 chore: SDD ledger — all tasks complete
+6b3a5ef docs: sync specs with subproject 2 planning rulings; database section in README
+24adc01 chore: SDD ledger — Task 23 complete
+9d61d92 test(db): two-judges round test asserts the second side actually waits
+a464877 test(db): concurrency of ingest locks and counters, catalog parity with the core
+b8c19c9 chore: SDD ledger — Task 22 complete
+2f050a2 fix(db): import_mode one-way exit, fencing comments, drop worker_lease delete
+adf0f4f feat(db): worker role with epoch fencing, import role limited to import mode, role timeouts
+475adb1 chore: SDD ledger — Task 21 complete
+9f0837e fix(db): review round 1 — entry_display(), topic-exact channel policies, apply_timer visibility gate
+4876885 feat(db): public snapshots with consent, public reads, realtime channel policies
+15cb60f chore: SDD ledger — Task 20 complete
+9e74ceb fix(db): RLS review round 3 — app_user.person_id is server-linked only
+edcfaf3 fix(db): RLS review round 2 — column-restrict tournament UPDATE too
+21f8aca fix(db): RLS review round 1 — column-restricted INSERT, no direct tournament_org, wider tenant matrix
+4dfc380 feat(db): row level security for tenants, staff, delegations and judge scope
+5446c16 chore: SDD ledger — Task 19 complete
+aca16ea feat(db): person claims with HMAC document hash, claim resolution with purge, operator merge
+453b231 chore: SDD ledger — Task 17b complete
+a5fd352 fix(db): redraw guard — validate authority_ref with authority_ok, not just non-null
+e0a5916 feat(db): owner decision — redraw of a drawn tie group requires authority
+ac3e515 chore: SDD ledger — Task 18 complete, Task 17b brief
+b102e60 fix(db): devices/leases review round 2: triple cursor for grouped quarantine accepts, real-last-row marker, tournament-read gate, explicit order
+1f9876a fix(db): devices/leases review round 1: quarantine-accept cursor, lease-scoped revoke authority, cursor markers
+026b887 feat(db): device registration, per-day leases, device revocation and events_since
+4fc9db0 chore: SDD ledger — Task 17 complete
+9a96ae7 fix(db): draw_lots review round 1: validate group keys, separate too-large group error
+3dfa6d0 feat(db): live timer mirror with realtime broadcast, server-side draw of lots
+987bd8d chore: SDD ledger — Task 16 complete
+f687c94 fix(db): quarantine review round 1: frozen selection, resolutions not releasable, discipline-bound reapproval authority, rejected-outcome targets
+06f2a97 feat(db): rules approval and reapproval, bulk quarantine resolution with re-checked conditions
+ca673d1 chore: SDD ledger — Task 15 complete
+4484021 fix(db): lifecycle review round 1: stage-bound revoke authority, validation needs closed scoring, own-tx freshness only for lifecycle events
+79a5c6a feat(db): stage lifecycle with freshness check, certification signatures, revoke and publish
+6fc73ca chore: SDD ledger — Task 14 complete
+b14270b fix(db): stage decisions review round 1: stage places equal the snapshot, nearest lower previous stage, stricter bracket snapshot
+b19a751 feat(db): stage start snapshot with certified-seeding check, stage decisions
+e95858a chore: SDD ledger — Task 13 complete, owner decisions on board quorum and disagreement
+d69e4fa fix(db): protests review round 2: role-coverage quorum, latest signature per person, disagreement not terminal, global protest_exists
+00527d5 fix(db): protests review round 1: protest_case_pkey race is a retry, protest_exists per tournament, quorum and completion-in-force tests
+7e3c44c feat(db): protests, board quorum, protest windows and the match.completed in force
+1ca2cfc chore: SDD ledger — Task 12 complete
+08a68ae fix(db): step 16-18 review round 1: timer stage lock, side rows only from scores, deadlock retry, side entry mismatch, unit_required
+2af31b3 feat(db): locks, counters, per-side scoring state, confirmations and automatic protest
+74dace2 chore: SDD ledger — Task 11 complete
+762d323 fix(db): step 14-15 review round 3: projected side entry wins over other units' side rows
+505cb3b fix(db): step 14-15 review round 2: shoot-off measure checked against the known entry of its side
+123ead3 fix(db): step 14-15 review round 1: server-known side entries bound rights, quarantine only if right held at lease issue, alt-permission matrix
+0a0dcb8 feat(db): lease scope and permission checks per side, quarantine for revoked assignments
+ca4cbb9 chore: SDD ledger — Task 10 complete
+a8e7d36 fix(db): step 12-13 review round 1: on-behalf oracle, empty quarantine selector, unstarted bracket stage, draw ticket parse
+3b2e92b feat(db): resolve tournament entities, unit keys and correction targets; section 2.9 structure checks
+439e35c chore: SDD ledger — Task 9 complete, cloud environment notes
+5478f58 fix(db,core): client_recorded_at_required after core checks; conformance cases for legacy without recorded time
+af95594 feat(core,db): content checks in the ingest trigger and generated core conformance cases
+f6f57c8 chore: SDD ledger and briefs for cloud handoff
+58f68d4 fix(db): ingest review round 1: envelope parse before insert, TZ-stable hash, server-owned columns
+d8677aa feat(db): submit_events and ingest pipeline: identity first, size and rate limits, duplicates
+55bdb8c fix(db): validate scope shape, fail-closed delegation match, drop zero-permission roles
+3b6d3fa feat(db): assignment scope matching and has_perm
+ba4e25c feat(core,db): generate event catalog migration and catalog pgTAP from the core
+b2e01ea fix(db): tenant-scope journal FKs, aa_set_org on projections, journal minors
+7a48cdb feat(db): event log, ingest bookkeeping, catalog tables, projections, worker tables
+8d2c63b fix(db): close freeze re-pointing bypass, tournament org_id, composite FKs
+e41e514 feat(db): tournament structure, entries, field, units, assignments and leases
+3e41c93 fix(db): lock merge target, guard inserts, fix person_identifier audit row_id
+9a5fd30 feat(db): platform, people, devices, roles and config audit
+25db1f6 feat(core): permission enum, event type rules; quarantine filter uses reason_code
+bc9b5cf chore(db): format db_it, quiet pgTAP notices, disable seed
+68e7ed9 chore(db): pin supabase CLI, scaffold migrations, pgTAP helpers and CI
+489cb4c docs(plan): owner clarifications — quarantine lock order tests, final-instance reapproval, person column rights
+e3caa35 docs(plan): subproject 2 implementation plan (schema, ingest trigger, RLS, pgTAP)
+ca87be0 docs(spec): owner edits to subproject 2 addendum (identity first, size/rate limits, seed check, per-day lease)
+3c0d31a docs(spec): subproject 2 design addendum (schema, ingest trigger, RLS, pgTAP)
+## Stat
+ .github/workflows/core.yml                         |   18 +
+ .github/workflows/db.yml                           |   42 +
+ .gitignore                                         |    3 +
+ README.md                                          |   26 +
+ docs/superpowers/plans/2026-09-24-nysana-db.md     | 9750 ++++++++++++++++++++
+ .../specs/2026-09-23-nysanalive-core-design.md     |   19 +-
+ .../specs/2026-09-24-nysana-db-design.md           |  441 +
+ package-lock.json                                  |  235 +
+ package.json                                       |    7 +
+ packages/core/lib/nysana_core.dart                 |    1 +
+ packages/core/lib/src/access/permissions.dart      |  244 +
+ packages/core/lib/src/events/payloads.dart         |    2 +-
+ packages/core/lib/src/export/catalog_sql.dart      |  117 +
+ packages/core/lib/src/export/conformance_sql.dart  |  255 +
+ packages/core/lib/src/export/samples.dart          |  101 +
+ packages/core/lib/src/export/sql_literal.dart      |   15 +
+ packages/core/test/access/permissions_test.dart    |   93 +
+ packages/core/test/export/conformance_test.dart    |   88 +
+ .../core/test/export/generated_files_test.dart     |   46 +
+ .../core/test/golden/event_payload_schemas.json    |    2 +-
+ packages/core/tool/export_sql.dart                 |   20 +
+ server/db_it/analysis_options.yaml                 |    1 +
+ server/db_it/dart_test.yaml                        |    2 +
+ server/db_it/pubspec.yaml                          |   15 +
+ server/db_it/test/catalog_parity_test.dart         |   57 +
+ server/db_it/test/concurrency_test.dart            |  463 +
+ server/db_it/test/migration_labels_test.dart       |   22 +
+ server/db_it/test/support/db.dart                  |  105 +
+ supabase/.gitignore                                |    8 +
+ supabase/config.toml                               |  415 +
+ supabase/migrations/20260924000100_util.sql        |   51 +
+ supabase/migrations/20260924000200_platform.sql    |  248 +
+ supabase/migrations/20260924000300_structure.sql   |  538 ++
+ supabase/migrations/20260924000400_journal.sql     |  333 +
+ .../migrations/20260924000600_core_catalog_v1.sql  |   88 +
+ supabase/migrations/20260924000700_access.sql      |  184 +
+ .../migrations/20260924000800_ingest_pipeline.sql  |  529 ++
+ .../migrations/20260924000900_ingest_content.sql   |   54 +
+ .../migrations/20260924001000_ingest_resolve.sql   |  272 +
+ .../migrations/20260924001100_ingest_authorize.sql |  189 +
+ .../migrations/20260924001200_ingest_scores.sql    |  426 +
+ .../migrations/20260924001300_ingest_protests.sql  |  325 +
+ .../20260924001400_ingest_stage_decisions.sql      |  172 +
+ .../migrations/20260924001500_ingest_lifecycle.sql |  196 +
+ .../20260924001600_ingest_rules_quarantine.sql     |  992 ++
+ supabase/migrations/20260924001700_timer_draw.sql  |   78 +
+ .../migrations/20260924001800_devices_leases.sql   |  392 +
+ .../migrations/20260924001850_redraw_guard.sql     |  204 +
+ .../20260924001900_registry_functions.sql          |  132 +
+ supabase/migrations/20260924002000_rls.sql         |  272 +
+ .../migrations/20260924002100_public_realtime.sql  |  188 +
+ .../migrations/20260924002200_roles_worker.sql     |  154 +
+ supabase/tests/_support/helpers.psql               |  330 +
+ supabase/tests/access.test.sql                     |  119 +
+ supabase/tests/devices_leases.test.sql             |  402 +
+ supabase/tests/generated/catalog.test.sql          |   25 +
+ supabase/tests/generated/conformance.test.sql      |  115 +
+ supabase/tests/ingest_authorize.test.sql           |  302 +
+ supabase/tests/ingest_content.test.sql             |   38 +
+ supabase/tests/ingest_identity.test.sql            |  217 +
+ supabase/tests/ingest_resolve.test.sql             |  236 +
+ supabase/tests/ingest_scores.test.sql              |  218 +
+ supabase/tests/journal.test.sql                    |   50 +
+ supabase/tests/lifecycle.test.sql                  |  402 +
+ supabase/tests/platform.test.sql                   |   99 +
+ supabase/tests/protests.test.sql                   |  387 +
+ supabase/tests/public_realtime.test.sql            |  140 +
+ supabase/tests/redraw_guard.test.sql               |   92 +
+ supabase/tests/registry.test.sql                   |  116 +
+ supabase/tests/rls.test.sql                        |  211 +
+ supabase/tests/roles_worker.test.sql               |   73 +
+ supabase/tests/rules_quarantine.test.sql           |  458 +
+ supabase/tests/stage_decisions.test.sql            |  183 +
+ supabase/tests/structure.test.sql                  |  145 +
+ supabase/tests/timer_draw.test.sql                 |   97 +
+ supabase/tests/util.test.sql                       |   29 +
+ 76 files changed, 23106 insertions(+), 8 deletions(-)
