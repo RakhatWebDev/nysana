@@ -6,6 +6,7 @@ Branch `feat/worker`, repo `/home/user/nysana`. Commits, in order:
   (carried-over minors from the Tasks 4-6 review)
 - `8baa0ce` feat(worker): stage snapshots from db inputs (Task 7)
 - `ece8ecf` feat(worker): fold stages into projection rows (Task 8)
+- `cc4e648` fix(worker): review fixes for snapshots and fold (fix round 1)
 
 Final gate, run once after both tasks (from `server/worker` unless noted):
 
@@ -372,3 +373,174 @@ class of bug (bad fixture data slipping through unnoticed). GREEN: full
   test db` once at the end — `Result: PASS` (865 tests), confirming no
   regression from either task (neither touched a migration).
 - No stray `print`/debug output; no leftover RED-inducing edits.
+
+---
+
+## Fix round 1 (`cc4e648`) — review returned "Needs fixes"
+
+Gate, run once after all five items (from `server/worker` unless noted):
+
+```
+export PATH=/opt/dart-sdk/bin:$PATH
+dart format --output=none --set-exit-if-changed .   # 18 files, 0 changed
+dart analyze --fatal-infos                           # No issues found!
+dart test test/unit                                  # 40 tests, all passed
+dart test test/it                                    # 14 tests, all passed
+```
+```
+cd /home/user/nysana
+npx supabase db reset                                 # Finished supabase db reset
+npx supabase test db                                   # Files=25, Tests=865, Result: PASS
+```
+(The very first `npx supabase test db` after the fixes, run without a fresh
+`db reset` first, failed 3 subtests in `roles_worker.test.sql`/
+`journal.test.sql` on `stale_epoch`/`proj_begin_required` — leftover state
+from the `dart test test/it` runs in this same session bumping
+`worker_lease.epoch` via `Lease.tryAcquire`, not a regression from this
+commit. `npx supabase db reset` then `npx supabase test db` came back clean,
+as shown above; unrelated to any of the five items below.)
+
+### 1. Critical — `ProjectionSet.error` missing not-null columns
+
+`proj_stage_status` (`journal.sql`) has `computed_at_stage_event_no`,
+`computed_at_seq` and `core_version` as `not null` with no default; the
+Task 8 `ProjectionSet.error` factory set only `stage_id`/`flags`/`error`,
+so the row it built could never actually be inserted.
+
+**Fix.** `foldStage` now computes `own` (this stage's admitted events),
+`computedAtSeq` and `computedAtStageEventNo` once, **before** the `try` —
+they're pure list operations over `[StoredEvent]`, independent of whether
+the core throws — and passes `own` down to whichever `_fold*` helper runs,
+plus all three values into `ProjectionSet.error` in the `catch`. `Projection
+Set.error`'s signature gained `{required computedAtSeq, required
+computedAtStageEventNo, required coreVersion}` and now stamps them on the
+same `proj_stage_status` row, so an error and a success from the same
+events carry identical values for all three — matches §12's "этап получает
+`error` в `proj_stage_status`" reading literally (a real, insertable row).
+
+**Tests.**
+- Unit (`fold_test.dart`, extended the existing "broken elimination
+  snapshot" case): fed it two `StoredEvent`s with known `seq`/
+  `stageEventNo` (5/2 and 9/3) instead of an empty list, and asserted
+  `computed_at_seq == 9`, `computed_at_stage_event_no == 3`, `core_version
+  == coreVersion`, `flags == []`, alongside the original `error` check.
+- IT (`test/it/fold_error_row_test.dart`, new file): builds a `Projection
+  Set.error` row, then — inside a transaction it rolls back — inserts it
+  into `public.proj_stage_status` via `admin` (bypasses `proj_guard`, which
+  only checks `current_user = 'nysana_worker'`) with plain stand-in values
+  for the three columns outside `foldStage`'s scope (`tournament_id`,
+  `cursor_tx` via `pg_current_xact_id()`, `cursor_seq: 0`), then reads the
+  row back and checks `error`/`computed_at_seq`/`computed_at_stage_event_no`
+  /`core_version` round-tripped. This proves the *columns fold.dart owns*
+  are complete — it doesn't (and can't yet) prove the full row Task 9's
+  `PgStore.writeStage` will eventually build is complete, since that also
+  needs the tournament's cursor and the stage's `tournament_id`, neither of
+  which is `foldStage`'s job (see the Task 7 report's Deviations on scope).
+
+### 2. Important — `proj_bracket_slot.conflict` missed the `entry:<id>` flag form
+
+`elimination.dart` raises `bracket_conflict` two ways: `'matchId:side'`
+(a side's occupant conflicts with its scored entrant) and `'entry:<id>'`
+(one entrant occupies two live slots at once — same round, or final vs.
+third place). `_bracketSlotRows` only checked the first form.
+
+**Fix.** The `conflict` check now also matches `f.ref == 'entry:$entryId'`
+for the row's own `entry_id` (when non-null) — a slot-side row is
+`conflict: true` if *either* its own `(matchId, side)` flag exists *or* its
+occupant appears in an `entry:<id>` flag.
+
+**Test.** New unit group in `fold_test.dart`: a 4-entry, no-third-place
+bracket where a `bracket.override` forces seed 1 (already occupying
+`r1:p1` side 1) into `r1:p2` side 1 too — `elimination.dart`'s "one entrant,
+two live slots in the same round" check fires `entry:e1`. Asserts *both*
+bracket-slot rows for `e1` (in `r1:p1` and `r1:p2`) are `conflict: true`,
+and the other two rows (the actual seed-2/seed-3 occupants) are `conflict:
+false`.
+
+### 3. Controller ruling — absent table key vs. empty list
+
+`task-9-brief.md` now states the ruling: a key absent from `Projection
+Set.tables` means "this fold doesn't manage the table" (the diff must
+leave existing rows alone); an empty list means "no rows" (the diff
+deletes existing rows). `tables[x]`/`operator []` can't tell these apart
+(both read as `null`/`[]`).
+
+**Fix.**
+- `ProjectionSet` gained `bool has(String table) => tables.containsKey
+  (table)`, with a doc comment on the class spelling out the contract
+  (mirroring the wording `task-9-brief.md` now carries, so Task 9 and this
+  file agree word for word).
+- `proj_final_ranking` was already correctly omitted (not emitted empty)
+  when `ElimSnap.feeding` is `null` — confirmed and left as-is, with a
+  comment now pointing at the ruling.
+- `proj_team_standing` was **not** already conditional — Task 8's original
+  code always added the key (as `[]` when `AggregateSnap.sources` was
+  empty). Fixed to omit the key entirely when `sources.isEmpty`, matching
+  `proj_final_ranking`'s pattern exactly (present only when there's a real
+  source to compute from).
+
+**Tests.** New unit group `foldStage: absent table key vs empty list` in
+`fold_test.dart`, three cases: `proj_final_ranking` absent with `feeding:
+null`; `proj_team_standing` absent with `sources: []`; `proj_team_standing`
+present (and non-empty) with one hand-built `FinalRankingSource` (a
+qualification-only program, no bracket).
+
+### 4. Minor — `_eliminationSnapshot` didn't validate the bracket size
+
+`round1 * 2` was used as `EliminationSnapshot.size` with no check that
+`round1 > 0` or that the result is a power of two; `BracketStructure`'s own
+`assert` for this is compiled out of release builds, so a corrupt `match`
+table (missing round-1 rows, or a count that isn't a clean bisection) would
+have built a nonsensical structure silently instead of failing loudly.
+
+**Fix.** Two explicit checks, each throwing `SnapshotError`: `round1 <= 0`
+→ `'no round-1 matches found for elimination stage'`; `size` not a power of
+two (`size < 2 || (size & (size - 1)) != 0`) → `'bracket size $size (from
+$round1 round-1 matches) is not a power of two'`.
+
+**Tests.** Two new cases in `snapshot_test.dart`'s elimination group: empty
+`matches` list → `SnapshotError` containing `'no round-1 matches'`; three
+round-1 matches (`size == 6`) → `SnapshotError` containing `'not a power of
+two'`.
+
+### 5. Minor — a `RuleBracketSize` snapshot test
+
+Task 7's own tests only exercised `FixedBracketSize` (the ALTYN ORDA preset
+uses `bracket_size: {kind: fixed, size: 32}`); `advanceCount`'s `RuleBracket
+Size.resolve(participants)` path had no coverage.
+
+**Test.** New case in `snapshot_test.dart`'s qualification group: a copy of
+the puta discipline with `bracket_size` replaced by `{kind: rule, rule:
+[{size: 16, lte: 8}, {size: 32}]}` (via a new `_withBracketSize` helper that
+rebuilds the params without mutating the shared, cached `altynOrdaPreset
+Drafts` object — `_withoutBracket` already had to do the same for the same
+reason). A 6-entry field resolves to `advanceCount == 16`; a 12-entry field
+to `32`.
+
+### Self-review (fix round 1)
+
+- Re-read `task-9-brief.md`'s ruling text and matched `ProjectionSet`'s new
+  doc comment to it, so a reader doesn't have to cross-reference to see
+  they agree.
+- Confirmed the `proj_guard` trigger only special-cases `current_user =
+  'nysana_worker'` (`roles_worker.sql`), so the new IT test's `admin`
+  (`postgres` superuser) connection can insert directly without a `proj_
+  begin` — didn't have to add lease/epoch machinery to a test that isn't
+  about fencing.
+- Checked that the existing `'no bracket stage in discipline params'`
+  elimination test still throws for that reason and not the new round-1
+  check — it does (`bracket == null` is checked, and throws, before the
+  round1 count is ever computed).
+- Ran `dart test test/unit`/`test/it` (whole directories, not just touched
+  files) after every edit, and `npx supabase db reset && npx supabase test
+  db` once at the end — clean.
+- No stray debug output; no leftover broken-on-purpose edits.
+
+**Concerns carried over from the original report, still open:** `proj_
+match.live`'s shape, `proj_team_standing.breakdown`'s shape, and the
+`proj_bracket_slot` position-encodes-side design are unchanged by this fix
+round (not in scope of the five items) and still worth a second look from
+whoever consumes these tables. `ElimSnap.feeding`/`AggregateSnap.sources`
+are still always empty from `buildSnapshot` itself (Task 7's scope
+boundary) — `fold.dart`'s side of that contract is exercised directly by
+tests, as before.
