@@ -1,25 +1,38 @@
 begin;
 \ir _support/helpers.psql
-select plan(21);
+select plan(33);
 
 do $$
+declare v_comp uuid; v uuid;
 begin
   perform tests.world();
   perform tests.world('b');
   perform tests.put('auth', tests.raw_event('quarantine.resolved', tests.wid('s1'),
     '{"level": "tournament"}')::text);
+  -- заявка другой программы того же турнира
+  insert into public.competition (tournament_id, tournament_discipline_id, category_id, kind)
+  values (tests.wid('t'), tests.wid('td'), tests.wid('cat'), 'individual') returning id into v_comp;
+  insert into public.entry (tournament_id, competition_id, delegation_id, kind, bib)
+  values (tests.wid('t'), v_comp, tests.wid('d1'), 'individual', '9') returning id into v;
+  perform tests.put('other_entry', v::text);
+  -- уже существующий id матча (в сетке мира b)
+  insert into public.match (stage_id, tournament_id, kind, round, position)
+  values (tests.wid('s2', 'b'), tests.wid('t', 'b'), 'main', 1, 1) returning id into v;
+  perform tests.put('taken_match', v::text);
+  -- в мире b номера этапов с разрывом: 1 и 5
+  update public.stage set seq = 5 where id = tests.wid('s2', 'b');
 end $$;
 
 -- снимок старта: заявки и места из target_assignment этапа. security definer:
 -- функция вызывается от authenticated, а читать таблицы должна как postgres.
-create function pg_temp.start(p_stage text, p_extra jsonb default '{}') returns jsonb
-language sql security definer as $$
+create function pg_temp.start(p_stage text, p_extra jsonb default '{}', p_world text default 'a')
+returns jsonb language sql security definer as $$
   select tests.ev('stage.started',
     jsonb_build_object('entries', (
       select jsonb_agg(jsonb_build_object('entry_id', ta.entry_id,
         'target_no', ta.target_no, 'position', ta.position) order by ta.entry_id)
-      from public.target_assignment ta where ta.stage_id = tests.wid(p_stage))) || p_extra,
-    jsonb_build_object('stage_id', tests.wid(p_stage)))
+      from public.target_assignment ta where ta.stage_id = tests.wid(p_stage, p_world))) || p_extra,
+    jsonb_build_object('stage_id', tests.wid(p_stage, p_world)), p_world)
 $$;
 create function pg_temp.bracket(p_seeds jsonb) returns jsonb
 language sql as $$
@@ -47,6 +60,14 @@ select is(tests.sub(tests.ev('stage.started', jsonb_build_object('entries', json
     jsonb_build_object('entry_id', tests.wid('e1', 'b')))),
     jsonb_build_object('stage_id', tests.wid('s1')))),
   'rejected:snapshot_invalid', 'an entry of another tournament in the snapshot');
+select is(tests.sub(tests.ev('stage.started', jsonb_build_object('entries', jsonb_build_array(
+    jsonb_build_object('entry_id', tests.val('other_entry')))),
+    jsonb_build_object('stage_id', tests.wid('s1')))),
+  'rejected:snapshot_invalid', 'an entry of another competition in the snapshot');
+select is(tests.sub(tests.ev('stage.started', jsonb_build_object('entries', jsonb_build_array(
+    jsonb_build_object('entry_id', tests.wid('e1'), 'target_no', 1))),
+    jsonb_build_object('stage_id', tests.wid('s1')))),
+  'rejected:snapshot_invalid', 'a place needs both target and position');
 select is(tests.sub(pg_temp.start('s1', pg_temp.bracket(pg_temp.seeds('e1', 'e2', 'e3', 'e4')))),
   'rejected:snapshot_invalid', 'a qualification carries no seeds or matches');
 select is(tests.sub(pg_temp.start('s2', pg_temp.bracket(pg_temp.seeds('e1', 'e2', 'e3', 'e4')))),
@@ -75,6 +96,21 @@ select is(tests.sub(pg_temp.start('s2', (
     select jsonb_set(b, '{matches,1,match_id}', b #> '{matches,0,match_id}')
     from pg_temp.bracket(pg_temp.seeds('e1', 'e2', 'e3', 'e4')) b))),
   'rejected:snapshot_invalid', 'a match id is not repeated in the snapshot');
+select is(tests.sub(pg_temp.start('s2', jsonb_set(pg_temp.bracket(pg_temp.seeds('e1', 'e2', 'e3', 'e4')),
+    '{matches,0,match_id}', to_jsonb(tests.val('taken_match'))))),
+  'rejected:snapshot_invalid', 'an existing match id is refused, not raised');
+select is(tests.sub(pg_temp.start('s2', pg_temp.bracket(pg_temp.seeds('e1', 'e1', 'e3', 'e4')))),
+  'rejected:snapshot_invalid', 'seeds are distinct');
+select is(tests.sub(pg_temp.start('s2', pg_temp.bracket(pg_temp.seeds('e1', 'e2', 'e3', 'e4'))
+    || jsonb_build_object('entries', jsonb_build_array(
+      jsonb_build_object('entry_id', tests.wid('e1')), jsonb_build_object('entry_id', tests.wid('e2')),
+      jsonb_build_object('entry_id', tests.wid('e3')))))),
+  'rejected:snapshot_invalid', 'a seed must be in the snapshot entries');
+select is(tests.sub(pg_temp.start('s2', jsonb_build_object('seeds', pg_temp.seeds('e1', 'e2'),
+    'matches', jsonb_build_array(
+      jsonb_build_object('match_id', gen_random_uuid(), 'kind', 'main', 'round', 1, 'position', 1),
+      jsonb_build_object('match_id', gen_random_uuid(), 'kind', 'third', 'round', 1, 'position', 1))))),
+  'rejected:snapshot_invalid', 'no third-place match in a bracket of two');
 select is(tests.sub(pg_temp.start('s2', pg_temp.bracket(pg_temp.seeds('e1', 'e2', 'e3', 'e4')))),
   'accepted', 'the bracket starts with the certified seeding');
 reset role;
@@ -99,6 +135,12 @@ select is(tests.sub(tests.ev('bracket.override',
     jsonb_build_object('stage_id', tests.wid('s2'), 'authority_ref', tests.val('auth')))),
   'accepted', 'override with authority is accepted');
 reset role;
+-- через конвейер до шага 16 такое событие не доходит (seed_out_of_range на
+-- шаге 13), поэтому порядок условий проверяется прямым вызовом.
+select is((nysana_private.cond_stage_decisions(tests.row(jsonb_build_object(
+    'type', 'seed.swapped', 'stage_id', tests.wid('s1'), 'level', 'stage',
+    'payload', '{"seed_a": 1, "seed_b": 2, "reason_code": "error"}'::jsonb)), '{}')).reject,
+  'not_elimination_stage', 'not_elimination_stage is answered before stage_not_open');
 
 do $$ begin perform tests.login(tests.wid('u_sec')); end $$;
 set local role authenticated;
@@ -114,6 +156,28 @@ reset role;
 select is((select target_no || position from public.target_assignment
            where entry_id = tests.wid('e1') and stage_id = tests.wid('s2')),
   '7A', 'the reassignment moves the place');
+
+-- мир b: предыдущий этап — ближайший меньший seq; места этапа = места снимка
+do $$ begin perform tests.login(tests.wid('u_hj', 'b')); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.start('s2', jsonb_build_object('seeds', jsonb_build_array(
+      tests.wid('e1', 'b'), tests.wid('e2', 'b'), tests.wid('e3', 'b'), tests.wid('e4', 'b')),
+    'matches', pg_temp.bracket('[]') -> 'matches'), 'b')),
+  'rejected:previous_stage_not_certified', 'the previous stage is the nearest lower seq');
+select is(tests.sub(tests.ev('stage.started', jsonb_build_object('entries', jsonb_build_array(
+    jsonb_build_object('entry_id', tests.wid('e1', 'b'), 'target_no', 2, 'position', 'B'),
+    jsonb_build_object('entry_id', tests.wid('e2', 'b'), 'target_no', 1, 'position', 'B'),
+    jsonb_build_object('entry_id', tests.wid('e3', 'b'), 'target_no', 2, 'position', 'A'))),
+    jsonb_build_object('stage_id', tests.wid('s1', 'b')), 'b')),
+  'accepted', 'a snapshot may give away the place of an entry it leaves out');
+reset role;
+select lives_ok('set constraints public.target_assignment_place_key immediate', 'stage places stay unique at commit');
+select is((select count(*)::int from public.target_assignment
+           where entry_id = tests.wid('e4', 'b') and stage_id = tests.wid('s1', 'b')),
+  0, 'the left-out entry loses its place');
+select is((select target_no || position from public.target_assignment
+           where entry_id = tests.wid('e1', 'b') and stage_id = tests.wid('s1', 'b')),
+  '2B', 'the snapshot place is taken');
 
 select * from finish();
 rollback;

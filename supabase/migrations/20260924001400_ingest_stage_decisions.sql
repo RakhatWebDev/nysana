@@ -15,7 +15,8 @@ begin
     v_rounds := v_rounds + 1;
   end loop;
   if (select count(*) from jsonb_array_elements(v_matches) m where m ->> 'kind' = 'main') <> v_size - 1
-     or (select count(*) from jsonb_array_elements(v_matches) m where m ->> 'kind' = 'third') > 1 then
+     or (select count(*) from jsonb_array_elements(v_matches) m
+         where m ->> 'kind' = 'third') > least(v_size / 4, 1) then
     return false;
   end if;
   if exists (
@@ -36,6 +37,11 @@ begin
   end if;
   if exists (select 1 from public.match mm
              where mm.id in (select (m ->> 'match_id')::uuid from jsonb_array_elements(v_matches) m)) then
+    return false;
+  end if;
+  if exists (
+      select 1 from jsonb_array_elements_text(e.payload -> 'seeds') sd
+      where sd is not null group by sd having count(*) > 1) then
     return false;
   end if;
   if exists (
@@ -62,7 +68,8 @@ begin
       return ('stage_already_started', null)::nysana_private.verdict;
     end if;
     select * into v_prev from public.stage p
-    where p.competition_id = s.competition_id and p.seq = s.seq - 1
+    where p.competition_id = s.competition_id and p.seq < s.seq
+    order by p.seq desc limit 1
     for share;
     if found and v_prev.lifecycle not in ('certified', 'published') then
       return ('previous_stage_not_certified', null)::nysana_private.verdict;
@@ -74,6 +81,9 @@ begin
                             and en.competition_id = s.competition_id))
        or (select count(*) from jsonb_array_elements(e.payload -> 'entries'))
           <> (select count(distinct x ->> 'entry_id') from jsonb_array_elements(e.payload -> 'entries') x)
+       or exists (
+        select 1 from jsonb_array_elements(e.payload -> 'entries') x
+        where (x ? 'target_no') <> (x ? 'position'))
        or exists (
         select 1 from jsonb_array_elements(e.payload -> 'entries') x
         where x ? 'target_no'
@@ -125,6 +135,14 @@ create or replace function nysana_private.apply_stage_decisions(e public.event_l
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if e.type = 'stage.started' then
+    -- места этапа = места снимка: заявки вне снимка или без места теряют
+    -- место (иначе отложенный target_assignment_place_key упал бы при
+    -- фиксации). freeze_after_start пропускает: глубина триггеров > 1.
+    delete from public.target_assignment ta
+    where ta.stage_id = e.stage_id
+      and not exists (
+        select 1 from jsonb_array_elements(e.payload -> 'entries') x
+        where (x ->> 'entry_id')::uuid = ta.entry_id and x ? 'target_no' and x ? 'position');
     insert into public.target_assignment (entry_id, stage_id, tournament_id, target_no, position)
     select (x ->> 'entry_id')::uuid, e.stage_id, e.tournament_id, (x ->> 'target_no')::int, x ->> 'position'
     from jsonb_array_elements(e.payload -> 'entries') x
