@@ -74,6 +74,7 @@ Map<String, Object?> _envelope(
   Map<String, Object?> payload, {
   String? source,
   bool? supersedes,
+  bool recordedAt = true,
 }) {
   final legacy = eventCatalog[type]?.legacyOnly ?? false;
   final src = source ?? (legacy ? 'legacy_import' : 'device');
@@ -83,7 +84,7 @@ Map<String, Object?> _envelope(
     'type': type,
     'payload': payload,
     'source': src,
-    if (src == 'legacy_import') 'client_recorded_at': _legacyAt,
+    if (src == 'legacy_import' && recordedAt) 'client_recorded_at': _legacyAt,
     if (needsTarget) 'supersedes_event_id': _target,
   };
 }
@@ -189,6 +190,32 @@ List<ConformanceCase> conformanceCases() {
           ],
         }, source: 'legacy_import'),
       ),
+    )
+    // Без client_recorded_at (отказ только БД) и с нарушением ядра: триггер
+    // обязан ответить причиной ядра, а не client_recorded_at_required.
+    ..add(
+      _case(
+        'legacy without client_recorded_at with supersedes',
+        'import',
+        _envelope(
+          'score.entered',
+          entered,
+          source: 'legacy_import',
+          supersedes: true,
+          recordedAt: false,
+        ),
+      ),
+    )
+    ..add(
+      _case('legacy without client_recorded_at with on_behalf', 'import', {
+        ..._envelope(
+          'score.entered',
+          entered,
+          source: 'legacy_import',
+          recordedAt: false,
+        ),
+        'on_behalf_of_person_id': _judge,
+      }),
     );
   for (final type in types.where((t) => eventCatalog[t]!.legacyOnly)) {
     cases.add(

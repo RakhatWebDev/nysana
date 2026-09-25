@@ -43,6 +43,12 @@ void main() {
     }
   });
 
+  test('expected reasons cover every core code', () {
+    expect({
+      for (final c in conformanceCases()) ...c.expected,
+    }, coreReasonCodes.toSet());
+  });
+
   test('cross-cutting cases', () {
     final byName = {for (final c in conformanceCases()) c.name: c};
     expect(byName['unknown type']!.expected, ['unknown_type']);
@@ -69,6 +75,14 @@ void main() {
     expect(byName['match.legacy_result from device']!.expected, [
       'legacy_only',
     ]);
+    expect(
+      byName['legacy without client_recorded_at with supersedes']!.expected,
+      ['supersedes_not_allowed'],
+    );
+    expect(
+      byName['legacy without client_recorded_at with on_behalf']!.expected,
+      ['on_behalf_requires_paper'],
+    );
     expect(byName['appeal.filed valid']!.expected, ['not_enabled_in_v1']);
   });
 }

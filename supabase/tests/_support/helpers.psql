@@ -269,10 +269,14 @@ begin
   reset role;
   v_reason := v_res ->> 'reason';
   if cardinality(p_expected) = 0 then
-    v_ok := v_reason is null or not (v_reason = any (v_core));
+    -- Ответ шагов личности/конверта ничего не доказывает о содержимом.
+    v_ok := v_reason is null or not (v_reason = any (v_core || array[
+      'not_authorized', 'no_person', 'legacy_source_mismatch',
+      'malformed_envelope', 'payload_too_large']));
   else
     v_ok := v_res ->> 'status' = 'rejected' and v_reason = any (p_expected);
   end if;
-  return ok(v_ok, p_name || ' (core: ' || coalesce(nullif(array_to_string(p_expected, ','), ''), 'ok')
+  return ok(v_ok, p_name || ' (core: ' || coalesce(nullif(array_to_string(p_expected, ','), ''),
+      'ok, trigger must not answer a core, identity or envelope reason')
     || '; trigger: ' || (v_res ->> 'status') || coalesce(':' || v_reason, '') || ')');
 end $$;

@@ -28,9 +28,6 @@ begin
         where g ->> 'method' = 'draw') then
       return 'draw_not_allowed_for_legacy_import';
     end if;
-    if e.client_recorded_at is null then
-      return 'client_recorded_at_required';
-    end if;
   end if;
   if e.type in ('score.corrected', 'score.voided') then
     if e.supersedes_event_id is null then
@@ -47,6 +44,10 @@ begin
   end if;
   if e.on_behalf_of_person_id is not null and e.source <> 'paper' then
     return 'on_behalf_requires_paper';
+  end if;
+  -- Только БД, не причина ядра: после всех проверок, зеркальных ядру (§3).
+  if e.source = 'legacy_import' and e.client_recorded_at is null then
+    return 'client_recorded_at_required';
   end if;
   return null;
 end $$;
