@@ -205,3 +205,6 @@ Task 17b: implemented ac3e515..e0a5916 (sonnet). Concerns: authority_ref only no
 Task 17b: review — Approved; Important (controller-brief-mandated): authority_ref accepted at face value (random uuid passes). Ruling: validate with nysana_private.authority_ok(e) like seed.swapped/bracket.override; invalid or missing → rejected redraw_requires_authority; test with a random uuid refused and a real authority event accepted.
 Task 17b: fix verified by controller (diff: authority_ok instead of non-null; 710 PASS reported; commits e0a5916..a5fd352)
 Task 17b: complete (commits ac3e515..a5fd352). Note: an authorized redraw does not retire the earlier draw — the core fold takes the latest tie.resolved per group (worker contract).
+Task 19: implemented 453b231..aca16ea (sonnet). Deviation: revoke on doc_hash.
+Task 19: complete (commits 453b231..aca16ea, review clean — Approved, no fix round)
+Task 19: minor (deferred): purge test asserts only 3 of 7 personal columns (code nulls all); normalization rule not commented inline
