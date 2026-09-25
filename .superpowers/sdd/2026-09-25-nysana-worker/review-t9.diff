@@ -1,0 +1,1561 @@
+diff --git a/server/worker/lib/src/broadcast.dart b/server/worker/lib/src/broadcast.dart
+new file mode 100644
+index 0000000..6b2be04
+--- /dev/null
++++ b/server/worker/lib/src/broadcast.dart
+@@ -0,0 +1,39 @@
++import 'store.dart';
++
++/// Форматы сообщений в каналы Realtime воркера (§8, §3.8 доп.): только
++/// сборка payload'а — само решение «когда» (публичный канал — только для
++/// турнира `public`; служебный — всегда, включая упавшую свёртку) требует
++/// знать видимость турнира, а этот модуль её не читает; его принимает
++/// `PgStore.writeStage`, которая одна знает и БД, и транзакцию, в которой
++/// `realtime.send` должен уйти (§4: сообщение — только при коммите).
++
++/// Служебный канал `t:{tid}:staff` (§8): без значений — только флаги и факт
++/// ошибки (`error: bool`), не сам текст исключения. Отправляется всегда,
++/// независимо от видимости турнира.
++ChannelMessage staffProjectionMessage(StageWrite w) => ChannelMessage(
++  channel: 't:${w.tournamentId}:staff',
++  payload: {
++    'kind': 'projection',
++    'stage_id': w.stageId,
++    'computed_at_seq': w.computedAtSeq,
++    'flags': w.flags,
++    'error': w.error != null,
++  },
++);
++
++/// Публичный канал `t:{tid}:public` (§8): тоже без значений — только что
++/// изменилось и по какой `computed_at_seq`, клиент перечитывает снимок через
++/// REST. [tables] — таблицы, которые эта запись действительно тронула
++/// (объединение [StageWrite.upserts]/[StageWrite.deletes] по ключам),
++/// отсортированы для детерминизма сообщения. Отправляется только турнирам
++/// `public` — это условие проверяет вызывающий, не этот модуль.
++ChannelMessage publicProjectionMessage(StageWrite w, Iterable<String> tables) =>
++    ChannelMessage(
++      channel: 't:${w.tournamentId}:public',
++      payload: {
++        'kind': 'projection',
++        'stage_id': w.stageId,
++        'tables': [...tables]..sort(),
++        'computed_at_seq': w.computedAtSeq,
++      },
++    );
+diff --git a/server/worker/lib/src/pg_store.dart b/server/worker/lib/src/pg_store.dart
+index 3dbd1e1..cd61705 100644
+--- a/server/worker/lib/src/pg_store.dart
++++ b/server/worker/lib/src/pg_store.dart
+@@ -1,6 +1,11 @@
++import 'dart:convert';
++
+ import 'package:postgres/postgres.dart';
+ 
++import 'broadcast.dart';
++import 'lease.dart';
+ import 'model.dart';
++import 'projection.dart';
+ import 'store.dart';
+ 
+ const _eventColumns = '''
+@@ -14,10 +19,11 @@ const _eventColumns = '''
+ 
+ /// [WorkerStore] на Postgres (§2): воркер работает только как роль
+ /// `nysana_worker` (§5.1) — [connect] открывает `NYSANA_DB_URL` и сразу
+-/// переключает сессию через `set role nysana_worker`. В этой задаче —
+-/// только чтение (§5.2 горизонт/курсор, §6 снимок этапа); запись
+-/// (`writeStage`, `advanceCursor`) и очередь турниров (`tournamentsWithWork`)
+-/// — задачи `fold`/`projection`/`loop`.
++/// переключает сессию через `set role nysana_worker`. Чтение — §5.2
++/// горизонт/курсор, §6 снимок этапа (задача 5); [currentProjections]/
++/// [writeStage] — запись проекций и каналов (§7, §8, задача 9). Очередь
++/// турниров (`tournamentsWithWork`) и продвижение курсора (`advanceCursor`)
++/// — задача `loop`.
+ final class PgStore implements WorkerStore {
+   PgStore(this._connection);
+ 
+@@ -145,13 +151,201 @@ order by round, "position"
+   }
+ 
+   @override
+-  Future<ProjectionSet> currentProjections(String stageId) {
+-    throw UnimplementedError('written by the projection module (a later task)');
++  Future<ProjectionSet> currentProjections(String stageId) async {
++    final stageRows = await _connection.execute(
++      Sql.named('select competition_id from public.stage where id = @s::uuid'),
++      parameters: {'s': stageId},
++    );
++    // Этап не существует — как будто ни одна таблица ещё не заведена.
++    if (stageRows.isEmpty) return const ProjectionSet();
++    final competitionId = stageRows.first.toColumnMap()['competition_id']!;
++
++    final status = await _connection.execute(
++      Sql.named('''
++select stage_id, flags, error, computed_at_seq, computed_at_stage_event_no,
++       core_version
++from public.proj_stage_status
++where stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++    final unitScore = await _connection.execute(
++      Sql.named('''
++select pus.unit_id, pus.side, pus.arrows, pus.total, pus.flags,
++       pus.computed_at_seq, pus.core_version
++from public.proj_unit_score pus
++join public.result_unit ru on ru.id = pus.unit_id
++where ru.stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++    final standing = await _connection.execute(
++      Sql.named('''
++select stage_id, entry_id, rank, total, tiebreak, tie_group, qualified,
++       seed, computed_at_seq, core_version
++from public.proj_standing
++where stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++    final match = await _connection.execute(
++      Sql.named('''
++select pm.match_id, pm.entry1, pm.entry2, pm.state, pm.status,
++       pm.winner_entry, pm.live, pm.computed_at_seq, pm.core_version
++from public.proj_match pm
++join public.match m on m.id = pm.match_id
++where m.stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++    final bracketSlot = await _connection.execute(
++      Sql.named('''
++select stage_id, kind, round, "position", entry_id, source, conflict,
++       computed_at_seq, core_version
++from public.proj_bracket_slot
++where stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++    final finalRanking = await _connection.execute(
++      Sql.named('''
++select competition_id, entry_id, place, computed_at_seq, core_version
++from public.proj_final_ranking
++where competition_id = @c::uuid
++'''),
++      parameters: {'c': competitionId},
++    );
++    final teamStanding = await _connection.execute(
++      Sql.named('''
++select stage_id, group_key, rank, points, breakdown, computed_at_seq,
++       core_version
++from public.proj_team_standing
++where stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++
++    return ProjectionSet(
++      tables: {
++        'proj_stage_status': [for (final r in status) r.toColumnMap()],
++        'proj_unit_score': [for (final r in unitScore) r.toColumnMap()],
++        'proj_standing': [for (final r in standing) r.toColumnMap()],
++        'proj_match': [for (final r in match) r.toColumnMap()],
++        'proj_bracket_slot': [for (final r in bracketSlot) r.toColumnMap()],
++        'proj_final_ranking': [for (final r in finalRanking) r.toColumnMap()],
++        'proj_team_standing': [for (final r in teamStanding) r.toColumnMap()],
++      },
++    );
+   }
+ 
+   @override
+-  Future<void> writeStage(int epoch, StageWrite w) {
+-    throw UnimplementedError('written by the projection module (a later task)');
++  Future<void> writeStage(
++    int epoch,
++    StageWrite w, {
++    Future<void> Function()? beforeCommit,
++  }) async {
++    await _connection.runTx((tx) async {
++      await projBegin(tx, epoch);
++
++      await _deleteRows(
++        tx,
++        'proj_unit_score',
++        projectionPrimaryKeys['proj_unit_score']!,
++        w.deletes['proj_unit_score'],
++      );
++      await _deleteRows(
++        tx,
++        'proj_standing',
++        projectionPrimaryKeys['proj_standing']!,
++        w.deletes['proj_standing'],
++      );
++      await _deleteRows(
++        tx,
++        'proj_match',
++        projectionPrimaryKeys['proj_match']!,
++        w.deletes['proj_match'],
++      );
++      await _deleteRows(
++        tx,
++        'proj_bracket_slot',
++        projectionPrimaryKeys['proj_bracket_slot']!,
++        w.deletes['proj_bracket_slot'],
++      );
++      await _deleteRows(
++        tx,
++        'proj_final_ranking',
++        projectionPrimaryKeys['proj_final_ranking']!,
++        w.deletes['proj_final_ranking'],
++      );
++      await _deleteRows(
++        tx,
++        'proj_team_standing',
++        projectionPrimaryKeys['proj_team_standing']!,
++        w.deletes['proj_team_standing'],
++      );
++
++      await _upsertRows(
++        tx,
++        'proj_unit_score',
++        projectionPrimaryKeys['proj_unit_score']!,
++        w.upserts['proj_unit_score'],
++        w.tournamentId,
++      );
++      await _upsertRows(
++        tx,
++        'proj_standing',
++        projectionPrimaryKeys['proj_standing']!,
++        w.upserts['proj_standing'],
++        w.tournamentId,
++      );
++      await _upsertRows(
++        tx,
++        'proj_match',
++        projectionPrimaryKeys['proj_match']!,
++        w.upserts['proj_match'],
++        w.tournamentId,
++      );
++      await _upsertRows(
++        tx,
++        'proj_bracket_slot',
++        projectionPrimaryKeys['proj_bracket_slot']!,
++        w.upserts['proj_bracket_slot'],
++        w.tournamentId,
++      );
++      await _upsertRows(
++        tx,
++        'proj_final_ranking',
++        projectionPrimaryKeys['proj_final_ranking']!,
++        w.upserts['proj_final_ranking'],
++        w.tournamentId,
++      );
++      await _upsertRows(
++        tx,
++        'proj_team_standing',
++        projectionPrimaryKeys['proj_team_standing']!,
++        w.upserts['proj_team_standing'],
++        w.tournamentId,
++      );
++
++      await _upsertStageStatus(tx, w);
++
++      // Служебный канал уходит всегда; публичный — только турнирам public
++      // (§8) — решение принимается здесь, а не в `broadcast`, потому что
++      // только здесь есть доступ к `tournament.visibility` в этой же
++      // транзакции (§4: сообщение уходит только вместе с коммитом строк).
++      await _send(tx, staffProjectionMessage(w));
++      if (await _isPublicTournament(tx, w.tournamentId)) {
++        final tables = {...w.upserts.keys, ...w.deletes.keys};
++        await _send(tx, publicProjectionMessage(w, tables));
++      }
++
++      // Тестовый крючок (нет в задании): единственный способ удержать
++      // транзакцию `writeStage` открытой снаружи, чтобы проверить «сообщение
++      // видно только после коммита» второй сессией — `runTx` не даёт другого
++      // способа приостановить свою же транзакцию между шагом записи и
++      // коммитом. `null` в бою — не меняет поведение.
++      if (beforeCommit != null) await beforeCommit();
++    });
+   }
+ 
+   @override
+@@ -196,4 +390,169 @@ order by round, "position"
+ 
+   Map<String, Object?> _asMap(Object? v) =>
+       v == null ? const {} : Map<String, Object?>.from(v as Map);
++
++  /// Колонки проекций, которые несут jsonb, а не скаляр (§7 — очки/сетка
++  /// хранят структуры ядра как есть) — им нужен `::jsonb` и текст через
++  /// `jsonEncode`, а не сырое значение параметра. Общее для всех таблиц,
++  /// кроме `proj_stage_status.flags`, которая, в отличие от `proj_unit_score
++  /// .flags`, не jsonb, а `text[]` — её пишет отдельно [_upsertStageStatus].
++  static const _jsonbColumns = {
++    'arrows',
++    'tiebreak',
++    'state',
++    'live',
++    'breakdown',
++    'flags',
++  };
++
++  static const _uuidColumns = {
++    'stage_id',
++    'entry_id',
++    'unit_id',
++    'match_id',
++    'competition_id',
++    'tournament_id',
++    'winner_entry',
++    'entry1',
++    'entry2',
++  };
++
++  String _castFor(String column) {
++    if (_jsonbColumns.contains(column)) return '::jsonb';
++    if (_uuidColumns.contains(column)) return '::uuid';
++    return '';
++  }
++
++  Object? _paramFor(String column, Object? value) =>
++      _jsonbColumns.contains(column) && value != null
++      ? jsonEncode(value)
++      : value;
++
++  /// Удаляет строки [table] по значениям первичного ключа [pk] в [keys]
++  /// (§7: строка, которой больше нет в выходе ядра, удаляется в той же
++  /// транзакции) — один `delete` на строку, число строк одного этапа мало
++  /// (десятки, не тысячи), лишняя пакетная SQL не окупается здесь.
++  Future<void> _deleteRows(
++    Session tx,
++    String table,
++    List<String> pk,
++    List<Map<String, Object?>>? keys,
++  ) async {
++    if (keys == null || keys.isEmpty) return;
++    final where = [for (final c in pk) '$c = @$c${_castFor(c)}'].join(' and ');
++    for (final key in keys) {
++      await tx.execute(
++        Sql.named('delete from public.$table where $where'),
++        parameters: {for (final c in pk) c: _paramFor(c, key[c])},
++      );
++    }
++  }
++
++  /// Upsert изменившихся строк [table] (§7). [rows] несут все свои колонки,
++  /// кроме `tournament_id`: `ProjectionSet` его не знает (`fold` видит только
++  /// один этап, не турнир), поэтому здесь он всегда доливается из
++  /// [tournamentId] — `proj_guard`/`aa_set_org` (§2 доп. подпроекта 2)
++  /// заполняют `org_id`/проверяют роль сами, `tournament_id` в `set` не
++  /// входит: колонка неизменяема (`set_org_from_tournament`), а здесь она и
++  /// так одна и та же на каждую запись строки.
++  Future<void> _upsertRows(
++    Session tx,
++    String table,
++    List<String> pk,
++    List<Map<String, Object?>>? rows,
++    String tournamentId,
++  ) async {
++    if (rows == null || rows.isEmpty) return;
++    for (final raw in rows) {
++      final row = {...raw, 'tournament_id': tournamentId};
++      final cols = row.keys.toList();
++      final updateCols = [
++        for (final c in cols)
++          if (!pk.contains(c) && c != 'tournament_id') c,
++      ];
++      final colList = cols.join(', ');
++      final valuesList = [for (final c in cols) '@$c${_castFor(c)}'].join(', ');
++      final setList = [
++        for (final c in updateCols) '$c = excluded.$c',
++      ].join(', ');
++      await tx.execute(
++        Sql.named('''
++insert into public.$table ($colList)
++values ($valuesList)
++on conflict (${pk.join(', ')}) do update set $setList
++'''),
++        parameters: {for (final c in cols) c: _paramFor(c, row[c])},
++      );
++    }
++  }
++
++  /// `proj_stage_status` (§7): всегда upsert, никогда delete — у этапа без
++  /// единой строки в других таблицах (например, свежепровалившаяся свёртка)
++  /// всё равно есть своя строка статуса (курсор, флаги, ошибка). `flags` —
++  /// `text[]`, не jsonb (в отличие от `proj_unit_score.flags`): `TypedValue
++  /// (Type.textArray, ...)`, а не `jsonEncode`.
++  Future<void> _upsertStageStatus(Session tx, StageWrite w) async {
++    await tx.execute(
++      Sql.named('''
++insert into public.proj_stage_status
++  (stage_id, tournament_id, cursor_tx, cursor_seq, computed_at_stage_event_no,
++   flags, error, computed_at_seq, core_version)
++values
++  (@stage_id::uuid, @tournament_id::uuid, @cursor_tx::xid8, @cursor_seq,
++   @computed_at_stage_event_no, @flags, @error, @computed_at_seq, @core_version)
++on conflict (stage_id) do update set
++  cursor_tx = excluded.cursor_tx,
++  cursor_seq = excluded.cursor_seq,
++  computed_at_stage_event_no = excluded.computed_at_stage_event_no,
++  flags = excluded.flags,
++  error = excluded.error,
++  computed_at_seq = excluded.computed_at_seq,
++  core_version = excluded.core_version
++'''),
++      parameters: {
++        'stage_id': w.stageId,
++        'tournament_id': w.tournamentId,
++        'cursor_tx': w.cursor.txId,
++        'cursor_seq': w.cursor.seq,
++        'computed_at_stage_event_no': w.computedAtStageEventNo,
++        'flags': TypedValue(Type.textArray, w.flags),
++        'error': w.error,
++        'computed_at_seq': w.computedAtSeq,
++        'core_version': w.coreVersion,
++      },
++    );
++  }
++
++  Future<bool> _isPublicTournament(Session tx, String tournamentId) async {
++    final r = await tx.execute(
++      Sql.named(
++        "select visibility = 'public' from public.tournament "
++        'where id = @t::uuid',
++      ),
++      parameters: {'t': tournamentId},
++    );
++    return r.first.first! as bool;
++  }
++
++  /// Рассылка внутри переданной транзакции [tx] (§4, §8): сообщение
++  /// становится видимым только вместе с коммитом строк, которые его вызвали.
++  /// Через `nysana_private.worker_broadcast` (`20260925000200_worker_
++  /// broadcast.sql`), а не `realtime.send` напрямую — nysana_worker не может
++  /// вставить строку в `realtime.messages` сама (см. эту миграцию); payload/
++  /// канал/момент отправки те же, что были бы у прямого вызова.
++  /// `private: true` для обоих каналов — то же, чем уже пользуются
++  /// `after_broadcast`/`apply_timer` (`20260924002100_public_realtime.sql`,
++  /// задача db-подпроекта) для служебного и публичного каналов
++  /// соответственно: именно `private = true` заставляет Realtime применять
++  /// RLS-политики `nysana_public_channel`/`nysana_staff_channel` на
++  /// `realtime.messages` (они и решают, кто что видит; `false` обошёл бы их).
++  Future<void> _send(Session tx, ChannelMessage m) async {
++    await tx.execute(
++      Sql.named(
++        'select nysana_private.worker_broadcast'
++        "(@payload::jsonb, 'projection', @topic, true)",
++      ),
++      parameters: {'payload': jsonEncode(m.payload), 'topic': m.channel},
++    );
++  }
+ }
+diff --git a/server/worker/lib/src/projection.dart b/server/worker/lib/src/projection.dart
+new file mode 100644
+index 0000000..98c8028
+--- /dev/null
++++ b/server/worker/lib/src/projection.dart
+@@ -0,0 +1,106 @@
++import 'package:nysana_core/nysana_core.dart' show canonicalJson;
++
++import 'model.dart';
++import 'store.dart';
++
++/// Первичный ключ каждой таблицы проекций (§7), кроме `proj_stage_status` —
++/// она не участвует в общем дифе ниже, у неё своя, отдельная логика записи
++/// (`PgStore.writeStage` всегда её upsert'ит, диф ей не нужен). Нужен, чтобы
++/// сопоставить строки старой и новой свёртки этапа и решить upsert/delete.
++const Map<String, List<String>> projectionPrimaryKeys = {
++  'proj_unit_score': ['unit_id', 'side'],
++  'proj_standing': ['stage_id', 'entry_id'],
++  'proj_match': ['match_id'],
++  'proj_bracket_slot': ['stage_id', 'kind', 'round', 'position'],
++  'proj_final_ranking': ['competition_id', 'entry_id'],
++  'proj_team_standing': ['stage_id', 'group_key'],
++};
++
++/// Диф двух свёрток одного этапа (§7, задача 9): [next] — свежая свёртка
++/// (`fold.foldStage`), [current] — то, что уже записано в БД (`WorkerStore.
++/// currentProjections`). [tournamentId]/[cursor] передаёт вызывающий (сам
++/// `foldStage` их не знает — он видит только один этап, не турнирный
++/// курсор).
++///
++/// `proj_stage_status` не входит в общий диф по таблицам ниже: [next] несёт
++/// ровно одну её строку всегда (и при успешной свёртке, и при
++/// `ProjectionSet.error` — §12), её поля идут прямо в верхнеуровневые поля
++/// [StageWrite] и всегда upsert'ятся заново (`PgStore.writeStage`), в том
++/// числе когда флаги/ошибка не изменились — курсор в ней обязан быть
++/// актуальным на каждую свёртку.
++///
++/// Остальные таблицы — только те, что упомянуты в [next] ([ProjectionSet.
++/// has]: ключа нет — эта свёртка таблицу не ведёт, диф её не трогает, даже
++/// если в [current] для неё есть строки; ключ есть, список пуст — строк
++/// больше нет, диф удаляет всё, что было записано раньше — решение
++/// контролёра после ревью задач 7–8, см. `task-9-brief.md`). Внутри
++/// упомянутой таблицы: строка, которой нет по ключу в [current], и строка,
++/// чьи поля отличаются от старой (канонический jsonb — `canonicalJson`,
++/// глобальное ограничение по детерминизму) — upsert; ключ, оставшийся в
++/// [current], но не встретившийся в [next] — delete; байт-в-байт совпавшая
++/// строка не попадает никуда.
++StageWrite diffStage(
++  ProjectionSet next,
++  ProjectionSet current, {
++  required String tournamentId,
++  required Cursor cursor,
++}) {
++  final statusRows = next['proj_stage_status'];
++  if (statusRows.length != 1) {
++    throw ArgumentError(
++      'diffStage: next must carry exactly one proj_stage_status row, got '
++      '${statusRows.length}',
++    );
++  }
++  final status = statusRows.single;
++
++  final upserts = <String, List<Map<String, Object?>>>{};
++  final deletes = <String, List<Map<String, Object?>>>{};
++  for (final table in next.tables.keys) {
++    if (table == 'proj_stage_status') continue;
++    final pk = projectionPrimaryKeys[table];
++    if (pk == null) {
++      throw ArgumentError('diffStage: unknown projection table "$table"');
++    }
++
++    final currentByKey = {
++      for (final row in current[table]) _keyOf(row, pk): row,
++    };
++    final nextKeys = <String>{};
++    final changed = <Map<String, Object?>>[];
++    for (final row in next[table]) {
++      final key = _keyOf(row, pk);
++      nextKeys.add(key);
++      final prev = currentByKey[key];
++      if (prev == null || canonicalJson(prev) != canonicalJson(row)) {
++        changed.add(row);
++      }
++    }
++    if (changed.isNotEmpty) upserts[table] = changed;
++
++    final gone = [
++      for (final entry in currentByKey.entries)
++        if (!nextKeys.contains(entry.key))
++          {for (final c in pk) c: entry.value[c]},
++    ];
++    if (gone.isNotEmpty) deletes[table] = gone;
++  }
++
++  return StageWrite(
++    stageId: status['stage_id']! as String,
++    tournamentId: tournamentId,
++    cursor: cursor,
++    computedAtSeq: status['computed_at_seq']! as int,
++    computedAtStageEventNo: status['computed_at_stage_event_no']! as int,
++    coreVersion: status['core_version']! as String,
++    flags: [for (final f in status['flags']! as List<Object?>) f! as String],
++    error: status['error'] as String?,
++    upserts: upserts,
++    deletes: deletes,
++  );
++}
++
++/// Ключ строки по колонкам [pk], как канонический JSON её значений в порядке
++/// [pk] — устойчив к типу значения (строка/число), в отличие от `toString()`.
++String _keyOf(Map<String, Object?> row, List<String> pk) =>
++    canonicalJson([for (final c in pk) row[c]]);
+diff --git a/server/worker/lib/src/store.dart b/server/worker/lib/src/store.dart
+index f1be886..422eee7 100644
+--- a/server/worker/lib/src/store.dart
++++ b/server/worker/lib/src/store.dart
+@@ -113,6 +113,10 @@ final class ProjectionSet {
+ 
+ /// Сообщение в канал (§8: `t:{tid}:public` или `t:{tid}:staff`), отправляется
+ /// в той же транзакции, что и запись проекций — уходит только после коммита.
++/// Собирается модулем `broadcast` (задача 9) из уже готового [StageWrite];
++/// решение «публиковать ли в публичный канал» (только турниры `public`)
++/// требует чтения `tournament.visibility`, которого чистая сборка payload не
++/// делает — это решение принимает `PgStore.writeStage`.
+ final class ChannelMessage {
+   const ChannelMessage({required this.channel, required this.payload});
+ 
+@@ -121,22 +125,23 @@ final class ChannelMessage {
+ }
+ 
+ /// Один результат свёртки этапа (§5.2, §7) для `WorkerStore.writeStage`:
+-/// позиция курсора на момент свёртки, статус этапа, изменившиеся строки
+-/// проекций и сообщения в каналы для одной короткой транзакции. Сборка строк
+-/// из выхода ядра и сравнение с [ProjectionSet] — модули `fold`/`projection`
+-/// (последующие задачи); здесь только контейнер данных.
++/// позиция курсора на момент свёртки, статус этапа и изменившиеся строки
++/// проекций для одной короткой транзакции. Собирает его `projection.
++/// diffStage` (задача 9) из пары [ProjectionSet] (свежей свёртки и того, что
++/// уже в БД); здесь только контейнер данных — сама запись и рассылка каналов
++/// (`broadcast`) — забота `WorkerStore.writeStage`.
+ final class StageWrite {
+   const StageWrite({
+     required this.stageId,
+     required this.tournamentId,
+     required this.cursor,
++    required this.computedAtSeq,
+     required this.computedAtStageEventNo,
+     required this.coreVersion,
+     this.flags = const [],
+     this.error,
+     this.upserts = const {},
+     this.deletes = const {},
+-    this.channelMessages = const [],
+   });
+ 
+   final String stageId;
+@@ -146,6 +151,10 @@ final class StageWrite {
+   /// (`proj_stage_status.cursor_tx`/`cursor_seq`, §5.2).
+   final Cursor cursor;
+ 
++  /// `proj_stage_status.computed_at_seq` — последний `seq` свёрнутых событий
++  /// этапа; несёт также каждое сообщение в канал (§8).
++  final int computedAtSeq;
++
+   /// `proj_stage_status.computed_at_stage_event_no` — последний
+   /// `stage_event_no` этапа.
+   final int computedAtStageEventNo;
+@@ -157,13 +166,15 @@ final class StageWrite {
+   /// `proj_stage_status.error` — текст исключения ядра, если свёртка упала.
+   final String? error;
+ 
+-  /// Таблица → строки для upsert (значения несут свой первичный ключ).
++  /// Таблица → строки для upsert (значения несут свой первичный ключ, кроме
++  /// `tournament_id` — его подставляет `PgStore.writeStage` из [tournamentId]
++  /// перед записью: строки [ProjectionSet] его не несут, `fold` видит только
++  /// один этап).
+   final Map<String, List<Map<String, Object?>>> upserts;
+ 
+   /// Таблица → значения первичных ключей строк для удаления (строк, которых
+   /// больше нет в выходе ядра).
+   final Map<String, List<Map<String, Object?>>> deletes;
+-  final List<ChannelMessage> channelMessages;
+ }
+ 
+ /// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres
+diff --git a/server/worker/test/it/write_test.dart b/server/worker/test/it/write_test.dart
+new file mode 100644
+index 0000000..01c4d75
+--- /dev/null
++++ b/server/worker/test/it/write_test.dart
+@@ -0,0 +1,474 @@
++import 'dart:async';
++
++import 'package:nysana_worker/src/lease.dart';
++import 'package:nysana_worker/src/model.dart';
++import 'package:nysana_worker/src/pg_store.dart';
++import 'package:nysana_worker/src/projection.dart';
++import 'package:nysana_worker/src/store.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++
++/// `proj_stage_status` минимально достаточная свёртка — несёт свой ключ
++/// (стата всегда одна на этап, §7, §12).
++ProjectionSet _statusOnly(String stageId, {int seq = 1}) => ProjectionSet(
++  tables: {
++    'proj_stage_status': [
++      {
++        'stage_id': stageId,
++        'flags': const <String>[],
++        'error': null,
++        'computed_at_seq': seq,
++        'computed_at_stage_event_no': 1,
++        'core_version': 'core-write-test',
++      },
++    ],
++  },
++);
++
++Future<List<Map<String, Object?>>> _messagesFor(
++  Connection admin,
++  String topic,
++) async {
++  final r = await admin.execute(
++    Sql.named(
++      'select payload, private from realtime.messages where topic = @t',
++    ),
++    parameters: {'t': topic},
++  );
++  return [for (final row in r) row.toColumnMap()];
++}
++
++Future<void> _setVisibility(
++  Connection admin,
++  String tournamentId,
++  String visibility,
++) => admin.execute(
++  Sql.named(
++    'update public.tournament set visibility = @v::public.visibility '
++    'where id = @t::uuid',
++  ),
++  parameters: {'v': visibility, 't': tournamentId},
++);
++
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++    await installHelpers(admin);
++  });
++
++  tearDownAll(() async {
++    await dropHelpers(admin);
++    await admin.close();
++  });
++
++  // Аренда — общее состояние с другими IT-файлами этого пакета (task-9-brief
++  // note): каждый тест здесь ставит эпоху сам, а не полагается на то, что её
++  // оставил предыдущий файл/тест.
++  const epoch = 1;
++  setUp(
++    () => admin.execute(
++      Sql.named(
++        'update public.worker_lease set epoch = @e, holder = @h, '
++        'heartbeat_at = now() where singleton',
++      ),
++      parameters: {'e': epoch, 'h': 'write-test'},
++    ),
++  );
++
++  test('upserted rows are visible after writeStage; a row that drops out of '
++      'the next fold is deleted on the next write', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final stageId = w.id('s1');
++
++    var next = ProjectionSet(
++      tables: {
++        ..._statusOnly(stageId).tables,
++        'proj_standing': [
++          {
++            'stage_id': stageId,
++            'entry_id': w.id('e1'),
++            'rank': 1,
++            'total': 30,
++            // Реальное jsonb-значение (не null) — проверяет, что запись
++            // кодирует его так, чтобы чтение назад дало то же самое.
++            'tiebreak': {
++              'code': 'tb',
++              'values': [3, 2, 1],
++            },
++            'tie_group': 'tb:1',
++            'qualified': true,
++            'seed': 1,
++            'computed_at_seq': 1,
++            'core_version': 'core-write-test',
++          },
++          {
++            'stage_id': stageId,
++            'entry_id': w.id('e2'),
++            'rank': 2,
++            'total': 20,
++            'tiebreak': null,
++            'tie_group': null,
++            'qualified': false,
++            'seed': null,
++            'computed_at_seq': 1,
++            'core_version': 'core-write-test',
++          },
++        ],
++      },
++    );
++    var current = await store.currentProjections(stageId);
++    expect(current['proj_standing'], isEmpty);
++
++    await store.writeStage(
++      epoch,
++      diffStage(
++        next,
++        current,
++        tournamentId: w.id('t'),
++        cursor: const Cursor('10', 1),
++      ),
++    );
++
++    final afterFirst = await admin.execute(
++      Sql.named(
++        'select entry_id::text from public.proj_standing '
++        'where stage_id = @s::uuid order by entry_id',
++      ),
++      parameters: {'s': stageId},
++    );
++    expect(afterFirst.map((r) => r.toColumnMap()['entry_id']).toSet(), {
++      w.id('e1'),
++      w.id('e2'),
++    });
++
++    // Вторая свёртка того же этапа: e2 больше не в выходе ядра — диф
++    // должен его удалить, e1 остаётся нетронутым (та же строка).
++    current = await store.currentProjections(stageId);
++    final e1Row = current['proj_standing'].singleWhere(
++      (r) => r['entry_id'] == w.id('e1'),
++    );
++    // Раунд-трип jsonb: тот же tiebreak, что был записан, а не что-то
++    // урезанное/перепутанное кодировкой.
++    expect(e1Row['tiebreak'], {
++      'code': 'tb',
++      'values': [3, 2, 1],
++    });
++    expect(e1Row['tie_group'], 'tb:1');
++    next = ProjectionSet(
++      tables: {
++        ..._statusOnly(stageId, seq: 2).tables,
++        'proj_standing': [e1Row],
++      },
++    );
++
++    await store.writeStage(
++      epoch,
++      diffStage(
++        next,
++        current,
++        tournamentId: w.id('t'),
++        cursor: const Cursor('11', 1),
++      ),
++    );
++
++    final afterSecond = await admin.execute(
++      Sql.named(
++        'select entry_id::text from public.proj_standing '
++        'where stage_id = @s::uuid',
++      ),
++      parameters: {'s': stageId},
++    );
++    expect(afterSecond.map((r) => r.toColumnMap()['entry_id']).toList(), [
++      w.id('e1'),
++    ]);
++  });
++
++  test('proj_match/proj_bracket_slot round-trip through the generic upsert/'
++      'delete path: non-uuid columns (kind/round/position/status), jsonb '
++      '(state), and a full-delete on an empty list', () async {
++    final w = await newWorld(admin);
++    await admin.execute(
++      Sql.named('select tests.force_start(@s::uuid)'),
++      parameters: {'s': w.id('s2')},
++    );
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final stageId = w.id('s2');
++
++    Future<String> matchId(String kind, int round, int position) async {
++      final r = await admin.execute(
++        Sql.named('select tests.match_id(@s::uuid, @k, @r, @p)::text'),
++        parameters: {'s': stageId, 'k': kind, 'r': round, 'p': position},
++      );
++      return r.first.first! as String;
++    }
++
++    final m11 = await matchId('main', 1, 1);
++
++    var next = ProjectionSet(
++      tables: {
++        ..._statusOnly(stageId).tables,
++        'proj_match': [
++          {
++            'match_id': m11,
++            'entry1': w.id('e1'),
++            'entry2': w.id('e2'),
++            'state': {
++              'status': 'in_progress',
++              'rounds1': [10],
++              'rounds2': [9],
++            },
++            'status': 'in_progress',
++            'winner_entry': null,
++            'live': {'round': 2},
++            'computed_at_seq': 1,
++            'core_version': 'core-write-test',
++          },
++        ],
++        'proj_bracket_slot': [
++          {
++            'stage_id': stageId,
++            'kind': 'main',
++            'round': 1,
++            'position': 1,
++            'entry_id': w.id('e1'),
++            'source': 'seed:1',
++            'conflict': false,
++            'computed_at_seq': 1,
++            'core_version': 'core-write-test',
++          },
++          {
++            'stage_id': stageId,
++            'kind': 'main',
++            'round': 1,
++            'position': 2,
++            'entry_id': w.id('e2'),
++            'source': 'seed:2',
++            'conflict': false,
++            'computed_at_seq': 1,
++            'core_version': 'core-write-test',
++          },
++        ],
++      },
++    );
++    var current = await store.currentProjections(stageId);
++
++    await store.writeStage(
++      epoch,
++      diffStage(
++        next,
++        current,
++        tournamentId: w.id('t'),
++        cursor: const Cursor('50', 1),
++      ),
++    );
++
++    final matchRow = await admin.execute(
++      Sql.named(
++        'select entry1::text, entry2::text, state, status, live '
++        'from public.proj_match where match_id = @m::uuid',
++      ),
++      parameters: {'m': m11},
++    );
++    expect(matchRow, hasLength(1));
++    final matchMap = matchRow.first.toColumnMap();
++    expect(matchMap['entry1'], w.id('e1'));
++    expect(matchMap['status'], 'in_progress');
++    expect(matchMap['state'], {
++      'status': 'in_progress',
++      'rounds1': [10],
++      'rounds2': [9],
++    });
++    expect(matchMap['live'], {'round': 2});
++
++    final slotsBefore = await admin.execute(
++      Sql.named(
++        'select kind, round, "position" from public.proj_bracket_slot '
++        'where stage_id = @s::uuid',
++      ),
++      parameters: {'s': stageId},
++    );
++    expect(slotsBefore, hasLength(2));
++
++    // Пустой список — этот проход больше не ведёт ни одной строки слотов
++    // сетки (например, свежая свёртка их не насчитала) — все удаляются.
++    current = await store.currentProjections(stageId);
++    next = ProjectionSet(
++      tables: {
++        ..._statusOnly(stageId, seq: 2).tables,
++        'proj_bracket_slot': const <Map<String, Object?>>[],
++      },
++    );
++
++    await store.writeStage(
++      epoch,
++      diffStage(
++        next,
++        current,
++        tournamentId: w.id('t'),
++        cursor: const Cursor('51', 1),
++      ),
++    );
++
++    final slotsAfter = await admin.execute(
++      Sql.named(
++        'select 1 from public.proj_bracket_slot where stage_id = @s::uuid',
++      ),
++      parameters: {'s': stageId},
++    );
++    expect(slotsAfter, isEmpty);
++
++    // proj_match не входил в next второй записи — не тронут (та же
++    // строка, как и была).
++    final matchStillThere = await admin.execute(
++      Sql.named('select 1 from public.proj_match where match_id = @m::uuid'),
++      parameters: {'m': m11},
++    );
++    expect(matchStillThere, hasLength(1));
++  });
++
++  test('the projection message becomes visible in realtime.messages only after '
++      'writeStage commits', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final stageId = w.id('s1');
++    final staffTopic = 't:${w.id('t')}:staff';
++    final publicTopic = 't:${w.id('t')}:public';
++
++    final stageWrite = diffStage(
++      _statusOnly(stageId),
++      const ProjectionSet(),
++      tournamentId: w.id('t'),
++      cursor: const Cursor('20', 1),
++    );
++
++    final holderReady = Completer<void>();
++    final releaseHolder = Completer<void>();
++    final writeDone = store.writeStage(
++      epoch,
++      stageWrite,
++      beforeCommit: () async {
++        holderReady.complete();
++        await releaseHolder.future;
++      },
++    );
++    await holderReady.future;
++
++    expect(await _messagesFor(admin, staffTopic), isEmpty);
++    expect(await _messagesFor(admin, publicTopic), isEmpty);
++
++    releaseHolder.complete();
++    await writeDone;
++
++    final staffMessages = await _messagesFor(admin, staffTopic);
++    expect(staffMessages, hasLength(1));
++    expect(staffMessages.single['payload'], {
++      'kind': 'projection',
++      'stage_id': stageId,
++      'computed_at_seq': 1,
++      'flags': const <Object?>[],
++      'error': false,
++      'id': isA<String>(),
++    });
++
++    // Мир по умолчанию публичный (tests.world) — публичный канал тоже
++    // получает сообщение.
++    final publicMessages = await _messagesFor(admin, publicTopic);
++    expect(publicMessages, hasLength(1));
++    expect(publicMessages.single['payload'], {
++      'kind': 'projection',
++      'stage_id': stageId,
++      'tables': const <Object?>[],
++      'computed_at_seq': 1,
++      'id': isA<String>(),
++    });
++  });
++
++  test('a private tournament gets no message on its public channel, but the '
++      'staff channel still gets one', () async {
++    final w = await newWorld(admin);
++    await _setVisibility(admin, w.id('t'), 'private');
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final stageId = w.id('s1');
++
++    await store.writeStage(
++      epoch,
++      diffStage(
++        _statusOnly(stageId),
++        const ProjectionSet(),
++        tournamentId: w.id('t'),
++        cursor: const Cursor('30', 1),
++      ),
++    );
++
++    expect(await _messagesFor(admin, 't:${w.id('t')}:public'), isEmpty);
++    expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), hasLength(1));
++  });
++
++  test('writeStage with a stale epoch throws StaleEpoch and rolls back the '
++      'whole transaction: no row, no message', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final stageId = w.id('s1');
++    const staleEpoch = epoch + 1;
++
++    final stageWrite = diffStage(
++      ProjectionSet(
++        tables: {
++          ..._statusOnly(stageId).tables,
++          'proj_standing': [
++            {
++              'stage_id': stageId,
++              'entry_id': w.id('e1'),
++              'rank': 1,
++              'total': 30,
++              'tiebreak': null,
++              'tie_group': null,
++              'qualified': true,
++              'seed': 1,
++              'computed_at_seq': 1,
++              'core_version': 'core-write-test',
++            },
++          ],
++        },
++      ),
++      const ProjectionSet(),
++      tournamentId: w.id('t'),
++      cursor: const Cursor('40', 1),
++    );
++
++    await expectLater(
++      store.writeStage(staleEpoch, stageWrite),
++      throwsA(isA<StaleEpoch>()),
++    );
++
++    final status = await admin.execute(
++      Sql.named(
++        'select 1 from public.proj_stage_status where stage_id = @s::uuid',
++      ),
++      parameters: {'s': stageId},
++    );
++    expect(status, isEmpty);
++    final standing = await admin.execute(
++      Sql.named('select 1 from public.proj_standing where stage_id = @s::uuid'),
++      parameters: {'s': stageId},
++    );
++    expect(standing, isEmpty);
++    expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), isEmpty);
++    expect(await _messagesFor(admin, 't:${w.id('t')}:public'), isEmpty);
++  });
++}
+diff --git a/server/worker/test/unit/projection_test.dart b/server/worker/test/unit/projection_test.dart
+new file mode 100644
+index 0000000..67adc91
+--- /dev/null
++++ b/server/worker/test/unit/projection_test.dart
+@@ -0,0 +1,401 @@
++import 'package:nysana_worker/src/model.dart';
++import 'package:nysana_worker/src/projection.dart';
++import 'package:nysana_worker/src/store.dart';
++import 'package:test/test.dart';
++
++/// Строка `proj_stage_status`, минимально достаточная для [diffStage] —
++/// каждая свёртка несёт ровно одну такую строку (§7, §12), и на ней
++/// проверяется только то, что этот файл проверяет напрямую.
++Map<String, Object?> _status({
++  String stageId = 's1',
++  List<String> flags = const [],
++  String? error,
++  int computedAtSeq = 10,
++  int computedAtStageEventNo = 3,
++  String coreVersion = 'core-1',
++}) => {
++  'stage_id': stageId,
++  'flags': flags,
++  'error': error,
++  'computed_at_seq': computedAtSeq,
++  'computed_at_stage_event_no': computedAtStageEventNo,
++  'core_version': coreVersion,
++};
++
++const _cursor = Cursor('100', 5);
++const _tournamentId = 't1';
++
++StageWrite _diff(ProjectionSet next, ProjectionSet current) =>
++    diffStage(next, current, tournamentId: _tournamentId, cursor: _cursor);
++
++void main() {
++  group('diffStage: proj_stage_status always upserts, never diffs', () {
++    test('carries stage_id/tournament_id/cursor/flags/error through to the '
++        'StageWrite even when nothing else changed', () {
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [
++            _status(flags: ['tie_unresolved:tb:1'], error: null),
++          ],
++        },
++      );
++
++      final w = _diff(next, next);
++
++      expect(w.stageId, 's1');
++      expect(w.tournamentId, _tournamentId);
++      expect(w.cursor, _cursor);
++      expect(w.flags, ['tie_unresolved:tb:1']);
++      expect(w.error, isNull);
++      expect(w.computedAtSeq, 10);
++      expect(w.computedAtStageEventNo, 3);
++      expect(w.coreVersion, 'core-1');
++    });
++
++    test('an error ProjectionSet still produces a StageWrite (only '
++        'proj_stage_status is present, no other table is touched)', () {
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': [
++            {'stage_id': 's1', 'entry_id': 'e1', 'computed_at_seq': 9},
++          ],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status(error: 'boom')],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.error, 'boom');
++      expect(w.upserts, isEmpty);
++      expect(w.deletes, isEmpty);
++    });
++
++    test('rejects a next set without exactly one proj_stage_status row', () {
++      expect(
++        () => _diff(const ProjectionSet(), const ProjectionSet()),
++        throwsArgumentError,
++      );
++    });
++  });
++
++  group('diffStage: absent table key vs empty list', () {
++    test('a table missing from next is left alone: no delete, even though '
++        'current has rows for it', () {
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': [
++            {'stage_id': 's1', 'entry_id': 'e1', 'computed_at_seq': 9},
++          ],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts.containsKey('proj_standing'), isFalse);
++      expect(w.deletes.containsKey('proj_standing'), isFalse);
++    });
++
++    test('an empty list in next deletes every row current has for that '
++        'table', () {
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': [
++            {'stage_id': 's1', 'entry_id': 'e1', 'computed_at_seq': 9},
++            {'stage_id': 's1', 'entry_id': 'e2', 'computed_at_seq': 9},
++          ],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': const <Map<String, Object?>>[],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts.containsKey('proj_standing'), isFalse);
++      expect(
++        w.deletes['proj_standing'],
++        unorderedEquals([
++          {'stage_id': 's1', 'entry_id': 'e1'},
++          {'stage_id': 's1', 'entry_id': 'e2'},
++        ]),
++      );
++    });
++  });
++
++  group('diffStage: row-level diff', () {
++    test('a byte-for-byte unchanged row is not written', () {
++      final row = {
++        'stage_id': 's1',
++        'entry_id': 'e1',
++        'rank': 1,
++        'total': 30,
++        'tiebreak': {'total': 30},
++        'tie_group': null,
++        'qualified': true,
++        'seed': 1,
++        'computed_at_seq': 10,
++        'core_version': 'core-1',
++      };
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': [row],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          // Свежая карта с теми же значениями, но собранная заново — не тот
++          // же объект, что в current: диф должен сравнивать поля, не identity.
++          'proj_standing': [Map<String, Object?>.of(row)],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts, isEmpty);
++      expect(w.deletes, isEmpty);
++    });
++
++    test('a changed field makes the row an upsert; an untouched sibling row '
++        'in the same table is skipped', () {
++      final unchanged = {
++        'stage_id': 's1',
++        'entry_id': 'e1',
++        'rank': 1,
++        'total': 30,
++        'computed_at_seq': 10,
++        'core_version': 'core-1',
++      };
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': [
++            unchanged,
++            {...unchanged, 'entry_id': 'e2', 'rank': 2, 'total': 25},
++          ],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': [
++            Map<String, Object?>.of(unchanged),
++            {...unchanged, 'entry_id': 'e2', 'rank': 2, 'total': 26},
++          ],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts['proj_standing'], hasLength(1));
++      expect(w.upserts['proj_standing']!.single['entry_id'], 'e2');
++      expect(w.upserts['proj_standing']!.single['total'], 26);
++      expect(w.deletes, isEmpty);
++    });
++
++    test('a row with a new key (not present in current at all) is an '
++        'upsert', () {
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': const <Map<String, Object?>>[],
++        },
++      );
++      final row = {
++        'stage_id': 's1',
++        'entry_id': 'e1',
++        'rank': 1,
++        'total': 30,
++        'computed_at_seq': 10,
++        'core_version': 'core-1',
++      };
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_standing': [row],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts['proj_standing'], [row]);
++      expect(w.deletes, isEmpty);
++    });
++
++    test('jsonb fields compare canonically: key order and map identity do '
++        'not matter, only the value', () {
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_unit_score': [
++            {
++              'unit_id': 'u1',
++              'side': 1,
++              'arrows': [10, 9, 8],
++              'total': 27,
++              'flags': [
++                {'code': 'a', 'ref': 'x'},
++              ],
++              'computed_at_seq': 10,
++              'core_version': 'core-1',
++            },
++          ],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_unit_score': [
++            {
++              // Тот же набор значений в другом порядке ключей карты.
++              'core_version': 'core-1',
++              'computed_at_seq': 10,
++              'flags': [
++                {'ref': 'x', 'code': 'a'},
++              ],
++              'total': 27,
++              'arrows': [10, 9, 8],
++              'side': 1,
++              'unit_id': 'u1',
++            },
++          ],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts, isEmpty);
++      expect(w.deletes, isEmpty);
++    });
++
++    test('a genuinely different jsonb value (not just re-ordered) is an '
++        'upsert', () {
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_unit_score': [
++            {
++              'unit_id': 'u1',
++              'side': 1,
++              'arrows': [10, 9, 8],
++              'total': 27,
++              'flags': const <Object?>[],
++              'computed_at_seq': 10,
++              'core_version': 'core-1',
++            },
++          ],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_unit_score': [
++            {
++              'unit_id': 'u1',
++              'side': 1,
++              'arrows': [10, 9, 9],
++              'total': 28,
++              'flags': const <Object?>[],
++              'computed_at_seq': 10,
++              'core_version': 'core-1',
++            },
++          ],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts['proj_unit_score'], hasLength(1));
++      expect(w.deletes, isEmpty);
++    });
++
++    test('a multi-column key (proj_bracket_slot) matches and deletes by the '
++        'full key, not a single column', () {
++      final current = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_bracket_slot': [
++            {
++              'stage_id': 's1',
++              'kind': 'main',
++              'round': 1,
++              'position': 1,
++              'entry_id': 'e1',
++              'source': 'seed:1',
++              'conflict': false,
++              'computed_at_seq': 10,
++              'core_version': 'core-1',
++            },
++            {
++              'stage_id': 's1',
++              'kind': 'main',
++              'round': 1,
++              'position': 2,
++              'entry_id': 'e2',
++              'source': 'seed:2',
++              'conflict': false,
++              'computed_at_seq': 10,
++              'core_version': 'core-1',
++            },
++          ],
++        },
++      );
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_bracket_slot': [
++            {
++              'stage_id': 's1',
++              'kind': 'main',
++              'round': 1,
++              'position': 1,
++              'entry_id': 'e1',
++              'source': 'seed:1',
++              'conflict': false,
++              'computed_at_seq': 10,
++              'core_version': 'core-1',
++            },
++          ],
++        },
++      );
++
++      final w = _diff(next, current);
++
++      expect(w.upserts, isEmpty);
++      expect(w.deletes['proj_bracket_slot'], [
++        {'stage_id': 's1', 'kind': 'main', 'round': 1, 'position': 2},
++      ]);
++    });
++  });
++
++  group('diffStage: unknown table', () {
++    test('throws when next carries a table without a known primary key', () {
++      final next = ProjectionSet(
++        tables: {
++          'proj_stage_status': [_status()],
++          'proj_nonsense': [
++            {'x': 1},
++          ],
++        },
++      );
++
++      expect(() => _diff(next, const ProjectionSet()), throwsArgumentError);
++    });
++  });
++}
+diff --git a/supabase/migrations/20260925000200_worker_broadcast.sql b/supabase/migrations/20260925000200_worker_broadcast.sql
+new file mode 100644
+index 0000000..91ab5b0
+--- /dev/null
++++ b/supabase/migrations/20260925000200_worker_broadcast.sql
+@@ -0,0 +1,30 @@
++-- nysana:migration expand
++-- Право воркера слать сообщения в Realtime (§8, §4 доп. подпроекта 3, задача
++-- 9): `grant execute on function realtime.send(...)  to nysana_worker`
++-- (20260924002200_roles_worker.sql) само по себе недостаточно — EXECUTE на
++-- этой функции и так есть у PUBLIC по умолчанию (обычное поведение Postgres
++-- для функций), а тело `realtime.send` (security invoker) делает `insert
++-- into realtime.messages`; никто не давал nysana_worker insert на саму
++-- таблицу. Дать его прямым `grant` из миграции нельзя: миграции применяются
++-- ролью `postgres`, а `realtime.messages` принадлежит `supabase_realtime_
++-- admin` — `postgres` держит на неё привилегии без grant option (проверено:
++-- `grant insert on realtime.messages to nysana_worker` от имени `postgres`
++-- молча ничего не даёт, `has_table_privilege` после этого — false).
++--
++-- Обёртка ниже — тот же приём, которым уже пользуются `nysana_private.
++-- after_broadcast`/`apply_timer` (20260924002100_public_realtime.sql) для
++-- триггеров: security definer, выполняется от имени того, кем применена эта
++-- миграция (`postgres`) — а у него самого insert на `realtime.messages` уже
++-- есть (`postgres=arwdDxtm/supabase_realtime_admin`) и RLS он обходит
++-- (`rolbypassrls`). Поведение (payload/канал/moment отправки) не меняется —
++-- меняется только то, чьей привилегией фактически выполняется `insert`.
++create function nysana_private.worker_broadcast(
++  p_payload jsonb, p_event text, p_topic text, p_private boolean
++) returns void
++language sql security definer set search_path = '' as $$
++  select realtime.send(p_payload, p_event, p_topic, p_private)
++$$;
++revoke execute on function nysana_private.worker_broadcast(jsonb, text, text, boolean)
++  from public;
++grant execute on function nysana_private.worker_broadcast(jsonb, text, text, boolean)
++  to nysana_worker;

@@ -1,0 +1,661 @@
+diff --git a/server/worker/lib/src/fold.dart b/server/worker/lib/src/fold.dart
+index ff9e0f0..248a7d0 100644
+--- a/server/worker/lib/src/fold.dart
++++ b/server/worker/lib/src/fold.dart
+@@ -66,6 +66,16 @@ ProjectionSet _foldQualification(
+   final state = foldQualification(snap.core, [
+     for (final e in own) e.toCoreEvent(),
+   ]);
++  // Нарочно без 'proj_final_ranking': её ключ — (competition_id, entry_id),
++  // не stage_id (§7), поэтому ровно один этап конкурса вообще имеет право
++  // её вести — сегодня это только этап сетки (`_foldElimination` ниже),
++  // когда сетка есть; квалификация не должна начать вести её же и тогда,
++  // когда сетки нет — иначе диф этой таблицы для двух этапов одного
++  // конкурса читал бы одно и то же (competition-wide) "текущее" состояние
++  // независимо и дрался бы сам с собой за delete (см. комментарий у
++  // `currentProjections` в `pg_store.dart`, fix round 1). Квалификация
++  // конкурса без сетки сегодня просто не производит эту таблицу вовсе —
++  // открытый пробел, не конфликт (см. task-9-report.md).
+   return ProjectionSet(
+     tables: {
+       'proj_stage_status': [
+diff --git a/server/worker/lib/src/pg_store.dart b/server/worker/lib/src/pg_store.dart
+index cd61705..e2a07e9 100644
+--- a/server/worker/lib/src/pg_store.dart
++++ b/server/worker/lib/src/pg_store.dart
+@@ -207,6 +207,21 @@ where stage_id = @s::uuid
+ '''),
+       parameters: {'s': stageId},
+     );
++    // proj_final_ranking несёт competition_id, не stage_id (§7 — своего
++    // этапа у неё нет, ключ (competition_id, entry_id)), поэтому «текущее
++    // состояние» здесь — все строки конкурса, а не одного этапа. Это
++    // безопасно только пока ровно один этап конкурса вообще её ведёт —
++    // сетка, а если сетки в дисциплине нет вовсе, тогда сама квалификация
++    // (fold.dart: `_foldQualification` эту таблицу никогда не трогает —
++    // сегодня её пишет только `_foldElimination`, см. fold_test.dart
++    // «единственный источник proj_final_ranking»).
++    //
++    // Если бы и квалификация, и сетка одного конкурса когда-нибудь обе
++    // стали её вести, их diffStage дрались бы за одни и те же строки:
++    // currentProjections для этапа A увидела бы строки, которые независимо
++    // от него пишет/удаляет этап B, и решение об upsert/delete было бы
++    // основано на устаревшем «текущем» срезе — в этом случае вести таблицу
++    // должен только последний этап конкурса, а не оба сразу.
+     final finalRanking = await _connection.execute(
+       Sql.named('''
+ select competition_id, entry_id, place, computed_at_seq, core_version
+@@ -329,13 +344,19 @@ where stage_id = @s::uuid
+ 
+       await _upsertStageStatus(tx, w);
+ 
+-      // Служебный канал уходит всегда; публичный — только турнирам public
+-      // (§8) — решение принимается здесь, а не в `broadcast`, потому что
+-      // только здесь есть доступ к `tournament.visibility` в этой же
+-      // транзакции (§4: сообщение уходит только вместе с коммитом строк).
++      // Служебный канал уходит всегда — proj_stage_status пишется на каждый
++      // проход (курсор/флаги/ошибка нужны штабу и тогда, когда данные не
++      // изменились). Публичный — только турнирам public (§8; решение
++      // принимается здесь, а не в `broadcast`, потому что только здесь есть
++      // доступ к `tournament.visibility` в этой же транзакции, §4) и только
++      // когда рефолд реально что-то поменял хоть в одной публичной таблице:
++      // после fix round 1 диф игнорирует метаданные (`computed_at_seq`/
++      // `core_version`), так что чистый рефолд без изменений в данных даёт
++      // пустые upserts/deletes — слать публичному зрителю «tables: []» ему
++      // не сообщило бы ничего нового, только лишний трафик на каждый тик.
+       await _send(tx, staffProjectionMessage(w));
+-      if (await _isPublicTournament(tx, w.tournamentId)) {
+-        final tables = {...w.upserts.keys, ...w.deletes.keys};
++      final tables = {...w.upserts.keys, ...w.deletes.keys};
++      if (tables.isNotEmpty && await _isPublicTournament(tx, w.tournamentId)) {
+         await _send(tx, publicProjectionMessage(w, tables));
+       }
+ 
+diff --git a/server/worker/lib/src/projection.dart b/server/worker/lib/src/projection.dart
+index 98c8028..3a2455a 100644
+--- a/server/worker/lib/src/projection.dart
++++ b/server/worker/lib/src/projection.dart
+@@ -35,10 +35,23 @@ const Map<String, List<String>> projectionPrimaryKeys = {
+ /// больше нет, диф удаляет всё, что было записано раньше — решение
+ /// контролёра после ревью задач 7–8, см. `task-9-brief.md`). Внутри
+ /// упомянутой таблицы: строка, которой нет по ключу в [current], и строка,
+-/// чьи поля отличаются от старой (канонический jsonb — `canonicalJson`,
+-/// глобальное ограничение по детерминизму) — upsert; ключ, оставшийся в
+-/// [current], но не встретившийся в [next] — delete; байт-в-байт совпавшая
+-/// строка не попадает никуда.
++/// чьи поля — **кроме** `computed_at_seq`/`core_version` — отличаются от
++/// старой (канонический jsonb — `canonicalJson`, глобальное ограничение по
++/// детерминизму) — upsert (новую строку целиком, метаданные включая); ключ,
++/// оставшийся в [current], но не встретившийся в [next] — delete.
++///
++/// `computed_at_seq`/`core_version` нарочно исключены из сравнения (ревью
++/// задачи 9, fix round 1): их несёт вся свёртка этапа целиком (§7 — одно и то
++/// же значение на каждой строке одного прохода `foldStage`), так что при
++/// живом рефолде они меняются почти всегда, даже когда содержимое конкретной
++/// строки — нет; сравнивая их наравне с остальными полями, диф считал бы
++/// changed вообще всё на каждый проход, и «неизменная строка не пишется»
++/// никогда бы не выполнялось на практике. Раз метаданные не сравниваются и
++/// не пишутся, когда больше ничего в строке не изменилось, старое значение
++/// `computed_at_seq` в БД так и остаётся — то есть для строки, которую
++/// [diffStage] не тронул, оно означает не «на этом проходе», а «на seq, когда
++/// эта строка в последний раз реально менялась». `proj_stage_status`
++/// исключена из этого правила — у неё это разрешено отдельно, см. выше.
+ StageWrite diffStage(
+   ProjectionSet next,
+   ProjectionSet current, {
+@@ -72,7 +85,9 @@ StageWrite diffStage(
+       final key = _keyOf(row, pk);
+       nextKeys.add(key);
+       final prev = currentByKey[key];
+-      if (prev == null || canonicalJson(prev) != canonicalJson(row)) {
++      if (prev == null ||
++          canonicalJson(_withoutFoldMetadata(prev)) !=
++              canonicalJson(_withoutFoldMetadata(row))) {
+         changed.add(row);
+       }
+     }
+@@ -104,3 +119,14 @@ StageWrite diffStage(
+ /// [pk] — устойчив к типу значения (строка/число), в отличие от `toString()`.
+ String _keyOf(Map<String, Object?> row, List<String> pk) =>
+     canonicalJson([for (final c in pk) row[c]]);
++
++/// Колонки, которые несёт вся свёртка этапа целиком, а не конкретная строка
++/// (§7) — исключены из сравнения строк в [diffStage] (fix round 1): иначе
++/// диф считал бы каждую строку изменившейся при каждом рефолде, даже когда её
++/// собственные поля не тронуты.
++const _foldMetadataColumns = {'computed_at_seq', 'core_version'};
++
++Map<String, Object?> _withoutFoldMetadata(Map<String, Object?> row) => {
++  for (final entry in row.entries)
++    if (!_foldMetadataColumns.contains(entry.key)) entry.key: entry.value,
++};
+diff --git a/server/worker/test/it/write_test.dart b/server/worker/test/it/write_test.dart
+index 01c4d75..17921f9 100644
+--- a/server/worker/test/it/write_test.dart
++++ b/server/worker/test/it/write_test.dart
+@@ -345,8 +345,29 @@ void main() {
+     final staffTopic = 't:${w.id('t')}:staff';
+     final publicTopic = 't:${w.id('t')}:public';
+ 
++    // Со времён fix round 1 публичный канал молчит на чистом рефолде без
++    // изменений в данных (см. тест «metadata-only refold» ниже) — здесь
++    // нужна настоящая строка, чтобы вообще было что слать публично.
+     final stageWrite = diffStage(
+-      _statusOnly(stageId),
++      ProjectionSet(
++        tables: {
++          ..._statusOnly(stageId).tables,
++          'proj_standing': [
++            {
++              'stage_id': stageId,
++              'entry_id': w.id('e1'),
++              'rank': 1,
++              'total': 30,
++              'tiebreak': null,
++              'tie_group': null,
++              'qualified': true,
++              'seed': 1,
++              'computed_at_seq': 1,
++              'core_version': 'core-write-test',
++            },
++          ],
++        },
++      ),
+       const ProjectionSet(),
+       tournamentId: w.id('t'),
+       cursor: const Cursor('20', 1),
+@@ -382,13 +403,13 @@ void main() {
+     });
+ 
+     // Мир по умолчанию публичный (tests.world) — публичный канал тоже
+-    // получает сообщение.
++    // получает сообщение, раз проект действительно тронул proj_standing.
+     final publicMessages = await _messagesFor(admin, publicTopic);
+     expect(publicMessages, hasLength(1));
+     expect(publicMessages.single['payload'], {
+       'kind': 'projection',
+       'stage_id': stageId,
+-      'tables': const <Object?>[],
++      'tables': ['proj_standing'],
+       'computed_at_seq': 1,
+       'id': isA<String>(),
+     });
+@@ -417,6 +438,75 @@ void main() {
+     expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), hasLength(1));
+   });
+ 
++  test('a metadata-only refold (fix round 1) — same data, only computed_at_seq '
++      'moved on — sends no public message (nothing in it would tell a '
++      'public viewer anything new) but still sends a staff one', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final stageId = w.id('s1');
++    final staffTopic = 't:${w.id('t')}:staff';
++    final publicTopic = 't:${w.id('t')}:public';
++
++    final row = {
++      'stage_id': stageId,
++      'entry_id': w.id('e1'),
++      'rank': 1,
++      'total': 30,
++      'tiebreak': null,
++      'tie_group': null,
++      'qualified': true,
++      'seed': 1,
++      'computed_at_seq': 1,
++      'core_version': 'core-write-test',
++    };
++    await store.writeStage(
++      epoch,
++      diffStage(
++        ProjectionSet(
++          tables: {
++            ..._statusOnly(stageId).tables,
++            'proj_standing': [row],
++          },
++        ),
++        const ProjectionSet(),
++        tournamentId: w.id('t'),
++        cursor: const Cursor('60', 1),
++      ),
++    );
++    expect(await _messagesFor(admin, staffTopic), hasLength(1));
++    expect(await _messagesFor(admin, publicTopic), hasLength(1));
++
++    // Второй проход: та же строка (собранная заново, не тот же объект),
++    // только computed_at_seq/core_version свежее — ничего по существу не
++    // изменилось.
++    final current = await store.currentProjections(stageId);
++    await store.writeStage(
++      epoch,
++      diffStage(
++        ProjectionSet(
++          tables: {
++            ..._statusOnly(stageId, seq: 2).tables,
++            'proj_standing': [
++              {...Map<String, Object?>.of(row), 'computed_at_seq': 2},
++            ],
++          },
++        ),
++        current,
++        tournamentId: w.id('t'),
++        cursor: const Cursor('61', 1),
++      ),
++    );
++
++    // Один и тот же топик копит сообщения по всем writeStage этого теста —
++    // staff получает второе (proj_stage_status пишется всегда), public не
++    // получает ничего нового (упёрлись всё в те же 1 сообщение с первого
++    // прохода).
++    expect(await _messagesFor(admin, staffTopic), hasLength(2));
++    expect(await _messagesFor(admin, publicTopic), hasLength(1));
++  });
++
+   test('writeStage with a stale epoch throws StaleEpoch and rolls back the '
+       'whole transaction: no row, no message', () async {
+     final w = await newWorld(admin);
+diff --git a/server/worker/test/unit/fold_test.dart b/server/worker/test/unit/fold_test.dart
+index 14e0286..f7d0ff0 100644
+--- a/server/worker/test/unit/fold_test.dart
++++ b/server/worker/test/unit/fold_test.dart
+@@ -157,6 +157,17 @@ void main() {
+         );
+       },
+     );
++
++    test('a plain qualification fold never emits proj_final_ranking — fix '
++        'round 1 invariant: exactly one stage of a competition may ever emit '
++        'that table (the elimination stage, or, absent a bracket, the '
++        'qualification stage), never both, since its rows are keyed by '
++        'competition_id, not stage_id, and two independent diffs against the '
++        'same competition-wide "current" rows would fight over deletes', () {
++      final result = foldStage(snap, wrapAll(baseEvents), coreVersion: _cv);
++
++      expect(result.has('proj_final_ranking'), isFalse);
++    });
+   });
+ 
+   group('foldStage: absent table key vs empty list', () {
+diff --git a/server/worker/test/unit/projection_test.dart b/server/worker/test/unit/projection_test.dart
+index 67adc91..073730e 100644
+--- a/server/worker/test/unit/projection_test.dart
++++ b/server/worker/test/unit/projection_test.dart
+@@ -28,6 +28,19 @@ const _tournamentId = 't1';
+ StageWrite _diff(ProjectionSet next, ProjectionSet current) =>
+     diffStage(next, current, tournamentId: _tournamentId, cursor: _cursor);
+ 
++/// [data] с добавленными метаданными свёртки (§7: `computed_at_seq`/
++/// `core_version` — одни и те же на каждой строке одного прохода
++/// `foldStage`, не на конкретную строку). Реалистичный фикстур для `current`/
++/// `next` — на живом рефолде `next`'s `seq` всегда выше, чем то, что уже
++/// записано (fix round 1: диф это игнорирует при сравнении, но фикстуры
++/// теста должны выглядеть как настоящий рефолд, а не как повторная запись
++/// того же прохода).
++Map<String, Object?> _row(
++  Map<String, Object?> data, {
++  required int seq,
++  String coreVersion = 'core-1',
++}) => {...data, 'computed_at_seq': seq, 'core_version': coreVersion};
++
+ void main() {
+   group('diffStage: proj_stage_status always upserts, never diffs', () {
+     test('carries stage_id/tournament_id/cursor/flags/error through to the '
+@@ -138,8 +151,10 @@ void main() {
+   });
+ 
+   group('diffStage: row-level diff', () {
+-    test('a byte-for-byte unchanged row is not written', () {
+-      final row = {
++    test('a row unchanged in everything but fold metadata is not written — '
++        'next has a higher computed_at_seq than current, as a live refold '
++        'really would', () {
++      final data = {
+         'stage_id': 's1',
+         'entry_id': 'e1',
+         'rank': 1,
+@@ -148,21 +163,22 @@ void main() {
+         'tie_group': null,
+         'qualified': true,
+         'seed': 1,
+-        'computed_at_seq': 10,
+-        'core_version': 'core-1',
+       };
+       final current = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
+-          'proj_standing': [row],
++          'proj_stage_status': [_status(computedAtSeq: 10)],
++          'proj_standing': [_row(data, seq: 10)],
+         },
+       );
+       final next = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
+-          // Свежая карта с теми же значениями, но собранная заново — не тот
+-          // же объект, что в current: диф должен сравнивать поля, не identity.
+-          'proj_standing': [Map<String, Object?>.of(row)],
++          'proj_stage_status': [_status(computedAtSeq: 15)],
++          // Тот же набор данных, собранный заново для более свежего
++          // прохода (выше computed_at_seq/другой core_version) — рефолд, у
++          // которого в этой строке ничего по существу не изменилось.
++          'proj_standing': [
++            _row(Map<String, Object?>.of(data), seq: 15, coreVersion: 'core-2'),
++          ],
+         },
+       );
+ 
+@@ -170,33 +186,42 @@ void main() {
+ 
+       expect(w.upserts, isEmpty);
+       expect(w.deletes, isEmpty);
++      // Метаданные всей свёртки (не строки) всё равно свежие в StageWrite
++      // — их несёт proj_stage_status, который эту метаданную-логику не
++      // разделяет (см. группу выше).
++      expect(w.computedAtSeq, 15);
+     });
+ 
+-    test('a changed field makes the row an upsert; an untouched sibling row '
+-        'in the same table is skipped', () {
+-      final unchanged = {
++    test('a changed field makes the row an upsert with the fresh metadata; an '
++        'untouched sibling row in the same table is skipped and keeps its '
++        'old metadata in the DB', () {
++      final unchangedData = {
+         'stage_id': 's1',
+         'entry_id': 'e1',
+         'rank': 1,
+         'total': 30,
+-        'computed_at_seq': 10,
+-        'core_version': 'core-1',
++      };
++      final changedData = {
++        'stage_id': 's1',
++        'entry_id': 'e2',
++        'rank': 2,
++        'total': 25,
+       };
+       final current = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 10)],
+           'proj_standing': [
+-            unchanged,
+-            {...unchanged, 'entry_id': 'e2', 'rank': 2, 'total': 25},
++            _row(unchangedData, seq: 10),
++            _row(changedData, seq: 10),
+           ],
+         },
+       );
+       final next = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 15)],
+           'proj_standing': [
+-            Map<String, Object?>.of(unchanged),
+-            {...unchanged, 'entry_id': 'e2', 'rank': 2, 'total': 26},
++            _row(Map<String, Object?>.of(unchangedData), seq: 15),
++            _row({...changedData, 'total': 26}, seq: 15),
+           ],
+         },
+       );
+@@ -204,8 +229,12 @@ void main() {
+       final w = _diff(next, current);
+ 
+       expect(w.upserts['proj_standing'], hasLength(1));
+-      expect(w.upserts['proj_standing']!.single['entry_id'], 'e2');
+-      expect(w.upserts['proj_standing']!.single['total'], 26);
++      final upserted = w.upserts['proj_standing']!.single;
++      expect(upserted['entry_id'], 'e2');
++      expect(upserted['total'], 26);
++      // Строка, которая реально меняется, несёт свежие метаданные —
++      // только неизменные строки их не получают.
++      expect(upserted['computed_at_seq'], 15);
+       expect(w.deletes, isEmpty);
+     });
+ 
+@@ -213,21 +242,19 @@ void main() {
+         'upsert', () {
+       final current = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 10)],
+           'proj_standing': const <Map<String, Object?>>[],
+         },
+       );
+-      final row = {
++      final row = _row({
+         'stage_id': 's1',
+         'entry_id': 'e1',
+         'rank': 1,
+         'total': 30,
+-        'computed_at_seq': 10,
+-        'core_version': 'core-1',
+-      };
++      }, seq: 15);
+       final next = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 15)],
+           'proj_standing': [row],
+         },
+       );
+@@ -238,13 +265,14 @@ void main() {
+       expect(w.deletes, isEmpty);
+     });
+ 
+-    test('jsonb fields compare canonically: key order and map identity do '
+-        'not matter, only the value', () {
++    test('jsonb fields compare canonically: key order and map identity do not '
++        'matter, only the value — a metadata-only refold with a re-ordered '
++        'but equal jsonb value is still not written', () {
+       final current = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 10)],
+           'proj_unit_score': [
+-            {
++            _row({
+               'unit_id': 'u1',
+               'side': 1,
+               'arrows': [10, 9, 8],
+@@ -252,28 +280,28 @@ void main() {
+               'flags': [
+                 {'code': 'a', 'ref': 'x'},
+               ],
+-              'computed_at_seq': 10,
+-              'core_version': 'core-1',
+-            },
++            }, seq: 10),
+           ],
+         },
+       );
+       final next = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 15)],
+           'proj_unit_score': [
+-            {
+-              // Тот же набор значений в другом порядке ключей карты.
+-              'core_version': 'core-1',
+-              'computed_at_seq': 10,
+-              'flags': [
+-                {'ref': 'x', 'code': 'a'},
+-              ],
+-              'total': 27,
+-              'arrows': [10, 9, 8],
+-              'side': 1,
+-              'unit_id': 'u1',
+-            },
++            _row(
++              {
++                // Тот же набор значений в другом порядке ключей карты.
++                'flags': [
++                  {'ref': 'x', 'code': 'a'},
++                ],
++                'total': 27,
++                'arrows': [10, 9, 8],
++                'side': 1,
++                'unit_id': 'u1',
++              },
++              seq: 15,
++              coreVersion: 'core-2',
++            ),
+           ],
+         },
+       );
+@@ -288,33 +316,29 @@ void main() {
+         'upsert', () {
+       final current = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 10)],
+           'proj_unit_score': [
+-            {
++            _row({
+               'unit_id': 'u1',
+               'side': 1,
+               'arrows': [10, 9, 8],
+               'total': 27,
+               'flags': const <Object?>[],
+-              'computed_at_seq': 10,
+-              'core_version': 'core-1',
+-            },
++            }, seq: 10),
+           ],
+         },
+       );
+       final next = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 15)],
+           'proj_unit_score': [
+-            {
++            _row({
+               'unit_id': 'u1',
+               'side': 1,
+               'arrows': [10, 9, 9],
+               'total': 28,
+               'flags': const <Object?>[],
+-              'computed_at_seq': 10,
+-              'core_version': 'core-1',
+-            },
++            }, seq: 15),
+           ],
+         },
+       );
+@@ -329,9 +353,9 @@ void main() {
+         'full key, not a single column', () {
+       final current = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 10)],
+           'proj_bracket_slot': [
+-            {
++            _row({
+               'stage_id': 's1',
+               'kind': 'main',
+               'round': 1,
+@@ -339,10 +363,8 @@ void main() {
+               'entry_id': 'e1',
+               'source': 'seed:1',
+               'conflict': false,
+-              'computed_at_seq': 10,
+-              'core_version': 'core-1',
+-            },
+-            {
++            }, seq: 10),
++            _row({
+               'stage_id': 's1',
+               'kind': 'main',
+               'round': 1,
+@@ -350,17 +372,15 @@ void main() {
+               'entry_id': 'e2',
+               'source': 'seed:2',
+               'conflict': false,
+-              'computed_at_seq': 10,
+-              'core_version': 'core-1',
+-            },
++            }, seq: 10),
+           ],
+         },
+       );
+       final next = ProjectionSet(
+         tables: {
+-          'proj_stage_status': [_status()],
++          'proj_stage_status': [_status(computedAtSeq: 15)],
+           'proj_bracket_slot': [
+-            {
++            _row({
+               'stage_id': 's1',
+               'kind': 'main',
+               'round': 1,
+@@ -368,9 +388,7 @@ void main() {
+               'entry_id': 'e1',
+               'source': 'seed:1',
+               'conflict': false,
+-              'computed_at_seq': 10,
+-              'core_version': 'core-1',
+-            },
++            }, seq: 15),
+           ],
+         },
+       );
+@@ -384,6 +402,56 @@ void main() {
+     });
+   });
+ 
++  group('diffStage: metadata-only refold (fix round 1)', () {
++    test(
++      'a refold that changes nothing but the stage-wide computed_at_seq/'
++      'core_version across every table produces no upserts and no deletes '
++      'at all — the changed-tables set for the public message is then empty',
++      () {
++        final standing = {
++          'stage_id': 's1',
++          'entry_id': 'e1',
++          'rank': 1,
++          'total': 30,
++        };
++        final slot = {
++          'stage_id': 's1',
++          'kind': 'main',
++          'round': 1,
++          'position': 1,
++          'entry_id': 'e1',
++          'source': 'seed:1',
++          'conflict': false,
++        };
++        final current = ProjectionSet(
++          tables: {
++            'proj_stage_status': [_status(computedAtSeq: 10)],
++            'proj_standing': [_row(standing, seq: 10)],
++            'proj_bracket_slot': [_row(slot, seq: 10)],
++          },
++        );
++        final next = ProjectionSet(
++          tables: {
++            'proj_stage_status': [_status(computedAtSeq: 11)],
++            'proj_standing': [_row(Map<String, Object?>.of(standing), seq: 11)],
++            'proj_bracket_slot': [_row(Map<String, Object?>.of(slot), seq: 11)],
++          },
++        );
++
++        final w = _diff(next, current);
++
++        expect(w.upserts, isEmpty);
++        expect(w.deletes, isEmpty);
++        final changedTables = {...w.upserts.keys, ...w.deletes.keys};
++        expect(changedTables, isEmpty);
++        // proj_stage_status still carries the fresh seq regardless — that
++        // part of the write is never metadata-only (§5.2: the cursor must
++        // be current on every pass).
++        expect(w.computedAtSeq, 11);
++      },
++    );
++  });
++
+   group('diffStage: unknown table', () {
+     test('throws when next carries a table without a known primary key', () {
+       final next = ProjectionSet(
