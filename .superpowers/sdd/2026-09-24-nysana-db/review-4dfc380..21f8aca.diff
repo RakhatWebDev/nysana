@@ -1,0 +1,203 @@
+## Commits
+21f8aca fix(db): RLS review round 1 — column-restricted INSERT, no direct tournament_org, wider tenant matrix
+## Stat
+ supabase/migrations/20260924002000_rls.sql | 46 +++++++++++++++++++++++++++++-
+ supabase/tests/rls.test.sql                | 38 ++++++++++++++++++++++--
+ 2 files changed, 80 insertions(+), 4 deletions(-)
+## Diff
+diff --git a/supabase/migrations/20260924002000_rls.sql b/supabase/migrations/20260924002000_rls.sql
+index 2bc3ca0..b28d89d 100644
+--- a/supabase/migrations/20260924002000_rls.sql
++++ b/supabase/migrations/20260924002000_rls.sql
+@@ -36,21 +36,25 @@ revoke execute on function nysana_private.can_configure(uuid) from public;
+ create function nysana_private.can_read_side(p_unit uuid, p_side smallint) returns boolean
+ language sql stable security definer set search_path = '' as $$
+   select coalesce((
+     select nysana_private.covers_area(u.tournament_id, nysana_private.area_of(u.stage_id, s.entry_id))
+     from public.result_unit u
+     join public.result_unit_side s on s.unit_id = u.id and s.side = p_side
+     where u.id = p_unit), false)
+ $$;
+ revoke execute on function nysana_private.can_read_side(uuid, smallint) from public;
+ 
+-grant execute on function nysana_private.tournament_org(uuid) to authenticated;
++-- tournament_org отдаёт org_id турнира без учёта видимости (арендатора,
++-- приватности); прямой вызов клиентом раскрывал бы это для любого турнира,
++-- включая чужой. Наружу его не даём — can_read/can_configure ниже сами
++-- security definer и продолжают вызывать его от имени владельца функции
++-- (ревью раунда 2, #2).
+ grant execute on function nysana_private.can_read(uuid) to authenticated;
+ grant execute on function nysana_private.can_configure(uuid) to authenticated;
+ grant execute on function nysana_private.can_read_side(uuid, smallint) to authenticated;
+ grant execute on function nysana_private.covers_stage(uuid, uuid) to authenticated;
+ 
+ -- Колонки
+ revoke select, insert, update, delete on public.person from authenticated;
+ grant select (id, family_name, given_name, patronymic, latin_name, name_order, sex, country,
+               merged_into, consent_status, consent_scope, anonymized_at)
+   on public.person to authenticated;
+@@ -58,20 +62,60 @@ revoke update on public.stage from authenticated;
+ grant update (params, protest_window, seq) on public.stage to authenticated;
+ revoke update on public.tournament_discipline from authenticated;
+ grant update (params) on public.tournament_discipline to authenticated;
+ revoke insert, update, delete on public.event_log from authenticated;
+ grant insert on public.event_log to authenticated;
+ revoke all on public.person_identifier, public.config_audit, public.ingest_rate,
+   public.draw_ticket, public.worker_cursor, public.worker_lease, public.recompute_job
+   from authenticated;
+ grant select on public.config_audit to authenticated;
+ 
++-- Ревью раунда 2, #1: INSERT на stage/tournament_discipline держал полный
++-- набор колонок — прямая вставка клиентом подделывала конвейерные/триггерные
++-- поля (stage.lifecycle/started_at/scoring_closed_at/stage_event_no/
++-- bracket_size — их ведёт триггер приёма и аудит их не пишет, см.
++-- 20260924000300_structure.sql; tournament_discipline.rules_hash/
++-- params_validated_hash/params_errors/approved_event_id — их ведёт
++-- rules.approve/reapproval_signed), полностью обходя журнал событий.
++-- Разрешаем INSERT только теми колонками, что и раньше разрешал сам UPDATE
++-- (плюс идентификаторы и обязательные при создании поля).
++revoke insert on public.stage from authenticated;
++grant insert (id, competition_id, tournament_id, org_id, kind, seq, params, protest_window)
++  on public.stage to authenticated;
++revoke insert on public.tournament_discipline from authenticated;
++grant insert (id, tournament_id, org_id, discipline_id, params, format_version)
++  on public.tournament_discipline to authenticated;
++
++-- Тот же аудит для остальных таблиц с открытым для authenticated INSERT.
++-- tournament.import_owned: триггер tournament_bi безусловно перезаписывает
++-- эту колонку на INSERT (current_user <> 'nysana_import' → false), так что
++-- подделать её и сегодня нельзя, но колонку всё равно закрываем в гранте —
++-- оборона в глубину, раз уж остальным пришлось.
++-- entry/entry_member/target_assignment/staff_assignment/entry_request/
++-- delegation/category/competition/broadcast_state: org_id везде ведёт
++-- триггер aa_set_org (set_org_from_tournament, тот же приём, что и у
++-- tournament.import_owned) и уже не подделать; остальные колонки этих
++-- таблиц не имеют отдельного конвейерного/воркерного владельца — их пишет
++-- ровно то право (entry.approve/draw.manage/staff.manage/entry.submit/
++-- can_configure/broadcast.control), которому матрица и так отдаёт всю
++-- строку целиком, так что дополнительных колоночных ограничений им не
++-- нужно. event_log: BEFORE INSERT (event_log_bi → nysana_private.ingest)
++-- безусловно пересчитывает все конвейерные поля (seq, tx_id, org_id,
++-- author_person_id, payload_hash, uploaded_by, ingest_status, ingest_reason,
++-- unit_event_no, stage_event_no, stage_event_no_seen) при любой вставке —
++-- подделать их через сырой INSERT нельзя, поэтому его полный (кроме уже
++-- убранных update/delete) грант не сужаем.
++revoke insert on public.tournament from authenticated;
++grant insert (id, org_id, slug, name, starts_on, ends_on, venue, timezone, visibility,
++              status, settings)
++  on public.tournament to authenticated;
++
+ -- event_note: за пределами таблицы RLS-матрицы брифа (§8.2 её не называет);
+ -- следуя правилу "всё, что не разрешено — запрещено", клиентских грантов
+ -- не выдаём вовсе (RLS без единой политики и так не пускает ни строки, но
+ -- явный revoke убирает и голые insert/update/delete по умолчанию Supabase).
+ revoke all on public.event_note from authenticated;
+ 
+ -- Платформа
+ create policy org_read on public.organization for select to authenticated using (
+   nysana_private.is_org_admin(id) or nysana_private.is_platform_operator()
+   or exists (select 1 from public.tournament t where t.org_id = id and nysana_private.is_staff(t.id)));
+diff --git a/supabase/tests/rls.test.sql b/supabase/tests/rls.test.sql
+index fc10850..1501a48 100644
+--- a/supabase/tests/rls.test.sql
++++ b/supabase/tests/rls.test.sql
+@@ -1,13 +1,13 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(57);
++select plan(72);
+ 
+ do $$
+ begin
+   perform tests.world();
+   perform tests.world('b');
+   -- турнир B приватный: публичное чтение (задача 21) не должно смешиваться
+   -- с проверкой изоляции арендаторов
+   update public.tournament set visibility = 'private' where id = tests.wid('t', 'b');
+   perform tests.force_start(tests.wid('s1'));
+   perform tests.force_start(tests.wid('s1', 'b'));
+@@ -33,29 +33,32 @@ set local role anon;
+ select throws_ok(format('select 1 from public.%I limit 1', t), '42501', null, 'anon cannot read ' || t)
+ from unnest(array[
+   'organization', 'app_user', 'platform_staff', 'org_membership', 'person_identifier',
+   'person_claim', 'claim_candidates', 'tournament_discipline', 'target_assignment',
+   'stage_field', 'result_unit', 'result_unit_side', 'staff_assignment', 'scoring_lease',
+   'event_log', 'quarantine_outcome', 'protest_case', 'proj_unit_score', 'config_audit',
+   'device'
+ ]) t;
+ reset role;
+ 
+--- 2) чужой арендатор: главный судья A не видит ни одной строки турнира B (16)
++-- 2) чужой арендатор: главный судья A не видит ни одной строки турнира B (26)
+ do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+ set local role authenticated;
+ select is(tests.count_as(format('select 1 from public.%I where tournament_id = %L', t, tests.wid('t', 'b'))),
+   0::bigint, 'tenant A sees nothing of tenant B in ' || t)
+ from unnest(array[
+   'category', 'competition', 'stage', 'match', 'delegation', 'entry', 'entry_member',
+   'target_assignment', 'stage_field', 'result_unit', 'result_unit_side', 'staff_assignment',
+-  'event_log', 'protest_case', 'live_timer', 'tournament_discipline'
++  'event_log', 'protest_case', 'live_timer', 'tournament_discipline',
++  'quarantine_outcome', 'broadcast_state', 'proj_stage_status', 'proj_unit_score',
++  'proj_standing', 'proj_match', 'proj_bracket_slot', 'proj_final_ranking',
++  'proj_team_standing', 'proj_protest'
+ ]) t;
+ select is(tests.count_as(format('select 1 from public.tournament where id = %L', tests.wid('t', 'b'))),
+   0::bigint, 'tenant A does not see tournament B');
+ select is(tests.count_as(format('select 1 from public.tournament where id = %L', tests.wid('t'))),
+   1::bigint, 'staff sees own tournament');
+ reset role;
+ 
+ -- чужой арендатор не пишет
+ do $$ begin perform tests.login(tests.wid('u_director')); end $$;
+ set local role authenticated;
+@@ -63,20 +66,49 @@ update public.tournament set venue = 'hijacked' where id = tests.wid('t', 'b');
+ select throws_ok(format($f$insert into public.delegation (tournament_id, name, country)
+     values (%L, '{"en": "X"}', 'KZ')$f$, tests.wid('t', 'b')),
+   '42501', null, 'director of A cannot insert into tournament B');
+ select lives_ok(format($f$insert into public.delegation (tournament_id, name, country)
+     values (%L, '{"en": "X"}', 'KZ')$f$, tests.wid('t')),
+   'director configures own tournament');
+ reset role;
+ select is((select venue from public.tournament where id = tests.wid('t', 'b')), 'Venue',
+   'an update of another tenant''s tournament changes nothing');
+ 
++-- 2b) INSERT остаётся с полным набором колонок только там, где ни один из
++-- них не подделывает конвейерное/триггерное поле; на stage/tournament_discipline
++-- гранты сужены до тех же колонок, что уже разрешал UPDATE.
++do $$ begin perform tests.login(tests.wid('u_director')); end $$;
++set local role authenticated;
++select throws_ok(format($f$insert into public.stage
++    (competition_id, tournament_id, kind, seq, lifecycle)
++    values (%L, %L, 'qualification', 9, 'certified')$f$, tests.wid('comp'), tests.wid('t')),
++  '42501', null, 'a forged stage.lifecycle on insert is rejected');
++select lives_ok(format($f$insert into public.stage (competition_id, tournament_id, kind, seq)
++    values (%L, %L, 'qualification', 9)$f$, tests.wid('comp'), tests.wid('t')),
++  'a normal stage insert still works');
++select throws_ok(format($f$insert into public.tournament_discipline
++    (tournament_id, discipline_id, params, format_version, rules_hash)
++    values (%L, (select discipline_id from public.tournament_discipline where id = %L), '{}', 1, %L)$f$,
++    tests.wid('t'), tests.wid('td'), repeat('a', 64)),
++  '42501', null, 'a forged tournament_discipline.rules_hash on insert is rejected');
++select lives_ok(format($f$insert into public.tournament_discipline
++    (tournament_id, discipline_id, params, format_version)
++    values (%L, (select discipline_id from public.tournament_discipline where id = %L), '{}', 1)$f$,
++    tests.wid('t'), tests.wid('td')),
++  'a normal tournament_discipline insert still works');
++-- tournament_org больше не вызывается клиентом напрямую (утечка org_id
++-- любого турнира); can_read по-прежнему работает и видно выше по строке
++-- 'staff sees own tournament'.
++select throws_ok(format('select nysana_private.tournament_org(%L)', tests.wid('t')),
++  '42501', null, 'tournament_org is not callable directly by clients');
++reset role;
++
+ -- 3) руководитель делегации: сырые результаты только своей делегации
+ do $$ begin perform tests.login(tests.wid('u_tm1')); end $$;
+ set local role authenticated;
+ select is(tests.count_as(format('select 1 from public.result_unit_side where entry_id = %L', tests.wid('e1'))),
+   1::bigint, 'team manager sees own delegation raw results');
+ select is(tests.count_as(format('select 1 from public.result_unit_side where entry_id = %L', tests.wid('e3'))),
+   0::bigint, 'team manager of another delegation sees nothing');
+ reset role;
+ 
+ -- 4) судья вне области
