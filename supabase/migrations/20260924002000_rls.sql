@@ -118,6 +118,16 @@ revoke update on public.tournament from authenticated;
 grant update (slug, name, starts_on, ends_on, venue, timezone, visibility, status, settings)
   on public.tournament to authenticated;
 
+-- Ревью раунда 3: app_user_self (ниже) разрешает own-row insert/update без
+-- ограничения колонок — подписанный пользователь мог переставить свой
+-- person_id на чужую (в т.ч. уже занятую назначением) персону и присвоить
+-- её права (staff_assignment проверяет именно person_id). person_id
+-- связывает только сервер (postgres) — регистрация/будущий инструмент
+-- оператора, не сам пользователь.
+revoke insert, update on public.app_user from authenticated;
+grant insert (id, locale) on public.app_user to authenticated;
+grant update (locale) on public.app_user to authenticated;
+
 -- event_note: за пределами таблицы RLS-матрицы брифа (§8.2 её не называет);
 -- следуя правилу "всё, что не разрешено — запрещено", клиентских грантов
 -- не выдаём вовсе (RLS без единой политики и так не пускает ни строки, но

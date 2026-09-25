@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(74);
+select plan(78);
 
 do $$
 begin
@@ -145,6 +145,37 @@ select throws_ok(format($f$insert into public.staff_assignment (tournament_id, p
     values (%L, %L, (select id from public.role where org_id is null and key = 'jury'), '{}')$f$,
     tests.wid('t'), tests.person_of(tests.wid('u_j1'))),
   '42501', null, 'a judge cannot assign staff');
+reset role;
+
+-- 5b) app_user: person_id связывает только сервер (ревью раунда 3) —
+-- самообслуживание ограничено locale; иначе пользователь мог бы
+-- переставить себя на чужую персону и присвоить её назначения.
+do $$ begin perform tests.put('j2_person', tests.person_of(tests.wid('u_j2'))::text); end $$;
+do $$
+declare v_user uuid := gen_random_uuid(); v_person uuid;
+begin
+  insert into auth.users (id, email, aud, role)
+  values (v_user, 'newu-' || v_user || '@test.local', 'authenticated', 'authenticated');
+  insert into public.person (family_name, given_name) values ('New', 'U') returning id into v_person;
+  perform tests.put('new_user', v_user::text);
+  perform tests.put('new_person', v_person::text);
+end $$;
+do $$ begin perform tests.login(tests.val('new_user')::uuid); end $$;
+set local role authenticated;
+select throws_ok(format($f$insert into public.app_user (id, person_id, locale)
+    values (%L, %L, 'kk')$f$, tests.val('new_user'), tests.val('new_person')),
+  '42501', null, 'a client cannot self-link person_id on insert');
+select lives_ok(format($f$insert into public.app_user (id, locale) values (%L, 'kk')$f$,
+    tests.val('new_user')),
+  'a client can create their own app_user row without person_id');
+reset role;
+do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+set local role authenticated;
+select throws_ok(format('update public.app_user set person_id = %L where id = %L',
+    tests.val('j2_person'), tests.wid('u_j1')),
+  '42501', null, 'a client cannot re-link their own person_id');
+select lives_ok(format('update public.app_user set locale = %L where id = %L', 'ru', tests.wid('u_j1')),
+  'a client can update their own locale');
 reset role;
 
 -- 6) этап меняется только до старта и только в разрешённых колонках
