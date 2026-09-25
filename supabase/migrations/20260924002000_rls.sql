@@ -43,7 +43,11 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function nysana_private.can_read_side(uuid, smallint) from public;
 
-grant execute on function nysana_private.tournament_org(uuid) to authenticated;
+-- tournament_org отдаёт org_id турнира без учёта видимости (арендатора,
+-- приватности); прямой вызов клиентом раскрывал бы это для любого турнира,
+-- включая чужой. Наружу его не даём — can_read/can_configure ниже сами
+-- security definer и продолжают вызывать его от имени владельца функции
+-- (ревью раунда 2, #2).
 grant execute on function nysana_private.can_read(uuid) to authenticated;
 grant execute on function nysana_private.can_configure(uuid) to authenticated;
 grant execute on function nysana_private.can_read_side(uuid, smallint) to authenticated;
@@ -64,6 +68,46 @@ revoke all on public.person_identifier, public.config_audit, public.ingest_rate,
   public.draw_ticket, public.worker_cursor, public.worker_lease, public.recompute_job
   from authenticated;
 grant select on public.config_audit to authenticated;
+
+-- Ревью раунда 2, #1: INSERT на stage/tournament_discipline держал полный
+-- набор колонок — прямая вставка клиентом подделывала конвейерные/триггерные
+-- поля (stage.lifecycle/started_at/scoring_closed_at/stage_event_no/
+-- bracket_size — их ведёт триггер приёма и аудит их не пишет, см.
+-- 20260924000300_structure.sql; tournament_discipline.rules_hash/
+-- params_validated_hash/params_errors/approved_event_id — их ведёт
+-- rules.approve/reapproval_signed), полностью обходя журнал событий.
+-- Разрешаем INSERT только теми колонками, что и раньше разрешал сам UPDATE
+-- (плюс идентификаторы и обязательные при создании поля).
+revoke insert on public.stage from authenticated;
+grant insert (id, competition_id, tournament_id, org_id, kind, seq, params, protest_window)
+  on public.stage to authenticated;
+revoke insert on public.tournament_discipline from authenticated;
+grant insert (id, tournament_id, org_id, discipline_id, params, format_version)
+  on public.tournament_discipline to authenticated;
+
+-- Тот же аудит для остальных таблиц с открытым для authenticated INSERT.
+-- tournament.import_owned: триггер tournament_bi безусловно перезаписывает
+-- эту колонку на INSERT (current_user <> 'nysana_import' → false), так что
+-- подделать её и сегодня нельзя, но колонку всё равно закрываем в гранте —
+-- оборона в глубину, раз уж остальным пришлось.
+-- entry/entry_member/target_assignment/staff_assignment/entry_request/
+-- delegation/category/competition/broadcast_state: org_id везде ведёт
+-- триггер aa_set_org (set_org_from_tournament, тот же приём, что и у
+-- tournament.import_owned) и уже не подделать; остальные колонки этих
+-- таблиц не имеют отдельного конвейерного/воркерного владельца — их пишет
+-- ровно то право (entry.approve/draw.manage/staff.manage/entry.submit/
+-- can_configure/broadcast.control), которому матрица и так отдаёт всю
+-- строку целиком, так что дополнительных колоночных ограничений им не
+-- нужно. event_log: BEFORE INSERT (event_log_bi → nysana_private.ingest)
+-- безусловно пересчитывает все конвейерные поля (seq, tx_id, org_id,
+-- author_person_id, payload_hash, uploaded_by, ingest_status, ingest_reason,
+-- unit_event_no, stage_event_no, stage_event_no_seen) при любой вставке —
+-- подделать их через сырой INSERT нельзя, поэтому его полный (кроме уже
+-- убранных update/delete) грант не сужаем.
+revoke insert on public.tournament from authenticated;
+grant insert (id, org_id, slug, name, starts_on, ends_on, venue, timezone, visibility,
+              status, settings)
+  on public.tournament to authenticated;
 
 -- event_note: за пределами таблицы RLS-матрицы брифа (§8.2 её не называет);
 -- следуя правилу "всё, что не разрешено — запрещено", клиентских грантов

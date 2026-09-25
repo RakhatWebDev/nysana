@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(57);
+select plan(72);
 
 do $$
 begin
@@ -40,7 +40,7 @@ from unnest(array[
 ]) t;
 reset role;
 
--- 2) чужой арендатор: главный судья A не видит ни одной строки турнира B (16)
+-- 2) чужой арендатор: главный судья A не видит ни одной строки турнира B (26)
 do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
 set local role authenticated;
 select is(tests.count_as(format('select 1 from public.%I where tournament_id = %L', t, tests.wid('t', 'b'))),
@@ -48,7 +48,10 @@ select is(tests.count_as(format('select 1 from public.%I where tournament_id = %
 from unnest(array[
   'category', 'competition', 'stage', 'match', 'delegation', 'entry', 'entry_member',
   'target_assignment', 'stage_field', 'result_unit', 'result_unit_side', 'staff_assignment',
-  'event_log', 'protest_case', 'live_timer', 'tournament_discipline'
+  'event_log', 'protest_case', 'live_timer', 'tournament_discipline',
+  'quarantine_outcome', 'broadcast_state', 'proj_stage_status', 'proj_unit_score',
+  'proj_standing', 'proj_match', 'proj_bracket_slot', 'proj_final_ranking',
+  'proj_team_standing', 'proj_protest'
 ]) t;
 select is(tests.count_as(format('select 1 from public.tournament where id = %L', tests.wid('t', 'b'))),
   0::bigint, 'tenant A does not see tournament B');
@@ -69,6 +72,35 @@ select lives_ok(format($f$insert into public.delegation (tournament_id, name, co
 reset role;
 select is((select venue from public.tournament where id = tests.wid('t', 'b')), 'Venue',
   'an update of another tenant''s tournament changes nothing');
+
+-- 2b) INSERT остаётся с полным набором колонок только там, где ни один из
+-- них не подделывает конвейерное/триггерное поле; на stage/tournament_discipline
+-- гранты сужены до тех же колонок, что уже разрешал UPDATE.
+do $$ begin perform tests.login(tests.wid('u_director')); end $$;
+set local role authenticated;
+select throws_ok(format($f$insert into public.stage
+    (competition_id, tournament_id, kind, seq, lifecycle)
+    values (%L, %L, 'qualification', 9, 'certified')$f$, tests.wid('comp'), tests.wid('t')),
+  '42501', null, 'a forged stage.lifecycle on insert is rejected');
+select lives_ok(format($f$insert into public.stage (competition_id, tournament_id, kind, seq)
+    values (%L, %L, 'qualification', 9)$f$, tests.wid('comp'), tests.wid('t')),
+  'a normal stage insert still works');
+select throws_ok(format($f$insert into public.tournament_discipline
+    (tournament_id, discipline_id, params, format_version, rules_hash)
+    values (%L, (select discipline_id from public.tournament_discipline where id = %L), '{}', 1, %L)$f$,
+    tests.wid('t'), tests.wid('td'), repeat('a', 64)),
+  '42501', null, 'a forged tournament_discipline.rules_hash on insert is rejected');
+select lives_ok(format($f$insert into public.tournament_discipline
+    (tournament_id, discipline_id, params, format_version)
+    values (%L, (select discipline_id from public.tournament_discipline where id = %L), '{}', 1)$f$,
+    tests.wid('t'), tests.wid('td')),
+  'a normal tournament_discipline insert still works');
+-- tournament_org больше не вызывается клиентом напрямую (утечка org_id
+-- любого турнира); can_read по-прежнему работает и видно выше по строке
+-- 'staff sees own tournament'.
+select throws_ok(format('select nysana_private.tournament_org(%L)', tests.wid('t')),
+  '42501', null, 'tournament_org is not callable directly by clients');
+reset role;
 
 -- 3) руководитель делегации: сырые результаты только своей делегации
 do $$ begin perform tests.login(tests.wid('u_tm1')); end $$;
