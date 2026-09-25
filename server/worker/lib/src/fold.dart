@@ -66,6 +66,16 @@ ProjectionSet _foldQualification(
   final state = foldQualification(snap.core, [
     for (final e in own) e.toCoreEvent(),
   ]);
+  // Нарочно без 'proj_final_ranking': её ключ — (competition_id, entry_id),
+  // не stage_id (§7), поэтому ровно один этап конкурса вообще имеет право
+  // её вести — сегодня это только этап сетки (`_foldElimination` ниже),
+  // когда сетка есть; квалификация не должна начать вести её же и тогда,
+  // когда сетки нет — иначе диф этой таблицы для двух этапов одного
+  // конкурса читал бы одно и то же (competition-wide) "текущее" состояние
+  // независимо и дрался бы сам с собой за delete (см. комментарий у
+  // `currentProjections` в `pg_store.dart`, fix round 1). Квалификация
+  // конкурса без сетки сегодня просто не производит эту таблицу вовсе —
+  // открытый пробел, не конфликт (см. task-9-report.md).
   return ProjectionSet(
     tables: {
       'proj_stage_status': [

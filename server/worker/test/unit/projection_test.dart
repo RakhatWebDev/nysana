@@ -28,6 +28,19 @@ const _tournamentId = 't1';
 StageWrite _diff(ProjectionSet next, ProjectionSet current) =>
     diffStage(next, current, tournamentId: _tournamentId, cursor: _cursor);
 
+/// [data] с добавленными метаданными свёртки (§7: `computed_at_seq`/
+/// `core_version` — одни и те же на каждой строке одного прохода
+/// `foldStage`, не на конкретную строку). Реалистичный фикстур для `current`/
+/// `next` — на живом рефолде `next`'s `seq` всегда выше, чем то, что уже
+/// записано (fix round 1: диф это игнорирует при сравнении, но фикстуры
+/// теста должны выглядеть как настоящий рефолд, а не как повторная запись
+/// того же прохода).
+Map<String, Object?> _row(
+  Map<String, Object?> data, {
+  required int seq,
+  String coreVersion = 'core-1',
+}) => {...data, 'computed_at_seq': seq, 'core_version': coreVersion};
+
 void main() {
   group('diffStage: proj_stage_status always upserts, never diffs', () {
     test('carries stage_id/tournament_id/cursor/flags/error through to the '
@@ -138,8 +151,10 @@ void main() {
   });
 
   group('diffStage: row-level diff', () {
-    test('a byte-for-byte unchanged row is not written', () {
-      final row = {
+    test('a row unchanged in everything but fold metadata is not written — '
+        'next has a higher computed_at_seq than current, as a live refold '
+        'really would', () {
+      final data = {
         'stage_id': 's1',
         'entry_id': 'e1',
         'rank': 1,
@@ -148,21 +163,22 @@ void main() {
         'tie_group': null,
         'qualified': true,
         'seed': 1,
-        'computed_at_seq': 10,
-        'core_version': 'core-1',
       };
       final current = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
-          'proj_standing': [row],
+          'proj_stage_status': [_status(computedAtSeq: 10)],
+          'proj_standing': [_row(data, seq: 10)],
         },
       );
       final next = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
-          // Свежая карта с теми же значениями, но собранная заново — не тот
-          // же объект, что в current: диф должен сравнивать поля, не identity.
-          'proj_standing': [Map<String, Object?>.of(row)],
+          'proj_stage_status': [_status(computedAtSeq: 15)],
+          // Тот же набор данных, собранный заново для более свежего
+          // прохода (выше computed_at_seq/другой core_version) — рефолд, у
+          // которого в этой строке ничего по существу не изменилось.
+          'proj_standing': [
+            _row(Map<String, Object?>.of(data), seq: 15, coreVersion: 'core-2'),
+          ],
         },
       );
 
@@ -170,33 +186,42 @@ void main() {
 
       expect(w.upserts, isEmpty);
       expect(w.deletes, isEmpty);
+      // Метаданные всей свёртки (не строки) всё равно свежие в StageWrite
+      // — их несёт proj_stage_status, который эту метаданную-логику не
+      // разделяет (см. группу выше).
+      expect(w.computedAtSeq, 15);
     });
 
-    test('a changed field makes the row an upsert; an untouched sibling row '
-        'in the same table is skipped', () {
-      final unchanged = {
+    test('a changed field makes the row an upsert with the fresh metadata; an '
+        'untouched sibling row in the same table is skipped and keeps its '
+        'old metadata in the DB', () {
+      final unchangedData = {
         'stage_id': 's1',
         'entry_id': 'e1',
         'rank': 1,
         'total': 30,
-        'computed_at_seq': 10,
-        'core_version': 'core-1',
+      };
+      final changedData = {
+        'stage_id': 's1',
+        'entry_id': 'e2',
+        'rank': 2,
+        'total': 25,
       };
       final current = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 10)],
           'proj_standing': [
-            unchanged,
-            {...unchanged, 'entry_id': 'e2', 'rank': 2, 'total': 25},
+            _row(unchangedData, seq: 10),
+            _row(changedData, seq: 10),
           ],
         },
       );
       final next = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 15)],
           'proj_standing': [
-            Map<String, Object?>.of(unchanged),
-            {...unchanged, 'entry_id': 'e2', 'rank': 2, 'total': 26},
+            _row(Map<String, Object?>.of(unchangedData), seq: 15),
+            _row({...changedData, 'total': 26}, seq: 15),
           ],
         },
       );
@@ -204,8 +229,12 @@ void main() {
       final w = _diff(next, current);
 
       expect(w.upserts['proj_standing'], hasLength(1));
-      expect(w.upserts['proj_standing']!.single['entry_id'], 'e2');
-      expect(w.upserts['proj_standing']!.single['total'], 26);
+      final upserted = w.upserts['proj_standing']!.single;
+      expect(upserted['entry_id'], 'e2');
+      expect(upserted['total'], 26);
+      // Строка, которая реально меняется, несёт свежие метаданные —
+      // только неизменные строки их не получают.
+      expect(upserted['computed_at_seq'], 15);
       expect(w.deletes, isEmpty);
     });
 
@@ -213,21 +242,19 @@ void main() {
         'upsert', () {
       final current = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 10)],
           'proj_standing': const <Map<String, Object?>>[],
         },
       );
-      final row = {
+      final row = _row({
         'stage_id': 's1',
         'entry_id': 'e1',
         'rank': 1,
         'total': 30,
-        'computed_at_seq': 10,
-        'core_version': 'core-1',
-      };
+      }, seq: 15);
       final next = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 15)],
           'proj_standing': [row],
         },
       );
@@ -238,13 +265,14 @@ void main() {
       expect(w.deletes, isEmpty);
     });
 
-    test('jsonb fields compare canonically: key order and map identity do '
-        'not matter, only the value', () {
+    test('jsonb fields compare canonically: key order and map identity do not '
+        'matter, only the value — a metadata-only refold with a re-ordered '
+        'but equal jsonb value is still not written', () {
       final current = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 10)],
           'proj_unit_score': [
-            {
+            _row({
               'unit_id': 'u1',
               'side': 1,
               'arrows': [10, 9, 8],
@@ -252,28 +280,28 @@ void main() {
               'flags': [
                 {'code': 'a', 'ref': 'x'},
               ],
-              'computed_at_seq': 10,
-              'core_version': 'core-1',
-            },
+            }, seq: 10),
           ],
         },
       );
       final next = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 15)],
           'proj_unit_score': [
-            {
-              // Тот же набор значений в другом порядке ключей карты.
-              'core_version': 'core-1',
-              'computed_at_seq': 10,
-              'flags': [
-                {'ref': 'x', 'code': 'a'},
-              ],
-              'total': 27,
-              'arrows': [10, 9, 8],
-              'side': 1,
-              'unit_id': 'u1',
-            },
+            _row(
+              {
+                // Тот же набор значений в другом порядке ключей карты.
+                'flags': [
+                  {'ref': 'x', 'code': 'a'},
+                ],
+                'total': 27,
+                'arrows': [10, 9, 8],
+                'side': 1,
+                'unit_id': 'u1',
+              },
+              seq: 15,
+              coreVersion: 'core-2',
+            ),
           ],
         },
       );
@@ -288,33 +316,29 @@ void main() {
         'upsert', () {
       final current = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 10)],
           'proj_unit_score': [
-            {
+            _row({
               'unit_id': 'u1',
               'side': 1,
               'arrows': [10, 9, 8],
               'total': 27,
               'flags': const <Object?>[],
-              'computed_at_seq': 10,
-              'core_version': 'core-1',
-            },
+            }, seq: 10),
           ],
         },
       );
       final next = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 15)],
           'proj_unit_score': [
-            {
+            _row({
               'unit_id': 'u1',
               'side': 1,
               'arrows': [10, 9, 9],
               'total': 28,
               'flags': const <Object?>[],
-              'computed_at_seq': 10,
-              'core_version': 'core-1',
-            },
+            }, seq: 15),
           ],
         },
       );
@@ -329,9 +353,9 @@ void main() {
         'full key, not a single column', () {
       final current = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 10)],
           'proj_bracket_slot': [
-            {
+            _row({
               'stage_id': 's1',
               'kind': 'main',
               'round': 1,
@@ -339,10 +363,8 @@ void main() {
               'entry_id': 'e1',
               'source': 'seed:1',
               'conflict': false,
-              'computed_at_seq': 10,
-              'core_version': 'core-1',
-            },
-            {
+            }, seq: 10),
+            _row({
               'stage_id': 's1',
               'kind': 'main',
               'round': 1,
@@ -350,17 +372,15 @@ void main() {
               'entry_id': 'e2',
               'source': 'seed:2',
               'conflict': false,
-              'computed_at_seq': 10,
-              'core_version': 'core-1',
-            },
+            }, seq: 10),
           ],
         },
       );
       final next = ProjectionSet(
         tables: {
-          'proj_stage_status': [_status()],
+          'proj_stage_status': [_status(computedAtSeq: 15)],
           'proj_bracket_slot': [
-            {
+            _row({
               'stage_id': 's1',
               'kind': 'main',
               'round': 1,
@@ -368,9 +388,7 @@ void main() {
               'entry_id': 'e1',
               'source': 'seed:1',
               'conflict': false,
-              'computed_at_seq': 10,
-              'core_version': 'core-1',
-            },
+            }, seq: 15),
           ],
         },
       );
@@ -382,6 +400,56 @@ void main() {
         {'stage_id': 's1', 'kind': 'main', 'round': 1, 'position': 2},
       ]);
     });
+  });
+
+  group('diffStage: metadata-only refold (fix round 1)', () {
+    test(
+      'a refold that changes nothing but the stage-wide computed_at_seq/'
+      'core_version across every table produces no upserts and no deletes '
+      'at all — the changed-tables set for the public message is then empty',
+      () {
+        final standing = {
+          'stage_id': 's1',
+          'entry_id': 'e1',
+          'rank': 1,
+          'total': 30,
+        };
+        final slot = {
+          'stage_id': 's1',
+          'kind': 'main',
+          'round': 1,
+          'position': 1,
+          'entry_id': 'e1',
+          'source': 'seed:1',
+          'conflict': false,
+        };
+        final current = ProjectionSet(
+          tables: {
+            'proj_stage_status': [_status(computedAtSeq: 10)],
+            'proj_standing': [_row(standing, seq: 10)],
+            'proj_bracket_slot': [_row(slot, seq: 10)],
+          },
+        );
+        final next = ProjectionSet(
+          tables: {
+            'proj_stage_status': [_status(computedAtSeq: 11)],
+            'proj_standing': [_row(Map<String, Object?>.of(standing), seq: 11)],
+            'proj_bracket_slot': [_row(Map<String, Object?>.of(slot), seq: 11)],
+          },
+        );
+
+        final w = _diff(next, current);
+
+        expect(w.upserts, isEmpty);
+        expect(w.deletes, isEmpty);
+        final changedTables = {...w.upserts.keys, ...w.deletes.keys};
+        expect(changedTables, isEmpty);
+        // proj_stage_status still carries the fresh seq regardless — that
+        // part of the write is never metadata-only (§5.2: the cursor must
+        // be current on every pass).
+        expect(w.computedAtSeq, 11);
+      },
+    );
   });
 
   group('diffStage: unknown table', () {

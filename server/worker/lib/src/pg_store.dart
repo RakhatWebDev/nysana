@@ -207,6 +207,21 @@ where stage_id = @s::uuid
 '''),
       parameters: {'s': stageId},
     );
+    // proj_final_ranking несёт competition_id, не stage_id (§7 — своего
+    // этапа у неё нет, ключ (competition_id, entry_id)), поэтому «текущее
+    // состояние» здесь — все строки конкурса, а не одного этапа. Это
+    // безопасно только пока ровно один этап конкурса вообще её ведёт —
+    // сетка, а если сетки в дисциплине нет вовсе, тогда сама квалификация
+    // (fold.dart: `_foldQualification` эту таблицу никогда не трогает —
+    // сегодня её пишет только `_foldElimination`, см. fold_test.dart
+    // «единственный источник proj_final_ranking»).
+    //
+    // Если бы и квалификация, и сетка одного конкурса когда-нибудь обе
+    // стали её вести, их diffStage дрались бы за одни и те же строки:
+    // currentProjections для этапа A увидела бы строки, которые независимо
+    // от него пишет/удаляет этап B, и решение об upsert/delete было бы
+    // основано на устаревшем «текущем» срезе — в этом случае вести таблицу
+    // должен только последний этап конкурса, а не оба сразу.
     final finalRanking = await _connection.execute(
       Sql.named('''
 select competition_id, entry_id, place, computed_at_seq, core_version
@@ -329,13 +344,19 @@ where stage_id = @s::uuid
 
       await _upsertStageStatus(tx, w);
 
-      // Служебный канал уходит всегда; публичный — только турнирам public
-      // (§8) — решение принимается здесь, а не в `broadcast`, потому что
-      // только здесь есть доступ к `tournament.visibility` в этой же
-      // транзакции (§4: сообщение уходит только вместе с коммитом строк).
+      // Служебный канал уходит всегда — proj_stage_status пишется на каждый
+      // проход (курсор/флаги/ошибка нужны штабу и тогда, когда данные не
+      // изменились). Публичный — только турнирам public (§8; решение
+      // принимается здесь, а не в `broadcast`, потому что только здесь есть
+      // доступ к `tournament.visibility` в этой же транзакции, §4) и только
+      // когда рефолд реально что-то поменял хоть в одной публичной таблице:
+      // после fix round 1 диф игнорирует метаданные (`computed_at_seq`/
+      // `core_version`), так что чистый рефолд без изменений в данных даёт
+      // пустые upserts/deletes — слать публичному зрителю «tables: []» ему
+      // не сообщило бы ничего нового, только лишний трафик на каждый тик.
       await _send(tx, staffProjectionMessage(w));
-      if (await _isPublicTournament(tx, w.tournamentId)) {
-        final tables = {...w.upserts.keys, ...w.deletes.keys};
+      final tables = {...w.upserts.keys, ...w.deletes.keys};
+      if (tables.isNotEmpty && await _isPublicTournament(tx, w.tournamentId)) {
         await _send(tx, publicProjectionMessage(w, tables));
       }
 

@@ -345,8 +345,29 @@ void main() {
     final staffTopic = 't:${w.id('t')}:staff';
     final publicTopic = 't:${w.id('t')}:public';
 
+    // Со времён fix round 1 публичный канал молчит на чистом рефолде без
+    // изменений в данных (см. тест «metadata-only refold» ниже) — здесь
+    // нужна настоящая строка, чтобы вообще было что слать публично.
     final stageWrite = diffStage(
-      _statusOnly(stageId),
+      ProjectionSet(
+        tables: {
+          ..._statusOnly(stageId).tables,
+          'proj_standing': [
+            {
+              'stage_id': stageId,
+              'entry_id': w.id('e1'),
+              'rank': 1,
+              'total': 30,
+              'tiebreak': null,
+              'tie_group': null,
+              'qualified': true,
+              'seed': 1,
+              'computed_at_seq': 1,
+              'core_version': 'core-write-test',
+            },
+          ],
+        },
+      ),
       const ProjectionSet(),
       tournamentId: w.id('t'),
       cursor: const Cursor('20', 1),
@@ -382,13 +403,13 @@ void main() {
     });
 
     // Мир по умолчанию публичный (tests.world) — публичный канал тоже
-    // получает сообщение.
+    // получает сообщение, раз проект действительно тронул proj_standing.
     final publicMessages = await _messagesFor(admin, publicTopic);
     expect(publicMessages, hasLength(1));
     expect(publicMessages.single['payload'], {
       'kind': 'projection',
       'stage_id': stageId,
-      'tables': const <Object?>[],
+      'tables': ['proj_standing'],
       'computed_at_seq': 1,
       'id': isA<String>(),
     });
@@ -415,6 +436,75 @@ void main() {
 
     expect(await _messagesFor(admin, 't:${w.id('t')}:public'), isEmpty);
     expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), hasLength(1));
+  });
+
+  test('a metadata-only refold (fix round 1) — same data, only computed_at_seq '
+      'moved on — sends no public message (nothing in it would tell a '
+      'public viewer anything new) but still sends a staff one', () async {
+    final w = await newWorld(admin);
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+    final stageId = w.id('s1');
+    final staffTopic = 't:${w.id('t')}:staff';
+    final publicTopic = 't:${w.id('t')}:public';
+
+    final row = {
+      'stage_id': stageId,
+      'entry_id': w.id('e1'),
+      'rank': 1,
+      'total': 30,
+      'tiebreak': null,
+      'tie_group': null,
+      'qualified': true,
+      'seed': 1,
+      'computed_at_seq': 1,
+      'core_version': 'core-write-test',
+    };
+    await store.writeStage(
+      epoch,
+      diffStage(
+        ProjectionSet(
+          tables: {
+            ..._statusOnly(stageId).tables,
+            'proj_standing': [row],
+          },
+        ),
+        const ProjectionSet(),
+        tournamentId: w.id('t'),
+        cursor: const Cursor('60', 1),
+      ),
+    );
+    expect(await _messagesFor(admin, staffTopic), hasLength(1));
+    expect(await _messagesFor(admin, publicTopic), hasLength(1));
+
+    // Второй проход: та же строка (собранная заново, не тот же объект),
+    // только computed_at_seq/core_version свежее — ничего по существу не
+    // изменилось.
+    final current = await store.currentProjections(stageId);
+    await store.writeStage(
+      epoch,
+      diffStage(
+        ProjectionSet(
+          tables: {
+            ..._statusOnly(stageId, seq: 2).tables,
+            'proj_standing': [
+              {...Map<String, Object?>.of(row), 'computed_at_seq': 2},
+            ],
+          },
+        ),
+        current,
+        tournamentId: w.id('t'),
+        cursor: const Cursor('61', 1),
+      ),
+    );
+
+    // Один и тот же топик копит сообщения по всем writeStage этого теста —
+    // staff получает второе (proj_stage_status пишется всегда), public не
+    // получает ничего нового (упёрлись всё в те же 1 сообщение с первого
+    // прохода).
+    expect(await _messagesFor(admin, staffTopic), hasLength(2));
+    expect(await _messagesFor(admin, publicTopic), hasLength(1));
   });
 
   test('writeStage with a stale epoch throws StaleEpoch and rolls back the '

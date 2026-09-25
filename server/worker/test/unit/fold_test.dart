@@ -157,6 +157,17 @@ void main() {
         );
       },
     );
+
+    test('a plain qualification fold never emits proj_final_ranking — fix '
+        'round 1 invariant: exactly one stage of a competition may ever emit '
+        'that table (the elimination stage, or, absent a bracket, the '
+        'qualification stage), never both, since its rows are keyed by '
+        'competition_id, not stage_id, and two independent diffs against the '
+        'same competition-wide "current" rows would fight over deletes', () {
+      final result = foldStage(snap, wrapAll(baseEvents), coreVersion: _cv);
+
+      expect(result.has('proj_final_ranking'), isFalse);
+    });
   });
 
   group('foldStage: absent table key vs empty list', () {

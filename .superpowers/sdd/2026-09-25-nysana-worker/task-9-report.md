@@ -356,3 +356,227 @@ its own "didn't force every possible RED" cases.
   own tests exercise `diffStage`/`writeStage` against both tables directly
   with hand-built `ProjectionSet`s, so the diff/write side of the contract
   is real and tested regardless.
+
+---
+
+## Fix round 1 (`fix(worker): diff ignores fold metadata`) — review returned "Needs fixes"
+
+Gate, run once after all three items (from `server/worker` unless noted):
+
+```
+export PATH=/opt/dart-sdk/bin:$PATH
+dart format --output=none --set-exit-if-changed .   # 22 files, 0 changed
+dart analyze --fatal-infos                           # No issues found!
+dart test test/unit                                  # 54 tests, all passed
+dart test test/it                                    # 20 tests, all passed
+```
+```
+cd /home/user/nysana
+npx supabase db reset                                 # Finished supabase db reset
+npx supabase test db                                   # Files=25, Tests=865, Result: PASS
+```
+(Docker's daemon had stopped between the original submission and this fix
+round — a session-restart artifact, not caused by any change here. Restarted
+it directly with `dockerd` in the background once `service docker start`
+failed on a `ulimit` call this container isn't allowed to raise; the
+existing `supabase_*` containers came back up on their own once the daemon
+was reachable again, and `npx supabase db reset`/`dart test test/it` both
+ran clean against them afterward.)
+
+### 1. Important — the diff compared whole rows, including fold-wide metadata
+
+`computed_at_seq`/`core_version` are the same value on every row of one
+`foldStage` pass (§7 — a property of the whole fold, not of an individual
+row). `diffStage` compared full rows including these two fields, so on any
+live refold — even one that only touched a single, unrelated row — every
+other row's `computed_at_seq` would still differ from what's in the DB,
+making the whole row "changed" and forcing an upsert. "An unchanged row is
+not written" held only in the unit tests' original fixtures, which
+(unrealistically) gave `current` and `next` the identical `computed_at_seq`.
+
+**Fix (controller ruling, `lib/src/projection.dart`).** Row comparison
+(`canonicalJson`) now runs on the row **excluding** `computed_at_seq`/
+`core_version` (`_withoutFoldMetadata`, a new private helper + a `const
+_foldMetadataColumns` set). When a row differs in anything else, the whole
+row is upserted, fresh metadata included (unchanged). When only the metadata
+differs, the row is not written at all — it keeps its old
+`computed_at_seq`/`core_version` in the DB, which now means "the `seq` at
+which this row last actually changed," not "the `seq` of the last fold that
+touched this stage." `proj_stage_status` stays exempt, as before (§5.2 — its
+`cursor_tx`/`cursor_seq` must be current on every pass, so it's never
+metadata-only and is always upserted via `StageWrite`'s top-level fields,
+outside this per-table loop entirely).
+
+**Tests.**
+- Rewrote every fixture in `test/unit/projection_test.dart`'s "row-level
+  diff" group to use a `_row(data, {required seq, coreVersion})` helper that
+  stamps the metadata on separately from the row's own data, with `next`
+  always given a *higher* `seq` than `current` (and, where relevant, a
+  different `core_version`) — a live refold, not a same-pass re-check. The
+  "unchanged row" test now specifically asserts that a row identical in
+  everything but the fold-wide metadata is *not* written even though its
+  `computed_at_seq` did move; the "changed field" test asserts the changed
+  row's upsert *does* carry the fresh metadata, while its untouched sibling
+  is skipped entirely (so it implicitly keeps its old metadata in the DB).
+- New group `diffStage: metadata-only refold (fix round 1)`: a `next` whose
+  every table's every row is byte-identical to `current` except
+  `computed_at_seq`/`core_version` produces empty `upserts` and `deletes`
+  across every table at once (`proj_standing` + `proj_bracket_slot`
+  together, not just one table) — and the changed-tables set a caller would
+  build from `{...upserts.keys, ...deletes.keys}` (what `PgStore.writeStage`
+  uses for the public message's `tables` field) is then empty too, while
+  `StageWrite.computedAtSeq` itself is still the fresh value (from
+  `proj_stage_status`, which is exempt).
+
+### 2. Decided — whether a message is still sent when only proj_stage_status changed
+
+**Decision (following the review's recommendation).** The staff channel
+still gets a message every pass — `proj_stage_status` is always upserted,
+and staff care about a fresh cursor/flags/error even when nothing else
+moved. The public channel gets **no** message when the changed-tables set
+(`{...upserts.keys, ...deletes.keys}`) is empty: a payload of `{kind:
+'projection', stage_id, tables: [], computed_at_seq}` would tell a public
+viewer nothing they could act on (no table to re-fetch), so on a pure
+metadata-only refold it's pure noise sent on every tick.
+
+**Fix (`lib/src/pg_store.dart`, `writeStage`).** The public-channel `if` now
+reads `tables.isNotEmpty && await _isPublicTournament(...)` instead of just
+the visibility check; `tables` itself is computed once, before either
+`_send` call, and reused (previously it was computed only inside the `if`).
+Comment added explaining the "why" at the call site.
+
+**Tests.**
+- `test/it/write_test.dart`, existing "the projection message becomes
+  visible … only after writeStage commits" test: updated to write a real
+  `proj_standing` row alongside `proj_stage_status` (it previously wrote
+  `proj_stage_status` alone, which — correctly, post-fix — no longer
+  produces a public message at all, so the test's own "the public channel
+  gets one too" assertion would otherwise now be testing the wrong thing).
+  The public payload's `tables` field is asserted as `['proj_standing']`.
+- New IT test, "a metadata-only refold … sends no public message … but
+  still sends a staff one": writes a `proj_standing` row once (both channels
+  get a message, `publicMessages` at 1), then writes it again unchanged
+  except for a bumped `computed_at_seq` (via `currentProjections` +
+  `diffStage`, the real production path, not a hand-built `StageWrite`) —
+  the staff topic grows to 2 messages, the public topic stays at 1.
+
+### 3. Invariant — proj_final_ranking has one legitimate writer per competition
+
+**Verified in `fold.dart`.** Its primary key is `(competition_id,
+entry_id)`, not `stage_id` (§7 — it has no stage of its own). Read every fold
+path: `_foldQualification` never adds this table's key at all;
+`_foldElimination` is the *only* place that ever does (and only when
+`ElimSnap.feeding != null`); `_foldAggregate` computes `finalRanking` per
+source purely to feed `teamStanding` and never writes a `proj_final_ranking`
+row for any of those sources. So today, for any one competition, at most one
+stage (its elimination stage, if it has one) ever emits this table — the
+"if both could emit it, they'd fight over deletes" scenario the review
+flagged cannot actually happen with the code as it stands. A qualification-
+only competition (a discipline with no bracket at all) does **not** get a
+`proj_final_ranking` row from anywhere today — this is a pre-existing gap
+(no code path computes it), not a conflict; flagged in Deviations of the
+original report and again here, since fixing it is a `fold`/`buildSnapshot`
+feature addition, out of this fix round's scope (which is specifically about
+`diffStage`/`writeStage`, not new fold behavior).
+
+**Fix/hardening.** No code path needed changing (the conflict scenario
+doesn't exist yet), but the invariant is now explicit in two places instead
+of implicit-by-omission:
+- A comment at the actual delete-scoping site,
+  `PgStore.currentProjections`'s `proj_final_ranking` query
+  (`lib/src/pg_store.dart`) — scoped by `competition_id` rather than
+  `stage_id` precisely because it's competition-wide, and spelling out why
+  two stages of one competition managing it independently would fight (each
+  stage's `diffStage` would see the *other* stage's rows in its own
+  `current` snapshot and could try to delete them out from under it).
+- A comment in `fold.dart`'s `_foldQualification`, right where the table is
+  conspicuously absent from the tables map, pointing at the same reasoning
+  and at the `pg_store.dart` comment.
+
+**Test.** New case in `test/unit/fold_test.dart`'s qualification group: `a
+plain qualification fold never emits proj_final_ranking` —
+`result.has('proj_final_ranking')` is `false` for the group's existing
+`snap`/`baseEvents` fixture. This pins the *qualification* side of the
+invariant directly (the *elimination* side — "only with `feeding`" — was
+already pinned by Task 8's `proj_final_ranking is absent (not just empty)
+without feeding` test).
+
+### TDD evidence (fix round 1)
+
+RED for items 1–3, each captured by temporarily reverting the fix, running
+the new test(s), then restoring:
+
+1. Reverted `_withoutFoldMetadata` back to comparing raw `canonicalJson(prev)
+   != canonicalJson(row)`. `dart test test/unit/projection_test.dart -n
+   "metadata"` → 4 failing (all four new/rewritten "row-level diff" tests
+   plus the new "metadata-only refold" group), e.g.:
+   ```
+   Expected: empty
+     Actual: {'proj_standing': [...], 'proj_bracket_slot': [...]}
+   ```
+   Restored — GREEN: `dart test test/unit/projection_test.dart` → 13/13.
+2. Reverted the public-send condition to just `await
+   _isPublicTournament(...)` (dropping `tables.isNotEmpty &&`). `dart test
+   test/it/write_test.dart -n "metadata-only"` → failed:
+   ```
+   Expected: an object with length of <1>
+     Actual: [<first message>, <second, metadata-only message>]
+   ```
+   Restored — GREEN: `dart test test/it/write_test.dart` → 6/6.
+3. Temporarily added a hard-coded `'proj_final_ranking': const []` entry to
+   `_foldQualification`'s tables map. `dart test test/unit/fold_test.dart -n
+   "never emits proj_final_ranking"` → failed:
+   ```
+   Expected: false
+     Actual: <true>
+   ```
+   Restored — GREEN: full `dart test test/unit` → 54/54.
+
+Full gate re-run after all three reverts: `dart test test/unit` → 54/54,
+`dart test test/it` → 20/20, `npx supabase db reset && npx supabase test
+db` → 865/865 `PASS`.
+
+### Files changed (fix round 1)
+
+- `server/worker/lib/src/projection.dart` (metadata-exclusive row diff)
+- `server/worker/lib/src/pg_store.dart` (public message gated on
+  changed-tables being non-empty; comment on `proj_final_ranking`'s
+  delete-scoping)
+- `server/worker/lib/src/fold.dart` (comment on `_foldQualification`'s
+  invariant; no behavior change)
+- `server/worker/test/unit/projection_test.dart` (realistic fixtures
+  throughout "row-level diff"; new "metadata-only refold" group)
+- `server/worker/test/unit/fold_test.dart` (new pinning test)
+- `server/worker/test/it/write_test.dart` (updated "message becomes
+  visible" test; new "metadata-only refold" IT test)
+
+### Self-review (fix round 1)
+
+- Re-read the controller's ruling text and matched `diffStage`'s new doc
+  comment and behavior to it exactly (exclude the two metadata columns;
+  upsert carries fresh metadata; skipped row keeps old metadata; `proj_stage
+  _status` exempt).
+- Checked that a row's upsert, when it does happen, carries the *new* row
+  from `next` wholesale (metadata included) rather than some merged/patched
+  version — confirmed by the "changed field" test's explicit
+  `upserted['computed_at_seq'] == 15` assertion.
+- Checked the three review items don't interact in a way that breaks each
+  other: item 1 makes metadata-only refolds produce empty upserts/deletes,
+  which is exactly the precondition item 2's `tables.isNotEmpty` check acts
+  on — verified this end-to-end with the new IT test (real
+  `currentProjections` → `diffStage` → `writeStage` round trip), not just
+  at the unit level.
+- Re-ran `dart test test/unit`/`test/it` as whole directories (not just
+  touched files) after every edit, and `npx supabase db reset && npx
+  supabase test db` at the end — clean.
+- No stray debug output; every RED edit was reverted immediately after
+  capturing its failure output, then re-verified GREEN before moving to the
+  next item.
+
+**Concerns carried over, unchanged by this fix round:** the `private` flag
+deviation (§5 of the original report) and the new migration
+(`20260925000200_worker_broadcast.sql`, §4) are both untouched here — still
+worth the reviewer's attention as flagged originally. The qualification-
+without-bracket `proj_final_ranking` gap (§3 above) is newly *documented*
+but not newly *created* by this fix round, and remains open for whichever
+future task extends `fold`/`buildSnapshot` to cover it.

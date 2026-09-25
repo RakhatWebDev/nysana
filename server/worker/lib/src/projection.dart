@@ -35,10 +35,23 @@ const Map<String, List<String>> projectionPrimaryKeys = {
 /// больше нет, диф удаляет всё, что было записано раньше — решение
 /// контролёра после ревью задач 7–8, см. `task-9-brief.md`). Внутри
 /// упомянутой таблицы: строка, которой нет по ключу в [current], и строка,
-/// чьи поля отличаются от старой (канонический jsonb — `canonicalJson`,
-/// глобальное ограничение по детерминизму) — upsert; ключ, оставшийся в
-/// [current], но не встретившийся в [next] — delete; байт-в-байт совпавшая
-/// строка не попадает никуда.
+/// чьи поля — **кроме** `computed_at_seq`/`core_version` — отличаются от
+/// старой (канонический jsonb — `canonicalJson`, глобальное ограничение по
+/// детерминизму) — upsert (новую строку целиком, метаданные включая); ключ,
+/// оставшийся в [current], но не встретившийся в [next] — delete.
+///
+/// `computed_at_seq`/`core_version` нарочно исключены из сравнения (ревью
+/// задачи 9, fix round 1): их несёт вся свёртка этапа целиком (§7 — одно и то
+/// же значение на каждой строке одного прохода `foldStage`), так что при
+/// живом рефолде они меняются почти всегда, даже когда содержимое конкретной
+/// строки — нет; сравнивая их наравне с остальными полями, диф считал бы
+/// changed вообще всё на каждый проход, и «неизменная строка не пишется»
+/// никогда бы не выполнялось на практике. Раз метаданные не сравниваются и
+/// не пишутся, когда больше ничего в строке не изменилось, старое значение
+/// `computed_at_seq` в БД так и остаётся — то есть для строки, которую
+/// [diffStage] не тронул, оно означает не «на этом проходе», а «на seq, когда
+/// эта строка в последний раз реально менялась». `proj_stage_status`
+/// исключена из этого правила — у неё это разрешено отдельно, см. выше.
 StageWrite diffStage(
   ProjectionSet next,
   ProjectionSet current, {
@@ -72,7 +85,9 @@ StageWrite diffStage(
       final key = _keyOf(row, pk);
       nextKeys.add(key);
       final prev = currentByKey[key];
-      if (prev == null || canonicalJson(prev) != canonicalJson(row)) {
+      if (prev == null ||
+          canonicalJson(_withoutFoldMetadata(prev)) !=
+              canonicalJson(_withoutFoldMetadata(row))) {
         changed.add(row);
       }
     }
@@ -104,3 +119,14 @@ StageWrite diffStage(
 /// [pk] — устойчив к типу значения (строка/число), в отличие от `toString()`.
 String _keyOf(Map<String, Object?> row, List<String> pk) =>
     canonicalJson([for (final c in pk) row[c]]);
+
+/// Колонки, которые несёт вся свёртка этапа целиком, а не конкретная строка
+/// (§7) — исключены из сравнения строк в [diffStage] (fix round 1): иначе
+/// диф считал бы каждую строку изменившейся при каждом рефолде, даже когда её
+/// собственные поля не тронуты.
+const _foldMetadataColumns = {'computed_at_seq', 'core_version'};
+
+Map<String, Object?> _withoutFoldMetadata(Map<String, Object?> row) => {
+  for (final entry in row.entries)
+    if (!_foldMetadataColumns.contains(entry.key)) entry.key: entry.value,
+};
