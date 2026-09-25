@@ -1,0 +1,319 @@
+## Commits
+08a68ae fix(db): step 16-18 review round 1: timer stage lock, side rows only from scores, deadlock retry, side entry mismatch, unit_required
+## Stat
+ .../migrations/20260924001200_ingest_scores.sql    | 101 ++++++++++++++++++++-
+ supabase/tests/ingest_scores.test.sql              |  57 +++++++++++-
+ 2 files changed, 155 insertions(+), 3 deletions(-)
+## Diff
+diff --git a/supabase/migrations/20260924001200_ingest_scores.sql b/supabase/migrations/20260924001200_ingest_scores.sql
+index a4081f0..5609605 100644
+--- a/supabase/migrations/20260924001200_ingest_scores.sql
++++ b/supabase/migrations/20260924001200_ingest_scores.sql
+@@ -75,33 +75,41 @@ begin
+   if v_class = 'by_target' then
+     v_class := case ctx ->> 'level' when 'unit' then 'unit'
+                                     when 'match' then 'match_units'
+                                     else 'stage_exclusive' end;
+   end if;
+   if v_class = 'unit' then
+     select * into v_stage from public.stage s where s.id = e.stage_id for share;
+     if v_unit is null and ctx ? 'unit_kind' then
+       v_unit := nysana_private.ensure_unit(e.stage_id, e.tournament_id, ctx);
+     end if;
++    if v_unit is null then
++      raise exception 'unit_required' using errcode = 'P0001';
++    end if;
+     perform 1 from public.result_unit u where u.id = v_unit for update;
+   elsif v_class = 'match_units' then
+     select * into v_stage from public.stage s where s.id = e.stage_id for share;
+     if v_unit is null and ctx ? 'unit_kind' then
+       v_unit := nysana_private.ensure_unit(e.stage_id, e.tournament_id, ctx);
+     end if;
++    if v_unit is null then
++      raise exception 'unit_required' using errcode = 'P0001';
++    end if;
+     v_match := coalesce((ctx ->> 'match_id')::uuid,
+       (select u.match_id from public.result_unit u where u.id = v_unit));
+     perform 1 from public.result_unit u where u.match_id = v_match order by u.id for update;
+   elsif v_class = 'stage_exclusive' then
+     select * into v_stage from public.stage s where s.id = e.stage_id for update;
+   elsif v_class = 'timer' then
+-    select * into v_stage from public.stage s where s.id = e.stage_id for share;
++    -- этап FOR UPDATE сразу: счётчик этапа (ingest_counters) обновляет эту
++    -- строку, повышение FOR SHARE → UPDATE дало бы взаимную блокировку
++    select * into v_stage from public.stage s where s.id = e.stage_id for update;
+     perform 1 from public.live_timer t where t.stage_id = e.stage_id for update;
+   elsif v_class = 'discipline_row' then
+     perform 1 from public.tournament_discipline td where td.id = v_td for update;
+   elsif v_class = 'discipline_stages' then
+     perform 1 from public.tournament_discipline td where td.id = v_td for update;
+     perform 1 from public.stage s
+       join public.competition c on c.id = s.competition_id
+       where c.tournament_discipline_id = v_td
+       order by s.id for update of s;
+   elsif v_class = 'quarantine' then
+@@ -112,21 +120,23 @@ end $$;
+ revoke execute on function nysana_private.ingest_lock(public.event_log, jsonb) from public;
+ 
+ create or replace function nysana_private.ingest_counters(e public.event_log, ctx jsonb) returns jsonb
+ language plpgsql security definer set search_path = '' as $$
+ declare v_no int; v_seen int;
+ begin
+   if e.level in ('unit', 'match') then
+     update public.result_unit set unit_event_no = unit_event_no + 1
+     where id = e.unit_id returning unit_event_no into v_no;
+     select s.stage_event_no into v_seen from public.stage s where s.id = e.stage_id;
+-    if e.level = 'unit' and e.side is not null and ctx ? 'entry_id' then
++    -- сторону заводят только очки: права (задача 11) доверяют строкам сторон
++    if e.type in ('score.entered', 'score.submitted') and e.side is not null
++       and ctx ? 'entry_id' then
+       insert into public.result_unit_side (unit_id, side, entry_id, tournament_id)
+       values (e.unit_id, e.side, (ctx ->> 'entry_id')::uuid, e.tournament_id)
+       on conflict do nothing;
+     end if;
+     return jsonb_build_object('unit_event_no', v_no, 'stage_event_no_seen', v_seen);
+   elsif e.level = 'stage' then
+     update public.stage set stage_event_no = stage_event_no + 1
+     where id = e.stage_id returning stage_event_no into v_no;
+     return jsonb_build_object('stage_event_no', v_no);
+   end if;
+@@ -245,20 +255,28 @@ begin
+       where unit_id = e.unit_id and side = e.side and authority_state = 'submitted';
+       perform nysana_private.refresh_unit(e.unit_id, e.effective_at);
+     end if;
+   end if;
+ end $$;
+ revoke execute on function nysana_private.apply_scores(public.event_log, jsonb) from public;
+ 
+ create or replace function nysana_private.ingest_conditions(e public.event_log, ctx jsonb)
+ returns nysana_private.verdict language plpgsql security definer set search_path = '' as $$
+ begin
++  -- под блокировкой единицы: заявка стороны уже известна и не совпадает
++  if e.level = 'unit' and e.unit_id is not null and e.side is not null
++     and ctx ->> 'entry_id' is not null and exists (
++       select 1 from public.result_unit_side sd
++       where sd.unit_id = e.unit_id and sd.side = e.side
++         and sd.entry_id <> (ctx ->> 'entry_id')::uuid) then
++    return ('side_entry_mismatch', null)::nysana_private.verdict;
++  end if;
+   if e.type in ('score.entered', 'score.submitted', 'score.corrected', 'score.voided',
+                 'confirmation.recorded') then
+     return nysana_private.cond_scores(e, ctx);
+   elsif e.type in ('match.completed', 'shootoff.measured', 'shootoff.judged', 'protest.filed',
+                    'protest.decision_signed', 'protest.legacy_decided',
+                    'stage.protest_window_changed') then
+     return nysana_private.cond_protests(e, ctx);
+   elsif e.type in ('stage.started', 'entry.status_changed', 'target.reassigned', 'seed.swapped',
+                    'bracket.override', 'tie.resolved', 'match.legacy_result') then
+     return nysana_private.cond_stage_decisions(e, ctx);
+@@ -320,10 +338,89 @@ begin
+       effective_at, ingest_status)
+     values (
+       nysana_private.uuid_v7(), e.tournament_id, e.org_id, e.stage_id, e.device_id, e.lease_id,
+       e.author_user_id, e.author_person_id, 'device', 'protest.filed',
+       jsonb_build_object('protest_id', nysana_private.uuid_v7(), 'subject', e.payload -> 'subject'),
+       '\x'::bytea, now(), 'rejected');
+     perform set_config('nysana.ingest_result', coalesce(v_saved, ''), true);
+   end if;
+ end $$;
+ revoke execute on function nysana_private.ingest_after(public.event_log) from public;
++
++-- Пачка из событий единиц и этапа может законно взаимно заблокироваться
++-- (40P01): повтор, как у lock_timeout. Остальное — без изменений (задача 8).
++create or replace function nysana_private.submit_one(p jsonb) returns jsonb
++language plpgsql security invoker set search_path = '' as $$
++declare
++  v_event_id text := p ->> 'event_id';
++  v public.event_log;
++  v_res text;
++  v_constraint text;
++begin
++  perform set_config('nysana.ingest_result', '', true);
++
++  -- Разбор конверта: только его ошибки — malformed_envelope (не пишется).
++  begin
++    if jsonb_typeof(p) is distinct from 'object'
++       or p ->> 'event_id' is null or p ->> 'tournament_id' is null
++       or p ->> 'type' is null then
++      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
++        'reason', 'malformed_envelope');
++    end if;
++    v.event_id := (p ->> 'event_id')::uuid;
++    v.tournament_id := (p ->> 'tournament_id')::uuid;
++    v.stage_id := (p ->> 'stage_id')::uuid;
++    v.device_id := (p ->> 'device_id')::uuid;
++    v.lease_id := (p ->> 'lease_id')::uuid;
++    v.author_user_id := coalesce((p ->> 'author_user_id')::uuid, nysana_private.current_uid());
++    v.on_behalf_of_person_id := (p ->> 'on_behalf_of_person_id')::uuid;
++    v.source := coalesce(p ->> 'source', 'device')::public.event_source;
++    v.client_seq := (p ->> 'client_seq')::bigint;
++    v.type := p ->> 'type';
++    v.payload := coalesce(p -> 'payload', 'null'::jsonb);
++    v.supersedes_event_id := (p ->> 'supersedes_event_id')::uuid;
++    v.authority_ref := (p ->> 'authority_ref')::uuid;
++    v.client_recorded_at := (p ->> 'client_recorded_at')::timestamptz;
++  exception
++    when data_exception then
++      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
++        'reason', 'malformed_envelope');
++  end;
++
++  -- Вставка: всё, кроме перечисленного, — ошибка сервера, не ответ.
++  begin
++    insert into public.event_log (
++      event_id, tournament_id, org_id, stage_id, device_id, lease_id,
++      author_user_id, author_person_id, on_behalf_of_person_id, source,
++      client_seq, type, payload, payload_hash, supersedes_event_id,
++      authority_ref, client_recorded_at, effective_at, ingest_status)
++    values (
++      v.event_id, v.tournament_id, null, v.stage_id, v.device_id, v.lease_id,
++      v.author_user_id, null, v.on_behalf_of_person_id, v.source,
++      v.client_seq, v.type, v.payload, '\x'::bytea, v.supersedes_event_id,
++      v.authority_ref, v.client_recorded_at, now(), 'rejected');
++  exception
++    when lock_not_available then
++      return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
++        'reason', 'lock_timeout', 'retry_after_ms', 500);
++    when deadlock_detected then
++      return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
++        'reason', 'deadlock', 'retry_after_ms', 500);
++    when unique_violation then
++      get stacked diagnostics v_constraint = constraint_name;
++      if v_constraint in ('event_log_event_id_key', 'event_log_device_id_client_seq_key') then
++        return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
++          'reason', 'concurrent_duplicate', 'retry_after_ms', 100);
++      end if;
++      raise;
++    when insufficient_privilege then
++      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
++        'reason', 'not_authorized');
++  end;
++  v_res := nullif(current_setting('nysana.ingest_result', true), '');
++  if v_res is null then
++    raise exception 'ingest produced no result for %', v_event_id;
++  end if;
++  return v_res::jsonb || jsonb_build_object('event_id', v_event_id);
++end $$;
++revoke execute on function nysana_private.submit_one(jsonb) from public;
++grant execute on function nysana_private.submit_one(jsonb) to authenticated, nysana_import;
+diff --git a/supabase/tests/ingest_scores.test.sql b/supabase/tests/ingest_scores.test.sql
+index 2416441..4238d76 100644
+--- a/supabase/tests/ingest_scores.test.sql
++++ b/supabase/tests/ingest_scores.test.sql
+@@ -1,13 +1,13 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(30);
++select plan(37);
+ 
+ do $$
+ begin
+   perform tests.world();
+   -- сторона 2 первого матча — на мишени 2 (судья u_j2), сторона 1 — на мишени 1 (u_j1)
+   update public.target_assignment set target_no = 2, position = 'C'
+     where entry_id = tests.wid('e4') and stage_id = tests.wid('s2');
+   perform tests.force_start(tests.wid('s1'));
+   perform tests.force_start(tests.wid('s2'));
+   perform tests.put('m11', tests.match_id(tests.wid('s2'), 'main', 1, 1)::text);
+@@ -118,33 +118,60 @@ reset role;
+ select is(pg_temp.side_state('end', 'e2', 2, 1), 'entered', 'voided submit reopens the side');
+ 
+ -- раунд: стороны вводят разные судьи; submitted — только когда отправлены обе
+ set local role authenticated;
+ select is(tests.sub(pg_temp.roundev('score.entered', 1, 'e1')), 'accepted', 'judge 1 enters side 1');
+ select is(tests.sub(pg_temp.roundev('score.submitted', 1, 'e1')), 'accepted', 'judge 1 submits side 1');
+ select is(tests.sub(pg_temp.roundev('score.entered', 2, 'e4')), 'rejected:no_permission',
+   'judge 1 cannot enter side 2 on another target');
+ reset role;
+ select is(pg_temp.side_state('round', 'e4', 1, 2), null, 'the rejected side-2 entry left no side row');
++-- протест с чужой заявкой на стороне без строки не заводит сторону
++do $$ begin perform tests.login(tests.wid('u_tm1')); end $$;
++set local role authenticated;
++do $$
++begin
++  perform tests.put('probe', tests.sub(pg_temp.roundev('protest.filed', 2, 'e1',
++    jsonb_build_object('protest_id', gen_random_uuid()))));
++end $$;
++reset role;
++select is((select count(*)::int from public.result_unit_side s join public.result_unit u on u.id = s.unit_id
++           where u.kind = 'round' and u.match_id = tests.val('m11')::uuid and s.side = 2),
++  0, 'a protest (' || tests.val('probe') || ') creates no side row');
+ select is((select authority_state::text from public.result_unit where kind = 'round' and match_id = tests.val('m11')::uuid),
+   'entered', 'one submitted side does not submit the round');
+ do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
+ set local role authenticated;
+ do $$
+ begin
+   perform tests.submit(pg_temp.roundev('score.entered', 2, 'e4'));
+   perform tests.submit(pg_temp.roundev('score.submitted', 2, 'e4'));
+ end $$;
+ reset role;
+ select is((select authority_state::text from public.result_unit where kind = 'round' and match_id = tests.val('m11')::uuid),
+   'submitted', 'both sides submitted — the round is submitted');
+ 
++-- заявка стороны уже известна: другая заявка на ту же сторону — отказ
++-- (судья обеих мишеней: права покрывают и заявленную, и известную заявку)
++do $$
++begin
++  perform tests.put('u_j12', tests.new_user('u_j12')::text);
++  perform tests.assign(tests.wid('t'), tests.val('u_j12')::uuid, 'judge', '{"targets": [1, 2]}');
++  perform tests.login(tests.val('u_j12')::uuid);
++end $$;
++set local role authenticated;
++select is(tests.sub(pg_temp.roundev('score.entered', 1, 'e2')), 'rejected:side_entry_mismatch',
++  'another entry on a known side is rejected');
++reset role;
++select is(pg_temp.side_state('round', 'e1', 1, 1), 'submitted', 'the known side keeps its entry and state');
++do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
++
+ -- подтверждение по стороне; спор одной стороны блокирует раунд и создаёт протест
+ set local role authenticated;
+ select is(tests.sub(pg_temp.roundev('confirmation.recorded', 2, 'e4', '{"outcome": "disputed"}')),
+   'accepted', 'side 2 disputes (and the answer is the confirmation''s, not the auto protest''s)');
+ reset role;
+ select is((select authority_state::text from public.result_unit where kind = 'round' and match_id = tests.val('m11')::uuid),
+   'disputed', 'a dispute of one side blocks the round');
+ select is((select count(*)::int from public.event_log where type = 'protest.filed'
+             and author_person_id = tests.person_of(tests.wid('u_j2')) and ingest_status = 'accepted'),
+   1, 'the dispute files a protest automatically');
+@@ -152,12 +179,40 @@ select is((select count(*)::int from public.event_log where type = 'protest.file
+ -- этап закрыт для ввода
+ update public.stage set scoring_closed_at = now() where id = tests.wid('s1');
+ do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+ set local role authenticated;
+ select is(tests.sub(pg_temp.endev('score.entered', 'e1', 5)), 'rejected:scoring_closed', 'no scoring after closing');
+ reset role;
+ select is((select count(*)::int from public.result_unit_side s join public.result_unit u on u.id = s.unit_id
+            where u.kind = 'end' and u.entry_id = tests.wid('e1') and u.seq = 5),
+   0, 'a closed-stage rejection leaves no side row');
+ 
++
++-- единичный класс без единицы — ошибка сервера, а не продолжение с null
++select throws_ok(
++  format('select nysana_private.ingest_lock(tests.row(%L), %L)',
++    jsonb_build_object('type', 'protest.decision_signed', 'stage_id', tests.wid('s2')),
++    '{"level": "unit"}'),
++  'P0001', 'unit_required', 'a unit-class event without a unit raises');
++select throws_ok(
++  format('select nysana_private.ingest_lock(tests.row(%L), %L)',
++    jsonb_build_object('type', 'shootoff.judged', 'stage_id', tests.wid('s2')),
++    '{"level": "match"}'),
++  'P0001', 'unit_required', 'a match-units event without a unit raises');
++
++-- взаимная блокировка (40P01) при вставке — повтор, не ошибка вызова
++create function tests.raise_deadlock() returns trigger language plpgsql as $$
++begin raise exception 'simulated deadlock' using errcode = '40P01'; end $$;
++create trigger zz_deadlock before insert on public.event_log
++  for each row execute function tests.raise_deadlock();
++update public.stage set scoring_closed_at = null where id = tests.wid('s1');
++set local role authenticated;
++select is(tests.submit(pg_temp.endev('score.entered', 'e1', 7)) - 'event_id',
++  '{"status": "retry", "reason": "deadlock", "retry_after_ms": 500}'::jsonb,
++  'a deadlock answers retry: deadlock');
++reset role;
++drop trigger zz_deadlock on public.event_log;
++select is((select count(*)::int from public.result_unit where kind = 'end' and entry_id = tests.wid('e1') and seq = 7),
++  0, 'the deadlocked insert left nothing behind');
++
+ select * from finish();
+ rollback;

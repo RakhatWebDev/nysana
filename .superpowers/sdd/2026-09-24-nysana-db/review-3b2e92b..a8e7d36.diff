@@ -1,0 +1,285 @@
+## Commits
+a8e7d36 fix(db): step 12-13 review round 1: on-behalf oracle, empty quarantine selector, unstarted bracket stage, draw ticket parse
+## Stat
+ .../sdd/2026-09-24-nysana-db/task-10-report.md     | 54 ++++++++++++++++
+ .../migrations/20260924001000_ingest_resolve.sql   | 14 +++-
+ supabase/tests/ingest_resolve.test.sql             | 74 +++++++++++++++++++++-
+ 3 files changed, 138 insertions(+), 4 deletions(-)
+## Diff
+diff --git a/supabase/migrations/20260924001000_ingest_resolve.sql b/supabase/migrations/20260924001000_ingest_resolve.sql
+index a1cc9d6..37ce5eb 100644
+--- a/supabase/migrations/20260924001000_ingest_resolve.sql
++++ b/supabase/migrations/20260924001000_ingest_resolve.sql
+@@ -26,22 +26,26 @@ declare
+   v_entry uuid;
+   v_match public.match;
+   v_kind text;
+   v_seq int;
+   v_target public.event_log;
+   v_case public.protest_case;
+   v_id uuid;
+ begin
+   select r.level into v_level from public.event_type_rule r where r.type = e.type;
+ 
++  -- только персонал этого турнира (любое окно действия): иначе поле
++  -- стало бы оракулом существования людей других турниров
+   if e.on_behalf_of_person_id is not null
+-     and not exists (select 1 from public.person p where p.id = e.on_behalf_of_person_id) then
++     and not exists (select 1 from public.staff_assignment a
++                     where a.tournament_id = e.tournament_id
++                       and a.person_id = e.on_behalf_of_person_id) then
+     return jsonb_build_object('stage_id', null, 'reject', 'unknown_entity');
+   end if;
+ 
+   -- уровень турнира
+   if v_level = 'tournament' then
+     if e.stage_id is not null then
+       return jsonb_build_object('stage_id', null, 'level', 'tournament', 'reject', 'unknown_entity');
+     end if;
+     if e.type in ('rules.approve', 'rules.reapproval_signed') and not exists (
+         select 1 from public.tournament_discipline td
+@@ -178,20 +182,23 @@ begin
+   -- уровень этапа
+   v_ctx := v_ctx || '{"level": "stage"}';
+   if e.type in ('entry.status_changed', 'target.reassigned') then
+     if s.started_at is null then
+       return v_ctx || '{"reject": "stage_not_started"}';
+     end if;
+     if not nysana_private.in_field(s.id, (e.payload ->> 'entry_id')::uuid) then
+       return v_ctx || '{"reject": "not_in_stage_field"}';
+     end if;
+   elsif e.type in ('bracket.override', 'match.legacy_result') then
++    if s.started_at is null then
++      return v_ctx || '{"reject": "stage_not_started"}';
++    end if;
+     if not exists (select 1 from public.match m
+                    where m.id = (e.payload ->> 'match_id')::uuid and m.stage_id = s.id) then
+       return v_ctx || '{"reject": "unknown_entity"}';
+     end if;
+     v_entry := coalesce(e.payload ->> 'entry_id', e.payload ->> 'winner_entry_id')::uuid;
+     if v_entry is not null and not nysana_private.in_field(s.id, v_entry) then
+       return v_ctx || '{"reject": "not_in_stage_field"}';
+     end if;
+   elsif e.type = 'tie.resolved' then
+     if exists (
+@@ -227,34 +234,35 @@ begin
+       end if;
+       if g ? 'shootoff_scores' then
+         select array_agg(x ->> 'entry_id' order by x ->> 'entry_id') into v_scores
+         from jsonb_array_elements(g -> 'shootoff_scores') x;
+         if g ->> 'method' <> 'shootoff' or v_scores is distinct from v_members then
+           return 'tie_shootoff_scores_invalid';
+         end if;
+       end if;
+       if g ->> 'method' = 'draw' and not exists (
+           select 1 from public.draw_ticket t
+-          where t.token = nullif(current_setting('nysana.draw_ticket', true), '')::uuid
++          where t.token::text = current_setting('nysana.draw_ticket', true)
+             and t.tx_id = pg_current_xact_id()) then
+         return 'draw_outside_draw_lots';
+       end if;
+     end loop;
+   elsif e.type = 'seed.swapped' then
+     select st.bracket_size into v_size from public.stage st where st.id = e.stage_id;
+     if v_size is null or (e.payload ->> 'seed_a')::int > v_size
+        or (e.payload ->> 'seed_b')::int > v_size then
+       return 'seed_out_of_range';
+     end if;
+   elsif e.type = 'quarantine.resolved' then
+     -- нужен event_ids или непустой filter (пустой filter разрешил бы весь карантин)
+-    if not (e.payload ? 'event_ids' or (e.payload -> 'filter') <> '{}'::jsonb) then
++    if not (coalesce(e.payload ? 'event_ids', false)
++            or coalesce(e.payload -> 'filter', '{}'::jsonb) <> '{}'::jsonb) then
+       return 'quarantine_selector_invalid';
+     end if;
+     if (e.payload #>> '{filter,client_seq_from}')::bigint
+        > (e.payload #>> '{filter,client_seq_to}')::bigint then
+       return 'quarantine_selector_invalid';
+     end if;
+   elsif e.type = 'rules.reapproval_signed' then
+     if (e.payload ->> 'to_version')::int <= (e.payload ->> 'from_version')::int then
+       return 'reapproval_version_order';
+     end if;
+diff --git a/supabase/tests/ingest_resolve.test.sql b/supabase/tests/ingest_resolve.test.sql
+index 3fb7e89..b4c841a 100644
+--- a/supabase/tests/ingest_resolve.test.sql
++++ b/supabase/tests/ingest_resolve.test.sql
+@@ -1,13 +1,13 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(34);
++select plan(47);
+ 
+ do $$
+ begin
+   perform tests.world();
+   perform tests.world('b');
+   perform tests.force_start(tests.wid('s1'));
+   perform tests.force_start(tests.wid('s2'));
+ end $$;
+ 
+ create function pg_temp.res(p_env jsonb, p_world text default 'a') returns jsonb
+@@ -73,20 +73,69 @@ select is(pg_temp.res(jsonb_build_object('type', 'entry.status_changed', 'stage_
+ select is(pg_temp.res(jsonb_build_object('type', 'tie.resolved', 'stage_id', tests.wid('s1'),
+     'payload', jsonb_build_object('groups', jsonb_build_array(jsonb_build_object(
+       'group_key', 'tb:0,1', 'members', jsonb_build_array(tests.wid('e1'), tests.wid('e1', 'b')),
+       'order', jsonb_build_array(tests.wid('e1', 'b'), tests.wid('e1')),
+       'method', 'protocol', 'reason_code', 'x'))))) ->> 'reject',
+   'not_in_stage_field', 'tie group members must be in the field');
+ select is(pg_temp.res(jsonb_build_object('type', 'score.entered', 'stage_id', tests.wid('s1'),
+     'source', 'paper', 'on_behalf_of_person_id', gen_random_uuid(),
+     'payload', jsonb_build_object('subject', pg_temp.endsub(tests.wid('e1'))))) ->> 'reject',
+   'unknown_entity', 'unknown on-behalf person');
++select is(pg_temp.res(jsonb_build_object('type', 'score.entered', 'stage_id', tests.wid('s1'),
++    'source', 'paper', 'on_behalf_of_person_id', tests.person_of(tests.wid('u_hj', 'b')),
++    'payload', jsonb_build_object('subject', pg_temp.endsub(tests.wid('e1'))))),
++  pg_temp.res(jsonb_build_object('type', 'score.entered', 'stage_id', tests.wid('s1'),
++    'source', 'paper', 'on_behalf_of_person_id', gen_random_uuid(),
++    'payload', jsonb_build_object('subject', pg_temp.endsub(tests.wid('e1'))))),
++  'staff of another tournament on behalf answers exactly like a random person');
++select is(pg_temp.res(jsonb_build_object('type', 'score.entered', 'stage_id', tests.wid('s1'),
++    'source', 'paper', 'on_behalf_of_person_id', tests.person_of(tests.wid('u_hj', 'b')),
++    'payload', jsonb_build_object('subject', pg_temp.endsub(tests.wid('e1'))))) ->> 'reject',
++  'unknown_entity', 'staff of another tournament on behalf is unknown');
++select ok(not (pg_temp.res(jsonb_build_object('type', 'score.entered', 'stage_id', tests.wid('s1'),
++    'source', 'paper', 'on_behalf_of_person_id', tests.person_of(tests.wid('u_j1')),
++    'payload', jsonb_build_object('subject', pg_temp.endsub(tests.wid('e1'))))) ? 'reject'),
++  'a judge of this tournament on behalf resolves');
++select is(pg_temp.res(jsonb_build_object('type', 'bracket.override', 'stage_id', tests.wid('s2', 'b'),
++    'payload', jsonb_build_object('match_id', gen_random_uuid(), 'entry_id', tests.wid('e1', 'b'),
++      'side', 1, 'reason_code', 'x')), 'b') ->> 'reject',
++  'stage_not_started', 'bracket override on a stage that has not started');
++select is(pg_temp.res(jsonb_build_object('type', 'match.legacy_result', 'stage_id', tests.wid('s2', 'b'),
++    'payload', jsonb_build_object('match_id', gen_random_uuid(),
++      'winner_entry_id', tests.wid('e1', 'b'))), 'b') ->> 'reject',
++  'stage_not_started', 'legacy match result on a stage that has not started');
++
++-- матч другого турнира неотличим от несуществующего
++do $$
++declare v uuid;
++begin
++  insert into public.match (stage_id, tournament_id, kind, round, position)
++  values (tests.wid('s2', 'b'), tests.wid('t', 'b'), 'main', 1, 1) returning id into v;
++  perform tests.put('match_b', v::text);
++end $$;
++create function pg_temp.round_of(p_match uuid) returns jsonb
++language sql as $$
++  select pg_temp.res(jsonb_build_object('type', 'score.entered', 'stage_id', tests.wid('s2'),
++    'payload', jsonb_build_object('subject', jsonb_build_object('subject', 'round',
++      'match_id', p_match, 'round', 1, 'side', 1, 'entry_id', tests.wid('e1')))))
++$$;
++create function pg_temp.completed_of(p_match uuid) returns jsonb
++language sql as $$
++  select pg_temp.res(jsonb_build_object('type', 'match.completed', 'stage_id', tests.wid('s2'),
++    'payload', jsonb_build_object('match_id', p_match)))
++$$;
++select is(pg_temp.round_of(tests.val('match_b')::uuid), pg_temp.round_of(gen_random_uuid()),
++  'a round in a match of another tournament answers like an unknown match');
++select is(pg_temp.completed_of(tests.val('match_b')::uuid) ->> 'reject', 'unknown_entity',
++  'match.completed for a match of another tournament is unknown');
++select is(pg_temp.completed_of(tests.val('match_b')::uuid), pg_temp.completed_of(gen_random_uuid()),
++  'match.completed for a match of another tournament answers like an unknown match');
+ select is(pg_temp.res(jsonb_build_object('type', 'protest.decision_signed', 'stage_id', tests.wid('s1'),
+     'payload', jsonb_build_object('protest_id', gen_random_uuid(), 'outcome', 'upheld'))) ->> 'reject',
+   'unknown_entity', 'decision on an unknown protest');
+ 
+ -- цели исправлений
+ do $$
+ declare v_unit uuid;
+ begin
+   insert into public.result_unit (stage_id, tournament_id, kind, entry_id, seq)
+   values (tests.wid('s1'), tests.wid('t'), 'end', tests.wid('e1'), 1) returning id into v_unit;
+@@ -95,70 +144,93 @@ begin
+   perform tests.put('score_s2', tests.raw_event('score.entered', tests.wid('s2'),
+     jsonb_build_object('level', 'unit'))::text);
+   perform tests.put('rejected', tests.raw_event('score.entered', tests.wid('s1'),
+     '{"ingest_status": "rejected", "level": "unit"}')::text);
+   perform tests.put('tie', tests.raw_event('tie.resolved', tests.wid('s1'))::text);
+   perform tests.put('annul', tests.raw_event('score.voided', tests.wid('s1'),
+     jsonb_build_object('supersedes_event_id', tests.val('tie')))::text);
+   perform tests.put('completed', tests.raw_event('match.completed', tests.wid('s2'),
+     '{"level": "match"}')::text);
+   perform tests.put('unit', v_unit::text);
++  perform tests.put('score_b', tests.raw_event('score.entered', tests.wid('s1', 'b'),
++    '{"level": "unit"}')::text);
+ end $$;
+ 
+ create function pg_temp.fix(p_type text, p_target text, p_stage text default 's1') returns jsonb
+ language sql as $$
+   select pg_temp.res(jsonb_build_object('type', p_type, 'stage_id', tests.wid(p_stage),
+     'supersedes_event_id', coalesce(tests.val(p_target), gen_random_uuid()::text)))
+ $$;
+ do $$ begin perform tests.put('none', gen_random_uuid()::text); end $$;
+ 
+ select is(pg_temp.fix('score.voided', 'none') ->> 'reject', 'supersedes_target_unknown', 'unknown target');
++select is(pg_temp.fix('score.voided', 'score_b'), pg_temp.fix('score.voided', 'none'),
++  'a target of another tournament answers like an unknown one');
+ select is(pg_temp.fix('score.voided', 'score_s2') ->> 'reject', 'supersedes_target_other_stage',
+   'target on another stage');
+ select is(pg_temp.fix('score.voided', 'rejected') ->> 'reject', 'supersedes_target_rejected',
+   'a rejected event cannot be corrected');
+ select is(pg_temp.fix('score.corrected', 'score') -> 'unit_id', to_jsonb(tests.val('unit')),
+   'score correction takes the unit of its target');
+ select is(pg_temp.fix('score.corrected', 'score') ->> 'level', 'unit', 'score correction is unit-level');
+ select is(pg_temp.fix('score.corrected', 'tie') ->> 'reject', 'supersedes_target_invalid',
+   'a stage decision cannot be corrected, only annulled');
+ select is(pg_temp.fix('score.voided', 'tie') ->> 'level', 'stage', 'voiding a stage decision annuls it');
+ select is(pg_temp.fix('score.corrected', 'annul') ->> 'reject', 'correct_of_stage_annulment',
+   'an annulment is undone only by a new decision');
+ select ok(not (pg_temp.fix('score.voided', 'annul') ? 'reject'), 'void of an annulment is a stage-level no-op');
++select is(pg_temp.fix('score.voided', 'annul') ->> 'level', 'stage', 'void of an annulment is stage-level');
+ select is(pg_temp.fix('score.corrected', 'completed', 's2') ->> 'reject', 'supersedes_target_invalid',
+   'match.completed cannot be corrected');
+ select is(pg_temp.fix('score.voided', 'completed', 's2') ->> 'level', 'match', 'voiding match.completed is match-level');
+ 
+ -- структура
+ select is(pg_temp.st(jsonb_build_object('type', 'tie.resolved', 'payload', jsonb_build_object('groups',
+     jsonb_build_array(jsonb_build_object('group_key', 'tb:0', 'method', 'protocol', 'reason_code', 'x',
+       'members', jsonb_build_array(tests.wid('e1'), tests.wid('e2')),
+       'order', jsonb_build_array(tests.wid('e1'), tests.wid('e3'))))))),
+   'tie_order_not_permutation', 'order must be a permutation of members');
+ select is(pg_temp.st(jsonb_build_object('type', 'tie.resolved', 'payload', jsonb_build_object('groups',
+     jsonb_build_array(jsonb_build_object('group_key', 'tb:0', 'method', 'protocol', 'reason_code', 'x',
+       'members', jsonb_build_array(tests.wid('e1'), tests.wid('e2')),
+       'order', jsonb_build_array(tests.wid('e2'), tests.wid('e1')),
+       'shootoff_scores', jsonb_build_array(
+         jsonb_build_object('entry_id', tests.wid('e1'), 'total', 1),
+         jsonb_build_object('entry_id', tests.wid('e2'), 'total', 0))))))),
+   'tie_shootoff_scores_invalid', 'shootoff scores only with method shootoff');
++select is(pg_temp.st(jsonb_build_object('type', 'tie.resolved', 'payload', jsonb_build_object('groups',
++    jsonb_build_array(jsonb_build_object('group_key', 'tb:0', 'method', 'shootoff', 'reason_code', 'x',
++      'members', jsonb_build_array(tests.wid('e1'), tests.wid('e2')),
++      'order', jsonb_build_array(tests.wid('e2'), tests.wid('e1')),
++      'shootoff_scores', jsonb_build_array(
++        jsonb_build_object('entry_id', tests.wid('e1'), 'total', 1),
++        jsonb_build_object('entry_id', tests.wid('e3'), 'total', 0))))))),
++  'tie_shootoff_scores_invalid', 'shootoff scores must name exactly the members');
+ select is(pg_temp.st(jsonb_build_object('type', 'tie.resolved', 'payload', jsonb_build_object('groups',
+     jsonb_build_array(jsonb_build_object('group_key', 'tb:0', 'method', 'draw', 'reason_code', 'x',
+       'draw_entropy', 'ab',
+       'members', jsonb_build_array(tests.wid('e1'), tests.wid('e2')),
+       'order', jsonb_build_array(tests.wid('e2'), tests.wid('e1'))))))),
+   'draw_outside_draw_lots', 'a draw must come from draw_lots');
++do $$ begin perform set_config('nysana.draw_ticket', 'not-a-uuid', true); end $$;
++select is(pg_temp.st(jsonb_build_object('type', 'tie.resolved', 'payload', jsonb_build_object('groups',
++    jsonb_build_array(jsonb_build_object('group_key', 'tb:0', 'method', 'draw', 'reason_code', 'x',
++      'draw_entropy', 'ab',
++      'members', jsonb_build_array(tests.wid('e1'), tests.wid('e2')),
++      'order', jsonb_build_array(tests.wid('e2'), tests.wid('e1'))))))),
++  'draw_outside_draw_lots', 'a malformed draw ticket setting is a missing ticket, not an error');
+ select is(pg_temp.st(jsonb_build_object('type', 'seed.swapped', 'stage_id', tests.wid('s2'),
+     'payload', '{"seed_a": 1, "seed_b": 5, "reason_code": "x"}'::jsonb)),
+   'seed_out_of_range', 'seed beyond the bracket size');
+ select is(pg_temp.st(jsonb_build_object('type', 'quarantine.resolved',
+     'payload', '{"outcome": "accept", "filter": {"client_seq_from": 5, "client_seq_to": 2}}'::jsonb)),
+   'quarantine_selector_invalid', 'client_seq_from must not exceed client_seq_to');
++select is(pg_temp.st(jsonb_build_object('type', 'quarantine.resolved',
++    'payload', '{"outcome": "accept"}'::jsonb)),
++  'quarantine_selector_invalid', 'a selector needs event_ids or a filter');
+ select is(pg_temp.st(jsonb_build_object('type', 'rules.reapproval_signed',
+     'payload', jsonb_build_object('tournament_discipline_id', tests.wid('td'),
+       'from_version', 2, 'to_version', 1, 'reason_code', 'x'))),
+   'reapproval_version_order', 'reapproval must move the version forward');
+ 
+ select * from finish();
+ rollback;

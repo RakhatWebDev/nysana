@@ -232,7 +232,7 @@ const Map<String, ObjectSpec> payloadSpecs = {
           'lease_id': uuidSpec,
           'client_seq_from': IntSpec(min: 0, max: 9007199254740991),
           'client_seq_to': IntSpec(min: 0, max: 9007199254740991),
-          'reason': reasonCodeSpec,
+          'reason_code': reasonCodeSpec,
         },
       ),
     },

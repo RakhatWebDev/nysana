@@ -1,0 +1,115 @@
+# Review package: 68e7ed9..HEAD
+
+## Commits
+bc9b5cf chore(db): format db_it, quiet pgTAP notices, disable seed
+
+## Files changed
+ .github/workflows/db.yml                     |  2 +-
+ server/db_it/test/migration_labels_test.dart | 11 +++++------
+ supabase/config.toml                         |  2 +-
+ supabase/tests/_support/helpers.psql         |  1 +
+ 4 files changed, 8 insertions(+), 8 deletions(-)
+
+## Diff
+diff --git a/.github/workflows/db.yml b/.github/workflows/db.yml
+index dbae1eb..ed643cc 100644
+--- a/.github/workflows/db.yml
++++ b/.github/workflows/db.yml
+@@ -25,18 +25,18 @@ jobs:
+           key: supabase-images-${{ runner.os }}-${{ hashFiles('package-lock.json', 'supabase/config.toml') }}
+       - name: Load cached images
+         if: steps.images.outputs.cache-hit == 'true'
+         run: for f in ~/docker-images/*.tar; do docker load -i "$f"; done
+       - name: Start Supabase
+         run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta
+       - name: pgTAP
+         run: npx supabase test db
+       - name: db_it
+         working-directory: server/db_it
+-        run: dart pub get && dart test
++        run: dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test
+       - name: Save Docker images for the cache
+         if: steps.images.outputs.cache-hit != 'true'
+         run: |
+           mkdir -p ~/docker-images
+           docker images --format '{{.Repository}}:{{.Tag}}' | grep supabase | while read -r img; do
+             docker save "$img" -o ~/docker-images/"$(echo "$img" | tr '/:' '__')".tar
+           done
+diff --git a/server/db_it/test/migration_labels_test.dart b/server/db_it/test/migration_labels_test.dart
+index 6903307..579f66c 100644
+--- a/server/db_it/test/migration_labels_test.dart
++++ b/server/db_it/test/migration_labels_test.dart
+@@ -1,23 +1,22 @@
+ import 'dart:io';
+ 
+ import 'package:test/test.dart';
+ 
+ /// §9 дополнения: первая строка каждой миграции — метка класса.
+ void main() {
+   test('every migration starts with a nysana:migration label', () {
+-    final files =
+-        Directory('../../supabase/migrations')
+-            .listSync()
+-            .whereType<File>()
+-            .where((f) => f.path.endsWith('.sql'))
+-            .toList();
++    final files = Directory('../../supabase/migrations')
++        .listSync()
++        .whereType<File>()
++        .where((f) => f.path.endsWith('.sql'))
++        .toList();
+     expect(files, isNotEmpty);
+     final label = RegExp(
+       r'^-- nysana:migration (expand|contract)( \+ strong_lock)?$',
+     );
+     for (final f in files) {
+       final first = f.readAsLinesSync().first.trimRight();
+       expect(label.hasMatch(first), isTrue, reason: f.path);
+     }
+   });
+ }
+diff --git a/supabase/config.toml b/supabase/config.toml
+index 07344da..5703917 100644
+--- a/supabase/config.toml
++++ b/supabase/config.toml
+@@ -57,21 +57,21 @@ max_client_conn = 100
+ 
+ [db.migrations]
+ # If disabled, migrations will be skipped during a db push or reset.
+ enabled = true
+ # Specifies an ordered list of schema files, directories, or glob patterns that describe your database.
+ # Supports paths relative to supabase directory: "./schemas/*.sql", "./database".
+ schema_paths = []
+ 
+ [db.seed]
+ # If enabled, seeds the database after migrations during a db reset.
+-enabled = true
++enabled = false
+ # Specifies an ordered list of seed files to load during db reset.
+ # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
+ sql_paths = ["./seed.sql"]
+ 
+ [db.network_restrictions]
+ # Enable management of network restrictions.
+ enabled = false
+ # List of IPv4 CIDR blocks allowed to connect to the database.
+ # Defaults to allow all IPv4 connections. Set empty array to block all IPs.
+ allowed_cidrs = ["0.0.0.0/0"]
+diff --git a/supabase/tests/_support/helpers.psql b/supabase/tests/_support/helpers.psql
+index 71b51f9..0ff80e8 100644
+--- a/supabase/tests/_support/helpers.psql
++++ b/supabase/tests/_support/helpers.psql
+@@ -1,12 +1,13 @@
+ -- Помощники pgTAP. Подключаются из каждого теста через \ir и живут
+ -- только в транзакции теста (схема tests откатывается вместе с ним).
++set client_min_messages = warning;
+ create extension if not exists pgtap with schema extensions;
+ 
+ -- Dart-тесты server/db_it фиксируют эту же схему в БД; в транзакции pgTAP
+ -- она пересоздаётся (и откатывается вместе с тестом).
+ drop schema if exists tests cascade;
+ create schema tests;
+ grant usage on schema tests to anon, authenticated;
+ 
+ -- Вход: подставляет JWT-claims, которые читает auth.uid().
+ create function tests.login(p_user uuid, p_session uuid default null)

@@ -3,3 +3,6 @@ build/
 pubspec.lock
 *.iml
 .idea/
+node_modules/
+supabase/.branches/
+supabase/.temp/

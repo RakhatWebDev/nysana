@@ -1,0 +1,415 @@
+# Review package: bc9b5cf..HEAD
+
+## Commits
+25db1f6 feat(core): permission enum, event type rules; quarantine filter uses reason_code
+
+## Files changed
+ packages/core/lib/nysana_core.dart                 |   1 +
+ packages/core/lib/src/access/permissions.dart      | 244 +++++++++++++++++++++
+ packages/core/lib/src/events/payloads.dart         |   2 +-
+ packages/core/test/access/permissions_test.dart    |  93 ++++++++
+ .../core/test/golden/event_payload_schemas.json    |   2 +-
+ 5 files changed, 340 insertions(+), 2 deletions(-)
+
+## Diff
+diff --git a/packages/core/lib/nysana_core.dart b/packages/core/lib/nysana_core.dart
+index 3f46caa..9e0ccf1 100644
+--- a/packages/core/lib/nysana_core.dart
++++ b/packages/core/lib/nysana_core.dart
+@@ -25,10 +25,11 @@ export 'src/scoring/ledger.dart';
+ export 'src/stage/flags.dart';
+ export 'src/stage/entry_status.dart';
+ export 'src/stage/qualification.dart';
+ export 'src/stage/match_state.dart';
+ export 'src/stage/elimination.dart';
+ export 'src/bracket/seeding.dart';
+ export 'src/bracket/structure.dart';
+ export 'src/ranking/final_ranking.dart';
+ export 'src/ranking/team_standing.dart';
+ export 'src/validate_event.dart';
++export 'src/access/permissions.dart';
+diff --git a/packages/core/lib/src/access/permissions.dart b/packages/core/lib/src/access/permissions.dart
+new file mode 100644
+index 0000000..04f9242
+--- /dev/null
++++ b/packages/core/lib/src/access/permissions.dart
+@@ -0,0 +1,244 @@
++/// Права — фиксированный enum (§2.2). В БД — enum-тип `permission`
++/// со значениями [wire].
++enum Permission {
++  tournamentConfigure('tournament.configure'),
++  rulesApprove('rules.approve'),
++  rulesReapprove('rules.reapprove'),
++  staffManage('staff.manage'),
++  entrySubmit('entry.submit'),
++  entryApprove('entry.approve'),
++  entryStatusChange('entry.status_change'),
++  drawManage('draw.manage'),
++  scoreWrite('score.write'),
++  scoreCorrect('score.correct'),
++  scoreEnterOnBehalf('score.enter_on_behalf'),
++  confirmationRecord('confirmation.record'),
++  tieResolve('tie.resolve'),
++  stageStart('stage.start'),
++  stageProtestWindow('stage.protest_window'),
++  stageValidate('stage.validate'),
++  resultCertify('result.certify'),
++  certificationRevoke('certification.revoke'),
++  resultPublish('result.publish'),
++  bracketOverride('bracket.override'),
++  protestFile('protest.file'),
++  protestSign('protest.sign'),
++  appealDecide('appeal.decide'),
++  timerControl('timer.control'),
++  broadcastControl('broadcast.control'),
++  quarantineResolve('quarantine.resolve'),
++  delegationRead('delegation.read'),
++  protocolExport('protocol.export');
++
++  const Permission(this.wire);
++  final String wire;
++}
++
++/// Что блокирует триггер приёма (§2.8, дополнение §6.4).
++enum LockClass {
++  unit('unit'),
++  matchUnits('match_units'),
++  stageExclusive('stage_exclusive'),
++  disciplineRow('discipline_row'),
++  disciplineStages('discipline_stages'),
++  quarantine('quarantine'),
++  timer('timer'),
++
++  /// Исправление: блокировка по уровню цели.
++  byTarget('by_target');
++
++  const LockClass(this.wire);
++  final String wire;
++}
++
++/// Уровень события: к чему оно привязано в журнале.
++enum EventLevel {
++  unit('unit'),
++  match('match'),
++  stage('stage'),
++  tournament('tournament'),
++  byTarget('by_target');
++
++  const EventLevel(this.wire);
++  final String wire;
++}
++
++final class EventTypeRule {
++  /// Основное право; null — только роль nysana_import (legacy).
++  final Permission? permission;
++
++  /// Альтернативное право (§2.2): ввод за другого, match.completed от
++  /// главного судьи, исправление чужого или подтверждённого.
++  final Permission? altPermission;
++  final LockClass lock;
++  final EventLevel level;
++
++  const EventTypeRule(
++    this.permission,
++    this.lock,
++    this.level, {
++    this.altPermission,
++  });
++}
++
++const _unit = EventLevel.unit;
++const _stage = EventLevel.stage;
++
++/// Таблица «тип события → право» (§2.2). Дополнительные условия
++/// проверяет триггер приёма.
++const Map<String, EventTypeRule> eventTypeRules = {
++  'score.entered': EventTypeRule(
++    Permission.scoreWrite,
++    LockClass.unit,
++    _unit,
++    altPermission: Permission.scoreEnterOnBehalf,
++  ),
++  'score.submitted': EventTypeRule(
++    Permission.scoreWrite,
++    LockClass.unit,
++    _unit,
++    altPermission: Permission.scoreEnterOnBehalf,
++  ),
++  'score.corrected': EventTypeRule(
++    Permission.scoreWrite,
++    LockClass.byTarget,
++    EventLevel.byTarget,
++    altPermission: Permission.scoreCorrect,
++  ),
++  'score.voided': EventTypeRule(
++    Permission.scoreWrite,
++    LockClass.byTarget,
++    EventLevel.byTarget,
++    altPermission: Permission.scoreCorrect,
++  ),
++  'match.completed': EventTypeRule(
++    Permission.scoreWrite,
++    LockClass.matchUnits,
++    EventLevel.match,
++    altPermission: Permission.scoreCorrect,
++  ),
++  'shootoff.measured': EventTypeRule(
++    Permission.scoreWrite,
++    LockClass.matchUnits,
++    EventLevel.match,
++  ),
++  'shootoff.judged': EventTypeRule(
++    Permission.scoreCorrect,
++    LockClass.matchUnits,
++    EventLevel.match,
++  ),
++  'confirmation.recorded': EventTypeRule(
++    Permission.confirmationRecord,
++    LockClass.unit,
++    _unit,
++  ),
++  'protest.filed': EventTypeRule(Permission.protestFile, LockClass.unit, _unit),
++  'protest.decision_signed': EventTypeRule(
++    Permission.protestSign,
++    LockClass.unit,
++    _unit,
++  ),
++  'appeal.filed': EventTypeRule(Permission.protestFile, LockClass.unit, _unit),
++  'appeal.decided': EventTypeRule(
++    Permission.appealDecide,
++    LockClass.unit,
++    _unit,
++  ),
++  'tie.resolved': EventTypeRule(
++    Permission.tieResolve,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'entry.status_changed': EventTypeRule(
++    Permission.entryStatusChange,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'target.reassigned': EventTypeRule(
++    Permission.drawManage,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'seed.swapped': EventTypeRule(
++    Permission.bracketOverride,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'bracket.override': EventTypeRule(
++    Permission.bracketOverride,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'stage.started': EventTypeRule(
++    Permission.stageStart,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'stage.scoring_closed': EventTypeRule(
++    Permission.stageValidate,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'stage.validated': EventTypeRule(
++    Permission.stageValidate,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'stage.certified': EventTypeRule(
++    Permission.resultCertify,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'stage.published': EventTypeRule(
++    Permission.resultPublish,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'certification.revoked': EventTypeRule(
++    Permission.certificationRevoke,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'stage.protest_window_changed': EventTypeRule(
++    Permission.stageProtestWindow,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'rules.approve': EventTypeRule(
++    Permission.rulesApprove,
++    LockClass.disciplineRow,
++    EventLevel.tournament,
++  ),
++  'rules.reapproval_signed': EventTypeRule(
++    Permission.rulesReapprove,
++    LockClass.disciplineStages,
++    EventLevel.tournament,
++  ),
++  'quarantine.resolved': EventTypeRule(
++    Permission.quarantineResolve,
++    LockClass.quarantine,
++    EventLevel.tournament,
++  ),
++  'timer.started': EventTypeRule(
++    Permission.timerControl,
++    LockClass.timer,
++    _stage,
++  ),
++  'timer.paused': EventTypeRule(
++    Permission.timerControl,
++    LockClass.timer,
++    _stage,
++  ),
++  'timer.stopped': EventTypeRule(
++    Permission.timerControl,
++    LockClass.timer,
++    _stage,
++  ),
++  'stage.legacy_certified': EventTypeRule(
++    null,
++    LockClass.stageExclusive,
++    _stage,
++  ),
++  'match.legacy_result': EventTypeRule(null, LockClass.stageExclusive, _stage),
++  'protest.legacy_decided': EventTypeRule(null, LockClass.unit, _unit),
++};
+diff --git a/packages/core/lib/src/events/payloads.dart b/packages/core/lib/src/events/payloads.dart
+index 3e2c042..f211095 100644
+--- a/packages/core/lib/src/events/payloads.dart
++++ b/packages/core/lib/src/events/payloads.dart
+@@ -225,21 +225,21 @@ const Map<String, ObjectSpec> payloadSpecs = {
+       'outcome': EnumSpec(['accept', 'reject']),
+     },
+     optional: {
+       'event_ids': ListSpec(uuidSpec, minItems: 1, maxItems: 10000),
+       'filter': ObjectSpec(
+         optional: {
+           'device_id': uuidSpec,
+           'lease_id': uuidSpec,
+           'client_seq_from': IntSpec(min: 0, max: 9007199254740991),
+           'client_seq_to': IntSpec(min: 0, max: 9007199254740991),
+-          'reason': reasonCodeSpec,
++          'reason_code': reasonCodeSpec,
+         },
+       ),
+     },
+   ),
+   'timer.started': ObjectSpec(
+     required: {
+       'phase': StringSpec(maxLength: 32, pattern: r'^[a-z0-9_]{1,32}$'),
+       'duration_s': IntSpec(min: 1, max: 3600),
+     },
+   ),
+diff --git a/packages/core/test/access/permissions_test.dart b/packages/core/test/access/permissions_test.dart
+new file mode 100644
+index 0000000..c4f5ab2
+--- /dev/null
++++ b/packages/core/test/access/permissions_test.dart
+@@ -0,0 +1,93 @@
++import 'package:nysana_core/nysana_core.dart';
++import 'package:test/test.dart';
++
++void main() {
++  test('permission wire names are exactly the spec §2.2 list', () {
++    expect(Permission.values.map((p) => p.wire).toList(), [
++      'tournament.configure',
++      'rules.approve',
++      'rules.reapprove',
++      'staff.manage',
++      'entry.submit',
++      'entry.approve',
++      'entry.status_change',
++      'draw.manage',
++      'score.write',
++      'score.correct',
++      'score.enter_on_behalf',
++      'confirmation.record',
++      'tie.resolve',
++      'stage.start',
++      'stage.protest_window',
++      'stage.validate',
++      'result.certify',
++      'certification.revoke',
++      'result.publish',
++      'bracket.override',
++      'protest.file',
++      'protest.sign',
++      'appeal.decide',
++      'timer.control',
++      'broadcast.control',
++      'quarantine.resolve',
++      'delegation.read',
++      'protocol.export',
++    ]);
++  });
++
++  test('every catalog type has exactly one rule', () {
++    expect(eventTypeRules.keys.toSet(), eventCatalog.keys.toSet());
++  });
++
++  test('legacy-only types need no permission, all others need one', () {
++    for (final e in eventCatalog.entries) {
++      final rule = eventTypeRules[e.key]!;
++      expect(rule.permission == null, e.value.legacyOnly, reason: e.key);
++    }
++  });
++
++  test('spec §2.2 table rows', () {
++    expect(eventTypeRules['score.entered']!.permission, Permission.scoreWrite);
++    expect(
++      eventTypeRules['score.entered']!.altPermission,
++      Permission.scoreEnterOnBehalf,
++    );
++    expect(
++      eventTypeRules['match.completed']!.altPermission,
++      Permission.scoreCorrect,
++    );
++    expect(
++      eventTypeRules['shootoff.judged']!.permission,
++      Permission.scoreCorrect,
++    );
++    expect(
++      eventTypeRules['target.reassigned']!.permission,
++      Permission.drawManage,
++    );
++    expect(
++      eventTypeRules['stage.scoring_closed']!.permission,
++      Permission.stageValidate,
++    );
++    expect(
++      eventTypeRules['stage.certified']!.permission,
++      Permission.resultCertify,
++    );
++    expect(eventTypeRules['quarantine.resolved']!.level, EventLevel.tournament);
++    expect(eventTypeRules['score.voided']!.lock, LockClass.byTarget);
++    expect(eventTypeRules['match.completed']!.lock, LockClass.matchUnits);
++    expect(eventTypeRules['tie.resolved']!.lock, LockClass.stageExclusive);
++  });
++
++  test('quarantine filter uses reason_code like every other payload', () {
++    final ok = validatePayload('quarantine.resolved', {
++      'outcome': 'accept',
++      'filter': {'reason_code': 'lease_expired'},
++    });
++    expect(ok, isEmpty);
++    final old = validatePayload('quarantine.resolved', {
++      'outcome': 'accept',
++      'filter': {'reason': 'lease_expired'},
++    });
++    expect(old, isNotEmpty);
++  });
++}
+diff --git a/packages/core/test/golden/event_payload_schemas.json b/packages/core/test/golden/event_payload_schemas.json
+index ebdc784..2d28c77 100644
+--- a/packages/core/test/golden/event_payload_schemas.json
++++ b/packages/core/test/golden/event_payload_schemas.json
+@@ -1 +1 @@
+-{"appeal.decided":{"enabled_in_v1":false,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"appeal_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"outcome":{"enum":["upheld","rejected"],"type":"string"}},"required":["appeal_id","outcome"],"type":"object"},"version":1},"appeal.filed":{"enabled_in_v1":false,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"appeal_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["appeal_id","protest_id"],"type":"object"},"version":1},"bracket.override":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entry_id":{"oneOf":[{"type":"null"},{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}]},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"side":{"maximum":2,"minimum":1,"type":"integer"}},"required":["entry_id","match_id","reason_code","side"],"type":"object"},"version":1},"certification.revoked":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"}},"required":["reason_code"],"type":"object"},"version":1},"confirmation.recorded":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"outcome":{"enum":["accepted","disputed"],"type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]}},"required":["outcome","subject"],"type":"object"},"version":1},"entry.status_changed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"status":{"enum":["active","dns","withdrawn","dsq"],"type":"string"}},"required":["entry_id","reason_code","status"],"type":"object"},"version":1},"match.completed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["match_id"],"type":"object"},"version":1},"match.legacy_result":{"enabled_in_v1":true,"legacy_only":true,"schema":{"additionalProperties":false,"properties":{"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"winner_entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["match_id","winner_entry_id"],"type":"object"},"version":1},"protest.decision_signed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"outcome":{"enum":["upheld","rejected"],"type":"string"},"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["outcome","protest_id"],"type":"object"},"version":1},"protest.filed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]}},"required":["protest_id","subject"],"type":"object"},"version":1},"protest.legacy_decided":{"enabled_in_v1":true,"legacy_only":true,"schema":{"additionalProperties":false,"properties":{"outcome":{"enum":["upheld","rejected"],"type":"string"},"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["outcome","protest_id"],"type":"object"},"version":1},"quarantine.resolved":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"event_ids":{"items":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"maxItems":10000,"minItems":1,"type":"array"},"filter":{"additionalProperties":false,"properties":{"client_seq_from":{"maximum":9007199254740991,"minimum":0,"type":"integer"},"client_seq_to":{"maximum":9007199254740991,"minimum":0,"type":"integer"},"device_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"lease_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"}},"required":[],"type":"object"},"outcome":{"enum":["accept","reject"],"type":"string"}},"required":["outcome"],"type":"object"},"version":1},"rules.approve":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"rules_hash":{"maxLength":64,"minLength":64,"pattern":"^[0-9a-f]{64}$","type":"string"},"tournament_discipline_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["rules_hash","tournament_discipline_id"],"type":"object"},"version":1},"rules.reapproval_signed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"from_version":{"maximum":1000,"minimum":1,"type":"integer"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"to_version":{"maximum":1000,"minimum":1,"type":"integer"},"tournament_discipline_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["from_version","reason_code","to_version","tournament_discipline_id"],"type":"object"},"version":1},"score.corrected":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"value":{"oneOf":[{"additionalProperties":false,"properties":{"arrows":{"items":{"oneOf":[{"type":"null"},{"maximum":10,"minimum":0,"type":"integer"}]},"maxItems":20,"minItems":1,"type":"array"},"kind":{"const":"arrows"}},"required":["arrows","kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"total"},"total":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["kind","total"],"type":"object"}]}},"required":["reason_code","value"],"type":"object"},"version":1},"score.entered":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]},"value":{"oneOf":[{"additionalProperties":false,"properties":{"arrows":{"items":{"oneOf":[{"type":"null"},{"maximum":10,"minimum":0,"type":"integer"}]},"maxItems":20,"minItems":1,"type":"array"},"kind":{"const":"arrows"}},"required":["arrows","kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"total"},"total":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["kind","total"],"type":"object"}]}},"required":["subject","value"],"type":"object"},"version":1},"score.submitted":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]}},"required":["subject"],"type":"object"},"version":1},"score.voided":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"}},"required":["reason_code"],"type":"object"},"version":1},"seed.swapped":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"seed_a":{"maximum":1024,"minimum":1,"type":"integer"},"seed_b":{"maximum":1024,"minimum":1,"type":"integer"}},"required":["reason_code","seed_a","seed_b"],"type":"object"},"version":1},"shootoff.judged":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"winner_side":{"maximum":2,"minimum":1,"type":"integer"}},"required":["match_id","reason_code","winner_side"],"type":"object"},"version":1},"shootoff.measured":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"distance_mm":{"maximum":100000,"minimum":0,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"side":{"maximum":2,"minimum":1,"type":"integer"}},"required":["distance_mm","entry_id","match_id","side"],"type":"object"},"version":1},"stage.certified":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.legacy_certified":{"enabled_in_v1":true,"legacy_only":true,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.protest_window_changed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"version":1},"stage.published":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.scoring_closed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.started":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entries":{"items":{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"position":{"maxLength":1,"minLength":1,"pattern":"^[A-H]$","type":"string"},"target_no":{"maximum":500,"minimum":1,"type":"integer"}},"required":["entry_id"],"type":"object"},"maxItems":2000,"minItems":0,"type":"array"},"matches":{"items":{"additionalProperties":false,"properties":{"kind":{"enum":["main","third"],"type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"position":{"maximum":512,"minimum":1,"type":"integer"},"round":{"maximum":20,"minimum":1,"type":"integer"}},"required":["kind","match_id","position","round"],"type":"object"},"maxItems":1024,"minItems":0,"type":"array"},"seeds":{"items":{"oneOf":[{"type":"null"},{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}]},"maxItems":1024,"minItems":0,"type":"array"}},"required":["entries"],"type":"object"},"version":1},"stage.validated":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"target.reassigned":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"position":{"maxLength":1,"minLength":1,"pattern":"^[A-H]$","type":"string"},"target_no":{"maximum":500,"minimum":1,"type":"integer"}},"required":["entry_id","position","target_no"],"type":"object"},"version":1},"tie.resolved":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"groups":{"items":{"additionalProperties":false,"properties":{"draw_entropy":{"maxLength":512,"minLength":1,"pattern":"^[0-9a-f]{2,512}$","type":"string"},"group_key":{"maxLength":200,"minLength":1,"pattern":"^tb:[0-9,]*$","type":"string"},"members":{"items":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"maxItems":500,"minItems":2,"type":"array"},"method":{"enum":["shootoff","draw","protocol","other"],"type":"string"},"order":{"items":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"maxItems":500,"minItems":2,"type":"array"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"shootoff_scores":{"items":{"additionalProperties":false,"properties":{"arrows":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":20,"minItems":0,"type":"array"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"total":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["entry_id","total"],"type":"object"},"maxItems":500,"minItems":2,"type":"array"}},"required":["group_key","members","method","order","reason_code"],"type":"object"},"maxItems":100,"minItems":1,"type":"array"}},"required":["groups"],"type":"object"},"version":1},"timer.paused":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"remaining_ms":{"maximum":3600000,"minimum":0,"type":"integer"}},"required":["remaining_ms"],"type":"object"},"version":1},"timer.started":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"duration_s":{"maximum":3600,"minimum":1,"type":"integer"},"phase":{"maxLength":32,"minLength":1,"pattern":"^[a-z0-9_]{1,32}$","type":"string"}},"required":["duration_s","phase"],"type":"object"},"version":1},"timer.stopped":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1}}
+\ No newline at end of file
++{"appeal.decided":{"enabled_in_v1":false,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"appeal_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"outcome":{"enum":["upheld","rejected"],"type":"string"}},"required":["appeal_id","outcome"],"type":"object"},"version":1},"appeal.filed":{"enabled_in_v1":false,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"appeal_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["appeal_id","protest_id"],"type":"object"},"version":1},"bracket.override":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entry_id":{"oneOf":[{"type":"null"},{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}]},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"side":{"maximum":2,"minimum":1,"type":"integer"}},"required":["entry_id","match_id","reason_code","side"],"type":"object"},"version":1},"certification.revoked":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"}},"required":["reason_code"],"type":"object"},"version":1},"confirmation.recorded":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"outcome":{"enum":["accepted","disputed"],"type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]}},"required":["outcome","subject"],"type":"object"},"version":1},"entry.status_changed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"status":{"enum":["active","dns","withdrawn","dsq"],"type":"string"}},"required":["entry_id","reason_code","status"],"type":"object"},"version":1},"match.completed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["match_id"],"type":"object"},"version":1},"match.legacy_result":{"enabled_in_v1":true,"legacy_only":true,"schema":{"additionalProperties":false,"properties":{"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"winner_entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["match_id","winner_entry_id"],"type":"object"},"version":1},"protest.decision_signed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"outcome":{"enum":["upheld","rejected"],"type":"string"},"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["outcome","protest_id"],"type":"object"},"version":1},"protest.filed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]}},"required":["protest_id","subject"],"type":"object"},"version":1},"protest.legacy_decided":{"enabled_in_v1":true,"legacy_only":true,"schema":{"additionalProperties":false,"properties":{"outcome":{"enum":["upheld","rejected"],"type":"string"},"protest_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["outcome","protest_id"],"type":"object"},"version":1},"quarantine.resolved":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"event_ids":{"items":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"maxItems":10000,"minItems":1,"type":"array"},"filter":{"additionalProperties":false,"properties":{"client_seq_from":{"maximum":9007199254740991,"minimum":0,"type":"integer"},"client_seq_to":{"maximum":9007199254740991,"minimum":0,"type":"integer"},"device_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"lease_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"}},"required":[],"type":"object"},"outcome":{"enum":["accept","reject"],"type":"string"}},"required":["outcome"],"type":"object"},"version":1},"rules.approve":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"rules_hash":{"maxLength":64,"minLength":64,"pattern":"^[0-9a-f]{64}$","type":"string"},"tournament_discipline_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["rules_hash","tournament_discipline_id"],"type":"object"},"version":1},"rules.reapproval_signed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"from_version":{"maximum":1000,"minimum":1,"type":"integer"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"to_version":{"maximum":1000,"minimum":1,"type":"integer"},"tournament_discipline_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}},"required":["from_version","reason_code","to_version","tournament_discipline_id"],"type":"object"},"version":1},"score.corrected":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"value":{"oneOf":[{"additionalProperties":false,"properties":{"arrows":{"items":{"oneOf":[{"type":"null"},{"maximum":10,"minimum":0,"type":"integer"}]},"maxItems":20,"minItems":1,"type":"array"},"kind":{"const":"arrows"}},"required":["arrows","kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"total"},"total":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["kind","total"],"type":"object"}]}},"required":["reason_code","value"],"type":"object"},"version":1},"score.entered":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]},"value":{"oneOf":[{"additionalProperties":false,"properties":{"arrows":{"items":{"oneOf":[{"type":"null"},{"maximum":10,"minimum":0,"type":"integer"}]},"maxItems":20,"minItems":1,"type":"array"},"kind":{"const":"arrows"}},"required":["arrows","kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"total"},"total":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["kind","total"],"type":"object"}]}},"required":["subject","value"],"type":"object"},"version":1},"score.submitted":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"subject":{"oneOf":[{"additionalProperties":false,"properties":{"end":{"maximum":50,"minimum":1,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"subject":{"const":"end"}},"required":["end","entry_id","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"round":{"maximum":20,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"round"}},"required":["entry_id","match_id","round","side","subject"],"type":"object"},{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"phase":{"maximum":10,"minimum":1,"type":"integer"},"side":{"maximum":2,"minimum":1,"type":"integer"},"subject":{"const":"shootoff"}},"required":["entry_id","match_id","phase","side","subject"],"type":"object"}]}},"required":["subject"],"type":"object"},"version":1},"score.voided":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"}},"required":["reason_code"],"type":"object"},"version":1},"seed.swapped":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"seed_a":{"maximum":1024,"minimum":1,"type":"integer"},"seed_b":{"maximum":1024,"minimum":1,"type":"integer"}},"required":["reason_code","seed_a","seed_b"],"type":"object"},"version":1},"shootoff.judged":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"winner_side":{"maximum":2,"minimum":1,"type":"integer"}},"required":["match_id","reason_code","winner_side"],"type":"object"},"version":1},"shootoff.measured":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"distance_mm":{"maximum":100000,"minimum":0,"type":"integer"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"side":{"maximum":2,"minimum":1,"type":"integer"}},"required":["distance_mm","entry_id","match_id","side"],"type":"object"},"version":1},"stage.certified":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.legacy_certified":{"enabled_in_v1":true,"legacy_only":true,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.protest_window_changed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"version":1},"stage.published":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.scoring_closed":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"stage.started":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entries":{"items":{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"position":{"maxLength":1,"minLength":1,"pattern":"^[A-H]$","type":"string"},"target_no":{"maximum":500,"minimum":1,"type":"integer"}},"required":["entry_id"],"type":"object"},"maxItems":2000,"minItems":0,"type":"array"},"matches":{"items":{"additionalProperties":false,"properties":{"kind":{"enum":["main","third"],"type":"string"},"match_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"position":{"maximum":512,"minimum":1,"type":"integer"},"round":{"maximum":20,"minimum":1,"type":"integer"}},"required":["kind","match_id","position","round"],"type":"object"},"maxItems":1024,"minItems":0,"type":"array"},"seeds":{"items":{"oneOf":[{"type":"null"},{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"}]},"maxItems":1024,"minItems":0,"type":"array"}},"required":["entries"],"type":"object"},"version":1},"stage.validated":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1},"target.reassigned":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"position":{"maxLength":1,"minLength":1,"pattern":"^[A-H]$","type":"string"},"target_no":{"maximum":500,"minimum":1,"type":"integer"}},"required":["entry_id","position","target_no"],"type":"object"},"version":1},"tie.resolved":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"groups":{"items":{"additionalProperties":false,"properties":{"draw_entropy":{"maxLength":512,"minLength":1,"pattern":"^[0-9a-f]{2,512}$","type":"string"},"group_key":{"maxLength":200,"minLength":1,"pattern":"^tb:[0-9,]*$","type":"string"},"members":{"items":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"maxItems":500,"minItems":2,"type":"array"},"method":{"enum":["shootoff","draw","protocol","other"],"type":"string"},"order":{"items":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"maxItems":500,"minItems":2,"type":"array"},"reason_code":{"maxLength":64,"minLength":1,"pattern":"^[a-z0-9_]{1,64}$","type":"string"},"shootoff_scores":{"items":{"additionalProperties":false,"properties":{"arrows":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":20,"minItems":0,"type":"array"},"entry_id":{"maxLength":36,"minLength":36,"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","type":"string"},"total":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["entry_id","total"],"type":"object"},"maxItems":500,"minItems":2,"type":"array"}},"required":["group_key","members","method","order","reason_code"],"type":"object"},"maxItems":100,"minItems":1,"type":"array"}},"required":["groups"],"type":"object"},"version":1},"timer.paused":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"remaining_ms":{"maximum":3600000,"minimum":0,"type":"integer"}},"required":["remaining_ms"],"type":"object"},"version":1},"timer.started":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{"duration_s":{"maximum":3600,"minimum":1,"type":"integer"},"phase":{"maxLength":32,"minLength":1,"pattern":"^[a-z0-9_]{1,32}$","type":"string"}},"required":["duration_s","phase"],"type":"object"},"version":1},"timer.stopped":{"enabled_in_v1":true,"legacy_only":false,"schema":{"additionalProperties":false,"properties":{},"required":[],"type":"object"},"version":1}}
+\ No newline at end of file
