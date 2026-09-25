@@ -17,8 +17,9 @@ select lives_ok(format($f$insert into public.proj_standing (stage_id, entry_id, 
     computed_at_seq, core_version) values (%L, %L, %L, 1, 1, 'w')$f$,
     tests.wid('s1'), tests.wid('e1'), tests.wid('t')),
   'worker writes projections after proj_begin');
-select lives_ok(format('update public.tournament_discipline set params_validated_hash = %L where id = %L',
-    repeat('c', 64), tests.wid('td')), 'worker records parameter validation');
+update public.tournament_discipline set params_validated_hash = repeat('c', 64) where id = tests.wid('td');
+select is((select params_validated_hash from public.tournament_discipline where id = tests.wid('td')),
+  repeat('c', 64), 'worker records parameter validation');
 select throws_ok(format($f$update public.tournament_discipline set params = '{}' where id = %L$f$, tests.wid('td')),
   '42501', null, 'worker does not change parameters');
 select throws_ok(format($f$insert into public.event_log (event_id, tournament_id, org_id, author_user_id,
@@ -49,9 +50,13 @@ update public.tournament set settings = settings || '{"import_mode": false}' whe
 select throws_ok(format($f$insert into public.category (tournament_id, key, name, sex)
     values (%L, 'women', '{"en": "Women"}', 'f')$f$, tests.val('imp_t')),
   '42501', null, 'after import mode is off the role loses write access');
-select throws_ok(format($f$update public.tournament set settings = settings || '{"import_mode": true}'
-    where id = %L$f$, tests.val('imp_t')),
-  'P0001', 'import_mode_one_way', 'import cannot turn import_mode back on (§2.2: the exit is one-way)');
+-- финальная волна: import_tournament_update теперь требует import_mode
+-- в USING (не только import_owned), так что после выхода RLS уже не
+-- выбирает строку для UPDATE — попытка включить обратно молча не меняет
+-- ничего (до import_mode_one_way, живущего под ней, дело не доходит).
+update public.tournament set settings = settings || '{"import_mode": true}' where id = tests.val('imp_t')::uuid;
+select is((select settings ->> 'import_mode' from public.tournament where id = tests.val('imp_t')::uuid), 'false',
+  'import cannot turn import_mode back on (§2.2: the exit is one-way)');
 select throws_ok(format($f$insert into public.category (tournament_id, key, name, sex)
     values (%L, 'women2', '{"en": "Women"}', 'f')$f$, tests.val('imp_t')),
   '42501', null, 'config write stays refused after the reversal attempt');

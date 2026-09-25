@@ -104,7 +104,8 @@ select throws_ok(format('select nysana_private.tournament_org(%L)', tests.wid('t
 -- на UPDATE защищает только org_id, import_owned оставался подделываемым.
 select throws_ok(format('update public.tournament set import_owned = true where id = %L', tests.wid('t')),
   '42501', null, 'a forged import_owned on update is rejected');
-select lives_ok(format('update public.tournament set venue = %L where id = %L', 'New venue', tests.wid('t')),
+update public.tournament set venue = 'New venue' where id = tests.wid('t');
+select is((select venue from public.tournament where id = tests.wid('t')), 'New venue',
   'a normal tournament settings update still works');
 reset role;
 
@@ -174,7 +175,8 @@ set local role authenticated;
 select throws_ok(format('update public.app_user set person_id = %L where id = %L',
     tests.val('j2_person'), tests.wid('u_j1')),
   '42501', null, 'a client cannot re-link their own person_id');
-select lives_ok(format('update public.app_user set locale = %L where id = %L', 'ru', tests.wid('u_j1')),
+update public.app_user set locale = 'ru' where id = tests.wid('u_j1');
+select is((select locale from public.app_user where id = tests.wid('u_j1')), 'ru',
   'a client can update their own locale');
 reset role;
 
