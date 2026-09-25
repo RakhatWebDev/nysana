@@ -1,0 +1,418 @@
+# Review package: e41e514..HEAD
+
+## Commits
+8d2c63b fix(db): close freeze re-pointing bypass, tournament org_id, composite FKs
+
+## Files changed
+ supabase/migrations/20260924000300_structure.sql | 96 +++++++++++++++++-------
+ supabase/tests/structure.test.sql                | 31 +++++++-
+ 2 files changed, 98 insertions(+), 29 deletions(-)
+
+## Diff
+diff --git a/supabase/migrations/20260924000300_structure.sql b/supabase/migrations/20260924000300_structure.sql
+index 1b562e1..2a8532f 100644
+--- a/supabase/migrations/20260924000300_structure.sql
++++ b/supabase/migrations/20260924000300_structure.sql
+@@ -7,25 +7,27 @@ create type public.tournament_status as enum
+ create type public.visibility as enum ('public', 'unlisted', 'private');
+ create type public.competition_kind as enum ('individual', 'team');
+ create type public.stage_kind as enum ('qualification', 'elimination', 'aggregate');
+ create type public.stage_lifecycle as enum ('open', 'validated', 'certified', 'published');
+ create type public.unit_kind as enum ('end', 'round', 'shootoff', 'match');
+ create type public.authority_state as enum ('entered', 'submitted', 'confirmed', 'disputed');
+ create type public.entry_status as enum ('active', 'withdrawn', 'dns', 'dsq');
+ create type public.claim_status as enum ('pending', 'linked', 'created', 'rejected');
+ 
+ -- Пустая область: нет ни одного непустого измерения (дополнение §4.1).
++-- Пустой считается и '{}' на месте значения измерения, и '{}' на месте
++-- всей области (fix round 1, #4).
+ create function nysana_private.scope_is_empty(s jsonb) returns boolean
+ language sql immutable set search_path = '' as $$
+   select not exists (
+     select 1 from jsonb_each(coalesce(s, '{}')) e
+-    where e.value not in ('null'::jsonb, '[]'::jsonb, '""'::jsonb))
++    where e.value not in ('null'::jsonb, '[]'::jsonb, '""'::jsonb, '{}'::jsonb))
+ $$;
+ revoke execute on function nysana_private.scope_is_empty(jsonb) from public;
+ grant execute on function nysana_private.scope_is_empty(jsonb) to anon, authenticated;
+ 
+ create table public.tournament (
+   id uuid primary key default nysana_private.uuid_v7(),
+   org_id uuid not null references public.organization (id),
+   slug text not null unique check (slug ~ '^[a-z0-9-]{1,64}$'),
+   name jsonb not null,
+   starts_on date not null,
+@@ -34,30 +36,36 @@ create table public.tournament (
+   timezone text not null,
+   visibility public.visibility not null default 'private',
+   status public.tournament_status not null default 'draft',
+   settings jsonb not null default '{}',
+   import_owned boolean not null default false,
+   check (ends_on >= starts_on),
+   unique (id, org_id)
+ );
+ 
+ -- invoker: current_user — роль вызывающего (nysana_import у импорта).
++-- На UPDATE та же функция только защищает org_id (fix round 1, #2):
++-- у турнира нет своего tournament_id, поэтому неизменяем только org_id.
+ create function nysana_private.tournament_bi() returns trigger
+ language plpgsql set search_path = '' as $$
+ begin
+-  new.import_owned := (current_user = 'nysana_import');
+-  if not exists (select 1 from pg_timezone_names where name = new.timezone) then
+-    raise exception 'unknown timezone %', new.timezone using errcode = '22023';
++  if tg_op = 'INSERT' then
++    new.import_owned := (current_user = 'nysana_import');
++    if not exists (select 1 from pg_timezone_names where name = new.timezone) then
++      raise exception 'unknown timezone %', new.timezone using errcode = '22023';
++    end if;
++  elsif new.org_id is distinct from old.org_id then
++    raise exception 'tournament_id and org_id are immutable' using errcode = 'P0001';
+   end if;
+   return new;
+ end $$;
+-create trigger tournament_bi before insert on public.tournament
++create trigger tournament_bi before insert or update on public.tournament
+   for each row execute function nysana_private.tournament_bi();
+ revoke execute on function nysana_private.tournament_bi() from public;
+ 
+ create function nysana_private.set_org_from_tournament() returns trigger
+ language plpgsql security definer set search_path = '' as $$
+ begin
+   if tg_op = 'INSERT' then
+     select t.org_id into new.org_id from public.tournament t where t.id = new.tournament_id;
+     if new.org_id is null then
+       raise exception 'unknown tournament %', new.tournament_id using errcode = '23503';
+@@ -177,66 +185,69 @@ create table public.person_claim (
+   birth_date date,
+   sex text check (sex in ('m', 'f')),
+   country text,
+   doc_hash text check (doc_hash ~ '^[0-9a-f]{64}$'),
+   key_version int,
+   status public.claim_status not null default 'pending',
+   resolved_person_id uuid references public.person (id),
+   resolved_by uuid references public.app_user (id),
+   purged_at timestamptz,
+   check (purged_at is not null or (family_name is not null and given_name is not null)),
++  unique (id, tournament_id),
+   foreign key (delegation_id, tournament_id) references public.delegation (id, tournament_id)
+ );
+ 
+ create table public.event_note (
+   event_id uuid primary key,
+   tournament_id uuid not null references public.tournament (id),
+   org_id uuid not null references public.organization (id),
+   text text,
+   anonymized_at timestamptz
+ );
+ 
+ create table public.claim_candidates (
+-  claim_id uuid not null references public.person_claim (id),
++  claim_id uuid not null,
+   person_id uuid not null references public.person (id),
+   tournament_id uuid not null references public.tournament (id),
+   org_id uuid not null references public.organization (id),
+   score int not null,
+   reasons jsonb not null default '{}',
+-  primary key (claim_id, person_id)
++  primary key (claim_id, person_id),
++  foreign key (claim_id, tournament_id) references public.person_claim (id, tournament_id)
+ );
+ 
+ create table public.judge_accreditation (
+   id uuid primary key default nysana_private.uuid_v7(),
+   person_id uuid not null references public.person (id),
+   issuer_org_id uuid references public.organization (id),
+   country text,
+   level text not null,
+   valid_from date not null,
+   valid_until date,
+   check (valid_until is null or valid_until >= valid_from)
+ );
+ 
+ create table public.entry_request (
+   id uuid primary key default nysana_private.uuid_v7(),
+   tournament_id uuid not null references public.tournament (id),
+   org_id uuid not null references public.organization (id),
+   delegation_id uuid not null,
+   competition_id uuid not null,
+   person_id uuid references public.person (id),
+-  claim_id uuid references public.person_claim (id),
++  claim_id uuid,
+   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+   submitted_by uuid not null references public.app_user (id),
+   decided_by uuid references public.app_user (id),
+   check (person_id is not null or claim_id is not null),
+   foreign key (delegation_id, tournament_id) references public.delegation (id, tournament_id),
+-  foreign key (competition_id, tournament_id) references public.competition (id, tournament_id)
++  foreign key (competition_id, tournament_id) references public.competition (id, tournament_id),
++  foreign key (claim_id, tournament_id) references public.person_claim (id, tournament_id)
+ );
+ 
+ create table public.entry (
+   id uuid primary key default nysana_private.uuid_v7(),
+   tournament_id uuid not null references public.tournament (id),
+   org_id uuid not null references public.organization (id),
+   competition_id uuid not null,
+   delegation_id uuid not null,
+   kind public.competition_kind not null,
+   name jsonb,
+@@ -283,45 +294,50 @@ create table public.stage_field (
+   foreign key (entry_id, tournament_id) references public.entry (id, tournament_id)
+ );
+ 
+ create table public.result_unit (
+   id uuid primary key default nysana_private.uuid_v7(),
+   stage_id uuid not null,
+   tournament_id uuid not null references public.tournament (id),
+   org_id uuid not null references public.organization (id),
+   kind public.unit_kind not null,
+   entry_id uuid,
+-  match_id uuid references public.match (id),
++  match_id uuid,
+   seq int not null check (seq >= 0),
+   authority_state public.authority_state not null default 'entered',
+   unit_event_no int not null default 0,
+   submitted_at timestamptz,
+   protest_deadline timestamptz,
+   check ((kind = 'end') = (entry_id is not null and match_id is null)),
+   check (kind = 'end' or match_id is not null),
+-  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id)
++  unique (id, tournament_id),
++  foreign key (stage_id, tournament_id) references public.stage (id, tournament_id),
++  foreign key (entry_id, tournament_id) references public.entry (id, tournament_id),
++  foreign key (match_id, tournament_id) references public.match (id, tournament_id)
+ );
+ create unique index result_unit_end_key on public.result_unit (stage_id, entry_id, seq)
+   where kind = 'end';
+ create unique index result_unit_match_key on public.result_unit (match_id, kind, seq)
+   where match_id is not null;
+ 
+ create table public.result_unit_side (
+-  unit_id uuid not null references public.result_unit (id),
++  unit_id uuid not null,
+   side smallint not null check (side in (1, 2)),
+   entry_id uuid not null,
+   tournament_id uuid not null references public.tournament (id),
+   org_id uuid not null references public.organization (id),
+   authority_state public.authority_state not null default 'entered',
+   submitted_at timestamptz,
+   protest_deadline timestamptz,
+-  primary key (unit_id, side)
++  primary key (unit_id, side),
++  foreign key (unit_id, tournament_id) references public.result_unit (id, tournament_id),
++  foreign key (entry_id, tournament_id) references public.entry (id, tournament_id)
+ );
+ 
+ create table public.staff_assignment (
+   id uuid primary key default nysana_private.uuid_v7(),
+   tournament_id uuid not null references public.tournament (id),
+   org_id uuid not null references public.organization (id),
+   person_id uuid not null references public.person (id),
+   role_id uuid not null references public.role (id),
+   scope jsonb not null default '{}',
+   valid_from timestamptz not null default now(),
+@@ -383,64 +399,88 @@ begin
+     new.params_validated_hash := null;
+     new.params_errors := null;
+   end if;
+   return new;
+ end $$;
+ create trigger td_params_guard before update on public.tournament_discipline
+   for each row execute function nysana_private.td_params_guard();
+ revoke execute on function nysana_private.td_params_guard() from public;
+ 
+ -- Индивидуальная заявка — ровно один участник (§3.5), проверка при коммите.
++-- entry_member.entry_id может смениться при UPDATE (переносе членства между
++-- заявками), поэтому проверяются оба конца — старый и новый (fix round 1, #4).
+ create function nysana_private.individual_entry_check() returns trigger
+ language plpgsql security definer set search_path = '' as $$
+-declare v_entry uuid;
++declare v_entry uuid; v_ids uuid[];
+ begin
+   if tg_table_name = 'entry' then
+-    v_entry := new.id;
++    v_ids := array[new.id];
+   else
+-    v_entry := coalesce(new.entry_id, old.entry_id);
+-  end if;
+-  if exists (select 1 from public.entry e where e.id = v_entry and e.kind = 'individual')
+-     and (select count(*) from public.entry_member m where m.entry_id = v_entry) <> 1 then
+-    raise exception 'individual_entry_needs_one_member' using errcode = 'P0001';
++    v_ids := array_remove(array[
++      case when tg_op <> 'INSERT' then old.entry_id end,
++      case when tg_op <> 'DELETE' then new.entry_id end
++    ], null);
+   end if;
++  foreach v_entry in array v_ids loop
++    if exists (select 1 from public.entry e where e.id = v_entry and e.kind = 'individual')
++       and (select count(*) from public.entry_member m where m.entry_id = v_entry) <> 1 then
++      raise exception 'individual_entry_needs_one_member' using errcode = 'P0001';
++    end if;
++  end loop;
+   return null;
+ end $$;
+-create constraint trigger individual_entry_check after insert on public.entry
++create constraint trigger individual_entry_check after insert or update of kind
++  on public.entry
+   deferrable initially deferred
+   for each row execute function nysana_private.individual_entry_check();
+ create constraint trigger individual_entry_check
+   after insert or update or delete on public.entry_member
+   deferrable initially deferred
+   for each row execute function nysana_private.individual_entry_check();
+ revoke execute on function nysana_private.individual_entry_check() from public;
+ 
+ -- Заморозка после stage.started (§3.5). Изменения из триггера приёма
+ -- (target.reassigned) идут с глубиной триггеров > 1.
++-- На UPDATE проверяются и старый, и новый родитель (fix round 1, #1):
++-- иначе перевод строки на непустой соревнование/этап обходил бы заморозку.
+ create function nysana_private.freeze_after_start() returns trigger
+ language plpgsql security definer set search_path = '' as $$
+-declare v_competition uuid;
++declare v_old_competition uuid; v_new_competition uuid;
+ begin
+   if pg_trigger_depth() > 1 then
+     return coalesce(new, old);
+   end if;
+   if tg_table_name = 'entry' then
+-    v_competition := coalesce(new.competition_id, old.competition_id);
++    if tg_op <> 'INSERT' then v_old_competition := old.competition_id; end if;
++    if tg_op <> 'DELETE' then v_new_competition := new.competition_id; end if;
+   elsif tg_table_name = 'entry_member' then
+-    select e.competition_id into v_competition
+-    from public.entry e where e.id = coalesce(new.entry_id, old.entry_id);
++    if tg_op <> 'INSERT' then
++      select e.competition_id into v_old_competition
++      from public.entry e where e.id = old.entry_id;
++    end if;
++    if tg_op <> 'DELETE' then
++      select e.competition_id into v_new_competition
++      from public.entry e where e.id = new.entry_id;
++    end if;
+   else
+-    select s.competition_id into v_competition
+-    from public.stage s where s.id = coalesce(new.stage_id, old.stage_id);
++    if tg_op <> 'INSERT' then
++      select s.competition_id into v_old_competition
++      from public.stage s where s.id = old.stage_id;
++    end if;
++    if tg_op <> 'DELETE' then
++      select s.competition_id into v_new_competition
++      from public.stage s where s.id = new.stage_id;
++    end if;
+   end if;
+   if exists (select 1 from public.stage s
+-             where s.competition_id = v_competition and s.started_at is not null) then
++             where s.competition_id in (v_old_competition, v_new_competition)
++               and s.started_at is not null) then
+     raise exception 'frozen_after_stage_started' using errcode = 'P0001';
+   end if;
+   return coalesce(new, old);
+ end $$;
+ create trigger freeze_after_start before insert or update or delete on public.entry
+   for each row execute function nysana_private.freeze_after_start();
+ create trigger freeze_after_start before insert or update or delete on public.entry_member
+   for each row execute function nysana_private.freeze_after_start();
+ create trigger freeze_after_start before insert or update or delete on public.target_assignment
+   for each row execute function nysana_private.freeze_after_start();
+diff --git a/supabase/tests/structure.test.sql b/supabase/tests/structure.test.sql
+index a0bc33c..e4fe074 100644
+--- a/supabase/tests/structure.test.sql
++++ b/supabase/tests/structure.test.sql
+@@ -1,13 +1,13 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(40);
++select plan(43);
+ 
+ select has_table('public', t, 'table ' || t) from unnest(array[
+   'person_claim', 'event_note', 'claim_candidates', 'judge_accreditation',
+   'discipline', 'tournament_discipline', 'tournament', 'category',
+   'competition', 'stage', 'match', 'delegation', 'entry_request', 'entry',
+   'entry_member', 'target_assignment', 'stage_field', 'result_unit',
+   'result_unit_side', 'staff_assignment', 'scoring_lease'
+ ]) t;
+ 
+ select ok(
+@@ -19,30 +19,49 @@ select ok(
+ do $$ begin perform tests.world(); end $$;
+ 
+ select is((select org_id from public.entry where id = tests.wid('e1')),
+   tests.wid('org'), 'org_id is filled from the tournament');
+ select is((select import_owned from public.tournament where id = tests.wid('t')),
+   false, 'tournament created by postgres is not import-owned');
+ select throws_ok(
+   format('update public.entry set org_id = %L where id = %L',
+     tests.new_org(), tests.wid('e1')),
+   'P0001', 'tournament_id and org_id are immutable', 'org_id is immutable');
++select throws_ok(
++  format('update public.tournament set org_id = %L where id = %L',
++    tests.new_org(), tests.wid('t')),
++  'P0001', 'tournament_id and org_id are immutable', 'tournament org_id is immutable');
+ 
+ -- составные FK: категория другого турнира
+ do $$ begin perform tests.world('b'); end $$;
+ select throws_ok(
+   format($f$insert into public.competition
+     (tournament_id, tournament_discipline_id, category_id, kind)
+     values (%L, %L, %L, 'individual')$f$,
+     tests.wid('t'), tests.wid('td'), tests.wid('cat', 'b')),
+   '23503', null, 'a competition cannot use a category of another tournament');
+ 
++-- составные FK: result_unit_side не может ссылаться на entry чужого турнира
++create temp table t_ru as
++  with ins as (
++    insert into public.result_unit (stage_id, tournament_id, kind, entry_id, seq)
++    values (tests.wid('s1'), tests.wid('t'), 'end', tests.wid('e1'), 100)
++    returning id
++  )
++  select id from ins;
++select throws_ok(
++  format($f$insert into public.result_unit_side (unit_id, side, entry_id, tournament_id)
++    values (%L, 1, %L, %L)$f$,
++    (select id from t_ru), tests.wid('e1', 'b'), tests.wid('t')),
++  '23503', null,
++  'result_unit_side cannot reference an entry of another tournament');
++
+ -- параметры дисциплины
+ update public.tournament_discipline
+   set params_validated_hash = repeat('a', 64) where id = tests.wid('td');
+ update public.tournament_discipline
+   set params = '{"x": 1}' where id = tests.wid('td');
+ select is(
+   (select params_validated_hash from public.tournament_discipline where id = tests.wid('td')),
+   null, 'changing params clears params_validated_hash');
+ update public.tournament_discipline
+   set approved_event_id = gen_random_uuid() where id = tests.wid('td');
+@@ -96,20 +115,30 @@ select lives_ok(
+ do $$ begin perform tests.force_start(tests.wid('s1')); end $$;
+ select throws_ok(
+   format('update public.target_assignment set target_no = 5 where entry_id = %L and stage_id = %L',
+     tests.wid('e1'), tests.wid('s1')),
+   'P0001', 'frozen_after_stage_started', 'targets are frozen after stage start');
+ select throws_ok(
+   format($f$insert into public.entry (tournament_id, competition_id, delegation_id, kind, bib)
+     values (%L, %L, %L, 'team', '77')$f$,
+     tests.wid('t'), tests.wid('comp'), tests.wid('d1')),
+   'P0001', 'frozen_after_stage_started', 'no new entries after stage start');
++select throws_ok(
++  format($f$with new_comp as (
++      insert into public.competition
++        (tournament_id, tournament_discipline_id, category_id, kind)
++      values (%L, %L, %L, 'individual') returning id)
++    update public.entry set competition_id = (select id from new_comp)
++    where id = %L$f$,
++    tests.wid('t'), tests.wid('td'), tests.wid('cat'), tests.wid('e1')),
++  'P0001', 'frozen_after_stage_started',
++  're-pointing an entry away from a started competition is refused');
+ select is((select count(*)::int from public.stage_field where stage_id = tests.wid('s1')),
+   4, 'force_start fills the stage field');
+ 
+ -- аудит этапа: служебные колонки не аудируются
+ create temp table t_n as select count(*) n from public.config_audit where table_name = 'stage';
+ update public.stage set stage_event_no = stage_event_no + 1 where id = tests.wid('s1');
+ select is((select count(*) from public.config_audit where table_name = 'stage'),
+   (select n from t_n), 'stage counter bump is not audited');
+ 
+ select * from finish();

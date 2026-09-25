@@ -1,0 +1,194 @@
+# Review package: 3b6d3fa..HEAD
+
+## Commits
+55bdb8c fix(db): validate scope shape, fail-closed delegation match, drop zero-permission roles
+
+## Files changed
+ supabase/migrations/20260924000700_access.sql | 52 ++++++++++++++++++++++++++-
+ supabase/tests/access.test.sql                | 41 ++++++++++++++++++++-
+ 2 files changed, 91 insertions(+), 2 deletions(-)
+
+## Diff
+diff --git a/supabase/migrations/20260924000700_access.sql b/supabase/migrations/20260924000700_access.sql
+index e7793b5..1081ff8 100644
+--- a/supabase/migrations/20260924000700_access.sql
++++ b/supabase/migrations/20260924000700_access.sql
+@@ -1,24 +1,73 @@
+ -- nysana:migration expand
+ -- Область назначения и проверка прав (§2.2, дополнение §4).
+ 
++-- Форма области назначения: объект с известными ключами, uuid-строки в
++-- disciplines/categories/delegation_id, целые >= 1 в targets (§2.2).
++create function nysana_private.scope_valid(s jsonb) returns boolean
++language sql immutable set search_path = '' as $$
++  select
++    jsonb_typeof(s) = 'object'
++    and not exists (
++      select 1 from jsonb_object_keys(s) k
++      where k not in ('disciplines', 'categories', 'targets', 'delegation_id'))
++    and (
++      nullif(s -> 'disciplines', 'null'::jsonb) is null
++      or (
++        jsonb_typeof(s -> 'disciplines') = 'array'
++        and not exists (
++          select 1 from jsonb_array_elements(s -> 'disciplines') e
++          where jsonb_typeof(e) <> 'string'
++            or (e #>> '{}') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))
++    and (
++      nullif(s -> 'categories', 'null'::jsonb) is null
++      or (
++        jsonb_typeof(s -> 'categories') = 'array'
++        and not exists (
++          select 1 from jsonb_array_elements(s -> 'categories') e
++          where jsonb_typeof(e) <> 'string'
++            or (e #>> '{}') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))
++    and (
++      nullif(s -> 'targets', 'null'::jsonb) is null
++      or (
++        jsonb_typeof(s -> 'targets') = 'array'
++        and not exists (
++          select 1 from jsonb_array_elements(s -> 'targets') e
++          where jsonb_typeof(e) <> 'number'
++            or (e #>> '{}')::numeric <> trunc((e #>> '{}')::numeric)
++            or (e #>> '{}')::numeric < 1)))
++    and (
++      nullif(s -> 'delegation_id', 'null'::jsonb) is null
++      or (
++        jsonb_typeof(s -> 'delegation_id') = 'string'
++        and (
++          s ->> 'delegation_id' = ''
++          or (s ->> 'delegation_id') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))
++$$;
++revoke execute on function nysana_private.scope_valid(jsonb) from public;
++
++alter table public.staff_assignment
++  add constraint staff_assignment_scope_valid check (nysana_private.scope_valid(scope));
++alter table public.scoring_lease
++  add constraint scoring_lease_scope_valid check (nysana_private.scope_valid(scope));
++
+ create function nysana_private.scope_covers(s jsonb, area jsonb) returns boolean
+ language sql immutable set search_path = '' as $$
+   select
+     (coalesce(jsonb_array_length(nullif(s -> 'disciplines', 'null'::jsonb)), 0) = 0
+       or (s -> 'disciplines') @> jsonb_build_array(area -> 'tournament_discipline_id'))
+     and (coalesce(jsonb_array_length(nullif(s -> 'categories', 'null'::jsonb)), 0) = 0
+       or (s -> 'categories') @> jsonb_build_array(area -> 'category_id'))
+     and (coalesce(jsonb_array_length(nullif(s -> 'targets', 'null'::jsonb)), 0) = 0
+       or (s -> 'targets') @> jsonb_build_array(area -> 'target_no'))
+     and (coalesce(s ->> 'delegation_id', '') = ''
+-      or s ->> 'delegation_id' = area ->> 'delegation_id')
++      or coalesce(s ->> 'delegation_id' = area ->> 'delegation_id', false))
+ $$;
+ revoke execute on function nysana_private.scope_covers(jsonb, jsonb) from public;
+ grant execute on function nysana_private.scope_covers(jsonb, jsonb) to anon, authenticated;
+ 
+ create function nysana_private.area_of(p_stage uuid, p_entry uuid) returns jsonb
+ language sql stable security definer set search_path = '' as $$
+   select jsonb_strip_nulls(jsonb_build_object(
+     'tournament_discipline_id', c.tournament_discipline_id,
+     'category_id', c.category_id,
+     'target_no', ta.target_no,
+@@ -68,20 +117,21 @@ grant execute on function
+ create function nysana_private.role_keys(p_tournament uuid, p_person uuid, p_at timestamptz)
+ returns text[] language sql stable security definer set search_path = '' as $$
+   select coalesce(array_agg(distinct r.key order by r.key), '{}')
+   from public.staff_assignment a
+   join public.role r on r.id = a.role_id
+   where a.tournament_id = p_tournament
+     and a.person_id = p_person
+     and a.valid_from <= p_at
+     and (a.valid_to is null or p_at < a.valid_to)
+     and not (r.scope_required and nysana_private.scope_is_empty(a.scope))
++    and cardinality(r.permissions) > 0
+ $$;
+ revoke execute on function nysana_private.role_keys(uuid, uuid, timestamptz) from public;
+ 
+ create function nysana_private.is_member(
+   p_tournament uuid, p_person uuid, p_at timestamptz, p_since timestamptz)
+ returns boolean language sql stable security definer set search_path = '' as $$
+   select exists (
+     select 1 from public.staff_assignment a
+     where a.tournament_id = p_tournament
+       and a.person_id = p_person
+diff --git a/supabase/tests/access.test.sql b/supabase/tests/access.test.sql
+index 609d30d..2fa4312 100644
+--- a/supabase/tests/access.test.sql
++++ b/supabase/tests/access.test.sql
+@@ -1,37 +1,76 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(24);
++select plan(31);
+ 
+ -- scope_covers
+ select ok(nysana_private.scope_covers('{}', '{"target_no": 3}'), 'empty scope covers anything');
+ select ok(nysana_private.scope_covers('{"targets": [1, 2]}', '{"target_no": 2}'), 'target in list');
+ select ok(not nysana_private.scope_covers('{"targets": [1]}', '{"target_no": 2}'), 'target not in list');
+ select ok(not nysana_private.scope_covers('{"targets": [1]}', '{}'),
+   'target-limited scope does not cover a stage-level area');
+ select ok(nysana_private.scope_covers('{"targets": []}', '{}'), 'empty dimension is no restriction');
+ select ok(not nysana_private.scope_covers(
+   '{"delegation_id": "00000000-0000-0000-0000-000000000001"}',
+   '{"delegation_id": "00000000-0000-0000-0000-000000000002"}'), 'other delegation');
+ 
+ do $$ begin perform tests.world(); end $$;
+ 
++-- staff_assignment_scope_valid / scoring_lease_scope_valid
++select throws_ok(
++  $$insert into public.staff_assignment (tournament_id, person_id, role_id, scope)
++    values (tests.wid('t'), tests.person_of(tests.wid('u_j2')),
++      (select id from public.role where org_id is null and key = 'judge'),
++      '{"target": [1]}')$$,
++  '23514', null, 'unknown scope key fails the shape check');
++select throws_ok(
++  $$insert into public.staff_assignment (tournament_id, person_id, role_id, scope)
++    values (tests.wid('t'), tests.person_of(tests.wid('u_j2')),
++      (select id from public.role where org_id is null and key = 'judge'),
++      '{"targets": 3}')$$,
++  '23514', null, 'non-array targets value fails the shape check');
++
+ select is(nysana_private.area_of(tests.wid('s1'), tests.wid('e1')),
+   jsonb_build_object('tournament_discipline_id', tests.wid('td'),
+     'category_id', tests.wid('cat'), 'target_no', 1, 'delegation_id', tests.wid('d1')),
+   'area of an entry on a stage');
+ select is(nysana_private.area_of(tests.wid('s2'), tests.wid('e4')) -> 'target_no', '1'::jsonb,
+   'elimination target comes from the elimination stage');
+ select is(nysana_private.area_of(tests.wid('s1'), null),
+   jsonb_build_object('tournament_discipline_id', tests.wid('td'), 'category_id', tests.wid('cat')),
+   'stage-level area');
+ 
++select ok(nysana_private.scope_covers(
++    jsonb_build_object('disciplines', jsonb_build_array(tests.wid('td'))),
++    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))),
++  'disciplines scope covers a matching tournament_discipline_id');
++select ok(not nysana_private.scope_covers(
++    jsonb_build_object('disciplines', jsonb_build_array(tests.wid('td'))),
++    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))
++      || jsonb_build_object('tournament_discipline_id', gen_random_uuid())),
++  'disciplines scope does not cover another tournament_discipline_id');
++
++select ok(nysana_private.scope_covers(
++    jsonb_build_object('categories', jsonb_build_array(tests.wid('cat'))),
++    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))),
++  'categories scope covers a matching category_id');
++select ok(not nysana_private.scope_covers(
++    jsonb_build_object('categories', jsonb_build_array(tests.wid('cat'))),
++    nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))
++      || jsonb_build_object('category_id', gen_random_uuid())),
++  'categories scope does not cover another category_id');
++
++select is(nysana_private.scope_covers(
++    jsonb_build_object('delegation_id', tests.wid('d1')),
++    nysana_private.area_of(tests.wid('s1'), null)),
++  false, 'a delegation-limited scope does not cover a stage-level area (fails closed, not null)');
++
+ create function pg_temp.hp(p_user text, p_perm public.permission, p_area jsonb,
+                            p_at timestamptz default now())
+ returns boolean language sql as $$
+   select nysana_private.has_perm_person(tests.wid('t'),
+     tests.person_of(tests.wid(p_user)), p_perm, p_area, p_at)
+ $$;
+ 
+ select ok(pg_temp.hp('u_j1', 'score.write', nysana_private.area_of(tests.wid('s1'), tests.wid('e1'))),
+   'judge 1 scores target 1');
+ select ok(not pg_temp.hp('u_j1', 'score.write', nysana_private.area_of(tests.wid('s1'), tests.wid('e3'))),
