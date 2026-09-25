@@ -228,3 +228,6 @@ Task 22: complete (commits 475adb1..2f050a2, review clean after fix round 1). No
 Task 23: implemented b8c19c9..a464877 (sonnet). 14/14 Dart (10 concurrency incl. timer carry), 841 pgTAP after reset.
 Task 23: review — Approved; Important (plan-mandated): two-judges round test lacked the blocking assertion. Controller fixed it directly (9d61d92): expect(other.done, isFalse) — passes (second side waits on the shared round unit). db_it 14/14, pgTAP 841 PASS after reset.
 Task 23: complete (commits b8c19c9..9d61d92)
+Task 24: implemented 24adc01..6b3a5ef (sonnet); controller spot-check of spec §13/§13.2 coverage (owner decisions, reason codes, contracts, lock classes, flag-clearing row) — complete. Full run: core 339 vm+chrome PASS, export_sql no diff, pgTAP 841 PASS, db_it 14/14.
+Task 24: complete (commits 24adc01..6b3a5ef)
+ALL 24 TASKS (+17b) COMPLETE. Next: final whole-branch review (opus, owner directive).
