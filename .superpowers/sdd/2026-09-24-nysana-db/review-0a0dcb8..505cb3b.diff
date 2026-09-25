@@ -1,0 +1,402 @@
+## Commits
+505cb3b fix(db): step 14-15 review round 2: shoot-off measure checked against the known entry of its side
+123ead3 fix(db): step 14-15 review round 1: server-known side entries bound rights, quarantine only if right held at lease issue, alt-permission matrix
+## Stat
+ .../migrations/20260924001100_ingest_authorize.sql | 153 ++++++++++++++++-----
+ supabase/tests/ingest_authorize.test.sql           |  98 ++++++++++++-
+ 2 files changed, 217 insertions(+), 34 deletions(-)
+## Diff
+diff --git a/supabase/migrations/20260924001100_ingest_authorize.sql b/supabase/migrations/20260924001100_ingest_authorize.sql
+index 8d1c9f1..b494288 100644
+--- a/supabase/migrations/20260924001100_ingest_authorize.sql
++++ b/supabase/migrations/20260924001100_ingest_authorize.sql
+@@ -1,53 +1,138 @@
+ -- nysana:migration expand
+ -- Шаги 14–15: аренда и права (§2.2, §2.8, дополнение §4.2, §5.2).
+ 
++-- Заявки матча, известные серверу: стороны единиц матча и проекция матча.
++create function nysana_private.match_entries(p_match uuid) returns uuid[]
++language sql stable security definer set search_path = '' as $$
++  select coalesce(array_agg(distinct x), '{}') from (
++    select s.entry_id x from public.result_unit_side s
++    join public.result_unit u on u.id = s.unit_id where u.match_id = p_match
++    union
++    select unnest(array[p.entry1, p.entry2]) from public.proj_match p where p.match_id = p_match
++  ) q where x is not null
++$$;
++revoke execute on function nysana_private.match_entries(uuid) from public;
++
++-- Заявка стороны матча, известная серверу: строка этой стороны в единицах матча
++-- (сначала единица уровня матча), иначе проекция матча по номеру стороны.
++create function nysana_private.match_side_entry(p_match uuid, p_side int) returns uuid
++language sql stable security definer set search_path = '' as $$
++  select coalesce(
++    (select s.entry_id from public.result_unit_side s
++     join public.result_unit u on u.id = s.unit_id
++     where u.match_id = p_match and s.side = p_side
++     order by u.kind = 'match' desc, u.seq, u.id limit 1),
++    (select case p_side when 1 then p.entry1 when 2 then p.entry2 end
++     from public.proj_match p where p.match_id = p_match))
++$$;
++revoke execute on function nysana_private.match_side_entry(uuid, int) from public;
++
++-- Заявка стороны, известная серверу: строка стороны единицы, иначе сторона матча.
++create function nysana_private.side_entry(p_unit uuid, p_match uuid, p_side int) returns uuid
++language sql stable security definer set search_path = '' as $$
++  select coalesce(
++    (select s.entry_id from public.result_unit_side s
++     where s.unit_id = p_unit and s.side = p_side),
++    nysana_private.match_side_entry(coalesce(p_match,
++      (select u.match_id from public.result_unit u where u.id = p_unit)), p_side))
++$$;
++revoke execute on function nysana_private.side_entry(uuid, uuid, int) from public;
++
++-- Области-кандидаты: право или аренда подходят, если покрыта хоть одна.
++-- Пустой массив — заявка события не из матча: не покрывается ничем.
+ create function nysana_private.event_areas(e public.event_log, ctx jsonb) returns jsonb[]
+ language plpgsql stable security definer set search_path = '' as $$
+ declare
+   v_entries uuid[];
+   v_unit uuid := (ctx ->> 'unit_id')::uuid;
+-  v_match uuid;
++  v_match uuid := (ctx ->> 'match_id')::uuid;
++  v_known uuid[];
++  v_claimed uuid;
++  v_side_known uuid;
+ begin
+   if ctx ->> 'level' = 'tournament' then
+     return array[case when e.payload ? 'tournament_discipline_id'
+       then jsonb_build_object('tournament_discipline_id', e.payload ->> 'tournament_discipline_id')
+       else '{}'::jsonb end];
+   end if;
+-  if ctx ? 'entry_id' then
+-    v_entries := array[(ctx ->> 'entry_id')::uuid];
+-  elsif v_unit is not null and ctx ? 'side' and ctx ->> 'side' is not null then
+-    select array[s.entry_id] into v_entries from public.result_unit_side s
+-    where s.unit_id = v_unit and s.side = (ctx ->> 'side')::smallint;
++  if ctx ->> 'side' is not null then
++    -- сторона: заявленная заявка, иначе известная серверу;
++    -- известная серверу проверяется ещё и в event_bound_areas
++    v_entries := array[coalesce((ctx ->> 'entry_id')::uuid,
++      nysana_private.side_entry(v_unit, v_match, (ctx ->> 'side')::int))];
+   elsif ctx ->> 'level' = 'match' then
+-    v_match := coalesce((ctx ->> 'match_id')::uuid,
++    v_match := coalesce(v_match,
+       (select u.match_id from public.result_unit u where u.id = v_unit));
+-    if e.payload ? 'entry_id' then
+-      v_entries := array[(e.payload ->> 'entry_id')::uuid];
++    v_known := nysana_private.match_entries(v_match);
++    v_claimed := (e.payload ->> 'entry_id')::uuid;
++    if v_claimed is not null and e.payload ? 'side' then
++      -- заявка названной стороны (shootoff.measured): если сторона известна
++      -- серверу, заявленная должна совпасть с ней
++      v_side_known := nysana_private.match_side_entry(v_match, (e.payload ->> 'side')::int);
++      if v_side_known is not null and v_claimed <> v_side_known then
++        return '{}'::jsonb[];
++      end if;
++      v_entries := array[v_claimed];
++    elsif v_claimed is not null then
++      if cardinality(v_known) > 0 and not v_claimed = any (v_known) then
++        return '{}'::jsonb[];
++      end if;
++      v_entries := array[v_claimed];
+     else
+-      select array_agg(distinct x) into v_entries from (
+-        select s.entry_id x from public.result_unit_side s
+-        join public.result_unit u on u.id = s.unit_id where u.match_id = v_match
+-        union
+-        select unnest(array[p.entry1, p.entry2]) from public.proj_match p where p.match_id = v_match
+-      ) q where x is not null;
++      v_entries := v_known;
+     end if;
+   elsif coalesce(e.payload ->> 'entry_id', e.payload ->> 'winner_entry_id') is not null then
+     v_entries := array[coalesce(e.payload ->> 'entry_id', e.payload ->> 'winner_entry_id')::uuid];
+   end if;
++  v_entries := array_remove(v_entries, null);
+   if v_entries is null or cardinality(v_entries) = 0 then
+     return array[nysana_private.area_of(e.stage_id, null)];
+   end if;
+   return array(select nysana_private.area_of(e.stage_id, x) from unnest(v_entries) x);
+ end $$;
+ revoke execute on function nysana_private.event_areas(public.event_log, jsonb) from public;
+ 
++-- Области, которые должны быть покрыты все (вдобавок к одной из event_areas):
++-- для стороны — заявка стороны, известная серверу, какой бы ни была заявленная.
++create function nysana_private.event_bound_areas(e public.event_log, ctx jsonb) returns jsonb[]
++language plpgsql stable security definer set search_path = '' as $$
++declare v_known uuid;
++begin
++  if ctx ->> 'level' = 'tournament' or ctx ->> 'side' is null then
++    return '{}'::jsonb[];
++  end if;
++  v_known := nysana_private.side_entry((ctx ->> 'unit_id')::uuid,
++    (ctx ->> 'match_id')::uuid, (ctx ->> 'side')::int);
++  if v_known is null then
++    return '{}'::jsonb[];
++  end if;
++  return array[nysana_private.area_of(e.stage_id, v_known)];
++end $$;
++revoke execute on function nysana_private.event_bound_areas(public.event_log, jsonb) from public;
++
++-- Есть ли у лица на момент p_at одно из прав, покрывающее хоть одну из p_any и все p_all.
++create function nysana_private.perm_covers(
++  p_tournament uuid, p_person uuid, p_perms public.permission[],
++  p_any jsonb[], p_all jsonb[], p_at timestamptz)
++returns boolean language sql stable security definer set search_path = '' as $$
++  select exists (
++    select 1 from unnest(p_perms) p
++    where exists (select 1 from unnest(p_any) a
++                  where nysana_private.has_perm_person(p_tournament, p_person, p, a, p_at))
++      and not exists (select 1 from unnest(p_all) b
++                      where not nysana_private.has_perm_person(p_tournament, p_person, p, b, p_at)))
++$$;
++revoke execute on function
++  nysana_private.perm_covers(uuid, uuid, public.permission[], jsonb[], jsonb[], timestamptz)
++  from public;
++
+ create function nysana_private.required_perms(e public.event_log, ctx jsonb)
+ returns public.permission[] language plpgsql stable security definer set search_path = '' as $$
+ declare r public.event_type_rule;
+ begin
+   select * into r from public.event_type_rule t where t.type = e.type;
+   if e.type in ('score.entered', 'score.submitted') then
+     return case when e.on_behalf_of_person_id is not null
+       then array['score.enter_on_behalf']::public.permission[]
+       else array['score.write']::public.permission[] end;
+   end if;
+@@ -68,32 +153,36 @@ begin
+   return array[r.permission];
+ end $$;
+ revoke execute on function nysana_private.required_perms(public.event_log, jsonb) from public;
+ 
+ create or replace function nysana_private.ingest_authorize(
+   e public.event_log, ctx jsonb, p_lease public.scoring_lease)
+ returns nysana_private.verdict
+ language plpgsql stable security definer set search_path = '' as $$
+ declare
+   v_areas jsonb[] := nysana_private.event_areas(e, ctx);
++  v_bound jsonb[] := nysana_private.event_bound_areas(e, ctx);
+   v_perms public.permission[] := nysana_private.required_perms(e, ctx);
+-  v_ok boolean;
++  v_ok boolean := nysana_private.perm_covers(e.tournament_id, e.author_person_id,
++    v_perms, v_areas, v_bound, e.server_received_at);
+ begin
+-  select exists (
+-    select 1 from unnest(v_areas) a, unnest(v_perms) p
+-    where nysana_private.has_perm_person(e.tournament_id, e.author_person_id, p, a,
+-                                         e.server_received_at))
+-  into v_ok;
+-  if e.lease_id is not null then
+-    if not exists (select 1 from unnest(v_areas) a
+-                   where nysana_private.scope_covers(p_lease.scope, a)) then
+-      return ('outside_lease', null)::nysana_private.verdict;
+-    end if;
+-    if not v_ok then
+-      return (null, 'outside_assignment')::nysana_private.verdict;
+-    end if;
+-  elsif not v_ok then
+-    return ('no_permission', null)::nysana_private.verdict;
++  if e.lease_id is null then
++    return case when v_ok then (null, null)::nysana_private.verdict
++                else ('no_permission', null)::nysana_private.verdict end;
++  end if;
++  if not exists (select 1 from unnest(v_areas) a
++                 where nysana_private.scope_covers(p_lease.scope, a))
++     or exists (select 1 from unnest(v_bound) b
++                where not nysana_private.scope_covers(p_lease.scope, b)) then
++    return ('outside_lease', null)::nysana_private.verdict;
++  end if;
++  if v_ok then
++    return (null, null)::nysana_private.verdict;
++  end if;
++  -- карантин, только если право было у автора при выдаче аренды
++  if nysana_private.perm_covers(e.tournament_id, e.author_person_id,
++       v_perms, v_areas, v_bound, p_lease.issued_at) then
++    return (null, 'outside_assignment')::nysana_private.verdict;
+   end if;
+-  return (null, null)::nysana_private.verdict;
++  return ('no_permission', null)::nysana_private.verdict;
+ end $$;
+ revoke execute on function nysana_private.ingest_authorize(public.event_log, jsonb, public.scoring_lease) from public;
+diff --git a/supabase/tests/ingest_authorize.test.sql b/supabase/tests/ingest_authorize.test.sql
+index 3b66bcb..457b936 100644
+--- a/supabase/tests/ingest_authorize.test.sql
++++ b/supabase/tests/ingest_authorize.test.sql
+@@ -1,14 +1,15 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(24 + 2 * (select count(*)::int from public.event_type_rule
+-  where permission is not null and type not in ('score.corrected', 'score.voided')));
++select plan(37 + 2 * (select count(*)::int from public.event_type_rule
++  where permission is not null and type not in ('score.corrected', 'score.voided'))
++  + (select count(*)::int from public.event_type_rule where alt_permission is not null));
+ 
+ do $$
+ declare v_unit uuid; v_m uuid;
+ begin
+   perform tests.world();
+   perform tests.force_start(tests.wid('s1'));
+   perform tests.force_start(tests.wid('s2'));
+   -- подход e1 (мишень 1) со стороной в entered; матч e1–e4 (мишень 1) с одной стороной
+   insert into public.result_unit (stage_id, tournament_id, kind, entry_id, seq)
+   values (tests.wid('s1'), tests.wid('t'), 'end', tests.wid('e1'), 1) returning id into v_unit;
+@@ -73,20 +74,72 @@ select is(pg_temp.az('u_j2', jsonb_build_object('type', 'score.entered', 'stage_
+ select is(pg_temp.az('u_j1', jsonb_build_object('type', 'match.completed', 'stage_id', tests.wid('s2'),
+     'payload', jsonb_build_object('match_id', tests.val('m11')))), 'ok',
+   'judge of the match target completes the match');
+ select is(pg_temp.az('u_j2', jsonb_build_object('type', 'match.completed', 'stage_id', tests.wid('s2'),
+     'payload', jsonb_build_object('match_id', tests.val('m11')))), 'reject:no_permission',
+   'judge of another target cannot complete the match');
+ select is(pg_temp.az('u_hj', jsonb_build_object('type', 'match.completed', 'stage_id', tests.wid('s2'),
+     'payload', jsonb_build_object('match_id', tests.val('m11')))), 'ok',
+   'head judge completes a match with score.correct');
+ 
++-- сторона матча: заявка стороны известна серверу, заявленная не подменяет её
++create function pg_temp.round(p_side int, p_entry text) returns jsonb
++language sql as $$
++  select jsonb_build_object('type', 'score.entered', 'stage_id', tests.wid('s2'),
++    'payload', jsonb_build_object('subject', jsonb_build_object('subject', 'round',
++      'match_id', tests.val('m11'), 'round', 1, 'side', p_side, 'entry_id', tests.wid(p_entry)),
++      'value', '{"kind": "total", "total": 5}'::jsonb))
++$$;
++create function pg_temp.measured(p_side int, p_entry text) returns jsonb
++language sql as $$
++  select jsonb_build_object('type', 'shootoff.measured', 'stage_id', tests.wid('s2'),
++    'payload', jsonb_build_object('match_id', tests.val('m11'), 'side', p_side,
++      'entry_id', tests.wid(p_entry), 'distance_mm', 10))
++$$;
++-- (а) известна проекция матча
++select is(pg_temp.az('u_j2', pg_temp.round(2, 'e2')), 'reject:no_permission',
++  'a side claimed with an entry of own target is checked against the projected side entry');
++select is(pg_temp.az('u_j2', pg_temp.measured(2, 'e2')), 'reject:no_permission',
++  'a shoot-off measure for an entry outside the match is rejected');
++select is(pg_temp.az('u_j1', pg_temp.round(2, 'e4')), 'ok', 'judge of the match target scores a side');
++select is(pg_temp.az('u_j1', pg_temp.measured(1, 'e1')), 'ok',
++  'judge of the match target measures a shoot-off');
++-- (б) проекции нет, есть только строка стороны от принятой оценки u_j1
++delete from public.proj_match where match_id = tests.val('m11')::uuid;
++do $$
++declare v_unit uuid;
++begin
++  insert into public.result_unit (stage_id, tournament_id, kind, match_id, seq)
++  values (tests.wid('s2'), tests.wid('t'), 'round', tests.val('m11')::uuid, 1) returning id into v_unit;
++  insert into public.result_unit_side (unit_id, side, entry_id, tournament_id)
++  values (v_unit, 2, tests.wid('e4'), tests.wid('t'));
++end $$;
++select is(pg_temp.az('u_j2', pg_temp.round(2, 'e2')), 'reject:no_permission',
++  'a side claimed with an entry of own target is checked against the stored side entry');
++select is(pg_temp.az('u_j2', jsonb_build_object('type', 'match.completed', 'stage_id', tests.wid('s2'),
++    'payload', jsonb_build_object('match_id', tests.val('m11')))), 'reject:no_permission',
++  'match completion uses only server-known sides');
++select is(pg_temp.az('u_j2', pg_temp.measured(2, 'e2')), 'reject:no_permission',
++  'a shoot-off measure must name a server-known match entry');
++select is(pg_temp.az('u_j1', pg_temp.round(2, 'e4')), 'ok', 'judge of the side target still scores it');
++-- (в) у матча e2–e3 (мишень 2) серверу известна только сторона 1
++insert into public.proj_match (match_id, tournament_id, entry1, entry2, computed_at_seq, core_version)
++values (tests.match_id(tests.wid('s2'), 'main', 1, 2), tests.wid('t'), tests.wid('e2'), null, 0, 'test');
++select is(pg_temp.az('u_j2', jsonb_build_object('type', 'shootoff.measured', 'stage_id', tests.wid('s2'),
++    'payload', jsonb_build_object('match_id', tests.match_id(tests.wid('s2'), 'main', 1, 2),
++      'side', 2, 'entry_id', tests.wid('e3'), 'distance_mm', 10))), 'ok',
++  'a shoot-off measure for the unknown side uses the claimed entry');
++select is(pg_temp.az('u_j2', jsonb_build_object('type', 'shootoff.measured', 'stage_id', tests.wid('s2'),
++    'payload', jsonb_build_object('match_id', tests.match_id(tests.wid('s2'), 'main', 1, 2),
++      'side', 1, 'entry_id', tests.wid('e3'), 'distance_mm', 10))), 'reject:no_permission',
++  'a shoot-off measure must name the known entry of its side');
++
+ -- протесты: только своя делегация
+ select is(pg_temp.az('u_tm1', jsonb_build_object('type', 'protest.filed', 'stage_id', tests.wid('s1'),
+     'payload', jsonb_build_object('protest_id', gen_random_uuid(), 'subject',
+       jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e1'), 'end', 1)))), 'ok',
+   'team manager files for own delegation');
+ select is(pg_temp.az('u_tm1', jsonb_build_object('type', 'protest.filed', 'stage_id', tests.wid('s1'),
+     'payload', jsonb_build_object('protest_id', gen_random_uuid(), 'subject',
+       jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e3'), 'end', 1)))), 'reject:no_permission',
+   'team manager cannot file for another delegation');
+ 
+@@ -118,32 +171,47 @@ select is(pg_temp.az('u_time', jsonb_build_object('type', 'timer.started', 'stag
+ select is(pg_temp.az('u_td', jsonb_build_object('type', 'rules.approve',
+     'payload', jsonb_build_object('tournament_discipline_id', tests.wid('td'), 'rules_hash', repeat('a', 64)))),
+   'ok', 'technical delegate approves rules');
+ select is(pg_temp.az('u_hj', jsonb_build_object('type', 'rules.approve',
+     'payload', jsonb_build_object('tournament_discipline_id', tests.wid('td'), 'rules_hash', repeat('a', 64)))),
+   'reject:no_permission', 'head judge does not approve rules');
+ select is(pg_temp.az('u_j1', jsonb_build_object('type', 'quarantine.resolved',
+     'payload', '{"outcome": "accept", "event_ids": ["00000000-0000-7000-8000-000000000001"]}'::jsonb)),
+   'reject:no_permission', 'a judge cannot resolve quarantine');
+ 
++-- аренда: в области аренды и с правом — принимается
++select is(pg_temp.az('u_j1', pg_temp.score('e1'), 'lease1'), 'ok', 'leased event in scope with the right');
++-- аренда у того, у кого права не было, — отказ, а не карантин
++select tests.put('d_time', tests.device(tests.wid('u_time'))::text);
++select tests.put('lease_time', tests.lease(tests.wid('u_time'), tests.val('d_time')::uuid)::text);
++select is(pg_temp.az('u_time', pg_temp.score('e1'), 'lease_time'), 'reject:no_permission',
++  'a lease holder who never had score.write is rejected');
++
+ -- Review Focus 3: назначение отозвано, живая аренда — карантин, а не отказ.
+ -- Внутри одной транзакции now() неизменен, поэтому интервал назначения
+ -- сдвигается в прошлое целиком (в рабочей системе отзыв меняет только valid_to).
+ alter table public.staff_assignment disable trigger staff_assignment_check;
+ update public.staff_assignment
+   set valid_from = now() - interval '2 hours', valid_to = now() - interval '1 hour'
+   where person_id = tests.person_of(tests.wid('u_j1'));
+ alter table public.staff_assignment enable trigger staff_assignment_check;
++-- аренда выдана, пока назначение действовало
++update public.scoring_lease set issued_at = now() - interval '90 minutes'
++  where id = tests.val('lease1')::uuid;
+ select is(pg_temp.az('u_j1', pg_temp.score('e1'), 'lease1'), 'quarantine:outside_assignment',
+   'revoked assignment with a live lease goes to quarantine');
+ select is(pg_temp.az('u_j1', pg_temp.score('e1')), 'reject:no_permission',
+   'the same judge online, without a lease, is rejected');
++select tests.put('lease_late', tests.lease(tests.wid('u_j1'), tests.val('d1')::uuid,
++  '{"targets": [1]}')::text);
++select is(pg_temp.az('u_j1', pg_temp.score('e1'), 'lease_late'), 'reject:no_permission',
++  'a lease issued after the assignment ended does not quarantine');
+ 
+ -- §10.1 дополнения: каждая строка «событие → право». Для каждого типа —
+ -- человек с ролью только из этого права проходит, человек со всеми правами,
+ -- кроме основного и альтернативного, получает no_permission.
+ -- (Исправления score.corrected/voided проверены выше: их право зависит от цели.)
+ create function pg_temp.perm_matrix() returns setof text language plpgsql as $$
+ declare
+   r public.event_type_rule;
+   v_x uuid;
+   v_y uuid;
+@@ -177,12 +245,38 @@ begin
+     return next ok((nysana_private.ingest_authorize(e, v_ctx, null)).reject is null,
+       r.type || ': the rule permission allows it');
+     e.author_user_id := v_y;
+     e.author_person_id := tests.person_of(v_y);
+     return next is((nysana_private.ingest_authorize(e, v_ctx, null)).reject, 'no_permission',
+       r.type || ': without the permission it is rejected');
+   end loop;
+ end $$;
+ select * from pg_temp.perm_matrix();
+ 
++-- Альтернативное право правила тоже допускает событие.
++create function pg_temp.alt_matrix() returns setof text language plpgsql as $$
++declare
++  r public.event_type_rule;
++  v_x uuid;
++  v_role uuid;
++  e public.event_log;
++begin
++  for r in select * from public.event_type_rule where alt_permission is not null order by type loop
++    insert into public.role (org_id, key, name, permissions)
++    values (tests.wid('org'), 'alt_' || replace(r.type, '.', '_'), '{}', array[r.alt_permission])
++    returning id into v_role;
++    v_x := tests.new_user('alt');
++    insert into public.staff_assignment (tournament_id, person_id, role_id)
++    values (tests.wid('t'), tests.person_of(v_x), v_role);
++    e := tests.row(jsonb_build_object('type', r.type, 'stage_id', tests.wid('s1'),
++      'author_user_id', v_x, 'author_person_id', tests.person_of(v_x),
++      'on_behalf_of_person_id', case when r.alt_permission = 'score.enter_on_behalf'
++        then tests.person_of(tests.wid('u_j1')) end,
++      'server_received_at', now()));
++    return next ok((nysana_private.ingest_authorize(e, '{"level": "stage"}', null)).reject is null,
++      r.type || ': the alternative permission allows it');
++  end loop;
++end $$;
++select * from pg_temp.alt_matrix();
++
+ select * from finish();
+ rollback;
