@@ -40,11 +40,20 @@ begin
                                               nysana_private.area_of(s.id, null)) then
     raise exception 'not_authorized' using errcode = '42501';
   end if;
+  if coalesce(cardinality(p_group_keys), 0) = 0 then
+    raise exception 'group keys required' using errcode = '22023';
+  end if;
+  if cardinality(p_group_keys) <> (select count(distinct k) from unnest(p_group_keys) k) then
+    raise exception 'group keys must be distinct and not null' using errcode = '22023';
+  end if;
   foreach v_key in array p_group_keys loop
     select array_agg(ps.entry_id order by ps.entry_id) into v_members
     from public.proj_standing ps where ps.stage_id = p_stage and ps.tie_group = v_key;
-    if coalesce(cardinality(v_members), 0) < 2 or cardinality(v_members) > 256 then
+    if coalesce(cardinality(v_members), 0) < 2 then
       raise exception 'unknown tie group %', v_key using errcode = '22023';
+    end if;
+    if cardinality(v_members) > 256 then
+      raise exception 'tie group too large' using errcode = '22023';
     end if;
     v_bytes := extensions.gen_random_bytes(2 * cardinality(v_members));
     select array_agg(m order by k, m) into v_order from (
