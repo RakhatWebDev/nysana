@@ -1,0 +1,203 @@
+begin;
+\ir _support/helpers.psql
+select plan(21);
+
+do $$
+begin
+  perform tests.world();
+  perform tests.world('b');
+  update public.tournament
+    set settings = jsonb_set(settings, '{protest_board,roles}', '["credentials_chair", "head_judge"]')
+    where id = tests.wid('t');
+  perform tests.force_start(tests.wid('s1'));
+  perform tests.force_start(tests.wid('s2'));
+  perform tests.put('m11', tests.match_id(tests.wid('s2'), 'main', 1, 1)::text);
+  perform tests.put('p1', gen_random_uuid()::text);
+  perform tests.put('p2', gen_random_uuid()::text);
+end $$;
+
+create function pg_temp.endev(p_type text, p_entry text, p_end int, p_world text default 'a',
+                              p_extra jsonb default '{}') returns jsonb
+language sql as $$
+  select tests.ev(p_type,
+    jsonb_build_object('subject', jsonb_build_object('subject', 'end',
+      'entry_id', tests.wid(p_entry, p_world), 'end', p_end))
+    || case when p_type = 'score.entered' then '{"value": {"kind": "total", "total": 7}}'::jsonb
+            else '{}'::jsonb end,
+    jsonb_build_object('stage_id', tests.wid('s1', p_world)) || p_extra, p_world)
+$$;
+create function pg_temp.protest(p_id text, p_entry text, p_end int, p_world text default 'a',
+                                p_extra jsonb default '{}') returns jsonb
+language sql as $$
+  select tests.ev('protest.filed', jsonb_build_object('protest_id', tests.val(p_id),
+      'subject', jsonb_build_object('subject', 'end', 'entry_id', tests.wid(p_entry, p_world), 'end', p_end)),
+    jsonb_build_object('stage_id', tests.wid('s1', p_world)) || p_extra, p_world)
+$$;
+create function pg_temp.sign(p_id text, p_outcome text) returns jsonb
+language sql as $$
+  select tests.ev('protest.decision_signed',
+    jsonb_build_object('protest_id', tests.val(p_id), 'outcome', p_outcome),
+    jsonb_build_object('stage_id', tests.wid('s1')))
+$$;
+create function pg_temp.side(p_entry text, p_end int) returns public.result_unit_side
+language sql as $$
+  select s from public.result_unit_side s join public.result_unit u on u.id = s.unit_id
+  where u.kind = 'end' and u.entry_id = tests.wid(p_entry) and u.seq = p_end
+$$;
+create function pg_temp.as_user(p_user text) returns void
+language sql as $$ select tests.login(tests.wid(p_user)) $$;
+
+-- судья отправляет подходы
+do $$
+begin
+  perform pg_temp.as_user('u_j1');
+end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(pg_temp.endev('score.entered', 'e1', 1));
+  perform tests.submit(pg_temp.endev('score.submitted', 'e1', 1));
+  perform tests.submit(pg_temp.endev('score.entered', 'e2', 1));
+  perform tests.submit(pg_temp.endev('score.submitted', 'e2', 1));
+  perform tests.submit(pg_temp.endev('score.entered', 'e2', 2));
+  perform tests.submit(pg_temp.endev('score.submitted', 'e2', 2));
+  perform tests.submit(pg_temp.endev('score.entered', 'e1', 3));
+end $$;
+reset role;
+select is((pg_temp.side('e1', 1)).protest_deadline - (pg_temp.side('e1', 1)).submitted_at,
+  interval '30 minutes', 'unit_submitted anchor: deadline = submit + window');
+
+-- подача протеста
+do $$ begin perform pg_temp.as_user('u_tm1'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.protest('p1', 'e1', 1)), 'accepted', 'team manager files within the window');
+select is(tests.sub(pg_temp.protest('p1', 'e2', 1)), 'rejected:protest_exists', 'protest ids are unique');
+reset role;
+-- Review Focus 4: секунда до и после дедлайна (now() в транзакции неизменен)
+update public.result_unit_side s set protest_deadline = now() + interval '1 second'
+  from public.result_unit u
+  where u.id = s.unit_id and u.entry_id = tests.wid('e2') and u.seq = 1;
+update public.result_unit_side s set protest_deadline = now() - interval '1 second'
+  from public.result_unit u
+  where u.id = s.unit_id and u.entry_id = tests.wid('e2') and u.seq = 2;
+set local role authenticated;
+select is(tests.sub(pg_temp.protest('p2', 'e2', 1)), 'accepted', 'a second before the deadline');
+do $$ begin perform tests.put('p3', gen_random_uuid()::text); end $$;
+select is(tests.sub(pg_temp.protest('p3', 'e2', 2)), 'rejected:protest_window_not_open',
+  'a second after the deadline');
+do $$ begin perform tests.put('p4', gen_random_uuid()::text); end $$;
+select is(tests.sub(pg_temp.protest('p4', 'e1', 3)), 'rejected:protest_window_not_open',
+  'no protest against an unsubmitted end');
+reset role;
+
+-- коллегия: роли credentials_chair + head_judge, кворум all
+do $$ begin perform pg_temp.as_user('u_cred'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p1', 'upheld')), 'accepted', 'first board signature');
+reset role;
+select is((select status from public.protest_case where id = tests.val('p1')::uuid), 'open',
+  'one of two signatures does not decide');
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p1', 'upheld')), 'rejected:duplicate_signature', 'one person signs once');
+reset role;
+do $$ begin perform pg_temp.as_user('u_csec'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p1', 'upheld')), 'rejected:not_board_member',
+  'protest.sign outside the board roles');
+reset role;
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p1', 'upheld')), 'accepted', 'second board signature');
+reset role;
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('p1')::uuid),
+  'decided:upheld', 'quorum with one outcome decides the protest');
+select is((pg_temp.side('e1', 1)).authority_state::text, 'confirmed', 'the decided side is confirmed');
+do $$ begin perform pg_temp.as_user('u_cred'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p1', 'rejected')), 'rejected:protest_not_open', 'no signatures after the decision');
+select is(tests.sub(pg_temp.sign('p2', 'upheld')), 'accepted', 'board signs the second protest');
+reset role;
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(pg_temp.sign('p2', 'rejected')); end $$;
+reset role;
+select is((select status from public.protest_case where id = tests.val('p2')::uuid), 'disagreement',
+  'different outcomes are a board disagreement');
+
+-- окно протеста сетки: от действующего match.completed
+do $$ begin perform pg_temp.as_user('u_j1'); end $$;
+set local role authenticated;
+do $$
+declare v_side int; v_entry text;
+begin
+  foreach v_side in array array[1, 2] loop
+    v_entry := case v_side when 1 then 'e1' else 'e4' end;
+    perform tests.submit(tests.ev('score.entered', jsonb_build_object('subject', jsonb_build_object(
+      'subject', 'round', 'match_id', tests.val('m11'), 'round', 1, 'side', v_side,
+      'entry_id', tests.wid(v_entry)), 'value', '{"kind": "total", "total": 5}'::jsonb),
+      jsonb_build_object('stage_id', tests.wid('s2'))));
+    perform tests.submit(tests.ev('score.submitted', jsonb_build_object('subject', jsonb_build_object(
+      'subject', 'round', 'match_id', tests.val('m11'), 'round', 1, 'side', v_side,
+      'entry_id', tests.wid(v_entry))), jsonb_build_object('stage_id', tests.wid('s2'))));
+  end loop;
+  perform tests.put('done', (tests.submit(tests.ev('match.completed',
+    jsonb_build_object('match_id', tests.val('m11')),
+    jsonb_build_object('stage_id', tests.wid('s2')))) ->> 'event_id'));
+end $$;
+reset role;
+select is((select array_agg(distinct s.protest_deadline) from public.result_unit_side s
+           join public.result_unit u on u.id = s.unit_id where u.match_id = tests.val('m11')::uuid),
+  array[now() + interval '30 minutes'], 'match_completed anchor: every side of the match gets the deadline');
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(tests.ev('score.voided', '{"reason_code": "error"}',
+    jsonb_build_object('stage_id', tests.wid('s2'), 'supersedes_event_id', tests.val('done'))));
+end $$;
+reset role;
+select is((select count(*)::int from public.result_unit_side s join public.result_unit u on u.id = s.unit_id
+           where u.match_id = tests.val('m11')::uuid and s.protest_deadline is not null),
+  0, 'voiding the only match.completed closes the window again');
+
+-- смена окна после старта пересчитывает дедлайны
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(tests.ev('stage.protest_window_changed',
+    '{"duration_s": 600, "anchor": "unit_submitted"}', jsonb_build_object('stage_id', tests.wid('s1'))));
+end $$;
+reset role;
+select is((pg_temp.side('e2', 2)).protest_deadline - (pg_temp.side('e2', 2)).submitted_at,
+  interval '10 minutes', 'changed window recomputes existing deadlines');
+
+-- Review Focus 4, импорт: дедлайн от времени старой системы — давно в прошлом;
+-- исторический протест переносится мимо окна и решается legacy-решением
+update public.tournament set import_owned = true,
+  settings = settings || '{"import_mode": true}' where id = tests.wid('t', 'b');
+do $$
+begin
+  perform tests.force_start(tests.wid('s1', 'b'));
+  perform tests.put('pl', gen_random_uuid()::text);
+  perform tests.login(tests.wid('u_hj', 'b'));
+end $$;
+set local role nysana_import;
+do $$
+declare v jsonb := '{"source": "legacy_import", "client_recorded_at": "2026-09-11T10:00:00Z"}';
+begin
+  perform tests.submit(pg_temp.endev('score.entered', 'e1', 1, 'b', v));
+  perform tests.submit(pg_temp.endev('score.submitted', 'e1', 1, 'b', v));
+  perform tests.submit(pg_temp.protest('pl', 'e1', 1, 'b', v));
+  perform tests.submit(tests.ev('protest.legacy_decided',
+    jsonb_build_object('protest_id', tests.val('pl'), 'outcome', 'rejected'),
+    jsonb_build_object('stage_id', tests.wid('s1', 'b')) || v, 'b'));
+end $$;
+reset role;
+select is((select s.protest_deadline from public.result_unit_side s join public.result_unit u on u.id = s.unit_id
+           where u.entry_id = tests.wid('e1', 'b') and u.seq = 1),
+  '2026-09-11T10:30:00Z'::timestamptz, 'imported deadline is counted from the old system time');
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('pl')::uuid),
+  'decided:rejected', 'imported protest keeps its legacy decision');
+
+select * from finish();
+rollback;
