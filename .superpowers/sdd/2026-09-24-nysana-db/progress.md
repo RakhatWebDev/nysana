@@ -181,3 +181,10 @@ Task 16: WORKER CONTRACT (subproject 3): released events keep ingest-time counte
 Task 16: fix round 1/5 (7 addressed, 0 open — resolution_not_releasable, frozen selection, discipline-bound reapproval authority, quarantine-rejected targets, window-change release rule, auto-protest authority_ref, filter tests; commits 06f2a97..f687c94)
 Task 16: complete (commits ca673d1..f687c94, review clean after fix round 1)
 Task 16: minor (deferred): stage-less quarantined ids unlocked → one extra concurrent_duplicate retry possible (settles; Task 23)
+Task 17: implemented 987bd8d..3dfa6d0 (opus). draw_lots deletes its ticket and clears the GUC after submit. Concerns: stopped timer keeps previous phase/duration (merge per brief); draw_lots inserts as owner (event_log insert RLS not applied; author = caller, tie.resolve checked by ingest).
+Task 17: review — Approved. Minors folded (controller): duplicate group keys → 22023; null p_group_keys → 22023; >256 members → 'tie group too large'. Deferred: merged timer state keeps stale keys (status is authoritative — document for clients in Task 24); tests for stop-merge/foreign stage/entropy rebuild.
+Task 17: OWNER QUESTION: repeated draws on the same group are all accepted (head judge can redraw until satisfied; every attempt journaled). Proposed: reject a draw of an already-drawn group unless authority_ref is given.
+Task 17: carry into Task 20/21: RLS on realtime.messages must stop t:<tid>:public reaching subscribers when the tournament is not public (apply_timer publishes regardless of visibility).
+Task 17: fix round 1 verified by controller (diff read: null/empty/duplicate keys 22023, too-large message; 655 PASS reported; commits 3dfa6d0..9a96ae7)
+Task 17: complete (commits 987bd8d..9a96ae7, review clean after fix round 1). Owner question on redraws pending.
+Model switch: Tasks 18–24 implementers on sonnet per plan (code fully specified); reviews stay opus (owner directive).
