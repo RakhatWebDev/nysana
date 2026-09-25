@@ -52,6 +52,32 @@ Future<void> _setVisibility(
   parameters: {'v': visibility, 't': tournamentId},
 );
 
+/// Строка проекции, общая для двух парных тестов ниже (приватный/публичный
+/// турнир с одним и тем же входом) — только `proj_stage_status` не дал бы
+/// публичному каналу вообще ничего слать (fix round 1: пустой набор
+/// изменённых таблиц), так что для проверки самой видимости "публичный/
+/// приватный" нужна настоящая строка данных.
+ProjectionSet _withOneStandingRow(String stageId, String entryId) =>
+    ProjectionSet(
+      tables: {
+        ..._statusOnly(stageId).tables,
+        'proj_standing': [
+          {
+            'stage_id': stageId,
+            'entry_id': entryId,
+            'rank': 1,
+            'total': 30,
+            'tiebreak': null,
+            'tie_group': null,
+            'qualified': true,
+            'seed': 1,
+            'computed_at_seq': 1,
+            'core_version': 'core-write-test',
+          },
+        ],
+      },
+    );
+
 void main() {
   late Connection admin;
 
@@ -427,7 +453,7 @@ void main() {
     await store.writeStage(
       epoch,
       diffStage(
-        _statusOnly(stageId),
+        _withOneStandingRow(stageId, w.id('e1')),
         const ProjectionSet(),
         tournamentId: w.id('t'),
         cursor: const Cursor('30', 1),
@@ -435,6 +461,28 @@ void main() {
     );
 
     expect(await _messagesFor(admin, 't:${w.id('t')}:public'), isEmpty);
+    expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), hasLength(1));
+  });
+
+  test('the same write for a public tournament (the world default) gets a '
+      'message on both channels', () async {
+    final w = await newWorld(admin);
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+    final stageId = w.id('s1');
+
+    await store.writeStage(
+      epoch,
+      diffStage(
+        _withOneStandingRow(stageId, w.id('e1')),
+        const ProjectionSet(),
+        tournamentId: w.id('t'),
+        cursor: const Cursor('31', 1),
+      ),
+    );
+
+    expect(await _messagesFor(admin, 't:${w.id('t')}:public'), hasLength(1));
     expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), hasLength(1));
   });
 
