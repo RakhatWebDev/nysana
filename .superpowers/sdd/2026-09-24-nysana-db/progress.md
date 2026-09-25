@@ -225,3 +225,6 @@ Task 22: review — Important (plan-mandated): nysana_import can turn import_mod
 Task 22: Ruling: trigger guard — when current_user = 'nysana_import', an update of tournament.settings changing import_mode from false to true is refused (P0001 import_mode_one_way); test. Fold minors: comment that the proj_tx GUC is not a boundary against a compromised worker session (fencing targets zombie workers); drop DELETE on worker_lease from the worker grants — cost if wrong: re-import needs an operator (intended).
 Task 22: fix round 1 verified by controller (diff read: import_mode_one_way trigger, fencing comments, no delete on worker_lease; 841 PASS reported; commits adf0f4f..2f050a2)
 Task 22: complete (commits 475adb1..2f050a2, review clean after fix round 1). Notes: new public tables need explicit nysana_worker grants in their own migrations; params_validated_hash provenance is a worker-code contract.
+Task 23: implemented b8c19c9..a464877 (sonnet). 14/14 Dart (10 concurrency incl. timer carry), 841 pgTAP after reset.
+Task 23: review — Approved; Important (plan-mandated): two-judges round test lacked the blocking assertion. Controller fixed it directly (9d61d92): expect(other.done, isFalse) — passes (second side waits on the shared round unit). db_it 14/14, pgTAP 841 PASS after reset.
+Task 23: complete (commits b8c19c9..9d61d92)
