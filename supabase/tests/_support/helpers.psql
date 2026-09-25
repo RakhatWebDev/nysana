@@ -295,6 +295,15 @@ returns public.event_log language sql as $$
       'payload', '{}'::jsonb) || p_env)
 $$;
 
+-- Счёт строк от имени текущей роли (для матрицы RLS).
+create function tests.count_as(p_sql text) returns bigint
+language plpgsql as $$
+declare n bigint;
+begin
+  execute format('select count(*) from (%s) q', p_sql) into n;
+  return n;
+end $$;
+
 -- Вставка в журнал в обход триггера приёма: готовые цели для исправлений.
 create function tests.raw_event(p_type text, p_stage uuid, p_extra jsonb default '{}')
 returns uuid language plpgsql as $$

@@ -1,0 +1,142 @@
+begin;
+\ir _support/helpers.psql
+select plan(57);
+
+do $$
+begin
+  perform tests.world();
+  perform tests.world('b');
+  -- турнир B приватный: публичное чтение (задача 21) не должно смешиваться
+  -- с проверкой изоляции арендаторов
+  update public.tournament set visibility = 'private' where id = tests.wid('t', 'b');
+  perform tests.force_start(tests.wid('s1'));
+  perform tests.force_start(tests.wid('s1', 'b'));
+end $$;
+
+-- стороны подходов: e1 (мишень 1, делегация d1) и e3 (мишень 2, делегация d2)
+do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+  jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e1'), 'end', 1),
+  'value', '{"kind": "total", "total": 5}'::jsonb), jsonb_build_object('stage_id', tests.wid('s1')))); end $$;
+reset role;
+do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+  jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e3'), 'end', 1),
+  'value', '{"kind": "total", "total": 5}'::jsonb), jsonb_build_object('stage_id', tests.wid('s1')))); end $$;
+reset role;
+
+-- 1) anon не читает служебных и сырых таблиц (20). Публичные таблицы
+-- (турнир, этапы, заявки, проекции итогов, таймер) открывает задача 21.
+set local role anon;
+select throws_ok(format('select 1 from public.%I limit 1', t), '42501', null, 'anon cannot read ' || t)
+from unnest(array[
+  'organization', 'app_user', 'platform_staff', 'org_membership', 'person_identifier',
+  'person_claim', 'claim_candidates', 'tournament_discipline', 'target_assignment',
+  'stage_field', 'result_unit', 'result_unit_side', 'staff_assignment', 'scoring_lease',
+  'event_log', 'quarantine_outcome', 'protest_case', 'proj_unit_score', 'config_audit',
+  'device'
+]) t;
+reset role;
+
+-- 2) чужой арендатор: главный судья A не видит ни одной строки турнира B (16)
+do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.%I where tournament_id = %L', t, tests.wid('t', 'b'))),
+  0::bigint, 'tenant A sees nothing of tenant B in ' || t)
+from unnest(array[
+  'category', 'competition', 'stage', 'match', 'delegation', 'entry', 'entry_member',
+  'target_assignment', 'stage_field', 'result_unit', 'result_unit_side', 'staff_assignment',
+  'event_log', 'protest_case', 'live_timer', 'tournament_discipline'
+]) t;
+select is(tests.count_as(format('select 1 from public.tournament where id = %L', tests.wid('t', 'b'))),
+  0::bigint, 'tenant A does not see tournament B');
+select is(tests.count_as(format('select 1 from public.tournament where id = %L', tests.wid('t'))),
+  1::bigint, 'staff sees own tournament');
+reset role;
+
+-- чужой арендатор не пишет
+do $$ begin perform tests.login(tests.wid('u_director')); end $$;
+set local role authenticated;
+update public.tournament set venue = 'hijacked' where id = tests.wid('t', 'b');
+select throws_ok(format($f$insert into public.delegation (tournament_id, name, country)
+    values (%L, '{"en": "X"}', 'KZ')$f$, tests.wid('t', 'b')),
+  '42501', null, 'director of A cannot insert into tournament B');
+select lives_ok(format($f$insert into public.delegation (tournament_id, name, country)
+    values (%L, '{"en": "X"}', 'KZ')$f$, tests.wid('t')),
+  'director configures own tournament');
+reset role;
+select is((select venue from public.tournament where id = tests.wid('t', 'b')), 'Venue',
+  'an update of another tenant''s tournament changes nothing');
+
+-- 3) руководитель делегации: сырые результаты только своей делегации
+do $$ begin perform tests.login(tests.wid('u_tm1')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.result_unit_side where entry_id = %L', tests.wid('e1'))),
+  1::bigint, 'team manager sees own delegation raw results');
+select is(tests.count_as(format('select 1 from public.result_unit_side where entry_id = %L', tests.wid('e3'))),
+  0::bigint, 'team manager of another delegation sees nothing');
+reset role;
+
+-- 4) судья вне области
+do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.result_unit_side where entry_id = %L', tests.wid('e3'))),
+  0::bigint, 'judge does not see sides outside the assigned targets');
+select is(tests.count_as(format('select 1 from public.event_log where tournament_id = %L', tests.wid('t'))),
+  1::bigint, 'judge sees only own events in the log');
+reset role;
+do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.event_log where tournament_id = %L', tests.wid('t'))),
+  2::bigint, 'head judge sees all events');
+reset role;
+
+-- 5) персональные данные и колонки
+do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+set local role authenticated;
+select throws_ok('select birth_date from public.person limit 1', '42501', null, 'birth dates are not readable');
+select lives_ok('select family_name, given_name from public.person limit 1', 'names are readable to signed-in users');
+select throws_ok('select value from public.person_identifier limit 1', '42501', null, 'identifiers are not readable');
+select throws_ok('truncate public.event_log', '42501', null, 'truncate is not allowed');
+select throws_ok(format($f$insert into public.result_unit (stage_id, tournament_id, kind, entry_id, seq)
+    values (%L, %L, 'end', %L, 9)$f$, tests.wid('s1'), tests.wid('t'), tests.wid('e1')),
+  '42501', null, 'clients never write result tables');
+select throws_ok(format($f$insert into public.staff_assignment (tournament_id, person_id, role_id, scope)
+    values (%L, %L, (select id from public.role where org_id is null and key = 'jury'), '{}')$f$,
+    tests.wid('t'), tests.person_of(tests.wid('u_j1'))),
+  '42501', null, 'a judge cannot assign staff');
+reset role;
+
+-- 6) этап меняется только до старта и только в разрешённых колонках
+-- person_of(u_none) читает чужую строку app_user — под RLS её видит только
+-- сам пользователь или администратор, поэтому берём её как postgres, до
+-- входа под директором (задача 20: policy app_user_self ограничивает select
+-- своей строкой; director её не видит — это не ослабление политики, а
+-- минимальная правка теста).
+do $$ begin perform tests.put('none_person', tests.person_of(tests.wid('u_none'))::text); end $$;
+do $$ begin perform tests.login(tests.wid('u_director')); end $$;
+set local role authenticated;
+update public.stage set params = '{"x": 1}' where id = tests.wid('s1');
+update public.stage set params = '{"x": 1}' where id = tests.wid('s2');
+select throws_ok(format('update public.stage set lifecycle = ''published'' where id = %L', tests.wid('s2')),
+  '42501', null, 'lifecycle is not writable by clients');
+select lives_ok(format($f$insert into public.staff_assignment (tournament_id, person_id, role_id, scope)
+    values (%L, %L, (select id from public.role where org_id is null and key = 'jury'), '{}')$f$,
+    tests.wid('t'), tests.val('none_person')),
+  'director assigns staff');
+reset role;
+select is((select params from public.stage where id = tests.wid('s1')), '{}'::jsonb,
+  'a started stage is not reconfigured');
+select is((select params from public.stage where id = tests.wid('s2')), '{"x": 1}'::jsonb,
+  'a stage is configured before its start');
+
+-- 7) представления — security_invoker
+select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'v'
+             and not coalesce(c.reloptions @> array['security_invoker=true'], false)),
+  0, 'every public view is security_invoker');
+
+select * from finish();
+rollback;
