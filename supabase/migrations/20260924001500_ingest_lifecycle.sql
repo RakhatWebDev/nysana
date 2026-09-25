@@ -23,7 +23,10 @@ begin
       select 1 from public.event_log l
       where l.stage_id = p_stage and l.ingest_status in ('accepted', 'quarantined')
         and (l.tx_id, l.seq) > (p.cursor_tx, p.cursor_seq)
-        and l.tx_id <> pg_current_xact_id()) then
+        -- своя транзакция не мешает только своим событиям цикла (ревью):
+        -- исправление очков в той же транзакции проекцией ещё не учтено
+        and not (l.tx_id = pg_current_xact_id()
+                 and l.type in ('stage.scoring_closed', 'stage.validated', 'stage.certified'))) then
     return false;
   end if;
   if exists (
@@ -94,6 +97,9 @@ begin
     if s.lifecycle <> 'open' then
       return ('stage_not_open', null)::nysana_private.verdict;
     end if;
+    if s.scoring_closed_at is null then
+      return ('scoring_not_closed', null)::nysana_private.verdict;
+    end if;
     if not nysana_private.stage_fresh(s.id) then
       return ('not_fresh', null)::nysana_private.verdict;
     end if;
@@ -103,7 +109,10 @@ begin
     end if;
     if exists (select 1 from public.result_unit_side sd
                join public.result_unit u on u.id = sd.unit_id
-               where u.stage_id = s.id and sd.protest_deadline > e.server_received_at) then
+               where u.stage_id = s.id
+                 and (sd.protest_deadline > e.server_received_at
+                      -- окно ещё не открылось (нет якоря) — тоже открыто
+                      or (sd.protest_deadline is null and s.protest_window is not null))) then
       return ('protest_window_open', null)::nysana_private.verdict;
     end if;
   elsif e.type = 'stage.certified' then
@@ -133,7 +142,16 @@ begin
     if s.lifecycle = 'open' then
       return ('stage_not_validated', null)::nysana_private.verdict;
     end if;
-    if s.lifecycle in ('certified', 'published') and not nysana_private.final_instance_ok(e) then
+    -- решение окончательной инстанции — по этому этапу; из решений коллегии
+    -- считается только решающая подпись дела
+    if s.lifecycle in ('certified', 'published') and not (
+        nysana_private.final_instance_ok(e)
+        and exists (
+          select 1 from public.event_log a
+          where a.event_id = e.authority_ref and a.stage_id = e.stage_id
+            and (a.type <> 'protest.decision_signed'
+                 or exists (select 1 from public.protest_case c
+                            where c.decided_event_id = a.event_id)))) then
       return (null, 'authority_required')::nysana_private.verdict;
     end if;
   elsif e.type = 'stage.legacy_certified' then
