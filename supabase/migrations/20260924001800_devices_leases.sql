@@ -176,6 +176,24 @@ begin
 end $$;
 revoke execute on function public.revoke_device(uuid) from public, anon;
 
+-- Есть ли у вызывающего вообще какое-то отношение к турниру: действующее
+-- назначение (любое, не только с правами), администрирование организации
+-- турнира, или оператор платформы. Ревью раунда 2, #3: без этой проверки
+-- events_visible превращается в оракул активности турнира даже для того, у
+-- кого там нет вообще никаких прав — маркер продвижения курсора выдавал бы
+-- сам факт существования и темп событий постороннему.
+create function nysana_private.can_read_tournament(p_tournament uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    nysana_private.is_member(p_tournament,
+      (select u.person_id from public.app_user u where u.id = auth.uid()), now(), now())
+    or nysana_private.is_platform_operator()
+    or exists (select 1 from public.tournament t where t.id = p_tournament
+               and nysana_private.is_org_admin(t.org_id)),
+    false)
+$$;
+revoke execute on function nysana_private.can_read_tournament(uuid) from public;
+
 -- У вызывающего есть назначение, покрывающее этап по дисциплине и категории;
 -- мишень и делегация не учитываются (плановое правило 15).
 create function nysana_private.covers_stage(p_tournament uuid, p_stage uuid) returns boolean
@@ -193,15 +211,24 @@ $$;
 revoke execute on function nysana_private.covers_stage(uuid, uuid) from public;
 
 -- events_since: события, принятые сразу или из карантина, строго ниже
--- горизонта, после курсора (tx_id, seq) (плановое правило 15).
+-- горизонта, после курсора (плановое правило 15).
 --
--- Ревью раунда 1, #1: событию, принятому из карантина, курсор даётся по
--- решающему событию (quarantine.resolved), а не по своей исходной позиции —
--- иначе клиент, чей курсор уже прошёл мимо исходной транзакции (тогда она
--- была невидима — событие ещё в карантине), никогда не увидел бы его, даже
--- после того как оно принято. Тот же приём — у nysana_private.stage_fresh
--- (задача 16, ~строки 624-631): join quarantine_outcome -> решающее событие
--- -> его (tx_id, seq).
+-- Ревью раунда 1, #1 и раунда 2, #1/#a: событию, принятому из карантина,
+-- курсор даётся по решающему событию (quarantine.resolved), а не по своей
+-- исходной позиции — иначе клиент, чей курсор уже прошёл мимо исходной
+-- транзакции (тогда она была невидима — событие ещё в карантине), никогда
+-- не увидел бы его, даже после того как оно принято. Тот же приём — у
+-- nysana_private.stage_fresh (задача 16, ~строки 624-631): join
+-- quarantine_outcome -> решающее событие -> его (tx_id, seq).
+--
+-- Раунд 2, #a: несколько событий, принятых ОДНИМ quarantine.resolved,
+-- получают ОДИНАКОВЫЙ эффективный (tx_id, seq) — курсор из пары перестаёт
+-- быть уникальным, и страница, кончившаяся внутри такой группы, теряла бы
+-- остаток группы (следующий вызов строго после той же пары исключил бы всю
+-- группу разом). Курсор — тройка (eff_tx, eff_seq, own_seq), где own_seq —
+-- собственный seq события (внутри группы разные, что и разбивает "ничью").
+-- events_since получает параметр p_after_own_seq (null = «до всего» на этой
+-- eff-позиции — начало страницы или начало группы).
 --
 -- Видимость (на той же выборке candidates, что ограничивает курсор):
 -- - событие стороны (side не null, единица — часть матча) — область
@@ -216,25 +243,34 @@ revoke execute on function nysana_private.covers_stage(uuid, uuid) from public;
 -- - события уровня турнира не отдаются вовсе (явно level <> 'tournament' —
 --   ревью раунда 1, #5; у них и так нет stage_id, обе проверки для ясности).
 --
--- Ревью раунда 1, #6: курсор ограничивает работу по ДОПУЩЕННЫМ кандидатам
--- (candidates, лимит p_limit); видимость дальше отбирает из них подмножество
--- для конкретного вызывающего (visible) — а не наоборот. Это и ограничивает
--- объём работы за вызов, и гарантирует продвижение курсора вперёд, даже
--- когда ни один кандидат окна не оказался видимым: тогда вместо обычных
--- строк добавляется одна замыкающая строка-маркер (event_id null, курсор —
--- по последнему просмотренному кандидату), чтобы опрашивающий не
--- пересканировал один и тот же невидимый ему хвост на каждом вызове. Маркер
--- добавляется, только если курсор кандидатов ушёл дальше курсора видимых
--- строк (иначе последняя обычная строка уже несёт этот курсор).
+-- Раунд 2, #3: без всякого отношения к турниру (не участник с текущим
+-- назначением, не админ организации, не оператор платформы) — candidates
+-- пуст, а значит нет ни строк, ни маркера: иначе сам факт продвижения
+-- курсора работал бы оракулом активности турнира для постороннего.
+--
+-- Ревью раунда 1, #6 и раунда 2, #b: курсор ограничивает работу по
+-- ДОПУЩЕННЫМ кандидатам (candidates, лимит p_limit, в порядке той же
+-- тройки); видимость дальше отбирает из них подмножество для конкретного
+-- вызывающего (visible) — а не наоборот. Маркер — это ПОСЛЕДНЯЯ строка
+-- candidates в их собственном порядке (order by … desc limit 1), а НЕ
+-- независимые max(tx)/max(seq)/max(own_seq) по отдельности: у независимых
+-- максимумов при параллельных фиксациях (старая транзакция получила seq
+-- позже) итоговая "пара" может не соответствовать ни одной настоящей
+-- строке и оказаться дальше настоящей последней видимой — тогда честное
+-- следующее видимое событие между courser'ом и этим фантомом пропадает
+-- навсегда. Маркер добавляется, только если тройка последнего кандидата
+-- строго больше тройки последней видимой строки (иначе она уже несёт этот
+-- курсор).
 --
 -- CASE-выражения не используются: у Supabase CLI-сплиттера бывают проблемы
 -- с `case … end` внутри тела функции (см. предыдущие задачи).
 create function nysana_private.events_visible(p_tournament uuid, p_after_tx xid8,
-  p_after_seq bigint, p_horizon xid8, p_limit int)
-returns table (event_id uuid, tx_id text, seq bigint, type text, stage_id uuid, unit_id uuid,
-               side smallint, level text, author_person_id uuid, on_behalf_of_person_id uuid,
-               source text, payload jsonb, supersedes_event_id uuid, effective_at timestamptz,
-               unit_event_no int, stage_event_no int, stage_event_no_seen int)
+  p_after_seq bigint, p_horizon xid8, p_limit int, p_after_own_seq bigint default null)
+returns table (event_id uuid, tx_id text, seq bigint, own_seq bigint, type text, stage_id uuid,
+               unit_id uuid, side smallint, level text, author_person_id uuid,
+               on_behalf_of_person_id uuid, source text, payload jsonb,
+               supersedes_event_id uuid, effective_at timestamptz, unit_event_no int,
+               stage_event_no int, stage_event_no_seen int)
 language sql stable security definer set search_path = '' as $$
   with candidates as (
     select l.event_id, l.type, l.stage_id, l.unit_id, l.side, l.level,
@@ -243,6 +279,7 @@ language sql stable security definer set search_path = '' as $$
            l.stage_event_no_seen,
            coalesce(r.tx_id, l.tx_id) as cursor_tx,
            coalesce(r.seq, l.seq) as cursor_seq,
+           l.seq as own_seq,
            u.match_id as unit_match_id, u.entry_id as unit_entry_id
     from public.event_log l
     left join public.quarantine_outcome q
@@ -253,10 +290,11 @@ language sql stable security definer set search_path = '' as $$
       and l.stage_id is not null
       and l.level <> 'tournament'
       and nysana_private.admitted(l)
+      and nysana_private.can_read_tournament(p_tournament)
       and coalesce(r.tx_id, l.tx_id) < p_horizon
-      and (coalesce(r.tx_id, l.tx_id), coalesce(r.seq, l.seq))
-          > (coalesce(p_after_tx, '0'::xid8), coalesce(p_after_seq, 0))
-    order by cursor_tx, cursor_seq
+      and (coalesce(r.tx_id, l.tx_id), coalesce(r.seq, l.seq), l.seq)
+          > (coalesce(p_after_tx, '0'::xid8), coalesce(p_after_seq, 0), coalesce(p_after_own_seq, 0))
+    order by cursor_tx, cursor_seq, own_seq
     limit p_limit
   ),
   visible as (
@@ -281,49 +319,74 @@ language sql stable security definer set search_path = '' as $$
           and nysana_private.covers_area(p_tournament,
                 nysana_private.area_of(c.stage_id, c.unit_entry_id)))
   ),
-  cand_max as (
-    select max(cursor_tx) as mx_tx, max(cursor_seq) as mx_seq, count(*) as n from candidates
+  cand_last as (
+    select cursor_tx, cursor_seq, own_seq from candidates
+    order by cursor_tx desc, cursor_seq desc, own_seq desc
+    limit 1
   ),
-  visible_max as (
-    select max(cursor_tx) as mx_tx, max(cursor_seq) as mx_seq from visible
+  visible_last as (
+    select cursor_tx, cursor_seq, own_seq from visible
+    order by cursor_tx desc, cursor_seq desc, own_seq desc
+    limit 1
+  ),
+  unioned as (
+    select v.event_id as event_id, v.cursor_tx as tx_id_x, v.cursor_seq as seq,
+           v.own_seq as own_seq, v.type as type, v.stage_id as stage_id, v.unit_id as unit_id,
+           v.side as side, v.level as level, v.author_person_id as author_person_id,
+           v.on_behalf_of_person_id as on_behalf_of_person_id, v.source::text as source,
+           v.payload as payload, v.supersedes_event_id as supersedes_event_id,
+           v.effective_at as effective_at, v.unit_event_no as unit_event_no,
+           v.stage_event_no as stage_event_no, v.stage_event_no_seen as stage_event_no_seen
+    from visible v
+    union all
+    select null::uuid, cl.cursor_tx, cl.cursor_seq, cl.own_seq, null::text, null::uuid,
+           null::uuid, null::smallint, null::text, null::uuid, null::uuid, null::text, null::jsonb,
+           null::uuid, null::timestamptz, null::int, null::int, null::int
+    from cand_last cl
+    left join visible_last vl on true
+    where (cl.cursor_tx, cl.cursor_seq, cl.own_seq) >
+          (coalesce(vl.cursor_tx, '0'::xid8), coalesce(vl.cursor_seq, 0), coalesce(vl.own_seq, 0))
   )
-  select v.event_id, v.cursor_tx::text, v.cursor_seq, v.type, v.stage_id, v.unit_id, v.side,
-         v.level, v.author_person_id, v.on_behalf_of_person_id, v.source::text, v.payload,
-         v.supersedes_event_id, v.effective_at, v.unit_event_no, v.stage_event_no,
-         v.stage_event_no_seen
-  from visible v
-  union all
-  select null::uuid, cm.mx_tx::text, cm.mx_seq, null::text, null::uuid, null::uuid,
-         null::smallint, null::text, null::uuid, null::uuid, null::text, null::jsonb,
-         null::uuid, null::timestamptz, null::int, null::int, null::int
-  from cand_max cm, visible_max vm
-  where cm.n > 0
-    and (cm.mx_tx, cm.mx_seq) > (coalesce(vm.mx_tx, '0'::xid8), coalesce(vm.mx_seq, 0))
+  select event_id, tx_id_x::text as tx_id, seq, own_seq, type, stage_id, unit_id, side, level,
+         author_person_id, on_behalf_of_person_id, source, payload, supersedes_event_id,
+         effective_at, unit_event_no, stage_event_no, stage_event_no_seen
+  from unioned
+  order by tx_id_x, seq, own_seq
 $$;
 revoke execute on function
-  nysana_private.events_visible(uuid, xid8, bigint, xid8, int) from public;
+  nysana_private.events_visible(uuid, xid8, bigint, xid8, int, bigint) from public;
 
--- Отрицательный лимит — 22023 (ревью раунда 1, #6); дальше — тот же
--- events_visible с горизонтом на текущий снимок и лимитом не выше 1000.
+-- Отрицательный лимит и неразбираемый курсор — 22023 (ревью раунда 1, #6;
+-- раунда 2, #4); дальше — тот же events_visible с горизонтом на текущий
+-- снимок и лимитом не выше 1000.
 create function public.events_since(p_tournament uuid, p_after_tx text default null,
-  p_after_seq bigint default null, p_limit int default 1000)
-returns table (event_id uuid, tx_id text, seq bigint, type text, stage_id uuid, unit_id uuid,
-               side smallint, level text, author_person_id uuid, on_behalf_of_person_id uuid,
-               source text, payload jsonb, supersedes_event_id uuid, effective_at timestamptz,
-               unit_event_no int, stage_event_no int, stage_event_no_seen int)
+  p_after_seq bigint default null, p_limit int default 1000, p_after_own_seq bigint default null)
+returns table (event_id uuid, tx_id text, seq bigint, own_seq bigint, type text, stage_id uuid,
+               unit_id uuid, side smallint, level text, author_person_id uuid,
+               on_behalf_of_person_id uuid, source text, payload jsonb,
+               supersedes_event_id uuid, effective_at timestamptz, unit_event_no int,
+               stage_event_no int, stage_event_no_seen int)
 language plpgsql stable security definer set search_path = '' as $$
+declare v_after_tx xid8;
 begin
   if p_limit is not null and p_limit < 0 then
     raise exception 'invalid_limit' using errcode = '22023';
   end if;
+  begin
+    v_after_tx := p_after_tx::xid8;
+  exception
+    when invalid_text_representation then
+      raise exception 'invalid_cursor' using errcode = '22023';
+  end;
   return query
-    select * from nysana_private.events_visible(p_tournament, p_after_tx::xid8, p_after_seq,
-      pg_snapshot_xmin(pg_current_snapshot()), least(coalesce(p_limit, 1000), 1000));
+    select * from nysana_private.events_visible(p_tournament, v_after_tx, p_after_seq,
+      pg_snapshot_xmin(pg_current_snapshot()), least(coalesce(p_limit, 1000), 1000),
+      p_after_own_seq);
 end $$;
-revoke execute on function public.events_since(uuid, text, bigint, int) from public, anon;
+revoke execute on function public.events_since(uuid, text, bigint, int, bigint) from public, anon;
 
 grant execute on function public.register_device(text, public.device_platform) to authenticated;
 grant execute on function public.start_work(uuid, uuid, jsonb, text) to authenticated;
 grant execute on function public.revoke_lease(uuid) to authenticated;
 grant execute on function public.revoke_device(uuid) to authenticated;
-grant execute on function public.events_since(uuid, text, bigint, int) to authenticated;
+grant execute on function public.events_since(uuid, text, bigint, int, bigint) to authenticated;
