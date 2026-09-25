@@ -72,41 +72,73 @@ begin
 end $$;
 revoke execute on function nysana_private.recompute_stage_deadlines(uuid) from public;
 
+-- Решения владельца (задача 13, ревью 2): считается последняя подпись каждого
+-- человека; all — каждая роль коллегии покрыта хотя бы одним подписавшим
+-- (человек с двумя ролями покрывает обе, но это одна подпись); majority —
+-- подписавших больше половины числа ролей. Решено, если кворум набрал ровно
+-- один исход; иначе разные исходы — disagreement, иначе open.
 create function nysana_private.protest_tally(e public.event_log) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   c public.protest_case;
   v_board text[];
   v_quorum text;
-  v_people int;
-  v_outcomes int;
   v_need int;
+  v_outcomes text[];
+  v_reached text[] := '{}';
+  v_o text;
+  v_people int;
+  v_covered text[];
+  v_p uuid[];
+  v_os text[];
+  v_at timestamptz[];
 begin
   select * into c from public.protest_case where id = (e.payload ->> 'protest_id')::uuid;
   select array(select jsonb_array_elements_text(t.settings #> '{protest_board,roles}')),
          coalesce(t.settings #>> '{protest_board,quorum}', 'all')
   into v_board, v_quorum
   from public.tournament t where t.id = e.tournament_id;
-  with sig as (
-    select l.author_person_id as p, l.payload ->> 'outcome' as o
-    from public.event_log l
-    where l.type = 'protest.decision_signed' and l.ingest_status = 'accepted'
-      and l.payload ->> 'protest_id' = e.payload ->> 'protest_id'
-    union all
-    select e.author_person_id, e.payload ->> 'outcome'
-  )
-  select count(distinct p), count(distinct o) into v_people, v_outcomes from sig;
-  v_need := case when v_quorum = 'majority' then cardinality(v_board) / 2 + 1
-                 else cardinality(v_board) end;
-  if v_outcomes > 1 then
-    update public.protest_case set status = 'disagreement' where id = c.id;
-  elsif v_people >= v_need then
+  v_need := cardinality(v_board) / 2 + 1;
+  select array_agg(x.p order by x.p), array_agg(x.o order by x.p), array_agg(x.at order by x.p)
+  into v_p, v_os, v_at
+  from (
+    select distinct on (sig.p) sig.p, sig.o, sig.at
+    from (
+      select l.author_person_id as p, l.payload ->> 'outcome' as o,
+             l.server_received_at as at, l.unit_event_no::bigint as n
+      from public.event_log l
+      where l.type = 'protest.decision_signed' and l.ingest_status = 'accepted'
+        and l.payload ->> 'protest_id' = e.payload ->> 'protest_id'
+      union all
+      select e.author_person_id, e.payload ->> 'outcome', e.server_received_at,
+             9223372036854775807
+    ) sig
+    order by sig.p, sig.n desc
+  ) x;
+  select array_agg(distinct o) into v_outcomes from unnest(v_os) o;
+  foreach v_o in array v_outcomes loop
+    select count(*)::int into v_people from unnest(v_os) o where o = v_o;
+    select array(select distinct k from unnest(v_p, v_os, v_at) x(p, o, at),
+                   unnest(nysana_private.role_keys(e.tournament_id, x.p, x.at)) k
+                 where x.o = v_o and k = any (v_board))
+    into v_covered;
+    if (v_quorum = 'majority' and v_people >= v_need)
+       or (v_quorum <> 'majority' and v_board <@ v_covered) then
+      v_reached := v_reached || v_o;
+    end if;
+  end loop;
+  if cardinality(v_reached) = 1 then
     update public.protest_case
-    set status = 'decided', outcome = e.payload ->> 'outcome', decided_event_id = e.event_id
+    set status = 'decided', outcome = v_reached[1], decided_event_id = e.event_id
     where id = c.id;
     update public.result_unit_side set authority_state = 'confirmed'
     where unit_id = c.unit_id and side = c.side;
     perform nysana_private.refresh_unit(c.unit_id, e.effective_at);
+  else
+    update public.protest_case
+    set status = case when cardinality(v_outcomes) > 1 then 'disagreement' else 'open' end,
+        outcome = null
+    where id = c.id;
   end if;
 end $$;
 revoke execute on function nysana_private.protest_tally(public.event_log) from public;
@@ -130,8 +162,8 @@ begin
     return ('stage_not_open', null)::nysana_private.verdict;
   end if;
   if e.type = 'protest.filed' then
-    if exists (select 1 from public.protest_case pc where pc.id = (e.payload ->> 'protest_id')::uuid
-                 and pc.tournament_id = e.tournament_id) then
+    -- глобально: id — первичный ключ, чужой id иначе вечно давал бы retry
+    if exists (select 1 from public.protest_case pc where pc.id = (e.payload ->> 'protest_id')::uuid) then
       return ('protest_exists', null)::nysana_private.verdict;
     end if;
     if not coalesce((ctx ->> 'internal')::boolean, false) and e.source <> 'legacy_import' then
@@ -143,7 +175,8 @@ begin
     end if;
   elsif e.type in ('protest.decision_signed', 'protest.legacy_decided') then
     select * into c from public.protest_case where id = (ctx ->> 'protest_id')::uuid;
-    if c.status <> 'open' then
+    -- disagreement не окончательно: подписи принимаются, пока нет решения
+    if c.status not in ('open', 'disagreement') then
       return ('protest_not_open', null)::nysana_private.verdict;
     end if;
     if e.type = 'protest.decision_signed' then
@@ -153,10 +186,12 @@ begin
               && v_board) then
         return ('not_board_member', null)::nysana_private.verdict;
       end if;
-      if exists (select 1 from public.event_log l
-                 where l.type = 'protest.decision_signed' and l.ingest_status = 'accepted'
-                   and l.payload ->> 'protest_id' = e.payload ->> 'protest_id'
-                   and l.author_person_id = e.author_person_id) then
+      -- переподписать можно, но не тем же исходом, что последняя подпись
+      if (select l.payload ->> 'outcome' from public.event_log l
+          where l.type = 'protest.decision_signed' and l.ingest_status = 'accepted'
+            and l.payload ->> 'protest_id' = e.payload ->> 'protest_id'
+            and l.author_person_id = e.author_person_id
+          order by l.unit_event_no desc limit 1) = e.payload ->> 'outcome' then
         return ('duplicate_signature', null)::nysana_private.verdict;
       end if;
     end if;

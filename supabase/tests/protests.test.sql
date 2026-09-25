@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(32);
+select plan(39);
 
 do $$
 begin
@@ -131,6 +131,15 @@ do $$ begin perform tests.submit(pg_temp.sign('p2', 'rejected')); end $$;
 reset role;
 select is((select status from public.protest_case where id = tests.val('p2')::uuid), 'disagreement',
   'different outcomes are a board disagreement');
+-- решение владельца Q2: disagreement не окончательно, считается последняя подпись
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p2', 'rejected')), 'rejected:duplicate_signature',
+  're-signing the same outcome is a duplicate');
+select is(tests.sub(pg_temp.sign('p2', 'upheld')), 'accepted', 'a board member re-signs during a disagreement');
+reset role;
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('p2')::uuid),
+  'decided:upheld', 'the latest signatures agree: decided');
 
 -- окно протеста сетки: от действующего match.completed
 do $$ begin perform pg_temp.as_user('u_j1'); end $$;
@@ -254,15 +263,18 @@ reset role;
 select is((select status || ':' || outcome from public.protest_case where id = tests.val('p5')::uuid),
   'decided:rejected', 'majority of three: the second distinct signer decides');
 
--- один человек с двумя ролями коллегии считается один раз (кворум all, 2 роли)
+-- решение владельца Q1: кворум all — каждая роль коллегии покрыта подписавшим
 update public.tournament
   set settings = settings || '{"protest_board": {"roles": ["credentials_chair", "head_judge"],
                                  "quorum": "all"}}'
   where id = tests.wid('t');
 do $$
 begin
-  perform tests.assign(tests.wid('t'), tests.wid('u_cred'), 'head_judge');
+  perform tests.put('hj2', tests.new_user('hj2')::text);
+  perform tests.assign(tests.wid('t'), tests.val('hj2')::uuid, 'head_judge');
   perform tests.put('p6', gen_random_uuid()::text);
+  perform tests.put('p8', gen_random_uuid()::text);
+  perform tests.put('p9', gen_random_uuid()::text);
   perform pg_temp.as_user('u_j1');
 end $$;
 set local role authenticated;
@@ -274,14 +286,46 @@ end $$;
 reset role;
 do $$ begin perform pg_temp.as_user('u_tm1'); end $$;
 set local role authenticated;
-do $$ begin perform tests.submit(pg_temp.protest('p6', 'e1', 2)); end $$;
+do $$
+begin
+  perform tests.submit(pg_temp.protest('p6', 'e1', 2));
+  perform tests.submit(pg_temp.protest('p8', 'e1', 2));
+  perform tests.submit(pg_temp.protest('p9', 'e1', 2));
+end $$;
 reset role;
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(pg_temp.sign('p8', 'upheld')); end $$;
+reset role;
+do $$ begin perform tests.login(tests.val('hj2')::uuid); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(pg_temp.sign('p8', 'upheld')); end $$;
+reset role;
+select is((select status from public.protest_case where id = tests.val('p8')::uuid), 'open',
+  'two head judges do not cover the credentials chair role');
 do $$ begin perform pg_temp.as_user('u_cred'); end $$;
 set local role authenticated;
-select is(tests.sub(pg_temp.sign('p6', 'upheld')), 'accepted', 'a person with two board roles signs');
+do $$ begin perform tests.submit(pg_temp.sign('p8', 'upheld')); end $$;
 reset role;
-select is((select status from public.protest_case where id = tests.val('p6')::uuid), 'open',
-  'two board roles of one person count once');
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('p8')::uuid),
+  'decided:upheld', 'every board role covered: decided');
+
+-- человек с двумя ролями коллегии покрывает обе, но это одна подпись
+do $$ begin perform tests.assign(tests.wid('t'), tests.wid('u_cred'), 'head_judge'); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(pg_temp.sign('p6', 'upheld')); end $$;
+reset role;
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('p6')::uuid),
+  'decided:upheld', 'quorum all: one person holding both board roles covers both');
+update public.tournament
+  set settings = settings || '{"protest_board": {"roles": ["credentials_chair", "head_judge",
+                                 "chief_secretary"], "quorum": "majority"}}'
+  where id = tests.wid('t');
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p9', 'upheld')), 'accepted', 'the two-role person signs under majority');
+reset role;
+select is((select status from public.protest_case where id = tests.val('p9')::uuid), 'open',
+  'quorum majority: a person with two board roles is one signer');
 
 -- одновременный protest.filed с тем же protest_id: protest_case_pkey — повтор
 create function pg_temp.pkey_race() returns trigger language plpgsql as $$
@@ -331,6 +375,13 @@ select is((select s.protest_deadline from public.result_unit_side s join public.
   '2026-09-11T10:30:00Z'::timestamptz, 'imported deadline is counted from the old system time');
 select is((select status || ':' || outcome from public.protest_case where id = tests.val('pl')::uuid),
   'decided:rejected', 'imported protest keeps its legacy decision');
+
+-- protest_id уникален глобально: чужой id — protest_exists, а не вечный retry
+do $$ begin perform pg_temp.as_user('u_tm1'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.protest('pl', 'e1', 2)), 'rejected:protest_exists',
+  'a protest id used in another tournament is protest_exists');
+reset role;
 
 select * from finish();
 rollback;
