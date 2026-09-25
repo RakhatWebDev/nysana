@@ -248,6 +248,11 @@ void main() {
       expect((await submit(a, side(1, w.id('e1'))))['status'], 'accepted');
       final other = Pending(submit(b, side(2, w.id('e4'))));
       await pause();
+      expect(
+        other.done,
+        isFalse,
+        reason: 'both sides share one round unit, so the second judge waits',
+      );
       await a.execute('commit');
       expect((await other.future)['status'], 'accepted');
       final nos = await admin.execute(
