@@ -130,7 +130,8 @@ begin
     return ('stage_not_open', null)::nysana_private.verdict;
   end if;
   if e.type = 'protest.filed' then
-    if exists (select 1 from public.protest_case pc where pc.id = (e.payload ->> 'protest_id')::uuid) then
+    if exists (select 1 from public.protest_case pc where pc.id = (e.payload ->> 'protest_id')::uuid
+                 and pc.tournament_id = e.tournament_id) then
       return ('protest_exists', null)::nysana_private.verdict;
     end if;
     if not coalesce((ctx ->> 'internal')::boolean, false) and e.source <> 'legacy_import' then
@@ -206,3 +207,84 @@ begin
 end $$;
 revoke execute on function nysana_private.after_protests(public.event_log) from public;
 
+
+-- Одновременные protest.filed с одним protest_id (разные единицы): оба прошли
+-- protest_exists под своей блокировкой; второй — повтор, как concurrent_duplicate.
+-- Остальное — без изменений (задача 12).
+create or replace function nysana_private.submit_one(p jsonb) returns jsonb
+language plpgsql security invoker set search_path = '' as $$
+declare
+  v_event_id text := p ->> 'event_id';
+  v public.event_log;
+  v_res text;
+  v_constraint text;
+begin
+  perform set_config('nysana.ingest_result', '', true);
+
+  -- Разбор конверта: только его ошибки — malformed_envelope (не пишется).
+  begin
+    if jsonb_typeof(p) is distinct from 'object'
+       or p ->> 'event_id' is null or p ->> 'tournament_id' is null
+       or p ->> 'type' is null then
+      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
+        'reason', 'malformed_envelope');
+    end if;
+    v.event_id := (p ->> 'event_id')::uuid;
+    v.tournament_id := (p ->> 'tournament_id')::uuid;
+    v.stage_id := (p ->> 'stage_id')::uuid;
+    v.device_id := (p ->> 'device_id')::uuid;
+    v.lease_id := (p ->> 'lease_id')::uuid;
+    v.author_user_id := coalesce((p ->> 'author_user_id')::uuid, nysana_private.current_uid());
+    v.on_behalf_of_person_id := (p ->> 'on_behalf_of_person_id')::uuid;
+    v.source := coalesce(p ->> 'source', 'device')::public.event_source;
+    v.client_seq := (p ->> 'client_seq')::bigint;
+    v.type := p ->> 'type';
+    v.payload := coalesce(p -> 'payload', 'null'::jsonb);
+    v.supersedes_event_id := (p ->> 'supersedes_event_id')::uuid;
+    v.authority_ref := (p ->> 'authority_ref')::uuid;
+    v.client_recorded_at := (p ->> 'client_recorded_at')::timestamptz;
+  exception
+    when data_exception then
+      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
+        'reason', 'malformed_envelope');
+  end;
+
+  -- Вставка: всё, кроме перечисленного, — ошибка сервера, не ответ.
+  begin
+    insert into public.event_log (
+      event_id, tournament_id, org_id, stage_id, device_id, lease_id,
+      author_user_id, author_person_id, on_behalf_of_person_id, source,
+      client_seq, type, payload, payload_hash, supersedes_event_id,
+      authority_ref, client_recorded_at, effective_at, ingest_status)
+    values (
+      v.event_id, v.tournament_id, null, v.stage_id, v.device_id, v.lease_id,
+      v.author_user_id, null, v.on_behalf_of_person_id, v.source,
+      v.client_seq, v.type, v.payload, '\x'::bytea, v.supersedes_event_id,
+      v.authority_ref, v.client_recorded_at, now(), 'rejected');
+  exception
+    when lock_not_available then
+      return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
+        'reason', 'lock_timeout', 'retry_after_ms', 500);
+    when deadlock_detected then
+      return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
+        'reason', 'deadlock', 'retry_after_ms', 500);
+    when unique_violation then
+      get stacked diagnostics v_constraint = constraint_name;
+      if v_constraint in ('event_log_event_id_key', 'event_log_device_id_client_seq_key',
+                          'protest_case_pkey') then
+        return jsonb_build_object('event_id', v_event_id, 'status', 'retry',
+          'reason', 'concurrent_duplicate', 'retry_after_ms', 100);
+      end if;
+      raise;
+    when insufficient_privilege then
+      return jsonb_build_object('event_id', v_event_id, 'status', 'rejected',
+        'reason', 'not_authorized');
+  end;
+  v_res := nullif(current_setting('nysana.ingest_result', true), '');
+  if v_res is null then
+    raise exception 'ingest produced no result for %', v_event_id;
+  end if;
+  return v_res::jsonb || jsonb_build_object('event_id', v_event_id);
+end $$;
+revoke execute on function nysana_private.submit_one(jsonb) from public;
+grant execute on function nysana_private.submit_one(jsonb) to authenticated, nysana_import;

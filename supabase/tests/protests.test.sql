@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(21);
+select plan(32);
 
 do $$
 begin
@@ -89,6 +89,14 @@ do $$ begin perform tests.put('p4', gen_random_uuid()::text); end $$;
 select is(tests.sub(pg_temp.protest('p4', 'e1', 3)), 'rejected:protest_window_not_open',
   'no protest against an unsubmitted end');
 reset role;
+-- ровно в момент дедлайна окно уже закрыто (server_received_at = now())
+update public.result_unit_side s set protest_deadline = now()
+  from public.result_unit u
+  where u.id = s.unit_id and u.entry_id = tests.wid('e2') and u.seq = 2;
+set local role authenticated;
+select is(tests.sub(pg_temp.protest('p3', 'e2', 2)), 'rejected:protest_window_not_open',
+  'exactly at the deadline');
+reset role;
 
 -- коллегия: роли credentials_chair + head_judge, кворум all
 do $$ begin perform pg_temp.as_user('u_cred'); end $$;
@@ -159,6 +167,55 @@ select is((select count(*)::int from public.result_unit_side s join public.resul
            where u.match_id = tests.val('m11')::uuid and s.protest_deadline is not null),
   0, 'voiding the only match.completed closes the window again');
 
+-- действующее — последнее по unit_event_no, даже если у раннего effective_at позже
+create function pg_temp.match_deadlines() returns timestamptz[]
+language sql as $$
+  select array_agg(distinct s.protest_deadline) from public.result_unit_side s
+  join public.result_unit u on u.id = s.unit_id where u.match_id = tests.val('m11')::uuid
+$$;
+set local role authenticated;
+do $$
+begin
+  perform tests.put('c1', (tests.submit(tests.ev('match.completed',
+    jsonb_build_object('match_id', tests.val('m11')),
+    jsonb_build_object('stage_id', tests.wid('s2')))) ->> 'event_id'));
+end $$;
+reset role;
+alter table public.event_log disable trigger event_log_append_only;
+update public.event_log set effective_at = now() + interval '1 hour'
+  where event_id = tests.val('c1')::uuid;
+alter table public.event_log enable trigger event_log_append_only;
+set local role authenticated;
+do $$
+begin
+  perform tests.put('c2', (tests.submit(tests.ev('match.completed',
+    jsonb_build_object('match_id', tests.val('m11')),
+    jsonb_build_object('stage_id', tests.wid('s2')))) ->> 'event_id'));
+end $$;
+reset role;
+select is(pg_temp.match_deadlines(), array[now() + interval '30 minutes'],
+  'the completion in force is the last by unit_event_no, not by effective_at');
+set local role authenticated;
+do $$
+begin
+  perform tests.put('v2', (tests.submit(tests.ev('score.voided', '{"reason_code": "error"}',
+    jsonb_build_object('stage_id', tests.wid('s2'), 'supersedes_event_id', tests.val('c2'))))
+    ->> 'event_id'));
+end $$;
+reset role;
+select is(pg_temp.match_deadlines(), array[now() + interval '90 minutes'],
+  'voiding the latest match.completed falls back to the previous one');
+set local role authenticated;
+do $$
+begin
+  perform tests.put('vv', tests.sub(tests.ev('score.voided', '{"reason_code": "error"}',
+    jsonb_build_object('stage_id', tests.wid('s2'), 'supersedes_event_id', tests.val('v2')))));
+end $$;
+reset role;
+select is(array[nysana_private.match_completed_at(tests.val('m11')::uuid)] || pg_temp.match_deadlines(),
+  array[now() + interval '1 hour', now() + interval '90 minutes'],
+  'a void of a void changes nothing');
+
 -- смена окна после старта пересчитывает дедлайны
 do $$ begin perform pg_temp.as_user('u_hj'); end $$;
 set local role authenticated;
@@ -170,6 +227,82 @@ end $$;
 reset role;
 select is((pg_temp.side('e2', 2)).protest_deadline - (pg_temp.side('e2', 2)).submitted_at,
   interval '10 minutes', 'changed window recomputes existing deadlines');
+
+-- кворум majority из трёх ролей: решает вторая подпись разных людей
+update public.tournament
+  set settings = settings || '{"protest_board": {"roles": ["credentials_chair", "head_judge",
+                                 "chief_secretary"], "quorum": "majority"}}'
+  where id = tests.wid('t');
+do $$
+begin
+  perform tests.put('p5', gen_random_uuid()::text);
+  perform pg_temp.as_user('u_tm1');
+end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.protest('p5', 'e2', 2)), 'accepted', 'protest within the changed window');
+reset role;
+do $$ begin perform pg_temp.as_user('u_cred'); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(pg_temp.sign('p5', 'rejected')); end $$;
+reset role;
+select is((select status from public.protest_case where id = tests.val('p5')::uuid), 'open',
+  'majority of three: one signature does not decide');
+do $$ begin perform pg_temp.as_user('u_csec'); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(pg_temp.sign('p5', 'rejected')); end $$;
+reset role;
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('p5')::uuid),
+  'decided:rejected', 'majority of three: the second distinct signer decides');
+
+-- один человек с двумя ролями коллегии считается один раз (кворум all, 2 роли)
+update public.tournament
+  set settings = settings || '{"protest_board": {"roles": ["credentials_chair", "head_judge"],
+                                 "quorum": "all"}}'
+  where id = tests.wid('t');
+do $$
+begin
+  perform tests.assign(tests.wid('t'), tests.wid('u_cred'), 'head_judge');
+  perform tests.put('p6', gen_random_uuid()::text);
+  perform pg_temp.as_user('u_j1');
+end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(pg_temp.endev('score.entered', 'e1', 2));
+  perform tests.submit(pg_temp.endev('score.submitted', 'e1', 2));
+end $$;
+reset role;
+do $$ begin perform pg_temp.as_user('u_tm1'); end $$;
+set local role authenticated;
+do $$ begin perform tests.submit(pg_temp.protest('p6', 'e1', 2)); end $$;
+reset role;
+do $$ begin perform pg_temp.as_user('u_cred'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p6', 'upheld')), 'accepted', 'a person with two board roles signs');
+reset role;
+select is((select status from public.protest_case where id = tests.val('p6')::uuid), 'open',
+  'two board roles of one person count once');
+
+-- одновременный protest.filed с тем же protest_id: protest_case_pkey — повтор
+create function pg_temp.pkey_race() returns trigger language plpgsql as $$
+begin
+  raise unique_violation using constraint = 'protest_case_pkey', message = 'simulated race';
+end $$;
+create trigger pkey_race before insert on public.protest_case
+  for each row execute function pg_temp.pkey_race();
+do $$
+begin
+  perform tests.put('p7', gen_random_uuid()::text);
+  perform pg_temp.as_user('u_tm1');
+end $$;
+set local role authenticated;
+select is(tests.submit(pg_temp.protest('p7', 'e1', 2)) - 'event_id',
+  '{"status": "retry", "reason": "concurrent_duplicate", "retry_after_ms": 100}'::jsonb,
+  'a protest_case_pkey race is a retry');
+reset role;
+drop trigger pkey_race on public.protest_case;
+select is((select count(*)::int from public.event_log where type = 'protest.filed'
+             and payload ->> 'protest_id' = tests.val('p7')), 0, 'the retried protest leaves no row');
 
 -- Review Focus 4, импорт: дедлайн от времени старой системы — давно в прошлом;
 -- исторический протест переносится мимо окна и решается legacy-решением
