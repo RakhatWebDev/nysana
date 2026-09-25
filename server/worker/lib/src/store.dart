@@ -1,0 +1,175 @@
+import 'model.dart';
+
+/// Строка `match` этапа (§6: слот сетки → `match_id`).
+final class StageMatch {
+  const StageMatch({
+    required this.matchId,
+    required this.kind,
+    required this.round,
+    required this.position,
+  });
+
+  final String matchId;
+
+  /// main | third.
+  final String kind;
+  final int round;
+  final int position;
+}
+
+/// Всё, что нужно ядру для полной свёртки этапа (§6): заморожённый на
+/// `stage.started` состав и сетка, параметры дисциплины, действующие
+/// события. Снимок под конкретный вид ядра (`QualificationSnapshot` и т.
+/// п.) собирает модуль `snapshot` — здесь только сырые данные из БД,
+/// `WorkerStore.stageInputs` возвращает `null`, если у этапа нет
+/// действующего `stage.started`.
+final class StageInputs {
+  const StageInputs({
+    required this.stageId,
+    required this.tournamentId,
+    required this.competitionId,
+    required this.stageKind,
+    required this.stageSeq,
+    required this.stageParams,
+    required this.disciplineParams,
+    required this.fieldEntryIds,
+    required this.matches,
+    required this.events,
+  });
+
+  final String stageId;
+  final String tournamentId;
+  final String competitionId;
+
+  /// qualification | elimination | aggregate (`stage.kind`).
+  final String stageKind;
+  final int stageSeq;
+  final Map<String, Object?> stageParams;
+
+  /// `tournament_discipline.params` дисциплины программы этапа.
+  final Map<String, Object?> disciplineParams;
+
+  /// `stage_field` — заморожённый на `stage.started` состав.
+  final List<String> fieldEntryIds;
+
+  /// `match` этапа (для сеток; пусто вне elimination).
+  final List<StageMatch> matches;
+
+  /// Действующие события этапа (`admittedEventsOfStage`), по `(tx_id, seq)`.
+  final List<StoredEvent> events;
+}
+
+/// Текущие строки проекций этапа (§7) — снимок, записанный предыдущей
+/// сверткой, для сравнения с новой при записи (`writeStage`). Ключ — имя
+/// таблицы (`proj_unit_score`, `proj_standing`, …), значение — её строки как
+/// в БД. Сборка дифа — забота модуля `projection` (последующая задача).
+final class ProjectionSet {
+  const ProjectionSet({this.tables = const {}});
+
+  final Map<String, List<Map<String, Object?>>> tables;
+
+  List<Map<String, Object?>> operator [](String table) =>
+      tables[table] ?? const [];
+}
+
+/// Сообщение в канал (§8: `t:{tid}:public` или `t:{tid}:staff`), отправляется
+/// в той же транзакции, что и запись проекций — уходит только после коммита.
+final class ChannelMessage {
+  const ChannelMessage({required this.channel, required this.payload});
+
+  final String channel;
+  final Map<String, Object?> payload;
+}
+
+/// Один результат свёртки этапа (§5.2, §7) для `WorkerStore.writeStage`:
+/// позиция курсора на момент свёртки, статус этапа, изменившиеся строки
+/// проекций и сообщения в каналы для одной короткой транзакции. Сборка строк
+/// из выхода ядра и сравнение с [ProjectionSet] — модули `fold`/`projection`
+/// (последующие задачи); здесь только контейнер данных.
+final class StageWrite {
+  const StageWrite({
+    required this.stageId,
+    required this.tournamentId,
+    required this.cursor,
+    required this.computedAtStageEventNo,
+    required this.coreVersion,
+    this.flags = const [],
+    this.error,
+    this.upserts = const {},
+    this.deletes = const {},
+    this.channelMessages = const [],
+  });
+
+  final String stageId;
+  final String tournamentId;
+
+  /// Позиция турнирного курсора на момент свёртки
+  /// (`proj_stage_status.cursor_tx`/`cursor_seq`, §5.2).
+  final Cursor cursor;
+
+  /// `proj_stage_status.computed_at_stage_event_no` — последний
+  /// `stage_event_no` этапа.
+  final int computedAtStageEventNo;
+  final String coreVersion;
+
+  /// `proj_stage_status.flags` — строки `'<код>:<ссылка>'`.
+  final List<String> flags;
+
+  /// `proj_stage_status.error` — текст исключения ядра, если свёртка упала.
+  final String? error;
+
+  /// Таблица → строки для upsert (значения несут свой первичный ключ).
+  final Map<String, List<Map<String, Object?>>> upserts;
+
+  /// Таблица → значения первичных ключей строк для удаления (строк, которых
+  /// больше нет в выходе ядра).
+  final Map<String, List<Map<String, Object?>>> deletes;
+  final List<ChannelMessage> channelMessages;
+}
+
+/// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres
+/// (`PgStore`) и подмена в памяти для модульных тестов (`MemoryStore`,
+/// `test/support`).
+abstract interface class WorkerStore {
+  /// Турниры, у которых есть события выше `worker_cursor` ниже горизонта,
+  /// либо нет строки `worker_cursor` (§5.2, шаг 2).
+  Future<List<String>> tournamentsWithWork();
+
+  /// События турнира выше [after] (или с начала журнала, если `null`),
+  /// строго ниже горизонта, по `(tx_id, seq)`, не более [limit] штук (§5.2,
+  /// шаг 2). Возвращает сами события и курсор последней отданной строки
+  /// (`null`, если ничего не отдано).
+  Future<(List<StoredEvent>, Cursor?)> readAbove(
+    String tournamentId,
+    Cursor? after, {
+    int limit = 500,
+  });
+
+  /// Действующие события этапа (`nysana_private.admitted`), по `(tx_id,
+  /// seq)` — вход полной свёртки (§5.2, шаг 5).
+  Future<List<StoredEvent>> admittedEventsOfStage(String stageId);
+
+  /// Снимок этапа для ядра (§6). `null`, если у этапа нет действующего
+  /// `stage.started`.
+  Future<StageInputs?> stageInputs(String stageId);
+
+  /// Строки проекций этапа, записанные предыдущей сверткой (§7), для дифа.
+  Future<ProjectionSet> currentProjections(String stageId);
+
+  /// Одна транзакция: `nysana_private.proj_begin(epoch)`, диф
+  /// [StageWrite.upserts]/[StageWrite.deletes], `proj_stage_status`,
+  /// сообщения в каналы (§5.2, шаг 6; §8). Бросает `StaleEpoch`, если
+  /// `proj_begin` не совпал с эпохой аренды.
+  Future<void> writeStage(int epoch, StageWrite w);
+
+  /// `worker_cursor` турнира — новая позиция и версия ядра, в той же
+  /// транзакции, начатой `proj_begin(epoch)` (§5.2, шаг 6; §3).
+  Future<void> advanceCursor(
+    int epoch,
+    String tournamentId,
+    Cursor c,
+    String coreVersion,
+  );
+
+  // Очередь пересчёта, параметры дисциплин, протесты — методы задач 11–13.
+}
