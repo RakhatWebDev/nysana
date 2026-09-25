@@ -151,14 +151,14 @@ reset timezone;
 -- серверные столбцы задаёт приём, а не клиент
 insert into public.event_log (seq, event_id, tournament_id, org_id, stage_id, level,
   uploaded_by, author_user_id, source, type, payload, payload_hash, effective_at, ingest_status)
-values (1, tests.val('forged')::uuid, tests.wid('t'), tests.wid('org'), tests.wid('s1'), 'stage',
+values (1, tests.val('forged')::uuid, tests.wid('t'), tests.wid('org'), tests.wid('s1'), 'unit',
   tests.wid('u_hj'), tests.wid('u_time'), 'device', 'timer.stopped', '{}', decode('', 'hex'), now(), 'accepted');
 reset role;
 select is(
   (select jsonb_build_object('seq_forged', seq = 1, 'uploaded_by', uploaded_by, 'level', level,
             'status', ingest_status)
    from public.event_log where event_id = tests.val('forged')::uuid),
-  jsonb_build_object('seq_forged', false, 'uploaded_by', null, 'level', null, 'status', 'accepted'),
+  jsonb_build_object('seq_forged', false, 'uploaded_by', null, 'level', 'stage', 'status', 'accepted'),
   'forged seq, level and uploaded_by are replaced by the ingest');
 
 -- Review Focus 1: лимит частоты, затем следующее окно (свежий пользователь u_rate).

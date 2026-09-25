@@ -280,3 +280,42 @@ begin
       'ok, trigger must not answer a core, identity or envelope reason')
     || '; trigger: ' || (v_res ->> 'status') || coalesce(':' || v_reason, '') || ')');
 end $$;
+
+-- Строка журнала для прямого вызова шагов конвейера (без вставки).
+create function tests.row(p_env jsonb, p_world text default 'a')
+returns public.event_log language sql as $$
+  select jsonb_populate_record(null::public.event_log,
+    jsonb_build_object(
+      'event_id', gen_random_uuid(),
+      'tournament_id', tests.wid('t', p_world),
+      'org_id', tests.wid('org', p_world),
+      'author_user_id', tests.wid('u_hj', p_world),
+      'author_person_id', tests.person_of(tests.wid('u_hj', p_world)),
+      'source', 'device',
+      'payload', '{}'::jsonb) || p_env)
+$$;
+
+-- Вставка в журнал в обход триггера приёма: готовые цели для исправлений.
+create function tests.raw_event(p_type text, p_stage uuid, p_extra jsonb default '{}')
+returns uuid language plpgsql as $$
+declare
+  v uuid := gen_random_uuid();
+  r public.event_log;
+begin
+  r := jsonb_populate_record(null::public.event_log, jsonb_build_object(
+    'event_id', v,
+    'tournament_id', (select tournament_id from public.stage where id = p_stage),
+    'org_id', (select org_id from public.stage where id = p_stage),
+    'stage_id', p_stage,
+    'author_user_id', tests.wid('u_hj'),
+    'author_person_id', tests.person_of(tests.wid('u_hj')),
+    'source', 'device', 'type', p_type, 'payload', '{}'::jsonb,
+    'payload_hash', '\x00', 'effective_at', now(), 'server_received_at', now(),
+    'ingest_status', 'accepted', 'level', 'stage') || p_extra);
+  r.seq := nextval('public.event_log_seq_seq');
+  r.tx_id := pg_current_xact_id();
+  alter table public.event_log disable trigger event_log_ingest;
+  insert into public.event_log select r.*;
+  alter table public.event_log enable trigger event_log_ingest;
+  return v;
+end $$;
