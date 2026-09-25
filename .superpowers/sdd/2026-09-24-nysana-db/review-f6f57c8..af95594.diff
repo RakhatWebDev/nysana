@@ -1,0 +1,781 @@
+## Commits
+af95594 feat(core,db): content checks in the ingest trigger and generated core conformance cases
+## Stat
+ packages/core/lib/src/export/conformance_sql.dart  | 228 +++++++++++++++++++++
+ packages/core/lib/src/export/samples.dart          | 101 +++++++++
+ packages/core/test/export/conformance_test.dart    |  74 +++++++
+ .../core/test/export/generated_files_test.dart     |   8 +
+ packages/core/tool/export_sql.dart                 |   2 +
+ .../migrations/20260924000900_ingest_content.sql   |  53 +++++
+ supabase/tests/_support/helpers.psql               |  41 ++++
+ supabase/tests/generated/conformance.test.sql      | 113 ++++++++++
+ supabase/tests/ingest_content.test.sql             |  38 ++++
+ 9 files changed, 658 insertions(+)
+## Diff
+diff --git a/packages/core/lib/src/export/conformance_sql.dart b/packages/core/lib/src/export/conformance_sql.dart
+new file mode 100644
+index 0000000..472eabf
+--- /dev/null
++++ b/packages/core/lib/src/export/conformance_sql.dart
+@@ -0,0 +1,228 @@
++import '../events/catalog.dart';
++import '../events/event.dart';
++import '../util/canonical_json.dart';
++import '../util/stable_sort.dart';
++import '../validate_event.dart';
++import 'samples.dart';
++import 'sql_literal.dart';
++
++const conformanceTestFile = 'supabase/tests/generated/conformance.test.sql';
++
++/// Все причины, которые может вернуть validateEvent (после отображения
++/// ошибок схемы). Триггер обязан отвечать ими же (дополнение §3).
++const List<String> coreReasonCodes = [
++  'unknown_type',
++  'payload_schema',
++  'not_enabled_in_v1',
++  'legacy_only',
++  'not_allowed_for_legacy_import',
++  'draw_not_allowed_for_legacy_import',
++  'supersedes_required',
++  'supersedes_not_allowed',
++  'paper_requires_on_behalf_of',
++  'paper_requires_reason',
++  'on_behalf_requires_paper',
++];
++
++final class ConformanceCase {
++  final String name;
++
++  /// staff — член турнира; import — роль nysana_import в турнире импорта.
++  final String actor;
++  final Map<String, Object?> envelope;
++  final List<String> expected;
++
++  const ConformanceCase(this.name, this.actor, this.envelope, this.expected);
++}
++
++const _stage = '00000000-0000-7000-8000-00000000b001';
++const _target = '00000000-0000-7000-8000-00000000c009';
++const _judge = '00000000-0000-7000-8000-00000000f001';
++const _legacyAt = '2026-09-11T10:00:00Z';
++
++String _mapReason(String r) => r.startsWith(r'$')
++    ? (r.contains('unknown event type') ? 'unknown_type' : 'payload_schema')
++    : r;
++
++List<String> _expected(Map<String, Object?> env) {
++  final check = validateEvent(
++    Event(
++      eventId: 'conformance',
++      type: env['type']! as String,
++      stageId: _stage,
++      authorPersonId: 'author',
++      onBehalfOfPersonId: env['on_behalf_of_person_id'] as String?,
++      source: env['source']! as String,
++      supersedesEventId: env['supersedes_event_id'] as String?,
++      effectiveAtMs: 0,
++      payload: env['payload']! as Map<String, Object?>,
++    ),
++  );
++  return switch (check) {
++    EventOk() => const [],
++    EventInvalid(:final reasons) => [
++      for (final r in reasons.map(_mapReason).toSet()) r,
++    ],
++  };
++}
++
++ConformanceCase _case(String name, String actor, Map<String, Object?> env) =>
++    ConformanceCase(name, actor, env, _expected(env));
++
++Map<String, Object?> _envelope(
++  String type,
++  Map<String, Object?> payload, {
++  String? source,
++  bool? supersedes,
++}) {
++  final legacy = eventCatalog[type]?.legacyOnly ?? false;
++  final src = source ?? (legacy ? 'legacy_import' : 'device');
++  final needsTarget =
++      supersedes ?? (type == 'score.corrected' || type == 'score.voided');
++  return {
++    'type': type,
++    'payload': payload,
++    'source': src,
++    if (src == 'legacy_import') 'client_recorded_at': _legacyAt,
++    if (needsTarget) 'supersedes_event_id': _target,
++  };
++}
++
++String _actorFor(Map<String, Object?> env) =>
++    env['source'] == 'legacy_import' ? 'import' : 'staff';
++
++List<ConformanceCase> conformanceCases() {
++  final cases = <ConformanceCase>[];
++  final types = stableSorted(eventCatalog.keys, (a, b) => a.compareTo(b));
++  for (final type in types) {
++    final sample = samplePayloads[type]!;
++    void add(String name, Map<String, Object?> env) =>
++        cases.add(_case(name, _actorFor(env), env));
++    add('$type valid', _envelope(type, sample));
++    add('$type extra field', _envelope(type, {...sample, 'zz_extra': 1}));
++    if (sample.isNotEmpty) {
++      final key = stableSorted(sample.keys, (a, b) => a.compareTo(b)).first;
++      add('$type wrong type of $key', _envelope(type, {...sample, key: true}));
++    }
++  }
++  final entered = samplePayloads['score.entered']!;
++  cases
++    ..add(
++      _case('unknown type', 'staff', {
++        'type': 'no.such_type',
++        'payload': <String, Object?>{},
++        'source': 'device',
++      }),
++    )
++    ..add(
++      _case(
++        'score.voided without supersedes',
++        'staff',
++        _envelope(
++          'score.voided',
++          samplePayloads['score.voided']!,
++          supersedes: false,
++        ),
++      ),
++    )
++    ..add(
++      _case(
++        'match.completed with supersedes',
++        'staff',
++        _envelope(
++          'match.completed',
++          samplePayloads['match.completed']!,
++          supersedes: true,
++        ),
++      ),
++    )
++    ..add(
++      _case(
++        'paper without on_behalf',
++        'staff',
++        _envelope('score.entered', {
++          ...entered,
++          'reason_code': 'paper_card',
++        }, source: 'paper'),
++      ),
++    )
++    ..add(
++      _case('paper without reason', 'staff', {
++        ..._envelope('score.entered', entered, source: 'paper'),
++        'on_behalf_of_person_id': _judge,
++      }),
++    )
++    ..add(
++      _case('on_behalf from device', 'staff', {
++        ..._envelope('score.entered', entered),
++        'on_behalf_of_person_id': _judge,
++      }),
++    )
++    ..add(
++      _case('paper entry valid', 'staff', {
++        ..._envelope('score.entered', {
++          ...entered,
++          'reason_code': 'paper_card',
++        }, source: 'paper'),
++        'on_behalf_of_person_id': _judge,
++      }),
++    )
++    ..add(
++      _case(
++        'stage.validated from legacy import',
++        'import',
++        _envelope('stage.validated', const {}, source: 'legacy_import'),
++      ),
++    )
++    ..add(
++      _case(
++        'tie.resolved draw from legacy import',
++        'import',
++        _envelope('tie.resolved', {
++          'groups': [
++            {
++              ...((samplePayloads['tie.resolved']!['groups']! as List).first
++                  as Map<String, Object?>),
++              'method': 'draw',
++              'draw_entropy': 'ab',
++            },
++          ],
++        }, source: 'legacy_import'),
++      ),
++    );
++  for (final type in types.where((t) => eventCatalog[t]!.legacyOnly)) {
++    cases.add(
++      _case(
++        '$type from device',
++        'staff',
++        _envelope(type, samplePayloads[type]!, source: 'device'),
++      ),
++    );
++  }
++  return cases;
++}
++
++String conformanceTestSql() {
++  final cases = conformanceCases();
++  final out = StringBuffer()
++    ..write(generatedHeader)
++    ..write('begin;\n')
++    ..write(r'\ir ../_support/helpers.psql')
++    ..write('\n')
++    ..write('select plan(${cases.length});\n')
++    ..write(r"do $$ begin perform tests.put('core_reasons', ")
++    ..write(sqlText(canonicalJson(coreReasonCodes)))
++    ..write(r'); perform tests.conformance_setup(); end $$;')
++    ..write('\n');
++  for (final c in cases) {
++    out.write(
++      'select tests.conformance(${sqlText(c.name)}, ${sqlText(c.actor)}, '
++      '${sqlJsonb(c.envelope)}, '
++      '${c.expected.isEmpty ? "'{}'::text[]" : sqlTextArray(c.expected)});\n',
++    );
++  }
++  out
++    ..write('select * from finish();\n')
++    ..write('rollback;\n');
++  return out.toString();
++}
+diff --git a/packages/core/lib/src/export/samples.dart b/packages/core/lib/src/export/samples.dart
+new file mode 100644
+index 0000000..faaee84
+--- /dev/null
++++ b/packages/core/lib/src/export/samples.dart
+@@ -0,0 +1,101 @@
++/// Корректный payload на каждый тип каталога — основа случаев
++/// соответствия триггера и ядра (дополнение §3). Только uuid и коды.
++const _e1 = '00000000-0000-7000-8000-00000000e001';
++const _e2 = '00000000-0000-7000-8000-00000000e002';
++const _m1 = '00000000-0000-7000-8000-00000000a001';
++const _p1 = '00000000-0000-7000-8000-00000000c001';
++const _a1 = '00000000-0000-7000-8000-00000000c002';
++const _td = '00000000-0000-7000-8000-00000000d001';
++const _end = {'subject': 'end', 'entry_id': _e1, 'end': 1};
++
++const Map<String, Map<String, Object?>> samplePayloads = {
++  'score.entered': {
++    'subject': _end,
++    'value': {
++      'kind': 'arrows',
++      'arrows': [1, 0, 1],
++    },
++  },
++  'score.submitted': {'subject': _end},
++  'score.corrected': {
++    'value': {'kind': 'total', 'total': 5},
++    'reason_code': 'typo',
++  },
++  'score.voided': {'reason_code': 'typo'},
++  'match.completed': {'match_id': _m1},
++  'shootoff.measured': {
++    'match_id': _m1,
++    'side': 1,
++    'entry_id': _e1,
++    'distance_mm': 12,
++  },
++  'shootoff.judged': {
++    'match_id': _m1,
++    'winner_side': 2,
++    'reason_code': 'judge_call',
++  },
++  'confirmation.recorded': {'subject': _end, 'outcome': 'accepted'},
++  'protest.filed': {'protest_id': _p1, 'subject': _end},
++  'protest.decision_signed': {'protest_id': _p1, 'outcome': 'upheld'},
++  'appeal.filed': {'appeal_id': _a1, 'protest_id': _p1},
++  'appeal.decided': {'appeal_id': _a1, 'outcome': 'rejected'},
++  'tie.resolved': {
++    'groups': [
++      {
++        'group_key': 'tb:0,1',
++        'members': [_e1, _e2],
++        'order': [_e2, _e1],
++        'method': 'protocol',
++        'reason_code': 'protocol',
++      },
++    ],
++  },
++  'entry.status_changed': {
++    'entry_id': _e1,
++    'status': 'dns',
++    'reason_code': 'no_show',
++  },
++  'target.reassigned': {'entry_id': _e1, 'target_no': 3, 'position': 'A'},
++  'seed.swapped': {'seed_a': 1, 'seed_b': 2, 'reason_code': 'error'},
++  'bracket.override': {
++    'match_id': _m1,
++    'side': 1,
++    'entry_id': _e1,
++    'reason_code': 'error',
++  },
++  'stage.started': {
++    'entries': [
++      {'entry_id': _e1, 'target_no': 1, 'position': 'A'},
++    ],
++  },
++  'stage.scoring_closed': {},
++  'stage.validated': {},
++  'stage.certified': {},
++  'stage.published': {},
++  'certification.revoked': {'reason_code': 'protest'},
++  'stage.protest_window_changed': {
++    'duration_s': 1800,
++    'anchor': 'match_completed',
++  },
++  'rules.approve': {
++    'tournament_discipline_id': _td,
++    'rules_hash':
++        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
++  },
++  'rules.reapproval_signed': {
++    'tournament_discipline_id': _td,
++    'from_version': 1,
++    'to_version': 2,
++    'reason_code': 'bugfix',
++  },
++  'quarantine.resolved': {
++    'outcome': 'accept',
++    'event_ids': [_p1],
++  },
++  'timer.started': {'phase': 'end_1', 'duration_s': 180},
++  'timer.paused': {'remaining_ms': 1000},
++  'timer.stopped': {},
++  'stage.legacy_certified': {},
++  'match.legacy_result': {'match_id': _m1, 'winner_entry_id': _e1},
++  'protest.legacy_decided': {'protest_id': _p1, 'outcome': 'upheld'},
++};
+diff --git a/packages/core/test/export/conformance_test.dart b/packages/core/test/export/conformance_test.dart
+new file mode 100644
+index 0000000..50456ae
+--- /dev/null
++++ b/packages/core/test/export/conformance_test.dart
+@@ -0,0 +1,74 @@
++import 'package:nysana_core/nysana_core.dart';
++import 'package:nysana_core/src/export/conformance_sql.dart';
++import 'package:nysana_core/src/export/samples.dart';
++import 'package:test/test.dart';
++
++void main() {
++  test('every catalog type has a sample payload that validates', () {
++    expect(samplePayloads.keys.toSet(), eventCatalog.keys.toSet());
++    for (final e in samplePayloads.entries) {
++      expect(validatePayload(e.key, e.value), isEmpty, reason: e.key);
++    }
++  });
++
++  test(
++    'every type has a valid, an extra-field and (if non-empty) a wrong-type case',
++    () {
++      final names = conformanceCases().map((c) => c.name).toSet();
++      for (final t in eventCatalog.keys) {
++        expect(names, contains('$t valid'));
++        expect(names, contains('$t extra field'));
++      }
++    },
++  );
++
++  test('valid cases are accepted by the core, except features after v1', () {
++    for (final c in conformanceCases().where(
++      (c) => c.name.endsWith(' valid'),
++    )) {
++      final type = c.envelope['type']! as String;
++      expect(
++        c.expected,
++        eventCatalog[type]!.enabledInV1 ? isEmpty : ['not_enabled_in_v1'],
++        reason: c.name,
++      );
++    }
++  });
++
++  test('expected reasons are only core codes', () {
++    for (final c in conformanceCases()) {
++      for (final r in c.expected) {
++        expect(coreReasonCodes, contains(r), reason: '${c.name}: $r');
++      }
++    }
++  });
++
++  test('cross-cutting cases', () {
++    final byName = {for (final c in conformanceCases()) c.name: c};
++    expect(byName['unknown type']!.expected, ['unknown_type']);
++    expect(byName['score.voided without supersedes']!.expected, [
++      'supersedes_required',
++    ]);
++    expect(byName['match.completed with supersedes']!.expected, [
++      'supersedes_not_allowed',
++    ]);
++    expect(byName['paper without on_behalf']!.expected, [
++      'paper_requires_on_behalf_of',
++    ]);
++    expect(byName['paper without reason']!.expected, ['paper_requires_reason']);
++    expect(byName['on_behalf from device']!.expected, [
++      'on_behalf_requires_paper',
++    ]);
++    expect(byName['paper entry valid']!.expected, isEmpty);
++    expect(byName['stage.validated from legacy import']!.expected, [
++      'not_allowed_for_legacy_import',
++    ]);
++    expect(byName['tie.resolved draw from legacy import']!.expected, [
++      'draw_not_allowed_for_legacy_import',
++    ]);
++    expect(byName['match.legacy_result from device']!.expected, [
++      'legacy_only',
++    ]);
++    expect(byName['appeal.filed valid']!.expected, ['not_enabled_in_v1']);
++  });
++}
+diff --git a/packages/core/test/export/generated_files_test.dart b/packages/core/test/export/generated_files_test.dart
+index e502ca7..0d1f692 100644
+--- a/packages/core/test/export/generated_files_test.dart
++++ b/packages/core/test/export/generated_files_test.dart
+@@ -1,30 +1,38 @@
+ @TestOn('vm')
+ library;
+ 
+ import 'dart:io';
+ 
+ import 'package:nysana_core/src/export/catalog_sql.dart';
++import 'package:nysana_core/src/export/conformance_sql.dart';
+ import 'package:test/test.dart';
+ 
+ String _read(String rel) =>
+     File('../../$rel').readAsStringSync().replaceAll('\r\n', '\n');
+ 
+ void main() {
+   test('catalog migration is up to date (dart run tool/export_sql.dart)', () {
+     expect(_read(catalogMigrationFile), catalogMigrationSql());
+   });
+ 
+   test('catalog pgTAP test is up to date (dart run tool/export_sql.dart)', () {
+     expect(_read(catalogTestFile), catalogTestSql());
+   });
+ 
++  test(
++    'conformance pgTAP test is up to date (dart run tool/export_sql.dart)',
++    () {
++      expect(_read(conformanceTestFile), conformanceTestSql());
++    },
++  );
++
+   test('catalog migration carries the expand label and every type', () {
+     final sql = catalogMigrationSql();
+     expect(sql.split('\n').first, '-- nysana:migration expand');
+     for (final t in [
+       'score.entered',
+       'tie.resolved',
+       'quarantine.resolved',
+       'stage.legacy_certified',
+     ]) {
+       expect(sql, contains("'$t'"));
+diff --git a/packages/core/tool/export_sql.dart b/packages/core/tool/export_sql.dart
+index aef0eec..ea022af 100644
+--- a/packages/core/tool/export_sql.dart
++++ b/packages/core/tool/export_sql.dart
+@@ -1,18 +1,20 @@
+ import 'dart:io';
+ 
+ import 'package:nysana_core/src/export/catalog_sql.dart';
++import 'package:nysana_core/src/export/conformance_sql.dart';
+ 
+ /// Пишет сгенерированные ядром SQL-файлы подпроекта 2.
+ /// dart run tool/export_sql.dart [repoRoot]   (по умолчанию ../..)
+ void main(List<String> args) {
+   final root = args.isNotEmpty ? args.first : '../..';
+   void write(String rel, String content) {
+     final f = File('$root/$rel');
+     f.parent.createSync(recursive: true);
+     f.writeAsStringSync(content);
+     stdout.writeln('wrote $rel');
+   }
+ 
+   write(catalogMigrationFile, catalogMigrationSql());
+   write(catalogTestFile, catalogTestSql());
++  write(conformanceTestFile, conformanceTestSql());
+ }
+diff --git a/supabase/migrations/20260924000900_ingest_content.sql b/supabase/migrations/20260924000900_ingest_content.sql
+new file mode 100644
+index 0000000..1542c4f
+--- /dev/null
++++ b/supabase/migrations/20260924000900_ingest_content.sql
+@@ -0,0 +1,53 @@
++-- nysana:migration expand
++-- Шаги 8–11: тип, срез v1, схема payload, проверки validateEvent без БД
++-- (дополнение §6.2; соответствие с ядром — generated/conformance.test.sql).
++
++create or replace function nysana_private.ingest_content(e public.event_log) returns text
++language plpgsql stable security definer set search_path = '' as $$
++declare s public.event_payload_schema;
++begin
++  select * into s from public.event_payload_schema p where p.type = e.type;
++  if not found then
++    return 'unknown_type';
++  end if;
++  if not s.enabled_in_v1 then
++    return 'not_enabled_in_v1';
++  end if;
++  if not extensions.jsonb_matches_schema(s.schema::json, e.payload) then
++    return 'payload_schema';
++  end if;
++  if s.legacy_only and e.source <> 'legacy_import' then
++    return 'legacy_only';
++  end if;
++  if e.source = 'legacy_import' then
++    if not s.legacy_import_allowed then
++      return 'not_allowed_for_legacy_import';
++    end if;
++    if e.type = 'tie.resolved' and exists (
++        select 1 from jsonb_array_elements(e.payload -> 'groups') g
++        where g ->> 'method' = 'draw') then
++      return 'draw_not_allowed_for_legacy_import';
++    end if;
++    if e.client_recorded_at is null then
++      return 'client_recorded_at_required';
++    end if;
++  end if;
++  if e.type in ('score.corrected', 'score.voided') then
++    if e.supersedes_event_id is null then
++      return 'supersedes_required';
++    end if;
++  elsif e.supersedes_event_id is not null then
++    return 'supersedes_not_allowed';
++  end if;
++  if e.source = 'paper' and e.on_behalf_of_person_id is null then
++    return 'paper_requires_on_behalf_of';
++  end if;
++  if e.source = 'paper' and not (e.payload ? 'reason_code') then
++    return 'paper_requires_reason';
++  end if;
++  if e.on_behalf_of_person_id is not null and e.source <> 'paper' then
++    return 'on_behalf_requires_paper';
++  end if;
++  return null;
++end $$;
++revoke execute on function nysana_private.ingest_content(public.event_log) from public;
+diff --git a/supabase/tests/_support/helpers.psql b/supabase/tests/_support/helpers.psql
+index 1272fa0..e786f72 100644
+--- a/supabase/tests/_support/helpers.psql
++++ b/supabase/tests/_support/helpers.psql
+@@ -228,10 +228,51 @@ returns uuid language sql as $$
+ $$;
+ 
+ create function tests.lease(p_user uuid, p_device uuid, p_scope jsonb default '{}',
+                             p_ttl interval default '8 hours', p_world text default 'a')
+ returns uuid language sql as $$
+   insert into public.scoring_lease (tournament_id, person_id, device_id, scope, issued_at, expires_at)
+   values (tests.wid('t', p_world), tests.person_of(p_user), p_device, p_scope,
+           now() - interval '1 minute', now() - interval '1 minute' + p_ttl)
+   returning id
+ $$;
++
++-- Случаи соответствия (генерирует ядро): staff — главный судья мира conf,
++-- import — роль nysana_import в турнире импорта imp.
++create function tests.conformance_setup() returns void
++language plpgsql as $$
++begin
++  perform tests.world('conf');
++  perform tests.world('imp');
++  update public.tournament
++  set import_owned = true, settings = settings || '{"import_mode": true}'
++  where id = tests.wid('t', 'imp');
++end $$;
++
++create function tests.conformance(p_name text, p_actor text, p_env jsonb,
++                                  p_expected text[])
++returns text language plpgsql as $$
++declare
++  v_world text := case when p_actor = 'import' then 'imp' else 'conf' end;
++  v_core text[] := array(select jsonb_array_elements_text(tests.val('core_reasons')::jsonb));
++  v_res jsonb;
++  v_reason text;
++  v_ok boolean;
++begin
++  perform tests.login(tests.wid('u_hj', v_world));
++  if p_actor = 'import' then
++    set local role nysana_import;
++  else
++    set local role authenticated;
++  end if;
++  v_res := tests.submit(jsonb_build_object(
++    'event_id', gen_random_uuid(), 'tournament_id', tests.wid('t', v_world)) || p_env);
++  reset role;
++  v_reason := v_res ->> 'reason';
++  if cardinality(p_expected) = 0 then
++    v_ok := v_reason is null or not (v_reason = any (v_core));
++  else
++    v_ok := v_res ->> 'status' = 'rejected' and v_reason = any (p_expected);
++  end if;
++  return ok(v_ok, p_name || ' (core: ' || coalesce(nullif(array_to_string(p_expected, ','), ''), 'ok')
++    || '; trigger: ' || (v_res ->> 'status') || coalesce(':' || v_reason, '') || ')');
++end $$;
+diff --git a/supabase/tests/generated/conformance.test.sql b/supabase/tests/generated/conformance.test.sql
+new file mode 100644
+index 0000000..21cbb1d
+--- /dev/null
++++ b/supabase/tests/generated/conformance.test.sql
+@@ -0,0 +1,113 @@
++-- GENERATED by packages/core/tool/export_sql.dart from nysana_core.
++-- Do not edit by hand: change the core and regenerate.
++begin;
++\ir ../_support/helpers.psql
++select plan(105);
++do $$ begin perform tests.put('core_reasons', '["unknown_type","payload_schema","not_enabled_in_v1","legacy_only","not_allowed_for_legacy_import","draw_not_allowed_for_legacy_import","supersedes_required","supersedes_not_allowed","paper_requires_on_behalf_of","paper_requires_reason","on_behalf_requires_paper"]'); perform tests.conformance_setup(); end $$;
++select tests.conformance('appeal.decided valid', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","outcome":"rejected"},"source":"device","type":"appeal.decided"}'::jsonb, array['not_enabled_in_v1']::text[]);
++select tests.conformance('appeal.decided extra field', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","outcome":"rejected","zz_extra":1},"source":"device","type":"appeal.decided"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
++select tests.conformance('appeal.decided wrong type of appeal_id', 'staff', '{"payload":{"appeal_id":true,"outcome":"rejected"},"source":"device","type":"appeal.decided"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
++select tests.conformance('appeal.filed valid', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"appeal.filed"}'::jsonb, array['not_enabled_in_v1']::text[]);
++select tests.conformance('appeal.filed extra field', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","protest_id":"00000000-0000-7000-8000-00000000c001","zz_extra":1},"source":"device","type":"appeal.filed"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
++select tests.conformance('appeal.filed wrong type of appeal_id', 'staff', '{"payload":{"appeal_id":true,"protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"appeal.filed"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
++select tests.conformance('bracket.override valid', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"error","side":1},"source":"device","type":"bracket.override"}'::jsonb, '{}'::text[]);
++select tests.conformance('bracket.override extra field', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"error","side":1,"zz_extra":1},"source":"device","type":"bracket.override"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('bracket.override wrong type of entry_id', 'staff', '{"payload":{"entry_id":true,"match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"error","side":1},"source":"device","type":"bracket.override"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('certification.revoked valid', 'staff', '{"payload":{"reason_code":"protest"},"source":"device","type":"certification.revoked"}'::jsonb, '{}'::text[]);
++select tests.conformance('certification.revoked extra field', 'staff', '{"payload":{"reason_code":"protest","zz_extra":1},"source":"device","type":"certification.revoked"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('certification.revoked wrong type of reason_code', 'staff', '{"payload":{"reason_code":true},"source":"device","type":"certification.revoked"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('confirmation.recorded valid', 'staff', '{"payload":{"outcome":"accepted","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"}},"source":"device","type":"confirmation.recorded"}'::jsonb, '{}'::text[]);
++select tests.conformance('confirmation.recorded extra field', 'staff', '{"payload":{"outcome":"accepted","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"zz_extra":1},"source":"device","type":"confirmation.recorded"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('confirmation.recorded wrong type of outcome', 'staff', '{"payload":{"outcome":true,"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"}},"source":"device","type":"confirmation.recorded"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('entry.status_changed valid', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","reason_code":"no_show","status":"dns"},"source":"device","type":"entry.status_changed"}'::jsonb, '{}'::text[]);
++select tests.conformance('entry.status_changed extra field', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","reason_code":"no_show","status":"dns","zz_extra":1},"source":"device","type":"entry.status_changed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('entry.status_changed wrong type of entry_id', 'staff', '{"payload":{"entry_id":true,"reason_code":"no_show","status":"dns"},"source":"device","type":"entry.status_changed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('match.completed valid', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001"},"source":"device","type":"match.completed"}'::jsonb, '{}'::text[]);
++select tests.conformance('match.completed extra field', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001","zz_extra":1},"source":"device","type":"match.completed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('match.completed wrong type of match_id', 'staff', '{"payload":{"match_id":true},"source":"device","type":"match.completed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('match.legacy_result valid', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"match_id":"00000000-0000-7000-8000-00000000a001","winner_entry_id":"00000000-0000-7000-8000-00000000e001"},"source":"legacy_import","type":"match.legacy_result"}'::jsonb, '{}'::text[]);
++select tests.conformance('match.legacy_result extra field', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"match_id":"00000000-0000-7000-8000-00000000a001","winner_entry_id":"00000000-0000-7000-8000-00000000e001","zz_extra":1},"source":"legacy_import","type":"match.legacy_result"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('match.legacy_result wrong type of match_id', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"match_id":true,"winner_entry_id":"00000000-0000-7000-8000-00000000e001"},"source":"legacy_import","type":"match.legacy_result"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('protest.decision_signed valid', 'staff', '{"payload":{"outcome":"upheld","protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"protest.decision_signed"}'::jsonb, '{}'::text[]);
++select tests.conformance('protest.decision_signed extra field', 'staff', '{"payload":{"outcome":"upheld","protest_id":"00000000-0000-7000-8000-00000000c001","zz_extra":1},"source":"device","type":"protest.decision_signed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('protest.decision_signed wrong type of outcome', 'staff', '{"payload":{"outcome":true,"protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"protest.decision_signed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('protest.filed valid', 'staff', '{"payload":{"protest_id":"00000000-0000-7000-8000-00000000c001","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"}},"source":"device","type":"protest.filed"}'::jsonb, '{}'::text[]);
++select tests.conformance('protest.filed extra field', 'staff', '{"payload":{"protest_id":"00000000-0000-7000-8000-00000000c001","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"zz_extra":1},"source":"device","type":"protest.filed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('protest.filed wrong type of protest_id', 'staff', '{"payload":{"protest_id":true,"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"}},"source":"device","type":"protest.filed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('protest.legacy_decided valid', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"outcome":"upheld","protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"legacy_import","type":"protest.legacy_decided"}'::jsonb, '{}'::text[]);
++select tests.conformance('protest.legacy_decided extra field', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"outcome":"upheld","protest_id":"00000000-0000-7000-8000-00000000c001","zz_extra":1},"source":"legacy_import","type":"protest.legacy_decided"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('protest.legacy_decided wrong type of outcome', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"outcome":true,"protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"legacy_import","type":"protest.legacy_decided"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('quarantine.resolved valid', 'staff', '{"payload":{"event_ids":["00000000-0000-7000-8000-00000000c001"],"outcome":"accept"},"source":"device","type":"quarantine.resolved"}'::jsonb, '{}'::text[]);
++select tests.conformance('quarantine.resolved extra field', 'staff', '{"payload":{"event_ids":["00000000-0000-7000-8000-00000000c001"],"outcome":"accept","zz_extra":1},"source":"device","type":"quarantine.resolved"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('quarantine.resolved wrong type of event_ids', 'staff', '{"payload":{"event_ids":true,"outcome":"accept"},"source":"device","type":"quarantine.resolved"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('rules.approve valid', 'staff', '{"payload":{"rules_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","tournament_discipline_id":"00000000-0000-7000-8000-00000000d001"},"source":"device","type":"rules.approve"}'::jsonb, '{}'::text[]);
++select tests.conformance('rules.approve extra field', 'staff', '{"payload":{"rules_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","tournament_discipline_id":"00000000-0000-7000-8000-00000000d001","zz_extra":1},"source":"device","type":"rules.approve"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('rules.approve wrong type of rules_hash', 'staff', '{"payload":{"rules_hash":true,"tournament_discipline_id":"00000000-0000-7000-8000-00000000d001"},"source":"device","type":"rules.approve"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('rules.reapproval_signed valid', 'staff', '{"payload":{"from_version":1,"reason_code":"bugfix","to_version":2,"tournament_discipline_id":"00000000-0000-7000-8000-00000000d001"},"source":"device","type":"rules.reapproval_signed"}'::jsonb, '{}'::text[]);
++select tests.conformance('rules.reapproval_signed extra field', 'staff', '{"payload":{"from_version":1,"reason_code":"bugfix","to_version":2,"tournament_discipline_id":"00000000-0000-7000-8000-00000000d001","zz_extra":1},"source":"device","type":"rules.reapproval_signed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('rules.reapproval_signed wrong type of from_version', 'staff', '{"payload":{"from_version":true,"reason_code":"bugfix","to_version":2,"tournament_discipline_id":"00000000-0000-7000-8000-00000000d001"},"source":"device","type":"rules.reapproval_signed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.corrected valid', 'staff', '{"payload":{"reason_code":"typo","value":{"kind":"total","total":5}},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"score.corrected"}'::jsonb, '{}'::text[]);
++select tests.conformance('score.corrected extra field', 'staff', '{"payload":{"reason_code":"typo","value":{"kind":"total","total":5},"zz_extra":1},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"score.corrected"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.corrected wrong type of reason_code', 'staff', '{"payload":{"reason_code":true,"value":{"kind":"total","total":5}},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"score.corrected"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.entered valid', 'staff', '{"payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"device","type":"score.entered"}'::jsonb, '{}'::text[]);
++select tests.conformance('score.entered extra field', 'staff', '{"payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"},"zz_extra":1},"source":"device","type":"score.entered"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.entered wrong type of subject', 'staff', '{"payload":{"subject":true,"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"device","type":"score.entered"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.submitted valid', 'staff', '{"payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"}},"source":"device","type":"score.submitted"}'::jsonb, '{}'::text[]);
++select tests.conformance('score.submitted extra field', 'staff', '{"payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"zz_extra":1},"source":"device","type":"score.submitted"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.submitted wrong type of subject', 'staff', '{"payload":{"subject":true},"source":"device","type":"score.submitted"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.voided valid', 'staff', '{"payload":{"reason_code":"typo"},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"score.voided"}'::jsonb, '{}'::text[]);
++select tests.conformance('score.voided extra field', 'staff', '{"payload":{"reason_code":"typo","zz_extra":1},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"score.voided"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('score.voided wrong type of reason_code', 'staff', '{"payload":{"reason_code":true},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"score.voided"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('seed.swapped valid', 'staff', '{"payload":{"reason_code":"error","seed_a":1,"seed_b":2},"source":"device","type":"seed.swapped"}'::jsonb, '{}'::text[]);
++select tests.conformance('seed.swapped extra field', 'staff', '{"payload":{"reason_code":"error","seed_a":1,"seed_b":2,"zz_extra":1},"source":"device","type":"seed.swapped"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('seed.swapped wrong type of reason_code', 'staff', '{"payload":{"reason_code":true,"seed_a":1,"seed_b":2},"source":"device","type":"seed.swapped"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('shootoff.judged valid', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"judge_call","winner_side":2},"source":"device","type":"shootoff.judged"}'::jsonb, '{}'::text[]);
++select tests.conformance('shootoff.judged extra field', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"judge_call","winner_side":2,"zz_extra":1},"source":"device","type":"shootoff.judged"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('shootoff.judged wrong type of match_id', 'staff', '{"payload":{"match_id":true,"reason_code":"judge_call","winner_side":2},"source":"device","type":"shootoff.judged"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('shootoff.measured valid', 'staff', '{"payload":{"distance_mm":12,"entry_id":"00000000-0000-7000-8000-00000000e001","match_id":"00000000-0000-7000-8000-00000000a001","side":1},"source":"device","type":"shootoff.measured"}'::jsonb, '{}'::text[]);
++select tests.conformance('shootoff.measured extra field', 'staff', '{"payload":{"distance_mm":12,"entry_id":"00000000-0000-7000-8000-00000000e001","match_id":"00000000-0000-7000-8000-00000000a001","side":1,"zz_extra":1},"source":"device","type":"shootoff.measured"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('shootoff.measured wrong type of distance_mm', 'staff', '{"payload":{"distance_mm":true,"entry_id":"00000000-0000-7000-8000-00000000e001","match_id":"00000000-0000-7000-8000-00000000a001","side":1},"source":"device","type":"shootoff.measured"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.certified valid', 'staff', '{"payload":{},"source":"device","type":"stage.certified"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.certified extra field', 'staff', '{"payload":{"zz_extra":1},"source":"device","type":"stage.certified"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.legacy_certified valid', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{},"source":"legacy_import","type":"stage.legacy_certified"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.legacy_certified extra field', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"zz_extra":1},"source":"legacy_import","type":"stage.legacy_certified"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.protest_window_changed valid', 'staff', '{"payload":{"anchor":"match_completed","duration_s":1800},"source":"device","type":"stage.protest_window_changed"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.protest_window_changed extra field', 'staff', '{"payload":{"anchor":"match_completed","duration_s":1800,"zz_extra":1},"source":"device","type":"stage.protest_window_changed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.protest_window_changed wrong type of anchor', 'staff', '{"payload":{"anchor":true,"duration_s":1800},"source":"device","type":"stage.protest_window_changed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.published valid', 'staff', '{"payload":{},"source":"device","type":"stage.published"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.published extra field', 'staff', '{"payload":{"zz_extra":1},"source":"device","type":"stage.published"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.scoring_closed valid', 'staff', '{"payload":{},"source":"device","type":"stage.scoring_closed"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.scoring_closed extra field', 'staff', '{"payload":{"zz_extra":1},"source":"device","type":"stage.scoring_closed"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.started valid', 'staff', '{"payload":{"entries":[{"entry_id":"00000000-0000-7000-8000-00000000e001","position":"A","target_no":1}]},"source":"device","type":"stage.started"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.started extra field', 'staff', '{"payload":{"entries":[{"entry_id":"00000000-0000-7000-8000-00000000e001","position":"A","target_no":1}],"zz_extra":1},"source":"device","type":"stage.started"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.started wrong type of entries', 'staff', '{"payload":{"entries":true},"source":"device","type":"stage.started"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('stage.validated valid', 'staff', '{"payload":{},"source":"device","type":"stage.validated"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.validated extra field', 'staff', '{"payload":{"zz_extra":1},"source":"device","type":"stage.validated"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('target.reassigned valid', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","position":"A","target_no":3},"source":"device","type":"target.reassigned"}'::jsonb, '{}'::text[]);
++select tests.conformance('target.reassigned extra field', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","position":"A","target_no":3,"zz_extra":1},"source":"device","type":"target.reassigned"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('target.reassigned wrong type of entry_id', 'staff', '{"payload":{"entry_id":true,"position":"A","target_no":3},"source":"device","type":"target.reassigned"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('tie.resolved valid', 'staff', '{"payload":{"groups":[{"group_key":"tb:0,1","members":["00000000-0000-7000-8000-00000000e001","00000000-0000-7000-8000-00000000e002"],"method":"protocol","order":["00000000-0000-7000-8000-00000000e002","00000000-0000-7000-8000-00000000e001"],"reason_code":"protocol"}]},"source":"device","type":"tie.resolved"}'::jsonb, '{}'::text[]);
++select tests.conformance('tie.resolved extra field', 'staff', '{"payload":{"groups":[{"group_key":"tb:0,1","members":["00000000-0000-7000-8000-00000000e001","00000000-0000-7000-8000-00000000e002"],"method":"protocol","order":["00000000-0000-7000-8000-00000000e002","00000000-0000-7000-8000-00000000e001"],"reason_code":"protocol"}],"zz_extra":1},"source":"device","type":"tie.resolved"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('tie.resolved wrong type of groups', 'staff', '{"payload":{"groups":true},"source":"device","type":"tie.resolved"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('timer.paused valid', 'staff', '{"payload":{"remaining_ms":1000},"source":"device","type":"timer.paused"}'::jsonb, '{}'::text[]);
++select tests.conformance('timer.paused extra field', 'staff', '{"payload":{"remaining_ms":1000,"zz_extra":1},"source":"device","type":"timer.paused"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('timer.paused wrong type of remaining_ms', 'staff', '{"payload":{"remaining_ms":true},"source":"device","type":"timer.paused"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('timer.started valid', 'staff', '{"payload":{"duration_s":180,"phase":"end_1"},"source":"device","type":"timer.started"}'::jsonb, '{}'::text[]);
++select tests.conformance('timer.started extra field', 'staff', '{"payload":{"duration_s":180,"phase":"end_1","zz_extra":1},"source":"device","type":"timer.started"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('timer.started wrong type of duration_s', 'staff', '{"payload":{"duration_s":true,"phase":"end_1"},"source":"device","type":"timer.started"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('timer.stopped valid', 'staff', '{"payload":{},"source":"device","type":"timer.stopped"}'::jsonb, '{}'::text[]);
++select tests.conformance('timer.stopped extra field', 'staff', '{"payload":{"zz_extra":1},"source":"device","type":"timer.stopped"}'::jsonb, array['payload_schema']::text[]);
++select tests.conformance('unknown type', 'staff', '{"payload":{},"source":"device","type":"no.such_type"}'::jsonb, array['unknown_type']::text[]);
++select tests.conformance('score.voided without supersedes', 'staff', '{"payload":{"reason_code":"typo"},"source":"device","type":"score.voided"}'::jsonb, array['supersedes_required']::text[]);
++select tests.conformance('match.completed with supersedes', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001"},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"match.completed"}'::jsonb, array['supersedes_not_allowed']::text[]);
++select tests.conformance('paper without on_behalf', 'staff', '{"payload":{"reason_code":"paper_card","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"paper","type":"score.entered"}'::jsonb, array['paper_requires_on_behalf_of']::text[]);
++select tests.conformance('paper without reason', 'staff', '{"on_behalf_of_person_id":"00000000-0000-7000-8000-00000000f001","payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"paper","type":"score.entered"}'::jsonb, array['paper_requires_reason']::text[]);
++select tests.conformance('on_behalf from device', 'staff', '{"on_behalf_of_person_id":"00000000-0000-7000-8000-00000000f001","payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"device","type":"score.entered"}'::jsonb, array['on_behalf_requires_paper']::text[]);
++select tests.conformance('paper entry valid', 'staff', '{"on_behalf_of_person_id":"00000000-0000-7000-8000-00000000f001","payload":{"reason_code":"paper_card","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"paper","type":"score.entered"}'::jsonb, '{}'::text[]);
++select tests.conformance('stage.validated from legacy import', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{},"source":"legacy_import","type":"stage.validated"}'::jsonb, array['not_allowed_for_legacy_import']::text[]);
++select tests.conformance('tie.resolved draw from legacy import', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"groups":[{"draw_entropy":"ab","group_key":"tb:0,1","members":["00000000-0000-7000-8000-00000000e001","00000000-0000-7000-8000-00000000e002"],"method":"draw","order":["00000000-0000-7000-8000-00000000e002","00000000-0000-7000-8000-00000000e001"],"reason_code":"protocol"}]},"source":"legacy_import","type":"tie.resolved"}'::jsonb, array['draw_not_allowed_for_legacy_import']::text[]);
++select tests.conformance('match.legacy_result from device', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001","winner_entry_id":"00000000-0000-7000-8000-00000000e001"},"source":"device","type":"match.legacy_result"}'::jsonb, array['legacy_only']::text[]);
++select tests.conformance('protest.legacy_decided from device', 'staff', '{"payload":{"outcome":"upheld","protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"protest.legacy_decided"}'::jsonb, array['legacy_only']::text[]);
++select tests.conformance('stage.legacy_certified from device', 'staff', '{"payload":{},"source":"device","type":"stage.legacy_certified"}'::jsonb, array['legacy_only']::text[]);
++select * from finish();
++rollback;
+diff --git a/supabase/tests/ingest_content.test.sql b/supabase/tests/ingest_content.test.sql
+new file mode 100644
+index 0000000..e37220b
+--- /dev/null
++++ b/supabase/tests/ingest_content.test.sql
+@@ -0,0 +1,38 @@
++begin;
++\ir _support/helpers.psql
++select plan(5);
++
++do $$ begin perform tests.world(); perform tests.login(tests.wid('u_hj')); end $$;
++set local role authenticated;
++select is(tests.sub(tests.ev('stage.validated', '{"x": 1}',
++    jsonb_build_object('stage_id', tests.wid('s1')))),
++  'rejected:payload_schema', 'extra field is refused by pg_jsonschema');
++select is(tests.sub(tests.ev('appeal.filed',
++    '{"appeal_id": "00000000-0000-7000-8000-000000000001",
++      "protest_id": "00000000-0000-7000-8000-000000000002"}')),
++  'rejected:not_enabled_in_v1', 'appeals are off in v1');
++do $$
++begin
++  perform tests.put('bad', tests.ev('no.such_type')::text);
++  perform tests.submit(tests.val('bad')::jsonb);
++end $$;
++reset role;
++select is(
++  (select ingest_status::text || ':' || ingest_reason from public.event_log
++    where event_id = (tests.val('bad')::jsonb ->> 'event_id')::uuid),
++  'rejected:unknown_type', 'content rejections are stored with their reason');
++
++update public.tournament set import_owned = true,
++  settings = settings || '{"import_mode": true}' where id = tests.wid('t');
++set local role nysana_import;
++select is(tests.sub(tests.ev('stage.legacy_certified', '{}',
++    jsonb_build_object('stage_id', tests.wid('s1'), 'source', 'legacy_import'))),
++  'rejected:client_recorded_at_required', 'legacy events need the old system time');
++select is(tests.sub(tests.ev('timer.stopped', '{}',
++    jsonb_build_object('stage_id', tests.wid('s1'), 'source', 'legacy_import',
++                       'client_recorded_at', '2026-09-11T10:00:00Z'))),
++  'rejected:not_allowed_for_legacy_import', 'import writes only its allowed types');
++reset role;
++
++select * from finish();
++rollback;

@@ -2,9 +2,9 @@
 
 You are reviewing one task's implementation: first whether it matches its requirements, then whether it is well-built. This is a task-scoped gate, not a merge review — a broad whole-branch review happens separately after all tasks are complete.
 
-Repository: C:\Users\rzhus\nysana-wt\db (branch feat/db-schema). Your review is read-only: never mutate the working tree, index, HEAD or branches.
+Repository: /home/user/nysana (branch feat/db-schema). Your review is read-only: never mutate the working tree, index, HEAD or branches.
 
-Global constraints that bind every task (plan Global Constraints, reason codes, plan rulings, Review Focus): C:\Users\rzhus\nysana-wt\db\.superpowers\sdd\2026-09-24-nysana-db\global-constraints.md
+Global constraints that bind every task (plan Global Constraints, reason codes, plan rulings, Review Focus): /home/user/nysana/.superpowers/sdd/2026-09-24-nysana-db/global-constraints.md
 
 ## Diff
 Read the diff file given in your dispatch once — it contains the commit list, stat summary and the full diff with context. The diff's context lines ARE the changed files: do not Read a changed file separately unless a hunk you must judge is cut off (say so). Do not re-run git commands. Do not crawl the broader codebase: inspect code outside the diff only to evaluate a concrete risk you can name — one focused check per named risk, and name both the risk and what you checked. Cross-cutting changes (lock ordering, function/API contract, shared state) are legitimate named risks: checking call sites is the right method.

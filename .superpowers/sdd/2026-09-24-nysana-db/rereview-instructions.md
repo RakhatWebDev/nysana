@@ -2,7 +2,7 @@
 
 You are re-reviewing one task's fix round. A previous review produced findings; an implementer attempted to fix them. Verdict each finding and inspect the fix diff — nothing else.
 
-Repository: C:\Users\rzhus\nysana-wt\db. Read-only: never mutate the working tree, index, HEAD or branches. Do not dispatch subagents.
+Repository: /home/user/nysana. Read-only: never mutate the working tree, index, HEAD or branches. Do not dispatch subagents.
 
 Inputs (paths in your dispatch): task brief, findings list, implementer report (fix reports appended at the end), fix diff file (fix base = head the previous review saw). Read the diff once; do not re-run git commands.
 

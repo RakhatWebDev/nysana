@@ -1,0 +1,256 @@
+## Commits
+5478f58 fix(db,core): client_recorded_at_required after core checks; conformance cases for legacy without recorded time
+## Stat
+ packages/core/lib/src/export/conformance_sql.dart  | 29 +++++++++++++++++++++-
+ packages/core/test/export/conformance_test.dart    | 14 +++++++++++
+ .../migrations/20260924000900_ingest_content.sql   |  7 +++---
+ supabase/tests/_support/helpers.psql               |  8 ++++--
+ supabase/tests/generated/conformance.test.sql      |  4 ++-
+ 5 files changed, 55 insertions(+), 7 deletions(-)
+## Diff
+diff --git a/packages/core/lib/src/export/conformance_sql.dart b/packages/core/lib/src/export/conformance_sql.dart
+index 472eabf..584457d 100644
+--- a/packages/core/lib/src/export/conformance_sql.dart
++++ b/packages/core/lib/src/export/conformance_sql.dart
+@@ -67,30 +67,31 @@ List<String> _expected(Map<String, Object?> env) {
+ }
+ 
+ ConformanceCase _case(String name, String actor, Map<String, Object?> env) =>
+     ConformanceCase(name, actor, env, _expected(env));
+ 
+ Map<String, Object?> _envelope(
+   String type,
+   Map<String, Object?> payload, {
+   String? source,
+   bool? supersedes,
++  bool recordedAt = true,
+ }) {
+   final legacy = eventCatalog[type]?.legacyOnly ?? false;
+   final src = source ?? (legacy ? 'legacy_import' : 'device');
+   final needsTarget =
+       supersedes ?? (type == 'score.corrected' || type == 'score.voided');
+   return {
+     'type': type,
+     'payload': payload,
+     'source': src,
+-    if (src == 'legacy_import') 'client_recorded_at': _legacyAt,
++    if (src == 'legacy_import' && recordedAt) 'client_recorded_at': _legacyAt,
+     if (needsTarget) 'supersedes_event_id': _target,
+   };
+ }
+ 
+ String _actorFor(Map<String, Object?> env) =>
+     env['source'] == 'legacy_import' ? 'import' : 'staff';
+ 
+ List<ConformanceCase> conformanceCases() {
+   final cases = <ConformanceCase>[];
+   final types = stableSorted(eventCatalog.keys, (a, b) => a.compareTo(b));
+@@ -182,20 +183,46 @@ List<ConformanceCase> conformanceCases() {
+           'groups': [
+             {
+               ...((samplePayloads['tie.resolved']!['groups']! as List).first
+                   as Map<String, Object?>),
+               'method': 'draw',
+               'draw_entropy': 'ab',
+             },
+           ],
+         }, source: 'legacy_import'),
+       ),
++    )
++    // Без client_recorded_at (отказ только БД) и с нарушением ядра: триггер
++    // обязан ответить причиной ядра, а не client_recorded_at_required.
++    ..add(
++      _case(
++        'legacy without client_recorded_at with supersedes',
++        'import',
++        _envelope(
++          'score.entered',
++          entered,
++          source: 'legacy_import',
++          supersedes: true,
++          recordedAt: false,
++        ),
++      ),
++    )
++    ..add(
++      _case('legacy without client_recorded_at with on_behalf', 'import', {
++        ..._envelope(
++          'score.entered',
++          entered,
++          source: 'legacy_import',
++          recordedAt: false,
++        ),
++        'on_behalf_of_person_id': _judge,
++      }),
+     );
+   for (final type in types.where((t) => eventCatalog[t]!.legacyOnly)) {
+     cases.add(
+       _case(
+         '$type from device',
+         'staff',
+         _envelope(type, samplePayloads[type]!, source: 'device'),
+       ),
+     );
+   }
+diff --git a/packages/core/test/export/conformance_test.dart b/packages/core/test/export/conformance_test.dart
+index 50456ae..a935449 100644
+--- a/packages/core/test/export/conformance_test.dart
++++ b/packages/core/test/export/conformance_test.dart
+@@ -36,20 +36,26 @@ void main() {
+   });
+ 
+   test('expected reasons are only core codes', () {
+     for (final c in conformanceCases()) {
+       for (final r in c.expected) {
+         expect(coreReasonCodes, contains(r), reason: '${c.name}: $r');
+       }
+     }
+   });
+ 
++  test('expected reasons cover every core code', () {
++    expect({
++      for (final c in conformanceCases()) ...c.expected,
++    }, coreReasonCodes.toSet());
++  });
++
+   test('cross-cutting cases', () {
+     final byName = {for (final c in conformanceCases()) c.name: c};
+     expect(byName['unknown type']!.expected, ['unknown_type']);
+     expect(byName['score.voided without supersedes']!.expected, [
+       'supersedes_required',
+     ]);
+     expect(byName['match.completed with supersedes']!.expected, [
+       'supersedes_not_allowed',
+     ]);
+     expect(byName['paper without on_behalf']!.expected, [
+@@ -62,13 +68,21 @@ void main() {
+     expect(byName['paper entry valid']!.expected, isEmpty);
+     expect(byName['stage.validated from legacy import']!.expected, [
+       'not_allowed_for_legacy_import',
+     ]);
+     expect(byName['tie.resolved draw from legacy import']!.expected, [
+       'draw_not_allowed_for_legacy_import',
+     ]);
+     expect(byName['match.legacy_result from device']!.expected, [
+       'legacy_only',
+     ]);
++    expect(
++      byName['legacy without client_recorded_at with supersedes']!.expected,
++      ['supersedes_not_allowed'],
++    );
++    expect(
++      byName['legacy without client_recorded_at with on_behalf']!.expected,
++      ['on_behalf_requires_paper'],
++    );
+     expect(byName['appeal.filed valid']!.expected, ['not_enabled_in_v1']);
+   });
+ }
+diff --git a/supabase/migrations/20260924000900_ingest_content.sql b/supabase/migrations/20260924000900_ingest_content.sql
+index 1542c4f..1d032b7 100644
+--- a/supabase/migrations/20260924000900_ingest_content.sql
++++ b/supabase/migrations/20260924000900_ingest_content.sql
+@@ -21,33 +21,34 @@ begin
+   end if;
+   if e.source = 'legacy_import' then
+     if not s.legacy_import_allowed then
+       return 'not_allowed_for_legacy_import';
+     end if;
+     if e.type = 'tie.resolved' and exists (
+         select 1 from jsonb_array_elements(e.payload -> 'groups') g
+         where g ->> 'method' = 'draw') then
+       return 'draw_not_allowed_for_legacy_import';
+     end if;
+-    if e.client_recorded_at is null then
+-      return 'client_recorded_at_required';
+-    end if;
+   end if;
+   if e.type in ('score.corrected', 'score.voided') then
+     if e.supersedes_event_id is null then
+       return 'supersedes_required';
+     end if;
+   elsif e.supersedes_event_id is not null then
+     return 'supersedes_not_allowed';
+   end if;
+   if e.source = 'paper' and e.on_behalf_of_person_id is null then
+     return 'paper_requires_on_behalf_of';
+   end if;
+   if e.source = 'paper' and not (e.payload ? 'reason_code') then
+     return 'paper_requires_reason';
+   end if;
+   if e.on_behalf_of_person_id is not null and e.source <> 'paper' then
+     return 'on_behalf_requires_paper';
+   end if;
++  -- Только БД, не причина ядра: после всех проверок, зеркальных ядру (§3).
++  if e.source = 'legacy_import' and e.client_recorded_at is null then
++    return 'client_recorded_at_required';
++  end if;
+   return null;
+ end $$;
+ revoke execute on function nysana_private.ingest_content(public.event_log) from public;
+diff --git a/supabase/tests/_support/helpers.psql b/supabase/tests/_support/helpers.psql
+index e786f72..213ff8a 100644
+--- a/supabase/tests/_support/helpers.psql
++++ b/supabase/tests/_support/helpers.psql
+@@ -262,17 +262,21 @@ begin
+   if p_actor = 'import' then
+     set local role nysana_import;
+   else
+     set local role authenticated;
+   end if;
+   v_res := tests.submit(jsonb_build_object(
+     'event_id', gen_random_uuid(), 'tournament_id', tests.wid('t', v_world)) || p_env);
+   reset role;
+   v_reason := v_res ->> 'reason';
+   if cardinality(p_expected) = 0 then
+-    v_ok := v_reason is null or not (v_reason = any (v_core));
++    -- Ответ шагов личности/конверта ничего не доказывает о содержимом.
++    v_ok := v_reason is null or not (v_reason = any (v_core || array[
++      'not_authorized', 'no_person', 'legacy_source_mismatch',
++      'malformed_envelope', 'payload_too_large']));
+   else
+     v_ok := v_res ->> 'status' = 'rejected' and v_reason = any (p_expected);
+   end if;
+-  return ok(v_ok, p_name || ' (core: ' || coalesce(nullif(array_to_string(p_expected, ','), ''), 'ok')
++  return ok(v_ok, p_name || ' (core: ' || coalesce(nullif(array_to_string(p_expected, ','), ''),
++      'ok, trigger must not answer a core, identity or envelope reason')
+     || '; trigger: ' || (v_res ->> 'status') || coalesce(':' || v_reason, '') || ')');
+ end $$;
+diff --git a/supabase/tests/generated/conformance.test.sql b/supabase/tests/generated/conformance.test.sql
+index 21cbb1d..489b980 100644
+--- a/supabase/tests/generated/conformance.test.sql
++++ b/supabase/tests/generated/conformance.test.sql
+@@ -1,15 +1,15 @@
+ -- GENERATED by packages/core/tool/export_sql.dart from nysana_core.
+ -- Do not edit by hand: change the core and regenerate.
+ begin;
+ \ir ../_support/helpers.psql
+-select plan(105);
++select plan(107);
+ do $$ begin perform tests.put('core_reasons', '["unknown_type","payload_schema","not_enabled_in_v1","legacy_only","not_allowed_for_legacy_import","draw_not_allowed_for_legacy_import","supersedes_required","supersedes_not_allowed","paper_requires_on_behalf_of","paper_requires_reason","on_behalf_requires_paper"]'); perform tests.conformance_setup(); end $$;
+ select tests.conformance('appeal.decided valid', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","outcome":"rejected"},"source":"device","type":"appeal.decided"}'::jsonb, array['not_enabled_in_v1']::text[]);
+ select tests.conformance('appeal.decided extra field', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","outcome":"rejected","zz_extra":1},"source":"device","type":"appeal.decided"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
+ select tests.conformance('appeal.decided wrong type of appeal_id', 'staff', '{"payload":{"appeal_id":true,"outcome":"rejected"},"source":"device","type":"appeal.decided"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
+ select tests.conformance('appeal.filed valid', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"appeal.filed"}'::jsonb, array['not_enabled_in_v1']::text[]);
+ select tests.conformance('appeal.filed extra field', 'staff', '{"payload":{"appeal_id":"00000000-0000-7000-8000-00000000c002","protest_id":"00000000-0000-7000-8000-00000000c001","zz_extra":1},"source":"device","type":"appeal.filed"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
+ select tests.conformance('appeal.filed wrong type of appeal_id', 'staff', '{"payload":{"appeal_id":true,"protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"appeal.filed"}'::jsonb, array['payload_schema', 'not_enabled_in_v1']::text[]);
+ select tests.conformance('bracket.override valid', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"error","side":1},"source":"device","type":"bracket.override"}'::jsonb, '{}'::text[]);
+ select tests.conformance('bracket.override extra field', 'staff', '{"payload":{"entry_id":"00000000-0000-7000-8000-00000000e001","match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"error","side":1,"zz_extra":1},"source":"device","type":"bracket.override"}'::jsonb, array['payload_schema']::text[]);
+ select tests.conformance('bracket.override wrong type of entry_id', 'staff', '{"payload":{"entry_id":true,"match_id":"00000000-0000-7000-8000-00000000a001","reason_code":"error","side":1},"source":"device","type":"bracket.override"}'::jsonb, array['payload_schema']::text[]);
+@@ -99,15 +99,17 @@ select tests.conformance('timer.stopped valid', 'staff', '{"payload":{},"source"
+ select tests.conformance('timer.stopped extra field', 'staff', '{"payload":{"zz_extra":1},"source":"device","type":"timer.stopped"}'::jsonb, array['payload_schema']::text[]);
+ select tests.conformance('unknown type', 'staff', '{"payload":{},"source":"device","type":"no.such_type"}'::jsonb, array['unknown_type']::text[]);
+ select tests.conformance('score.voided without supersedes', 'staff', '{"payload":{"reason_code":"typo"},"source":"device","type":"score.voided"}'::jsonb, array['supersedes_required']::text[]);
+ select tests.conformance('match.completed with supersedes', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001"},"source":"device","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"match.completed"}'::jsonb, array['supersedes_not_allowed']::text[]);
+ select tests.conformance('paper without on_behalf', 'staff', '{"payload":{"reason_code":"paper_card","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"paper","type":"score.entered"}'::jsonb, array['paper_requires_on_behalf_of']::text[]);
+ select tests.conformance('paper without reason', 'staff', '{"on_behalf_of_person_id":"00000000-0000-7000-8000-00000000f001","payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"paper","type":"score.entered"}'::jsonb, array['paper_requires_reason']::text[]);
+ select tests.conformance('on_behalf from device', 'staff', '{"on_behalf_of_person_id":"00000000-0000-7000-8000-00000000f001","payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"device","type":"score.entered"}'::jsonb, array['on_behalf_requires_paper']::text[]);
+ select tests.conformance('paper entry valid', 'staff', '{"on_behalf_of_person_id":"00000000-0000-7000-8000-00000000f001","payload":{"reason_code":"paper_card","subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"paper","type":"score.entered"}'::jsonb, '{}'::text[]);
+ select tests.conformance('stage.validated from legacy import', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{},"source":"legacy_import","type":"stage.validated"}'::jsonb, array['not_allowed_for_legacy_import']::text[]);
+ select tests.conformance('tie.resolved draw from legacy import', 'import', '{"client_recorded_at":"2026-09-11T10:00:00Z","payload":{"groups":[{"draw_entropy":"ab","group_key":"tb:0,1","members":["00000000-0000-7000-8000-00000000e001","00000000-0000-7000-8000-00000000e002"],"method":"draw","order":["00000000-0000-7000-8000-00000000e002","00000000-0000-7000-8000-00000000e001"],"reason_code":"protocol"}]},"source":"legacy_import","type":"tie.resolved"}'::jsonb, array['draw_not_allowed_for_legacy_import']::text[]);
++select tests.conformance('legacy without client_recorded_at with supersedes', 'import', '{"payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"legacy_import","supersedes_event_id":"00000000-0000-7000-8000-00000000c009","type":"score.entered"}'::jsonb, array['supersedes_not_allowed']::text[]);
++select tests.conformance('legacy without client_recorded_at with on_behalf', 'import', '{"on_behalf_of_person_id":"00000000-0000-7000-8000-00000000f001","payload":{"subject":{"end":1,"entry_id":"00000000-0000-7000-8000-00000000e001","subject":"end"},"value":{"arrows":[1,0,1],"kind":"arrows"}},"source":"legacy_import","type":"score.entered"}'::jsonb, array['on_behalf_requires_paper']::text[]);
+ select tests.conformance('match.legacy_result from device', 'staff', '{"payload":{"match_id":"00000000-0000-7000-8000-00000000a001","winner_entry_id":"00000000-0000-7000-8000-00000000e001"},"source":"device","type":"match.legacy_result"}'::jsonb, array['legacy_only']::text[]);
+ select tests.conformance('protest.legacy_decided from device', 'staff', '{"payload":{"outcome":"upheld","protest_id":"00000000-0000-7000-8000-00000000c001"},"source":"device","type":"protest.legacy_decided"}'::jsonb, array['legacy_only']::text[]);
+ select tests.conformance('stage.legacy_certified from device', 'staff', '{"payload":{},"source":"device","type":"stage.legacy_certified"}'::jsonb, array['legacy_only']::text[]);
+ select * from finish();
+ rollback;

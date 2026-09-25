@@ -3,8 +3,8 @@
 You implement exactly one task of the NysanaLive DB plan (subproject 2: Postgres/Supabase schema, ingest trigger, RLS, pgTAP). Your task brief (path in your dispatch) is your requirements, with the exact values to use verbatim. Do not read the whole plan file.
 
 ## Environment
-- Work from C:\Users\rzhus\nysana-wt\db (git worktree, branch feat/db-schema). Commit there.
-- Windows; use the Bash tool (Git Bash). Node/npm, Docker Desktop, Dart SDK 3.10.7, Chrome are installed.
+- Work from /home/user/nysana (git worktree, branch feat/db-schema). Commit there.
+- Linux cloud container; see cloud-environment.md in this directory for tool paths and the commit trailer.
 - Supabase CLI only as `npx supabase …` (2.117.0 pinned in package.json). The local stack for this project should already be running; if not: `npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta` (long timeout).
 - Verification of DB work: `npx supabase db reset && npx supabase test db` (all pgTAP) — expected `Result: PASS`. A single file: `npx supabase test db supabase/tests/<file>`.
 - Dart: `dart format .` and `dart analyze --fatal-infos` clean (tall style may reflow the brief's code — expected). packages/core lib rules: no `double`, `DateTime.now`, `Random`, `dart:io`, `.sort(`, `hashCode` in logic.
