@@ -113,6 +113,10 @@ final class ProjectionSet {
 
 /// Сообщение в канал (§8: `t:{tid}:public` или `t:{tid}:staff`), отправляется
 /// в той же транзакции, что и запись проекций — уходит только после коммита.
+/// Собирается модулем `broadcast` (задача 9) из уже готового [StageWrite];
+/// решение «публиковать ли в публичный канал» (только турниры `public`)
+/// требует чтения `tournament.visibility`, которого чистая сборка payload не
+/// делает — это решение принимает `PgStore.writeStage`.
 final class ChannelMessage {
   const ChannelMessage({required this.channel, required this.payload});
 
@@ -121,22 +125,23 @@ final class ChannelMessage {
 }
 
 /// Один результат свёртки этапа (§5.2, §7) для `WorkerStore.writeStage`:
-/// позиция курсора на момент свёртки, статус этапа, изменившиеся строки
-/// проекций и сообщения в каналы для одной короткой транзакции. Сборка строк
-/// из выхода ядра и сравнение с [ProjectionSet] — модули `fold`/`projection`
-/// (последующие задачи); здесь только контейнер данных.
+/// позиция курсора на момент свёртки, статус этапа и изменившиеся строки
+/// проекций для одной короткой транзакции. Собирает его `projection.
+/// diffStage` (задача 9) из пары [ProjectionSet] (свежей свёртки и того, что
+/// уже в БД); здесь только контейнер данных — сама запись и рассылка каналов
+/// (`broadcast`) — забота `WorkerStore.writeStage`.
 final class StageWrite {
   const StageWrite({
     required this.stageId,
     required this.tournamentId,
     required this.cursor,
+    required this.computedAtSeq,
     required this.computedAtStageEventNo,
     required this.coreVersion,
     this.flags = const [],
     this.error,
     this.upserts = const {},
     this.deletes = const {},
-    this.channelMessages = const [],
   });
 
   final String stageId;
@@ -145,6 +150,10 @@ final class StageWrite {
   /// Позиция турнирного курсора на момент свёртки
   /// (`proj_stage_status.cursor_tx`/`cursor_seq`, §5.2).
   final Cursor cursor;
+
+  /// `proj_stage_status.computed_at_seq` — последний `seq` свёрнутых событий
+  /// этапа; несёт также каждое сообщение в канал (§8).
+  final int computedAtSeq;
 
   /// `proj_stage_status.computed_at_stage_event_no` — последний
   /// `stage_event_no` этапа.
@@ -157,13 +166,15 @@ final class StageWrite {
   /// `proj_stage_status.error` — текст исключения ядра, если свёртка упала.
   final String? error;
 
-  /// Таблица → строки для upsert (значения несут свой первичный ключ).
+  /// Таблица → строки для upsert (значения несут свой первичный ключ, кроме
+  /// `tournament_id` — его подставляет `PgStore.writeStage` из [tournamentId]
+  /// перед записью: строки [ProjectionSet] его не несут, `fold` видит только
+  /// один этап).
   final Map<String, List<Map<String, Object?>>> upserts;
 
   /// Таблица → значения первичных ключей строк для удаления (строк, которых
   /// больше нет в выходе ядра).
   final Map<String, List<Map<String, Object?>>> deletes;
-  final List<ChannelMessage> channelMessages;
 }
 
 /// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres

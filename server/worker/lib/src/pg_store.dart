@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:postgres/postgres.dart';
 
+import 'broadcast.dart';
+import 'lease.dart';
 import 'model.dart';
+import 'projection.dart';
 import 'store.dart';
 
 const _eventColumns = '''
@@ -14,10 +19,11 @@ const _eventColumns = '''
 
 /// [WorkerStore] на Postgres (§2): воркер работает только как роль
 /// `nysana_worker` (§5.1) — [connect] открывает `NYSANA_DB_URL` и сразу
-/// переключает сессию через `set role nysana_worker`. В этой задаче —
-/// только чтение (§5.2 горизонт/курсор, §6 снимок этапа); запись
-/// (`writeStage`, `advanceCursor`) и очередь турниров (`tournamentsWithWork`)
-/// — задачи `fold`/`projection`/`loop`.
+/// переключает сессию через `set role nysana_worker`. Чтение — §5.2
+/// горизонт/курсор, §6 снимок этапа (задача 5); [currentProjections]/
+/// [writeStage] — запись проекций и каналов (§7, §8, задача 9). Очередь
+/// турниров (`tournamentsWithWork`) и продвижение курсора (`advanceCursor`)
+/// — задача `loop`.
 final class PgStore implements WorkerStore {
   PgStore(this._connection);
 
@@ -145,13 +151,201 @@ order by round, "position"
   }
 
   @override
-  Future<ProjectionSet> currentProjections(String stageId) {
-    throw UnimplementedError('written by the projection module (a later task)');
+  Future<ProjectionSet> currentProjections(String stageId) async {
+    final stageRows = await _connection.execute(
+      Sql.named('select competition_id from public.stage where id = @s::uuid'),
+      parameters: {'s': stageId},
+    );
+    // Этап не существует — как будто ни одна таблица ещё не заведена.
+    if (stageRows.isEmpty) return const ProjectionSet();
+    final competitionId = stageRows.first.toColumnMap()['competition_id']!;
+
+    final status = await _connection.execute(
+      Sql.named('''
+select stage_id, flags, error, computed_at_seq, computed_at_stage_event_no,
+       core_version
+from public.proj_stage_status
+where stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
+    final unitScore = await _connection.execute(
+      Sql.named('''
+select pus.unit_id, pus.side, pus.arrows, pus.total, pus.flags,
+       pus.computed_at_seq, pus.core_version
+from public.proj_unit_score pus
+join public.result_unit ru on ru.id = pus.unit_id
+where ru.stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
+    final standing = await _connection.execute(
+      Sql.named('''
+select stage_id, entry_id, rank, total, tiebreak, tie_group, qualified,
+       seed, computed_at_seq, core_version
+from public.proj_standing
+where stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
+    final match = await _connection.execute(
+      Sql.named('''
+select pm.match_id, pm.entry1, pm.entry2, pm.state, pm.status,
+       pm.winner_entry, pm.live, pm.computed_at_seq, pm.core_version
+from public.proj_match pm
+join public.match m on m.id = pm.match_id
+where m.stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
+    final bracketSlot = await _connection.execute(
+      Sql.named('''
+select stage_id, kind, round, "position", entry_id, source, conflict,
+       computed_at_seq, core_version
+from public.proj_bracket_slot
+where stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
+    final finalRanking = await _connection.execute(
+      Sql.named('''
+select competition_id, entry_id, place, computed_at_seq, core_version
+from public.proj_final_ranking
+where competition_id = @c::uuid
+'''),
+      parameters: {'c': competitionId},
+    );
+    final teamStanding = await _connection.execute(
+      Sql.named('''
+select stage_id, group_key, rank, points, breakdown, computed_at_seq,
+       core_version
+from public.proj_team_standing
+where stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
+
+    return ProjectionSet(
+      tables: {
+        'proj_stage_status': [for (final r in status) r.toColumnMap()],
+        'proj_unit_score': [for (final r in unitScore) r.toColumnMap()],
+        'proj_standing': [for (final r in standing) r.toColumnMap()],
+        'proj_match': [for (final r in match) r.toColumnMap()],
+        'proj_bracket_slot': [for (final r in bracketSlot) r.toColumnMap()],
+        'proj_final_ranking': [for (final r in finalRanking) r.toColumnMap()],
+        'proj_team_standing': [for (final r in teamStanding) r.toColumnMap()],
+      },
+    );
   }
 
   @override
-  Future<void> writeStage(int epoch, StageWrite w) {
-    throw UnimplementedError('written by the projection module (a later task)');
+  Future<void> writeStage(
+    int epoch,
+    StageWrite w, {
+    Future<void> Function()? beforeCommit,
+  }) async {
+    await _connection.runTx((tx) async {
+      await projBegin(tx, epoch);
+
+      await _deleteRows(
+        tx,
+        'proj_unit_score',
+        projectionPrimaryKeys['proj_unit_score']!,
+        w.deletes['proj_unit_score'],
+      );
+      await _deleteRows(
+        tx,
+        'proj_standing',
+        projectionPrimaryKeys['proj_standing']!,
+        w.deletes['proj_standing'],
+      );
+      await _deleteRows(
+        tx,
+        'proj_match',
+        projectionPrimaryKeys['proj_match']!,
+        w.deletes['proj_match'],
+      );
+      await _deleteRows(
+        tx,
+        'proj_bracket_slot',
+        projectionPrimaryKeys['proj_bracket_slot']!,
+        w.deletes['proj_bracket_slot'],
+      );
+      await _deleteRows(
+        tx,
+        'proj_final_ranking',
+        projectionPrimaryKeys['proj_final_ranking']!,
+        w.deletes['proj_final_ranking'],
+      );
+      await _deleteRows(
+        tx,
+        'proj_team_standing',
+        projectionPrimaryKeys['proj_team_standing']!,
+        w.deletes['proj_team_standing'],
+      );
+
+      await _upsertRows(
+        tx,
+        'proj_unit_score',
+        projectionPrimaryKeys['proj_unit_score']!,
+        w.upserts['proj_unit_score'],
+        w.tournamentId,
+      );
+      await _upsertRows(
+        tx,
+        'proj_standing',
+        projectionPrimaryKeys['proj_standing']!,
+        w.upserts['proj_standing'],
+        w.tournamentId,
+      );
+      await _upsertRows(
+        tx,
+        'proj_match',
+        projectionPrimaryKeys['proj_match']!,
+        w.upserts['proj_match'],
+        w.tournamentId,
+      );
+      await _upsertRows(
+        tx,
+        'proj_bracket_slot',
+        projectionPrimaryKeys['proj_bracket_slot']!,
+        w.upserts['proj_bracket_slot'],
+        w.tournamentId,
+      );
+      await _upsertRows(
+        tx,
+        'proj_final_ranking',
+        projectionPrimaryKeys['proj_final_ranking']!,
+        w.upserts['proj_final_ranking'],
+        w.tournamentId,
+      );
+      await _upsertRows(
+        tx,
+        'proj_team_standing',
+        projectionPrimaryKeys['proj_team_standing']!,
+        w.upserts['proj_team_standing'],
+        w.tournamentId,
+      );
+
+      await _upsertStageStatus(tx, w);
+
+      // Служебный канал уходит всегда; публичный — только турнирам public
+      // (§8) — решение принимается здесь, а не в `broadcast`, потому что
+      // только здесь есть доступ к `tournament.visibility` в этой же
+      // транзакции (§4: сообщение уходит только вместе с коммитом строк).
+      await _send(tx, staffProjectionMessage(w));
+      if (await _isPublicTournament(tx, w.tournamentId)) {
+        final tables = {...w.upserts.keys, ...w.deletes.keys};
+        await _send(tx, publicProjectionMessage(w, tables));
+      }
+
+      // Тестовый крючок (нет в задании): единственный способ удержать
+      // транзакцию `writeStage` открытой снаружи, чтобы проверить «сообщение
+      // видно только после коммита» второй сессией — `runTx` не даёт другого
+      // способа приостановить свою же транзакцию между шагом записи и
+      // коммитом. `null` в бою — не меняет поведение.
+      if (beforeCommit != null) await beforeCommit();
+    });
   }
 
   @override
@@ -196,4 +390,169 @@ order by round, "position"
 
   Map<String, Object?> _asMap(Object? v) =>
       v == null ? const {} : Map<String, Object?>.from(v as Map);
+
+  /// Колонки проекций, которые несут jsonb, а не скаляр (§7 — очки/сетка
+  /// хранят структуры ядра как есть) — им нужен `::jsonb` и текст через
+  /// `jsonEncode`, а не сырое значение параметра. Общее для всех таблиц,
+  /// кроме `proj_stage_status.flags`, которая, в отличие от `proj_unit_score
+  /// .flags`, не jsonb, а `text[]` — её пишет отдельно [_upsertStageStatus].
+  static const _jsonbColumns = {
+    'arrows',
+    'tiebreak',
+    'state',
+    'live',
+    'breakdown',
+    'flags',
+  };
+
+  static const _uuidColumns = {
+    'stage_id',
+    'entry_id',
+    'unit_id',
+    'match_id',
+    'competition_id',
+    'tournament_id',
+    'winner_entry',
+    'entry1',
+    'entry2',
+  };
+
+  String _castFor(String column) {
+    if (_jsonbColumns.contains(column)) return '::jsonb';
+    if (_uuidColumns.contains(column)) return '::uuid';
+    return '';
+  }
+
+  Object? _paramFor(String column, Object? value) =>
+      _jsonbColumns.contains(column) && value != null
+      ? jsonEncode(value)
+      : value;
+
+  /// Удаляет строки [table] по значениям первичного ключа [pk] в [keys]
+  /// (§7: строка, которой больше нет в выходе ядра, удаляется в той же
+  /// транзакции) — один `delete` на строку, число строк одного этапа мало
+  /// (десятки, не тысячи), лишняя пакетная SQL не окупается здесь.
+  Future<void> _deleteRows(
+    Session tx,
+    String table,
+    List<String> pk,
+    List<Map<String, Object?>>? keys,
+  ) async {
+    if (keys == null || keys.isEmpty) return;
+    final where = [for (final c in pk) '$c = @$c${_castFor(c)}'].join(' and ');
+    for (final key in keys) {
+      await tx.execute(
+        Sql.named('delete from public.$table where $where'),
+        parameters: {for (final c in pk) c: _paramFor(c, key[c])},
+      );
+    }
+  }
+
+  /// Upsert изменившихся строк [table] (§7). [rows] несут все свои колонки,
+  /// кроме `tournament_id`: `ProjectionSet` его не знает (`fold` видит только
+  /// один этап, не турнир), поэтому здесь он всегда доливается из
+  /// [tournamentId] — `proj_guard`/`aa_set_org` (§2 доп. подпроекта 2)
+  /// заполняют `org_id`/проверяют роль сами, `tournament_id` в `set` не
+  /// входит: колонка неизменяема (`set_org_from_tournament`), а здесь она и
+  /// так одна и та же на каждую запись строки.
+  Future<void> _upsertRows(
+    Session tx,
+    String table,
+    List<String> pk,
+    List<Map<String, Object?>>? rows,
+    String tournamentId,
+  ) async {
+    if (rows == null || rows.isEmpty) return;
+    for (final raw in rows) {
+      final row = {...raw, 'tournament_id': tournamentId};
+      final cols = row.keys.toList();
+      final updateCols = [
+        for (final c in cols)
+          if (!pk.contains(c) && c != 'tournament_id') c,
+      ];
+      final colList = cols.join(', ');
+      final valuesList = [for (final c in cols) '@$c${_castFor(c)}'].join(', ');
+      final setList = [
+        for (final c in updateCols) '$c = excluded.$c',
+      ].join(', ');
+      await tx.execute(
+        Sql.named('''
+insert into public.$table ($colList)
+values ($valuesList)
+on conflict (${pk.join(', ')}) do update set $setList
+'''),
+        parameters: {for (final c in cols) c: _paramFor(c, row[c])},
+      );
+    }
+  }
+
+  /// `proj_stage_status` (§7): всегда upsert, никогда delete — у этапа без
+  /// единой строки в других таблицах (например, свежепровалившаяся свёртка)
+  /// всё равно есть своя строка статуса (курсор, флаги, ошибка). `flags` —
+  /// `text[]`, не jsonb (в отличие от `proj_unit_score.flags`): `TypedValue
+  /// (Type.textArray, ...)`, а не `jsonEncode`.
+  Future<void> _upsertStageStatus(Session tx, StageWrite w) async {
+    await tx.execute(
+      Sql.named('''
+insert into public.proj_stage_status
+  (stage_id, tournament_id, cursor_tx, cursor_seq, computed_at_stage_event_no,
+   flags, error, computed_at_seq, core_version)
+values
+  (@stage_id::uuid, @tournament_id::uuid, @cursor_tx::xid8, @cursor_seq,
+   @computed_at_stage_event_no, @flags, @error, @computed_at_seq, @core_version)
+on conflict (stage_id) do update set
+  cursor_tx = excluded.cursor_tx,
+  cursor_seq = excluded.cursor_seq,
+  computed_at_stage_event_no = excluded.computed_at_stage_event_no,
+  flags = excluded.flags,
+  error = excluded.error,
+  computed_at_seq = excluded.computed_at_seq,
+  core_version = excluded.core_version
+'''),
+      parameters: {
+        'stage_id': w.stageId,
+        'tournament_id': w.tournamentId,
+        'cursor_tx': w.cursor.txId,
+        'cursor_seq': w.cursor.seq,
+        'computed_at_stage_event_no': w.computedAtStageEventNo,
+        'flags': TypedValue(Type.textArray, w.flags),
+        'error': w.error,
+        'computed_at_seq': w.computedAtSeq,
+        'core_version': w.coreVersion,
+      },
+    );
+  }
+
+  Future<bool> _isPublicTournament(Session tx, String tournamentId) async {
+    final r = await tx.execute(
+      Sql.named(
+        "select visibility = 'public' from public.tournament "
+        'where id = @t::uuid',
+      ),
+      parameters: {'t': tournamentId},
+    );
+    return r.first.first! as bool;
+  }
+
+  /// Рассылка внутри переданной транзакции [tx] (§4, §8): сообщение
+  /// становится видимым только вместе с коммитом строк, которые его вызвали.
+  /// Через `nysana_private.worker_broadcast` (`20260925000200_worker_
+  /// broadcast.sql`), а не `realtime.send` напрямую — nysana_worker не может
+  /// вставить строку в `realtime.messages` сама (см. эту миграцию); payload/
+  /// канал/момент отправки те же, что были бы у прямого вызова.
+  /// `private: true` для обоих каналов — то же, чем уже пользуются
+  /// `after_broadcast`/`apply_timer` (`20260924002100_public_realtime.sql`,
+  /// задача db-подпроекта) для служебного и публичного каналов
+  /// соответственно: именно `private = true` заставляет Realtime применять
+  /// RLS-политики `nysana_public_channel`/`nysana_staff_channel` на
+  /// `realtime.messages` (они и решают, кто что видит; `false` обошёл бы их).
+  Future<void> _send(Session tx, ChannelMessage m) async {
+    await tx.execute(
+      Sql.named(
+        'select nysana_private.worker_broadcast'
+        "(@payload::jsonb, 'projection', @topic, true)",
+      ),
+      parameters: {'payload': jsonEncode(m.payload), 'topic': m.channel},
+    );
+  }
 }
