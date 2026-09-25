@@ -8,3 +8,5 @@ Plan format: interfaces + exact DB contracts + concrete test cases (no full bodi
 ## Progress
 Tasks 1–3: implemented (sonnet) fbc29e2 feat(core): coreVersion; b4dbf26 migration; 755da85 scaffold. Notes: placeholder it test (remove in Task 5); defaults httpPort/selfCheckEvery/holder chosen by implementer.
 Tasks 1–3: complete (review Approved, no fix round). Defaults httpPort 8080, selfCheckEvery 500, holder 'worker' accepted (recommend setting NYSANA_WORKER_HOLDER per instance). Placeholder it test to be removed by Task 5.
+Tasks 4–6: implemented (sonnet) eb65723, 9ae4179, ea650d1. Notes: PgStore.connect untested until main; projBegin helper added; no worker_lease/proj_guard conflict.
+- Tasks 4–6: review (sonnet) APPROVED, no Critical/Important. Minors carried: (a) toCoreEvent stageId=null unit case + qualification stageInputs IT case → with Task 7; (b) PgStore.connect smoke test + Lease.tryAcquire cleanup when epoch update fails, and lost-lock-session → exit 4 → Task 14. CLOSED.
