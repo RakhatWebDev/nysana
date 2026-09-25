@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(30);
+select plan(37);
 
 do $$
 begin
@@ -125,6 +125,18 @@ select is(tests.sub(pg_temp.roundev('score.entered', 2, 'e4')), 'rejected:no_per
   'judge 1 cannot enter side 2 on another target');
 reset role;
 select is(pg_temp.side_state('round', 'e4', 1, 2), null, 'the rejected side-2 entry left no side row');
+-- протест с чужой заявкой на стороне без строки не заводит сторону
+do $$ begin perform tests.login(tests.wid('u_tm1')); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.put('probe', tests.sub(pg_temp.roundev('protest.filed', 2, 'e1',
+    jsonb_build_object('protest_id', gen_random_uuid()))));
+end $$;
+reset role;
+select is((select count(*)::int from public.result_unit_side s join public.result_unit u on u.id = s.unit_id
+           where u.kind = 'round' and u.match_id = tests.val('m11')::uuid and s.side = 2),
+  0, 'a protest (' || tests.val('probe') || ') creates no side row');
 select is((select authority_state::text from public.result_unit where kind = 'round' and match_id = tests.val('m11')::uuid),
   'entered', 'one submitted side does not submit the round');
 do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
@@ -137,6 +149,21 @@ end $$;
 reset role;
 select is((select authority_state::text from public.result_unit where kind = 'round' and match_id = tests.val('m11')::uuid),
   'submitted', 'both sides submitted — the round is submitted');
+
+-- заявка стороны уже известна: другая заявка на ту же сторону — отказ
+-- (судья обеих мишеней: права покрывают и заявленную, и известную заявку)
+do $$
+begin
+  perform tests.put('u_j12', tests.new_user('u_j12')::text);
+  perform tests.assign(tests.wid('t'), tests.val('u_j12')::uuid, 'judge', '{"targets": [1, 2]}');
+  perform tests.login(tests.val('u_j12')::uuid);
+end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.roundev('score.entered', 1, 'e2')), 'rejected:side_entry_mismatch',
+  'another entry on a known side is rejected');
+reset role;
+select is(pg_temp.side_state('round', 'e1', 1, 1), 'submitted', 'the known side keeps its entry and state');
+do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
 
 -- подтверждение по стороне; спор одной стороны блокирует раунд и создаёт протест
 set local role authenticated;
@@ -158,6 +185,34 @@ reset role;
 select is((select count(*)::int from public.result_unit_side s join public.result_unit u on u.id = s.unit_id
            where u.kind = 'end' and u.entry_id = tests.wid('e1') and u.seq = 5),
   0, 'a closed-stage rejection leaves no side row');
+
+
+-- единичный класс без единицы — ошибка сервера, а не продолжение с null
+select throws_ok(
+  format('select nysana_private.ingest_lock(tests.row(%L), %L)',
+    jsonb_build_object('type', 'protest.decision_signed', 'stage_id', tests.wid('s2')),
+    '{"level": "unit"}'),
+  'P0001', 'unit_required', 'a unit-class event without a unit raises');
+select throws_ok(
+  format('select nysana_private.ingest_lock(tests.row(%L), %L)',
+    jsonb_build_object('type', 'shootoff.judged', 'stage_id', tests.wid('s2')),
+    '{"level": "match"}'),
+  'P0001', 'unit_required', 'a match-units event without a unit raises');
+
+-- взаимная блокировка (40P01) при вставке — повтор, не ошибка вызова
+create function tests.raise_deadlock() returns trigger language plpgsql as $$
+begin raise exception 'simulated deadlock' using errcode = '40P01'; end $$;
+create trigger zz_deadlock before insert on public.event_log
+  for each row execute function tests.raise_deadlock();
+update public.stage set scoring_closed_at = null where id = tests.wid('s1');
+set local role authenticated;
+select is(tests.submit(pg_temp.endev('score.entered', 'e1', 7)) - 'event_id',
+  '{"status": "retry", "reason": "deadlock", "retry_after_ms": 500}'::jsonb,
+  'a deadlock answers retry: deadlock');
+reset role;
+drop trigger zz_deadlock on public.event_log;
+select is((select count(*)::int from public.result_unit where kind = 'end' and entry_id = tests.wid('e1') and seq = 7),
+  0, 'the deadlocked insert left nothing behind');
 
 select * from finish();
 rollback;
