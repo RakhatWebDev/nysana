@@ -235,3 +235,44 @@ returns uuid language sql as $$
           now() - interval '1 minute', now() - interval '1 minute' + p_ttl)
   returning id
 $$;
+
+-- Случаи соответствия (генерирует ядро): staff — главный судья мира conf,
+-- import — роль nysana_import в турнире импорта imp.
+create function tests.conformance_setup() returns void
+language plpgsql as $$
+begin
+  perform tests.world('conf');
+  perform tests.world('imp');
+  update public.tournament
+  set import_owned = true, settings = settings || '{"import_mode": true}'
+  where id = tests.wid('t', 'imp');
+end $$;
+
+create function tests.conformance(p_name text, p_actor text, p_env jsonb,
+                                  p_expected text[])
+returns text language plpgsql as $$
+declare
+  v_world text := case when p_actor = 'import' then 'imp' else 'conf' end;
+  v_core text[] := array(select jsonb_array_elements_text(tests.val('core_reasons')::jsonb));
+  v_res jsonb;
+  v_reason text;
+  v_ok boolean;
+begin
+  perform tests.login(tests.wid('u_hj', v_world));
+  if p_actor = 'import' then
+    set local role nysana_import;
+  else
+    set local role authenticated;
+  end if;
+  v_res := tests.submit(jsonb_build_object(
+    'event_id', gen_random_uuid(), 'tournament_id', tests.wid('t', v_world)) || p_env);
+  reset role;
+  v_reason := v_res ->> 'reason';
+  if cardinality(p_expected) = 0 then
+    v_ok := v_reason is null or not (v_reason = any (v_core));
+  else
+    v_ok := v_res ->> 'status' = 'rejected' and v_reason = any (p_expected);
+  end if;
+  return ok(v_ok, p_name || ' (core: ' || coalesce(nullif(array_to_string(p_expected, ','), ''), 'ok')
+    || '; trigger: ' || (v_res ->> 'status') || coalesce(':' || v_reason, '') || ')');
+end $$;
