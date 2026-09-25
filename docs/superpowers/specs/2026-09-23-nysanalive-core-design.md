@@ -256,6 +256,7 @@ entered → submitted → confirmed ──────────────�
 | `match_completion_missing` | `match.completed` |
 | `match_completion_invalid` | `score.voided` ошибочного `match.completed` (либо флаг снимается сам, когда матч решён) |
 | `shootoff_exhausted` | `shootoff.judged` |
+| `protest_board_disagreement` | новое `protest.decision_signed`, приводящее к совпадению исходов (дополнение подпроекта 2, §13.2) |
 
 Правила, на которых держится инвариант:
 
@@ -294,6 +295,7 @@ entered → submitted → confirmed ──────────────�
 | lifecycle: `stage.started/scoring_closed/validated/certified/published`, `certification.revoked`, `stage.protest_window_changed`, `bracket.override`, `seed.swapped`, `tie.resolved`, `rules.reapproval_signed`, `score.voided` события класса этапа (аннулирование) | `stage FOR UPDATE` |
 | `match.completed` | `stage FOR SHARE` + все `result_unit` матча `FOR UPDATE` в порядке `id` |
 | очки, исправления, подтверждения, протесты, решения по единице | `stage FOR SHARE` + `result_unit FOR UPDATE` |
+| `quarantine.resolved` | этапы выбранных событий `FOR UPDATE`, затем их единицы `FOR UPDATE` по `id` (дополнение подпроекта 2, §13.1 п. 12) |
 
 Под блокировками триггер присваивает `unit_event_no` (счётчик единицы), `stage_event_no` (счётчик этапа) и записывает в обычное событие `stage_event_no_seen`.
 
@@ -390,7 +392,7 @@ competition  (id, tournament_id, org_id, tournament_discipline_id, category_id, 
 stage        (id, competition_id, tournament_id, org_id, kind qualification|elimination|aggregate, seq,
               params jsonb, protest_window jsonb {duration, anchor}, started_at NULL,
               lifecycle open|validated|certified|published,   -- ведёт триггер
-              stage_event_no)                                  -- ведёт триггер
+              stage_event_no, scoring_closed_at, bracket_size)  -- ведёт триггер; дополнение подпроекта 2
 match        (id, stage_id, tournament_id, org_id, round, position)   -- только структура
 result_unit  (id, stage_id, tournament_id, org_id, kind end|round|shootoff|match,
               entry_id NULL, match_id NULL, seq,
@@ -425,6 +427,7 @@ event_log (
   tournament_id, org_id, stage_id NULL, unit_id NULL,
   device_id NULL, lease_id NULL, author_user_id, author_person_id,
   on_behalf_of_person_id NULL, source text,          -- device|paper|manual_import|legacy_import
+  side NULL, level NULL, uploaded_by NULL,     -- дополнение подпроекта 2, §13.1 п. 8
   client_seq           bigint NULL,
   unit_event_no NULL, stage_event_no NULL, stage_event_no_seen NULL,
   type text, payload jsonb, payload_hash bytea,
