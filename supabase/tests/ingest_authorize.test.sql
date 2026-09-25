@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(37 + 2 * (select count(*)::int from public.event_type_rule
+select plan(39 + 2 * (select count(*)::int from public.event_type_rule
   where permission is not null and type not in ('score.corrected', 'score.voided'))
   + (select count(*)::int from public.event_type_rule where alt_permission is not null));
 
@@ -103,6 +103,26 @@ select is(pg_temp.az('u_j2', pg_temp.measured(2, 'e2')), 'reject:no_permission',
 select is(pg_temp.az('u_j1', pg_temp.round(2, 'e4')), 'ok', 'judge of the match target scores a side');
 select is(pg_temp.az('u_j1', pg_temp.measured(1, 'e1')), 'ok',
   'judge of the match target measures a shoot-off');
+-- проекция важнее строк других единиц: подложенная строка стороны 2 раунда 3 = e2
+do $$
+declare v_unit uuid;
+begin
+  insert into public.result_unit (stage_id, tournament_id, kind, match_id, seq)
+  values (tests.wid('s2'), tests.wid('t'), 'round', tests.val('m11')::uuid, 3) returning id into v_unit;
+  insert into public.result_unit_side (unit_id, side, entry_id, tournament_id)
+  values (v_unit, 2, tests.wid('e2'), tests.wid('t'));
+  perform tests.put('planted', v_unit::text);
+end $$;
+create function pg_temp.round2(p_entry text) returns jsonb
+language sql as $$
+  select jsonb_set(pg_temp.round(2, p_entry), '{payload,subject,round}', '2')
+$$;
+select is(pg_temp.az('u_j2', pg_temp.round2('e2')), 'reject:no_permission',
+  'the projected side entry wins over another unit''s side row');
+select is(pg_temp.az('u_j1', pg_temp.round2('e4')), 'ok',
+  'the real side judge scores a new round despite a stray side row');
+delete from public.result_unit_side where unit_id = tests.val('planted')::uuid;
+delete from public.result_unit where id = tests.val('planted')::uuid;
 -- (б) проекции нет, есть только строка стороны от принятой оценки u_j1
 delete from public.proj_match where match_id = tests.val('m11')::uuid;
 do $$

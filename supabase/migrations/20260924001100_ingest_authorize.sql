@@ -13,21 +13,22 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function nysana_private.match_entries(uuid) from public;
 
--- Заявка стороны матча, известная серверу: строка этой стороны в единицах матча
--- (сначала единица уровня матча), иначе проекция матча по номеру стороны.
+-- Заявка стороны матча, известная серверу: проекция матча по номеру стороны,
+-- иначе строка этой стороны в единицах матча (сначала единица уровня матча).
 create function nysana_private.match_side_entry(p_match uuid, p_side int) returns uuid
 language sql stable security definer set search_path = '' as $$
   select coalesce(
+    (select case p_side when 1 then p.entry1 when 2 then p.entry2 end
+     from public.proj_match p where p.match_id = p_match),
     (select s.entry_id from public.result_unit_side s
      join public.result_unit u on u.id = s.unit_id
      where u.match_id = p_match and s.side = p_side
-     order by u.kind = 'match' desc, u.seq, u.id limit 1),
-    (select case p_side when 1 then p.entry1 when 2 then p.entry2 end
-     from public.proj_match p where p.match_id = p_match))
+     order by u.kind = 'match' desc, u.seq, u.id limit 1))
 $$;
 revoke execute on function nysana_private.match_side_entry(uuid, int) from public;
 
--- Заявка стороны, известная серверу: строка стороны единицы, иначе сторона матча.
+-- Заявка стороны, известная серверу: строка стороны самой единицы события,
+-- иначе проекция матча, иначе строки других единиц матча.
 create function nysana_private.side_entry(p_unit uuid, p_match uuid, p_side int) returns uuid
 language sql stable security definer set search_path = '' as $$
   select coalesce(
@@ -68,7 +69,7 @@ begin
     if v_claimed is not null and e.payload ? 'side' then
       -- заявка названной стороны (shootoff.measured): если сторона известна
       -- серверу, заявленная должна совпасть с ней
-      v_side_known := nysana_private.match_side_entry(v_match, (e.payload ->> 'side')::int);
+      v_side_known := nysana_private.side_entry(v_unit, v_match, (e.payload ->> 'side')::int);
       if v_side_known is not null and v_claimed <> v_side_known then
         return '{}'::jsonb[];
       end if;
