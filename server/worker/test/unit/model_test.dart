@@ -82,6 +82,12 @@ void main() {
       expect(core.payload, {'subject': 'end'});
     });
 
+    test('a null stageId becomes the empty string on the core event', () {
+      final e = _event(stageId: null);
+
+      expect(e.toCoreEvent().stageId, '');
+    });
+
     test('effectiveAtMs is the UTC millisecond timestamp', () {
       // Local (non-UTC) DateTime that names the same instant as the UTC one
       // below — toCoreEvent must convert through UTC, not read wall-clock

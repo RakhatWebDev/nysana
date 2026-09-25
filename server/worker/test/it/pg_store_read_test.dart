@@ -194,6 +194,30 @@ void main() {
     },
   );
 
+  test('stageInputs for a qualification stage has an empty matches list and '
+      'the frozen field entries', () async {
+    final w = await newWorld(admin);
+    await admin.execute(
+      Sql.named('select tests.force_start(@s::uuid)'),
+      parameters: {'s': w.id('s1')},
+    );
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+
+    final inputs = await store.stageInputs(w.id('s1'));
+
+    expect(inputs, isNotNull);
+    expect(inputs!.stageKind, 'qualification');
+    expect(inputs.matches, isEmpty);
+    expect(inputs.fieldEntryIds.toSet(), {
+      w.id('e1'),
+      w.id('e2'),
+      w.id('e3'),
+      w.id('e4'),
+    });
+  });
+
   test('stageInputs is populated once the stage has started', () async {
     final w = await newWorld(admin);
     await admin.execute(
