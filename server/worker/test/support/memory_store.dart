@@ -161,6 +161,7 @@ final class MemoryStore implements WorkerStore {
       id: job['id']! as String,
       scope: job['scope']! as Map<String, Object?>,
       reason: job['reason']! as String,
+      priority: job['priority']! as int,
     );
   }
 
@@ -175,20 +176,25 @@ final class MemoryStore implements WorkerStore {
   }
 
   @override
-  Future<void> failRecomputeJob(String jobId, String error) async {
+  Future<void> failRecomputeJob(
+    String jobId,
+    String error, {
+    List<Map<String, Object?>> changes = const [],
+  }) async {
     final job = jobs.firstWhere((j) => j['id'] == jobId);
     job['status'] = 'failed';
-    job['report'] = {'error': error};
+    job['report'] = {'error': error, 'changes': changes};
   }
 
   @override
-  Future<void> enqueueRecomputeJob({
+  Future<String> enqueueRecomputeJob({
     required Map<String, Object?> scope,
     required String reason,
     int priority = 0,
   }) async {
+    final id = 'job-${_jobSeq++}';
     jobs.add({
-      'id': 'job-${_jobSeq++}',
+      'id': id,
       'scope': scope,
       'reason': reason,
       'priority': priority,
@@ -196,6 +202,19 @@ final class MemoryStore implements WorkerStore {
       'report': null,
       'createdAt': _jobSeq,
     });
+    return id;
+  }
+
+  @override
+  Future<int> requeueRunningJobs() async {
+    var count = 0;
+    for (final job in jobs) {
+      if (job['status'] == 'running') {
+        job['status'] = 'queued';
+        count++;
+      }
+    }
+    return count;
   }
 
   @override

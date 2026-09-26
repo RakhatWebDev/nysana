@@ -340,11 +340,14 @@ final class _CloseMidWriteStore implements WorkerStore {
   ) => _inner.completeRecomputeJob(jobId, report);
 
   @override
-  Future<void> failRecomputeJob(String jobId, String error) =>
-      _inner.failRecomputeJob(jobId, error);
+  Future<void> failRecomputeJob(
+    String jobId,
+    String error, {
+    List<Map<String, Object?>> changes = const [],
+  }) => _inner.failRecomputeJob(jobId, error, changes: changes);
 
   @override
-  Future<void> enqueueRecomputeJob({
+  Future<String> enqueueRecomputeJob({
     required Map<String, Object?> scope,
     required String reason,
     int priority = 0,
@@ -353,6 +356,9 @@ final class _CloseMidWriteStore implements WorkerStore {
     reason: reason,
     priority: priority,
   );
+
+  @override
+  Future<int> requeueRunningJobs() => _inner.requeueRunningJobs();
 
   @override
   Future<String> tournamentStatus(String tournamentId) =>

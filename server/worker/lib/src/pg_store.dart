@@ -503,7 +503,7 @@ where id = (
   for update skip locked
   limit 1
 )
-returning id::text, scope, reason
+returning id::text, scope, reason, priority
 ''');
     if (result.isEmpty) return null;
     final row = result.first.toColumnMap();
@@ -511,6 +511,7 @@ returning id::text, scope, reason
       id: row['id'] as String,
       scope: _asMap(row['scope']),
       reason: row['reason'] as String,
+      priority: row['priority'] as int,
     );
   }
 
@@ -529,27 +530,32 @@ where id = @id::uuid
   }
 
   @override
-  Future<void> failRecomputeJob(String jobId, String error) async {
+  Future<void> failRecomputeJob(
+    String jobId,
+    String error, {
+    List<Map<String, Object?>> changes = const [],
+  }) async {
     await _connection.execute(
       Sql.named('''
 update public.recompute_job set status = 'failed',
-  report = jsonb_build_object('error', @error)
+  report = jsonb_build_object('error', @error, 'changes', @changes::jsonb)
 where id = @id::uuid
 '''),
-      parameters: {'id': jobId, 'error': error},
+      parameters: {'id': jobId, 'error': error, 'changes': jsonEncode(changes)},
     );
   }
 
   @override
-  Future<void> enqueueRecomputeJob({
+  Future<String> enqueueRecomputeJob({
     required Map<String, Object?> scope,
     required String reason,
     int priority = 0,
   }) async {
-    await _connection.execute(
+    final result = await _connection.execute(
       Sql.named('''
 insert into public.recompute_job (scope, reason, priority)
 values (@scope::jsonb, @reason, @priority)
+returning id::text
 '''),
       parameters: {
         'scope': jsonEncode(scope),
@@ -557,6 +563,17 @@ values (@scope::jsonb, @reason, @priority)
         'priority': priority,
       },
     );
+    return result.first.first! as String;
+  }
+
+  @override
+  Future<int> requeueRunningJobs() async {
+    final result = await _connection.execute('''
+update public.recompute_job set status = 'queued'
+where status = 'running'
+returning id
+''');
+    return result.length;
   }
 
   @override

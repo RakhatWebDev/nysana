@@ -710,11 +710,14 @@ final class _FlakyStore implements WorkerStore {
   ) => inner.completeRecomputeJob(jobId, report);
 
   @override
-  Future<void> failRecomputeJob(String jobId, String error) =>
-      inner.failRecomputeJob(jobId, error);
+  Future<void> failRecomputeJob(
+    String jobId,
+    String error, {
+    List<Map<String, Object?>> changes = const [],
+  }) => inner.failRecomputeJob(jobId, error, changes: changes);
 
   @override
-  Future<void> enqueueRecomputeJob({
+  Future<String> enqueueRecomputeJob({
     required Map<String, Object?> scope,
     required String reason,
     int priority = 0,
@@ -723,6 +726,9 @@ final class _FlakyStore implements WorkerStore {
     reason: reason,
     priority: priority,
   );
+
+  @override
+  Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
 
   @override
   Future<String> tournamentStatus(String tournamentId) =>
@@ -834,11 +840,14 @@ final class _FlakyCrossStageStore implements WorkerStore {
   ) => inner.completeRecomputeJob(jobId, report);
 
   @override
-  Future<void> failRecomputeJob(String jobId, String error) =>
-      inner.failRecomputeJob(jobId, error);
+  Future<void> failRecomputeJob(
+    String jobId,
+    String error, {
+    List<Map<String, Object?>> changes = const [],
+  }) => inner.failRecomputeJob(jobId, error, changes: changes);
 
   @override
-  Future<void> enqueueRecomputeJob({
+  Future<String> enqueueRecomputeJob({
     required Map<String, Object?> scope,
     required String reason,
     int priority = 0,
@@ -847,6 +856,9 @@ final class _FlakyCrossStageStore implements WorkerStore {
     reason: reason,
     priority: priority,
   );
+
+  @override
+  Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
 
   @override
   Future<String> tournamentStatus(String tournamentId) =>

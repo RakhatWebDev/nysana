@@ -280,4 +280,89 @@ where ru.stage_id = @s::uuid
     // live work either.
     expect(await totalQueued(), queuedBefore - 1);
   });
+
+  test('stage_fresh is true for a stage recomputed without ever going '
+      'through WorkerLoop.iterate() — fix round 1, п.1: no worker_cursor row '
+      'for the tournament must not leave proj_stage_status.cursor_tx/'
+      'cursor_seq at (0, 0), which would make every real event look '
+      'unfolded', () async {
+    final w = await newWorld(admin);
+    await _setDiscipline(admin, w.id('td'), _qualOnlyDiscipline());
+    await admin.execute(
+      Sql.named('select tests.force_start(@s::uuid)'),
+      parameters: {'s': w.id('s1')},
+    );
+
+    final judge = await open();
+    addTearDown(judge.close);
+    await actAs(judge, w.id('u_j1'));
+    final result = await submit(
+      judge,
+      ev(w, 'score.entered', 's1', endScore(w.id('e1'), 1)),
+    );
+    expect(result['status'], 'accepted');
+
+    // No WorkerLoop.iterate() at all — this tournament has no
+    // worker_cursor row when the recompute below runs.
+    final cursorRow = await admin.execute(
+      Sql.named(
+        'select 1 from public.worker_cursor where tournament_id = @t::uuid',
+      ),
+      parameters: {'t': w.id('t')},
+    );
+    expect(cursorRow, isEmpty);
+
+    await admin.execute(
+      Sql.named('''
+insert into public.recompute_job (scope, reason, priority)
+values (jsonb_build_object('stages', jsonb_build_array(@s::text)), 'operator', 0)
+'''),
+      parameters: {'s': w.id('s1')},
+    );
+
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+    final queue = RecomputeQueue(store, epoch: epoch, coreVersion: 'rc-it');
+
+    final handled = await queue.recomputeStep(
+      const Duration(milliseconds: 500),
+    );
+    expect(handled, isTrue);
+
+    final fresh = await admin.execute(
+      Sql.named('select nysana_private.stage_fresh(@s::uuid)'),
+      parameters: {'s': w.id('s1')},
+    );
+    expect(fresh.first.first, isTrue);
+  });
+
+  test('requeueRunningJobs (fix round 1, п.3) returns a running job to '
+      'queued and reports the count, through a real PgStore', () async {
+    final rows = await admin.execute('''
+insert into public.recompute_job (scope, reason, priority, status)
+values ('{"stages": []}'::jsonb, 'operator', 0, 'running')
+returning id::text
+''');
+    final jobId = rows.first.first! as String;
+    addTearDown(
+      () => admin.execute(
+        Sql.named('delete from public.recompute_job where id = @id::uuid'),
+        parameters: {'id': jobId},
+      ),
+    );
+
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+
+    final count = await store.requeueRunningJobs();
+
+    expect(count, greaterThanOrEqualTo(1));
+    final status = await admin.execute(
+      Sql.named('select status from public.recompute_job where id = @id::uuid'),
+      parameters: {'id': jobId},
+    );
+    expect(status.first.first, 'queued');
+  });
 }

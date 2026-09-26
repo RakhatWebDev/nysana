@@ -97,6 +97,7 @@ final class RecomputeJob {
     required this.id,
     required this.scope,
     required this.reason,
+    required this.priority,
   });
 
   final String id;
@@ -114,6 +115,12 @@ final class RecomputeJob {
 
   /// rules_reapproved | core_version | operator | self_check.
   final String reason;
+
+  /// `recompute_job.priority` — a continuation job spawned by a budget-cut
+  /// [WorkerStore] job (§5.2 п.7, `recompute.RecomputeQueue.recomputeStep`
+  /// fix round 1) carries the same priority as the job it continues, so it
+  /// does not lose its place in the queue.
+  final int priority;
 }
 
 /// Текущие строки проекций этапа (§7) — снимок, записанный предыдущей
@@ -322,18 +329,36 @@ abstract interface class WorkerStore {
   /// официальных изменений (`{'changes': [...]}`, пусто — изменений не было).
   Future<void> completeRecomputeJob(String jobId, Map<String, Object?> report);
 
-  /// Задание пересчёта упало (§9): `status = 'failed'`, `report.error` —
-  /// текст исключения.
-  Future<void> failRecomputeJob(String jobId, String error);
+  /// Задание пересчёта упало (§9): `status = 'failed'`, `report =
+  /// {'error': error, 'changes': changes}` — [changes] несёт официальные
+  /// изменения этапов, уже успевших записаться до сбоя (fix round 1,
+  /// Minor): те строки реально записаны в БД, отчёт не должен их скрывать,
+  /// даже если задание в целом провалилось.
+  Future<void> failRecomputeJob(
+    String jobId,
+    String error, {
+    List<Map<String, Object?>> changes = const [],
+  });
 
   /// Новое задание пересчёта: `core_version`/`self_check` ставит сам воркер
   /// (§3, §9) — задания `rules_reapproved`/`operator` ставит только БД
-  /// (триггер приёма/оператор), воркер их сам не вставляет.
-  Future<void> enqueueRecomputeJob({
+  /// (триггер приёма/оператор), воркер их сам не вставляет. Возвращает id
+  /// новой строки — нужен продолжению бюджетно прерванного задания (fix
+  /// round 1, п.2), чтобы записать `report.continued_as`.
+  Future<String> enqueueRecomputeJob({
     required Map<String, Object?> scope,
     required String reason,
     int priority = 0,
   });
+
+  /// Задания `status = 'running'`, оставшиеся от предыдущего главного
+  /// экземпляра (смена лидерства/падение процесса — fix round 1, п.3):
+  /// возвращает их в очередь (`status = 'queued'`), возвращает число строк.
+  /// `main` (задача 14) вызывает это сразу после захвата аренды (смены
+  /// эпохи), до первого `checkCoreVersion`/`recomputeStep` — иначе задание,
+  /// прерванное сменой лидерства, зависло бы в `running` навсегда:
+  /// `claimRecomputeJob` берёт только `queued`.
+  Future<int> requeueRunningJobs();
 
   /// `tournament.status` (§9: «архив» — `closed`/`archived`, свёртка при
   /// пересчёте без записи, если не задано `scope.force`).

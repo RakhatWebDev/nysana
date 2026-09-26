@@ -39,7 +39,9 @@ final class RecomputeQueue {
     required this.epoch,
     required this.coreVersion,
     Log? log,
-  }) : _log = log;
+    Stopwatch Function()? stopwatch,
+  }) : _log = log,
+       _newStopwatch = stopwatch ?? Stopwatch.new;
 
   final WorkerStore _store;
 
@@ -49,42 +51,70 @@ final class RecomputeQueue {
   final String coreVersion;
   final Log? _log;
 
+  /// Фабрика секундомера для [recomputeStep]'s бюджета (fix round 1, п.2) —
+  /// по умолчанию настоящий `Stopwatch.new`; юнит-тесты подменяют её
+  /// поддельным секундомером (без реальных `sleep`), чтобы детерминированно
+  /// проверить разрез задания по бюджету.
+  final Stopwatch Function() _newStopwatch;
+
   /// Один шаг очереди (§5.2 п.7, §9): живые события — вперёд, очередь — после
   /// них и не более одного задания за вызов, чтобы длинная очередь не
   /// задерживала живой ввод (Review Focus #5 доп. подпроекта 3: «пересчёт не
   /// тормозит живой ввод»); порядок вызова (`WorkerLoop.iterate()`, затем
-  /// [recomputeStep]) и учёт [budget] между вызовами — забота вызывающей
-  /// стороны (`main`, задача 14), не этого класса — [budget] сам по себе
-  /// сейчас не прерывает уже начатое задание на середине (см. концерн в
-  /// отчёте задачи): `recompute_job` не хранит прогресс по отдельным этапам
-  /// одного задания, а `claimRecomputeJob` берёт только `queued` — задание,
-  /// прерванное на середине `running`, не подхватил бы уже никто.
+  /// [recomputeStep]) — забота вызывающей стороны (`main`, задача 14), не
+  /// этого класса.
   ///
-  /// Берёт одно задание `status = 'queued'`, сворачивает каждый этап его
-  /// `scope`, сравнивает официальные итоги старых и новых проекций (только
-  /// поля [_officialColumns] — §5 п.7), пишет изменившиеся строки (если
-  /// разрешено — см. архив ниже), помечает задание `done` с отчётом
-  /// `{'changes': [...]}` (непустой список — строка лога `level=alarm`, это и
-  /// есть `recompute_report`) или, при исключении, `failed` с
-  /// `report.error`.
+  /// Берёт одно задание `status = 'queued'`, сворачивает этапы его `scope`
+  /// один за другим, сравнивая официальные итоги старых и новых проекций
+  /// (только поля [_officialColumns] — §5 п.7) и записывая изменившиеся
+  /// строки (если разрешено — см. архив ниже). [budget] ограничивает, сколько
+  /// времени это задание может занять за один вызов (fix round 1, п.2):
+  /// после каждого этапа, если этапов ещё остаётся и время вышло, оставшиеся
+  /// этапы не трогаются в этом вызове — задание завершается `done` с уже
+  /// накопленным отчётом плюс `report.continued_as`, а новое задание с тем
+  /// же `reason`/`priority` (и тем же `scope`, кроме `stages` — там только
+  /// оставшиеся) занимает его место в очереди. Непустой список изменений —
+  /// строка лога `level=alarm` (это и есть `recompute_report`); при
+  /// исключении — `failed` с `report.error` (плюс `report.changes`,
+  /// накопленные до сбоя — те этапы реально записаны, отчёт не должен их
+  /// прятать) — исключение `StaleEpoch`, которое не заворачивается в
+  /// `report.error`, см. ниже.
   ///
   /// `false` — очередь пуста, шагу нечего делать; `true` — задание найдено
-  /// (и обработано, успехом или неудачей).
+  /// (и обработано — полностью, частично с продолжением, или неудачей).
   Future<bool> recomputeStep(Duration budget) async {
     final job = await _store.claimRecomputeJob();
     if (job == null) return false;
 
+    final stageIds = _stageIdsOf(job.scope);
+    final changes = <Map<String, Object?>>[];
     try {
       // §9: «архив — свёртка в памяти и сравнение, без записи. Запись
       // архивных проекций — только если в scope задания force: true и
       // указан reason» (это поле scope, не одноимённая колонка
       // recompute_job.reason — см. RecomputeJob.scope).
       final force = job.scope['force'] == true && job.scope['reason'] is String;
+      final sw = _newStopwatch()..start();
 
-      final changes = <Map<String, Object?>>[];
-      for (final stageId in _stageIdsOf(job.scope)) {
-        final change = await _recomputeStage(stageId, force: force);
+      for (var i = 0; i < stageIds.length; i++) {
+        final change = await _recomputeStage(stageIds[i], force: force);
         if (change != null) changes.add(change);
+
+        final stagesLeft = stageIds.length - (i + 1);
+        if (stagesLeft > 0 && sw.elapsed > budget) {
+          final continuedAs = await _continueJob(job, i + 1);
+          await _store.completeRecomputeJob(job.id, {
+            'changes': changes,
+            'continued_as': continuedAs,
+          });
+          if (changes.isNotEmpty) {
+            _log?.alarm(
+              'recompute_report: official results changed',
+              error: changes,
+            );
+          }
+          return true;
+        }
       }
 
       await _store.completeRecomputeJob(job.id, {'changes': changes});
@@ -105,10 +135,37 @@ final class RecomputeQueue {
       // концерн в отчёте задачи).
       rethrow;
     } on Object catch (error, stack) {
-      await _store.failRecomputeJob(job.id, error.toString());
+      // Fix round 1, Minor: этапы, успевшие записаться до сбоя, — реальные
+      // строки в БД, не выдумка — отчёт проваленного задания не должен их
+      // прятать, а лог алярма о них должен прозвучать, даже раз всё задание
+      // в целом провалилось.
+      await _store.failRecomputeJob(job.id, error.toString(), changes: changes);
+      if (changes.isNotEmpty) {
+        _log?.alarm(
+          'recompute_report: official results changed before the job failed',
+          error: changes,
+        );
+      }
       _log?.alarm('recompute job failed', error: error, stack: stack);
       return true;
     }
+  }
+
+  /// Продолжение задания [job], бюджет которого исчерпался после этапа с
+  /// индексом [fromIndex] - 1 (fix round 1, п.2): новое задание с тем же
+  /// `reason`/`priority` и тем же `scope`, кроме `stages` — там только
+  /// оставшиеся этапы, в исходной форме (строка либо `{'stage_id': …}` —
+  /// `rules_reapproved`'s собственная форма переживает разрез задания
+  /// нетронутой). `force`/`reason` внутри `scope` тоже переживают —
+  /// `{...job.scope, 'stages': …}` меняет только один ключ. Возвращает id
+  /// новой строки — для `report.continued_as`.
+  Future<String> _continueJob(RecomputeJob job, int fromIndex) {
+    final remainingStages = (job.scope['stages']! as List).sublist(fromIndex);
+    return _store.enqueueRecomputeJob(
+      scope: {...job.scope, 'stages': remainingStages},
+      reason: job.reason,
+      priority: job.priority,
+    );
   }
 
   /// §3: `worker_cursor.core_version` турнира [tournamentId] не совпадает с
@@ -189,9 +246,21 @@ final class RecomputeQueue {
     final status = await _store.tournamentStatus(inputs.tournamentId);
     final archived = _archivedStatuses.contains(status);
     if (!archived || force) {
-      final cursor =
-          await _store.currentCursor(inputs.tournamentId) ??
-          const Cursor('0', 0);
+      // Fix round 1, п.1: `proj_stage_status.cursor_tx/cursor_seq` не может
+      // просто echo-ить `worker_cursor` (может быть absent — тогда `Cursor
+      // ('0', 0)` делал бы `stage_fresh` (`20260924001500_ingest_lifecycle
+      // .sql`) ложно false: любое реальное событие этапа имеет `(tx_id, seq)
+      // ) > (0, 0)`) и не может просто echo-ить максимум по [inputs.events]
+      // либо (турнирный курсор мог уйти дальше по событиям других этапов,
+      // а запись назад откатила бы то, что уже отметил обычный проход
+      // `WorkerLoop`). Ставим максимум из двух — «не хуже», чем оба:
+      // не хуже уже известной турниру позиции, и не хуже того, что этот
+      // пересчёт реально прочитал.
+      final tournamentCursor = await _store.currentCursor(inputs.tournamentId);
+      final stageCursor = _maxCursorOf(inputs.events);
+      final cursor = tournamentCursor != null && tournamentCursor > stageCursor
+          ? tournamentCursor
+          : stageCursor;
       final write = diffStage(
         fresh,
         current,
@@ -307,6 +376,20 @@ Map<String, Object?>? _rowChange(
     'before': beforeFields,
     'after': afterFields,
   };
+}
+
+/// Максимальная позиция (`tx_id`, `seq`) среди [events] (§5.2: тот же
+/// порядок, что и всюду в журнале) — «докуда фактически дочитал» этот
+/// пересчёт, когда своего турнирного курсора ещё нет вовсе (fix round 1,
+/// п.1). `Cursor('0', 0)` только если [events] пуст — на практике не
+/// бывает: у этапа со `stageInputs != null` есть хотя бы `stage.started`.
+Cursor _maxCursorOf(List<StoredEvent> events) {
+  Cursor? max;
+  for (final e in events) {
+    final c = e.cursor;
+    if (max == null || c > max) max = c;
+  }
+  return max ?? const Cursor('0', 0);
 }
 
 Map<String, Object?> _pkValues(Map<String, Object?> row, List<String> pk) => {
