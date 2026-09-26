@@ -86,6 +86,36 @@ final class StageInputs {
   final List<StoredEvent> events;
 }
 
+/// Одно задание очереди пересчёта (§5.3/§9 доп. подпроекта 3,
+/// `public.recompute_job`), как его берёт `recompute.RecomputeQueue` —
+/// [WorkerStore.claimRecomputeJob] уже перевело его в `status = 'running'`.
+/// `priority`/`created_at`/`status`/`report` не нужны за пределами store —
+/// очередь и результат ведёт сам store через
+/// [WorkerStore.completeRecomputeJob]/[WorkerStore.failRecomputeJob].
+final class RecomputeJob {
+  const RecomputeJob({
+    required this.id,
+    required this.scope,
+    required this.reason,
+  });
+
+  final String id;
+
+  /// Содержимое зависит от [reason] (§9): `rules_reapproved` (ставит триггер
+  /// приёма) несёт `tournament_discipline_id`/`from_version`/`to_version`/
+  /// `stages: [{stage_id, lifecycle_before}, …]`; `core_version`/`self_check`
+  /// (ставит сам воркер) — `stages: [stageId, …]` или `stage_id` (одно
+  /// значение); `operator` — что вставил оператор SQL-запросом, включая,
+  /// возможно, `force: true`/`reason: '…'` для архивного турнира (§9: «запись
+  /// архивных проекций — только если в scope задания `force: true` и указан
+  /// `reason`» — это поле `scope`, не одноимённая колонка `recompute_job.
+  /// reason`, которая здесь — [reason] этого класса).
+  final Map<String, Object?> scope;
+
+  /// rules_reapproved | core_version | operator | self_check.
+  final String reason;
+}
+
 /// Текущие строки проекций этапа (§7) — снимок, записанный предыдущей
 /// сверткой, для сравнения с новой при записи (`writeStage`). Ключ — имя
 /// таблицы (`proj_unit_score`, `proj_standing`, …), значение — её строки как
@@ -279,5 +309,57 @@ abstract interface class WorkerStore {
   /// турнира», группировка командного зачёта пересекает все программы).
   Future<Map<String, String>> entryGroups(String tournamentId, String groupBy);
 
-  // Очередь пересчёта, параметры дисциплин, протесты — методы задач 11–13.
+  // Методы ниже — очередь пересчёта и версия ядра турнира (§5.3, §9, §3,
+  // задача 11: `recompute.RecomputeQueue`). Параметры дисциплин, протесты —
+  // задачи 12–13.
+
+  /// Одно задание `status = 'queued'` (по `priority desc, created_at`),
+  /// атомарно переведённое в `status = 'running'` (`for update skip locked`
+  /// — §9: «берёт одно задание»). `null` — очередь пуста.
+  Future<RecomputeJob?> claimRecomputeJob();
+
+  /// Задание пересчёта выполнено (§9): `status = 'done'`, `report` — список
+  /// официальных изменений (`{'changes': [...]}`, пусто — изменений не было).
+  Future<void> completeRecomputeJob(String jobId, Map<String, Object?> report);
+
+  /// Задание пересчёта упало (§9): `status = 'failed'`, `report.error` —
+  /// текст исключения.
+  Future<void> failRecomputeJob(String jobId, String error);
+
+  /// Новое задание пересчёта: `core_version`/`self_check` ставит сам воркер
+  /// (§3, §9) — задания `rules_reapproved`/`operator` ставит только БД
+  /// (триггер приёма/оператор), воркер их сам не вставляет.
+  Future<void> enqueueRecomputeJob({
+    required Map<String, Object?> scope,
+    required String reason,
+    int priority = 0,
+  });
+
+  /// `tournament.status` (§9: «архив» — `closed`/`archived`, свёртка при
+  /// пересчёте без записи, если не задано `scope.force`).
+  Future<String> tournamentStatus(String tournamentId);
+
+  /// `worker_cursor.core_version` турнира (§3). `null` — строки ещё нет
+  /// (турнир воркер ни разу не трогал).
+  Future<String?> cursorCoreVersion(String tournamentId);
+
+  /// Новое значение `worker_cursor.core_version` турнира, в транзакции,
+  /// начатой `proj_begin(epoch)` (§3, §5.1 — `worker_cursor` под
+  /// `proj_guard`, как и прочие `proj_*`-таблицы). Не трогает
+  /// `cursor_tx`/`cursor_seq` — только версию ядра.
+  Future<void> setCursorCoreVersion(
+    int epoch,
+    String tournamentId,
+    String coreVersion,
+  );
+
+  /// Этапы турнира с действующим `stage.started` (§3: «открытые этапы
+  /// турнира» — задание `core_version` встаёт на них; этап без начала не
+  /// сворачивается и пересчитывать в нём нечего, §6).
+  Future<List<String>> openStagesOf(String tournamentId);
+
+  /// Случайный этап с действующим `stage.started`, любого турнира —
+  /// кандидат самопроверки (§9: «раз в `selfCheckEvery` итераций случайный
+  /// открытый этап»). `null` — таких этапов нет вовсе.
+  Future<String?> randomOpenStage();
 }

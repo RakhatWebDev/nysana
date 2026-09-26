@@ -329,4 +329,50 @@ final class _CloseMidWriteStore implements WorkerStore {
     String tournamentId,
     String groupBy,
   ) => _inner.entryGroups(tournamentId, groupBy);
+
+  @override
+  Future<RecomputeJob?> claimRecomputeJob() => _inner.claimRecomputeJob();
+
+  @override
+  Future<void> completeRecomputeJob(
+    String jobId,
+    Map<String, Object?> report,
+  ) => _inner.completeRecomputeJob(jobId, report);
+
+  @override
+  Future<void> failRecomputeJob(String jobId, String error) =>
+      _inner.failRecomputeJob(jobId, error);
+
+  @override
+  Future<void> enqueueRecomputeJob({
+    required Map<String, Object?> scope,
+    required String reason,
+    int priority = 0,
+  }) => _inner.enqueueRecomputeJob(
+    scope: scope,
+    reason: reason,
+    priority: priority,
+  );
+
+  @override
+  Future<String> tournamentStatus(String tournamentId) =>
+      _inner.tournamentStatus(tournamentId);
+
+  @override
+  Future<String?> cursorCoreVersion(String tournamentId) =>
+      _inner.cursorCoreVersion(tournamentId);
+
+  @override
+  Future<void> setCursorCoreVersion(
+    int epoch,
+    String tournamentId,
+    String coreVersion,
+  ) => _inner.setCursorCoreVersion(epoch, tournamentId, coreVersion);
+
+  @override
+  Future<List<String>> openStagesOf(String tournamentId) =>
+      _inner.openStagesOf(tournamentId);
+
+  @override
+  Future<String?> randomOpenStage() => _inner.randomOpenStage();
 }

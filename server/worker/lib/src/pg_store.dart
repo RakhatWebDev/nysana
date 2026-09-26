@@ -491,6 +491,139 @@ where e.tournament_id = @t::uuid
     };
   }
 
+  @override
+  Future<RecomputeJob?> claimRecomputeJob() async {
+    final result = await _connection.execute('''
+update public.recompute_job
+set status = 'running'
+where id = (
+  select id from public.recompute_job
+  where status = 'queued'
+  order by priority desc, created_at
+  for update skip locked
+  limit 1
+)
+returning id::text, scope, reason
+''');
+    if (result.isEmpty) return null;
+    final row = result.first.toColumnMap();
+    return RecomputeJob(
+      id: row['id'] as String,
+      scope: _asMap(row['scope']),
+      reason: row['reason'] as String,
+    );
+  }
+
+  @override
+  Future<void> completeRecomputeJob(
+    String jobId,
+    Map<String, Object?> report,
+  ) async {
+    await _connection.execute(
+      Sql.named('''
+update public.recompute_job set status = 'done', report = @report::jsonb
+where id = @id::uuid
+'''),
+      parameters: {'id': jobId, 'report': jsonEncode(report)},
+    );
+  }
+
+  @override
+  Future<void> failRecomputeJob(String jobId, String error) async {
+    await _connection.execute(
+      Sql.named('''
+update public.recompute_job set status = 'failed',
+  report = jsonb_build_object('error', @error)
+where id = @id::uuid
+'''),
+      parameters: {'id': jobId, 'error': error},
+    );
+  }
+
+  @override
+  Future<void> enqueueRecomputeJob({
+    required Map<String, Object?> scope,
+    required String reason,
+    int priority = 0,
+  }) async {
+    await _connection.execute(
+      Sql.named('''
+insert into public.recompute_job (scope, reason, priority)
+values (@scope::jsonb, @reason, @priority)
+'''),
+      parameters: {
+        'scope': jsonEncode(scope),
+        'reason': reason,
+        'priority': priority,
+      },
+    );
+  }
+
+  @override
+  Future<String> tournamentStatus(String tournamentId) async {
+    final result = await _connection.execute(
+      Sql.named(
+        'select status::text from public.tournament where id = @t::uuid',
+      ),
+      parameters: {'t': tournamentId},
+    );
+    return result.first.first! as String;
+  }
+
+  @override
+  Future<String?> cursorCoreVersion(String tournamentId) async {
+    final result = await _connection.execute(
+      Sql.named('''
+select core_version from public.worker_cursor where tournament_id = @t::uuid
+'''),
+      parameters: {'t': tournamentId},
+    );
+    if (result.isEmpty) return null;
+    return result.first.first! as String;
+  }
+
+  @override
+  Future<void> setCursorCoreVersion(
+    int epoch,
+    String tournamentId,
+    String coreVersion,
+  ) async {
+    await _connection.runTx((tx) async {
+      await projBegin(tx, epoch);
+      await tx.execute(
+        Sql.named('''
+update public.worker_cursor set core_version = @cv
+where tournament_id = @t::uuid
+'''),
+        parameters: {'cv': coreVersion, 't': tournamentId},
+      );
+    });
+  }
+
+  @override
+  Future<List<String>> openStagesOf(String tournamentId) async {
+    final result = await _connection.execute(
+      Sql.named('''
+select id::text as id from public.stage
+where tournament_id = @t::uuid and started_at is not null
+'''),
+      parameters: {'t': tournamentId},
+    );
+    return [for (final row in result) row.toColumnMap()['id'] as String];
+  }
+
+  @override
+  Future<String?> randomOpenStage() async {
+    final result = await _connection.execute('''
+select id::text as id from public.stage
+where started_at is not null
+order by random()
+limit 1
+''');
+    if (result.isEmpty) return null;
+    return result.first.first! as String;
+  }
+
   StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
     seq: row['seq'] as int,
     txId: row['tx_id'] as String,

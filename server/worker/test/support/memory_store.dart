@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:nysana_worker/src/model.dart';
 import 'package:nysana_worker/src/store.dart';
 
@@ -28,6 +30,19 @@ final class MemoryStore implements WorkerStore {
   /// Всё, что записал `writeStage`, по порядку вызовов — для проверки в
   /// тестах.
   final List<(int epoch, StageWrite write)> writes = [];
+
+  /// Очередь пересчёта (§9) — тест кладёт задания через [enqueueRecomputeJob]
+  /// (тем же путём, каким это в БД для `rules_reapproved` делает триггер
+  /// приёма, а для `core_version`/`self_check` — сам воркер) и читает
+  /// результат отсюда же после `recomputeStep`.
+  final List<Map<String, Object?>> jobs = [];
+  int _jobSeq = 0;
+
+  /// `tournament.status`, по умолчанию `'running'` (не архив) — тест
+  /// переопределяет для сценария с архивным турниром.
+  final Map<String, String> tournamentStatuses = {};
+
+  final Random _rnd = Random();
 
   /// Верхняя граница видимости, исключая её саму (аналог `tx_id <
   /// pg_snapshot_xmin(...)` в БД): курсоры `>= horizon` ещё не отдаются.
@@ -125,4 +140,94 @@ final class MemoryStore implements WorkerStore {
     String groupBy,
   ) async =>
       entryGroupsByTournamentAndGroupBy['$tournamentId:$groupBy'] ?? const {};
+
+  @override
+  Future<RecomputeJob?> claimRecomputeJob() async {
+    final queued =
+        [
+          for (final j in jobs)
+            if (j['status'] == 'queued') j,
+        ]..sort((a, b) {
+          final byPriority = (b['priority']! as int).compareTo(
+            a['priority']! as int,
+          );
+          if (byPriority != 0) return byPriority;
+          return (a['createdAt']! as int).compareTo(b['createdAt']! as int);
+        });
+    if (queued.isEmpty) return null;
+    final job = queued.first;
+    job['status'] = 'running';
+    return RecomputeJob(
+      id: job['id']! as String,
+      scope: job['scope']! as Map<String, Object?>,
+      reason: job['reason']! as String,
+    );
+  }
+
+  @override
+  Future<void> completeRecomputeJob(
+    String jobId,
+    Map<String, Object?> report,
+  ) async {
+    final job = jobs.firstWhere((j) => j['id'] == jobId);
+    job['status'] = 'done';
+    job['report'] = report;
+  }
+
+  @override
+  Future<void> failRecomputeJob(String jobId, String error) async {
+    final job = jobs.firstWhere((j) => j['id'] == jobId);
+    job['status'] = 'failed';
+    job['report'] = {'error': error};
+  }
+
+  @override
+  Future<void> enqueueRecomputeJob({
+    required Map<String, Object?> scope,
+    required String reason,
+    int priority = 0,
+  }) async {
+    jobs.add({
+      'id': 'job-${_jobSeq++}',
+      'scope': scope,
+      'reason': reason,
+      'priority': priority,
+      'status': 'queued',
+      'report': null,
+      'createdAt': _jobSeq,
+    });
+  }
+
+  @override
+  Future<String> tournamentStatus(String tournamentId) async =>
+      tournamentStatuses[tournamentId] ?? 'running';
+
+  @override
+  Future<String?> cursorCoreVersion(String tournamentId) async =>
+      _coreVersions[tournamentId];
+
+  @override
+  Future<void> setCursorCoreVersion(
+    int epoch,
+    String tournamentId,
+    String coreVersion,
+  ) async {
+    _coreVersions[tournamentId] = coreVersion;
+  }
+
+  @override
+  Future<List<String>> openStagesOf(String tournamentId) async => [
+    for (final s in stagesByTournament[tournamentId] ?? const <StageMeta>[])
+      if (stageInputsByStage[s.stageId] != null) s.stageId,
+  ];
+
+  @override
+  Future<String?> randomOpenStage() async {
+    final open = [
+      for (final entry in stageInputsByStage.entries)
+        if (entry.value != null) entry.key,
+    ];
+    if (open.isEmpty) return null;
+    return open[_rnd.nextInt(open.length)];
+  }
 }

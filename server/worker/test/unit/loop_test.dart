@@ -699,6 +699,52 @@ final class _FlakyStore implements WorkerStore {
     String tournamentId,
     String groupBy,
   ) => inner.entryGroups(tournamentId, groupBy);
+
+  @override
+  Future<RecomputeJob?> claimRecomputeJob() => inner.claimRecomputeJob();
+
+  @override
+  Future<void> completeRecomputeJob(
+    String jobId,
+    Map<String, Object?> report,
+  ) => inner.completeRecomputeJob(jobId, report);
+
+  @override
+  Future<void> failRecomputeJob(String jobId, String error) =>
+      inner.failRecomputeJob(jobId, error);
+
+  @override
+  Future<void> enqueueRecomputeJob({
+    required Map<String, Object?> scope,
+    required String reason,
+    int priority = 0,
+  }) => inner.enqueueRecomputeJob(
+    scope: scope,
+    reason: reason,
+    priority: priority,
+  );
+
+  @override
+  Future<String> tournamentStatus(String tournamentId) =>
+      inner.tournamentStatus(tournamentId);
+
+  @override
+  Future<String?> cursorCoreVersion(String tournamentId) =>
+      inner.cursorCoreVersion(tournamentId);
+
+  @override
+  Future<void> setCursorCoreVersion(
+    int epoch,
+    String tournamentId,
+    String coreVersion,
+  ) => inner.setCursorCoreVersion(epoch, tournamentId, coreVersion);
+
+  @override
+  Future<List<String>> openStagesOf(String tournamentId) =>
+      inner.openStagesOf(tournamentId);
+
+  @override
+  Future<String?> randomOpenStage() => inner.randomOpenStage();
 }
 
 /// Оборачивает [MemoryStore] и бросает исключение из `stageInputs` для
@@ -777,4 +823,50 @@ final class _FlakyCrossStageStore implements WorkerStore {
     String tournamentId,
     String groupBy,
   ) => inner.entryGroups(tournamentId, groupBy);
+
+  @override
+  Future<RecomputeJob?> claimRecomputeJob() => inner.claimRecomputeJob();
+
+  @override
+  Future<void> completeRecomputeJob(
+    String jobId,
+    Map<String, Object?> report,
+  ) => inner.completeRecomputeJob(jobId, report);
+
+  @override
+  Future<void> failRecomputeJob(String jobId, String error) =>
+      inner.failRecomputeJob(jobId, error);
+
+  @override
+  Future<void> enqueueRecomputeJob({
+    required Map<String, Object?> scope,
+    required String reason,
+    int priority = 0,
+  }) => inner.enqueueRecomputeJob(
+    scope: scope,
+    reason: reason,
+    priority: priority,
+  );
+
+  @override
+  Future<String> tournamentStatus(String tournamentId) =>
+      inner.tournamentStatus(tournamentId);
+
+  @override
+  Future<String?> cursorCoreVersion(String tournamentId) =>
+      inner.cursorCoreVersion(tournamentId);
+
+  @override
+  Future<void> setCursorCoreVersion(
+    int epoch,
+    String tournamentId,
+    String coreVersion,
+  ) => inner.setCursorCoreVersion(epoch, tournamentId, coreVersion);
+
+  @override
+  Future<List<String>> openStagesOf(String tournamentId) =>
+      inner.openStagesOf(tournamentId);
+
+  @override
+  Future<String?> randomOpenStage() => inner.randomOpenStage();
 }
