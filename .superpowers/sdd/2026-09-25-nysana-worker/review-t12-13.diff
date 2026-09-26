@@ -1,0 +1,1398 @@
+diff --git a/server/worker/lib/src/loop.dart b/server/worker/lib/src/loop.dart
+index c26a15c..2846688 100644
+--- a/server/worker/lib/src/loop.dart
++++ b/server/worker/lib/src/loop.dart
+@@ -4,7 +4,9 @@ import 'fold.dart';
+ import 'lease.dart';
+ import 'log.dart';
+ import 'model.dart';
++import 'params.dart';
+ import 'projection.dart';
++import 'protests.dart';
+ import 'snapshot.dart';
+ import 'store.dart';
+ 
+@@ -25,9 +27,11 @@ final class WorkerLoop {
+     required this.coreVersion,
+     this.batchLimit = 500,
+     Log? log,
+-  }) : _log = log;
++  }) : _log = log,
++       _paramsCheck = ParamsCheck(_store);
+ 
+   final WorkerStore _store;
++  final ParamsCheck _paramsCheck;
+ 
+   /// Эпоха аренды (§4), с которой пишет этот проход — постоянна на всё время
+   /// жизни этого экземпляра; новую аренду (после потери и повторного захвата
+@@ -43,9 +47,13 @@ final class WorkerLoop {
+ 
+   final Log? _log;
+ 
+-  /// Один проход: все турниры с работой, каждый — до полного вычерпывания
+-  /// новых событий ниже горизонта на момент начала прохода.
++  /// Один проход: проверка параметров одной непроверенной дисциплины (§10
++  /// доп. подпроекта 3, задача 12 — «раз за итерацию, до живой свёртки»,
++  /// глобально по всем турнирам, не по одному), затем все турниры с работой,
++  /// каждый — до полного вычерпывания новых событий ниже горизонта на момент
++  /// начала прохода.
+   Future<void> iterate() async {
++    await _paramsCheck.checkOne(epoch);
+     for (final tournamentId in await _store.tournamentsWithWork()) {
+       await _iterateTournament(tournamentId);
+     }
+@@ -209,6 +217,25 @@ final class WorkerLoop {
+ /// пропускается молча» — молчаливый проглот транзитной ошибки БД в
+ /// error-строку как раз и был бы такой пропажей, только что не события, а
+ /// того, что этап вообще не сворачивался в этом проходе).
++///
++/// `proj_protest` (§7, задача 13) — добавлена здесь, а не в `fold.foldStage`:
++/// протесты не входят ни в один снимок ядра (`StageSnapshot`) и не участвуют
++/// в свёртке — `protest_case`/подписи независимы от `QualificationState`/
++/// `EliminationSnapshot`, ядро о них вообще не знает (§7: «только для
++/// экранов»). Читается отдельным вызовом [WorkerStore.protestsOfStage] —
++/// решение задачи 13 (см. отчёт): он идёт *внутри* этого `try`, но не под
++/// `on SnapshotError` — Dart ловит по типу, так что ошибка БД оттуда проходит
++/// этот `catch` насквозь и уходит к вызывающей стороне как есть, той же
++/// дорогой, что и ошибка БД из [_withCrossStageData] выше (§12, тот же
++/// абзац) — не становится `ProjectionSet.error`. На пути `SnapshotError`
++/// (когда до `foldStage` вообще не дошло) `proj_protest` намеренно не
++/// добавляется — `ProjectionSet.error` несёт только `proj_stage_status`
++/// (`fold.errorSetFor`), а этот проход этапа ничего, кроме ошибки, не считал
++/// — включая протесты, которые из-за плохих параметров дисциплины никак не
++/// пострадали бы сами по себе, но раз свёртка этапа в целом провалилась, эта
++/// её часть тоже остаётся нетронутой (absent, не пустой — Task 9's
++/// absent-vs-empty ruling), а не переписывается по одному отдельному успешно
++/// прочитанному куску.
+ Future<ProjectionSet> computeProjectionSet(
+   WorkerStore store,
+   StageInputs inputs,
+@@ -225,7 +252,23 @@ Future<ProjectionSet> computeProjectionSet(
+       );
+     }
+     final withSources = await _withCrossStageData(store, snap, inputs, stages);
+-    return foldStage(withSources, inputs.events, coreVersion: coreVersion);
++    final folded = foldStage(
++      withSources,
++      inputs.events,
++      coreVersion: coreVersion,
++    );
++    final protests = await store.protestsOfStage(inputs.stageId);
++    final status = folded['proj_stage_status'].single;
++    return ProjectionSet(
++      tables: {
++        ...folded.tables,
++        'proj_protest': protestRowsOf(
++          protests,
++          computedAtSeq: status['computed_at_seq']! as int,
++          coreVersion: coreVersion,
++        ),
++      },
++    );
+   } on SnapshotError catch (error, stack) {
+     return errorSetFor(
+       inputs.stageId,
+diff --git a/server/worker/lib/src/params.dart b/server/worker/lib/src/params.dart
+new file mode 100644
+index 0000000..7e7a7a5
+--- /dev/null
++++ b/server/worker/lib/src/params.dart
+@@ -0,0 +1,42 @@
++import 'package:nysana_core/nysana_core.dart' as core;
++
++import 'store.dart';
++
++/// Проверка параметров дисциплин (§5.6/§10 доп. подпроекта 3): строки
++/// `tournament_discipline` с `params_validated_hash is null and params_errors
++/// is null` — `parseDisciplineParams` ядра, при успехе `params_validated_hash
++/// = paramsHash(params)` (SHA-256 канонического JSON, `digestOf` ядра — тот
++/// же хеш, что `rules.approve` потом сверяет с `payload.rules_hash`), иначе
++/// `params_errors` = список ошибок ядра. Запись условная (`WorkerStore.
++/// setParamsValidated`/`setParamsErrors`: `where id = … and params = …`) —
++/// если параметры успели измениться между чтением и записью, ничего не
++/// пишется, строка будет проверена заново в следующей итерации (§10) — сама
++/// эта проверка не пересчитывает результаты турнира, только валидирует форму
++/// параметров, поэтому не участвует в диффе/каналах §7-§8.
++final class ParamsCheck {
++  const ParamsCheck(this._store);
++
++  final WorkerStore _store;
++
++  /// Одна непроверенная дисциплина за вызов (§5.2: «раз за итерацию, до живой
++  /// свёртки — можно») — `false`, если очередь непроверенных дисциплин пуста.
++  Future<bool> checkOne(int epoch) async {
++    final row = await _store.nextUnvalidatedDiscipline();
++    if (row == null) return false;
++    switch (core.parseDisciplineParams(row.params)) {
++      case core.ParamsOk<core.DisciplineParams>():
++        await _store.setParamsValidated(
++          epoch,
++          row.id,
++          row.params,
++          core.paramsHash(row.params),
++        );
++      case core.ParamsInvalid<core.DisciplineParams>(:final errors):
++        await _store.setParamsErrors(epoch, row.id, row.params, [
++          for (final e in errors)
++            {'path': e.path, 'code': e.code, 'message': e.message},
++        ]);
++    }
++    return true;
++  }
++}
+diff --git a/server/worker/lib/src/pg_store.dart b/server/worker/lib/src/pg_store.dart
+index 7891445..a93a28c 100644
+--- a/server/worker/lib/src/pg_store.dart
++++ b/server/worker/lib/src/pg_store.dart
+@@ -264,6 +264,19 @@ select stage_id, group_key, rank, points, breakdown, computed_at_seq,
+        core_version
+ from public.proj_team_standing
+ where stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++    // proj_protest несёт protest_event_id, не stage_id (§7 — своего этапа у
++    // неё, как и у proj_final_ranking выше, нет): «текущее» для этого этапа —
++    // join через protest_case.stage_id, единственная связь между ними.
++    final protest = await _connection.execute(
++      Sql.named('''
++select pp.protest_event_id, pp.unit_id, pp.status, pp.deadline, pp.signatures,
++       pp.appeal_status, pp.computed_at_seq, pp.core_version
++from public.proj_protest pp
++join public.protest_case pc on pc.filed_event_id = pp.protest_event_id
++where pc.stage_id = @s::uuid
+ '''),
+       parameters: {'s': stageId},
+     );
+@@ -277,6 +290,7 @@ where stage_id = @s::uuid
+         'proj_bracket_slot': [for (final r in bracketSlot) r.toColumnMap()],
+         'proj_final_ranking': [for (final r in finalRanking) r.toColumnMap()],
+         'proj_team_standing': [for (final r in teamStanding) r.toColumnMap()],
++        'proj_protest': [for (final r in protest) _protestRowFromDb(r)],
+       },
+     );
+   }
+@@ -326,6 +340,12 @@ where stage_id = @s::uuid
+         projectionPrimaryKeys['proj_team_standing']!,
+         w.deletes['proj_team_standing'],
+       );
++      await _deleteRows(
++        tx,
++        'proj_protest',
++        projectionPrimaryKeys['proj_protest']!,
++        w.deletes['proj_protest'],
++      );
+ 
+       await _upsertRows(
+         tx,
+@@ -369,6 +389,13 @@ where stage_id = @s::uuid
+         w.upserts['proj_team_standing'],
+         w.tournamentId,
+       );
++      await _upsertRows(
++        tx,
++        'proj_protest',
++        projectionPrimaryKeys['proj_protest']!,
++        w.upserts['proj_protest'],
++        w.tournamentId,
++      );
+ 
+       await _upsertStageStatus(tx, w);
+ 
+@@ -641,6 +668,108 @@ limit 1
+     return result.first.first! as String;
+   }
+ 
++  @override
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() async {
++    final result = await _connection.execute('''
++select id::text as id, params
++from public.tournament_discipline
++where params_validated_hash is null and params_errors is null
++limit 1
++''');
++    if (result.isEmpty) return null;
++    final row = result.first.toColumnMap();
++    return DisciplineParamsRow(
++      id: row['id'] as String,
++      params: _asMap(row['params']),
++    );
++  }
++
++  @override
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  ) async {
++    await _connection.runTx((tx) async {
++      await projBegin(tx, epoch);
++      await tx.execute(
++        Sql.named('''
++update public.tournament_discipline
++set params_validated_hash = @hash
++where id = @id::uuid and params = @params::jsonb
++'''),
++        parameters: {'hash': hash, 'id': id, 'params': jsonEncode(params)},
++      );
++    });
++  }
++
++  @override
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  ) async {
++    await _connection.runTx((tx) async {
++      await projBegin(tx, epoch);
++      await tx.execute(
++        Sql.named('''
++update public.tournament_discipline
++set params_errors = @errors::jsonb
++where id = @id::uuid and params = @params::jsonb
++'''),
++        parameters: {
++          'errors': jsonEncode(errors),
++          'id': id,
++          'params': jsonEncode(params),
++        },
++      );
++    });
++  }
++
++  @override
++  Future<List<ProtestCase>> protestsOfStage(String stageId) async {
++    final caseRows = await _connection.execute(
++      Sql.named('''
++select pc.filed_event_id::text as filed_event_id, pc.unit_id::text as unit_id,
++       pc.status, pc.id::text as id, sd.protest_deadline
++from public.protest_case pc
++join public.result_unit_side sd
++  on sd.unit_id = pc.unit_id and sd.side = pc.side
++where pc.stage_id = @s::uuid
++'''),
++      parameters: {'s': stageId},
++    );
++    final cases = <ProtestCase>[];
++    for (final row in caseRows) {
++      final c = row.toColumnMap();
++      final signatures = await _connection.execute(
++        Sql.named('''
++select $_eventColumns
++from public.event_log l
++where l.type = 'protest.decision_signed'
++  and l.payload ->> 'protest_id' = @p
++  and nysana_private.admitted(l)
++order by l.tx_id, l.seq
++'''),
++        parameters: {'p': c['id'] as String},
++      );
++      cases.add(
++        ProtestCase(
++          filedEventId: c['filed_event_id'] as String,
++          unitId: c['unit_id'] as String,
++          status: c['status'] as String,
++          deadline: (c['protest_deadline'] as DateTime?)?.toUtc(),
++          signatures: [
++            for (final r in signatures) _toStoredEvent(r.toColumnMap()),
++          ],
++        ),
++      );
++    }
++    return cases;
++  }
++
+   StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
+     seq: row['seq'] as int,
+     txId: row['tx_id'] as String,
+@@ -664,6 +793,17 @@ limit 1
+     admitted: row['admitted'] as bool,
+   );
+ 
++  /// Строка `proj_protest`, как её вернула БД (§7): `deadline` приходит
++  /// `DateTime` (`timestamptz`), а `canonicalJson` такое не кодирует
++  /// (`packages/core/lib/src/util/canonical_json.dart`) — здесь она
++  /// конвертируется в ту же строку ISO-8601 UTC, что пишет
++  /// `protests.protestRowsOf`, чтобы диф сравнивал одинаковые типы.
++  Map<String, Object?> _protestRowFromDb(ResultRow r) {
++    final row = r.toColumnMap();
++    final deadline = row['deadline'] as DateTime?;
++    return {...row, 'deadline': deadline?.toUtc().toIso8601String()};
++  }
++
+   StageMatch _toStageMatch(Map<String, dynamic> row) => StageMatch(
+     matchId: row['id'] as String,
+     kind: row['kind'] as String,
+@@ -686,6 +826,7 @@ limit 1
+     'live',
+     'breakdown',
+     'flags',
++    'signatures',
+   };
+ 
+   static const _uuidColumns = {
+@@ -698,11 +839,21 @@ limit 1
+     'winner_entry',
+     'entry1',
+     'entry2',
++    'protest_event_id',
+   };
+ 
++  /// `proj_protest.deadline` (§7) — единственная `timestamptz`-колонка среди
++  /// всех проекций: приходит как ISO-8601 UTC строка (`protests
++  /// .protestRowsOf`/[_protestRowFromDb] уже привели `DateTime` к ней ради
++  /// `canonicalJson`, который `DateTime` не кодирует), поэтому ей, как и
++  /// `_uuidColumns`, нужен явный `::timestamptz` — без него Postgres читал бы
++  /// параметр как `text`, а не как значение времени.
++  static const _timestamptzColumns = {'deadline'};
++
+   String _castFor(String column) {
+     if (_jsonbColumns.contains(column)) return '::jsonb';
+     if (_uuidColumns.contains(column)) return '::uuid';
++    if (_timestamptzColumns.contains(column)) return '::timestamptz';
+     return '';
+   }
+ 
+diff --git a/server/worker/lib/src/projection.dart b/server/worker/lib/src/projection.dart
+index 3a2455a..8e27485 100644
+--- a/server/worker/lib/src/projection.dart
++++ b/server/worker/lib/src/projection.dart
+@@ -14,6 +14,7 @@ const Map<String, List<String>> projectionPrimaryKeys = {
+   'proj_bracket_slot': ['stage_id', 'kind', 'round', 'position'],
+   'proj_final_ranking': ['competition_id', 'entry_id'],
+   'proj_team_standing': ['stage_id', 'group_key'],
++  'proj_protest': ['protest_event_id'],
+ };
+ 
+ /// Диф двух свёрток одного этапа (§7, задача 9): [next] — свежая свёртка
+diff --git a/server/worker/lib/src/protests.dart b/server/worker/lib/src/protests.dart
+new file mode 100644
+index 0000000..f03622c
+--- /dev/null
++++ b/server/worker/lib/src/protests.dart
+@@ -0,0 +1,73 @@
++import 'model.dart';
++import 'store.dart';
++
++/// `proj_protest` строки грязного этапа (§7 доп. подпроекта 3, задача 13) из
++/// "сырых" [ProtestCase] (`WorkerStore.protestsOfStage`): по одной строке на
++/// протест, ключ — `protest_event_id` (`protest_case.filed_event_id`,
++/// «событие подачи»). `status`/`deadline`/`unit_id` — прямое зеркало (§7:
++/// «зеркало `protest_case`… только для экранов»); `signatures` — последняя
++/// действующая `protest.decision_signed` каждого `author_person_id`
++/// (`unit_event_no` максимальный — та же формула, что `nysana_private.
++/// protest_tally` уже применила в БД, чтобы решить статус, который здесь
++/// просто зеркалится; воркер её не пересчитывает заново, только строит список
++/// для экрана), список канонически отсортирован по `person_id` —
++/// детерминизм записи (глобальное ограничение: одинаковые события →
++/// байт-в-байт одинаковые строки), поскольку ни порядок `event_log`, ни
++/// порядок join'а в БД сам по себе не гарантирован. `appeal_status` — `null`
++/// (апелляции вне v1 этого подпроекта, §7). `computed_at_seq`/[coreVersion] —
++/// те же значения, что несёт вся остальная свёртка этого прохода этапа (§7:
++/// «все строки несут `computed_at_seq`… и `core_version`») — `proj_protest`
++/// не сворачивается ядром отдельно от них, так что не может опираться на
++/// собственный подсчёт.
++List<Map<String, Object?>> protestRowsOf(
++  List<ProtestCase> cases, {
++  required int computedAtSeq,
++  required String coreVersion,
++}) => [
++  for (final c in cases)
++    {
++      'protest_event_id': c.filedEventId,
++      'unit_id': c.unitId,
++      'status': c.status,
++      'deadline': c.deadline?.toUtc().toIso8601String(),
++      'signatures': _latestSignatures(c.signatures),
++      'appeal_status': null,
++      'computed_at_seq': computedAtSeq,
++      'core_version': coreVersion,
++    },
++];
++
++/// Последняя подпись каждого `author_person_id` среди [events]
++/// (`protest.decision_signed`, только `admitted` — §5.2 п.4: только
++/// действующие события сворачиваются), по `unit_event_no` (та же мера, что
++/// `nysana_private.protest_tally` использует для «последней подписи» в БД);
++/// канонически отсортирован по `person_id`, не по порядку прихода — §4
++/// доп. подпроекта 3 / глобальное ограничение по детерминизму.
++List<Map<String, Object?>> _latestSignatures(List<StoredEvent> events) {
++  final latest = <String, StoredEvent>{};
++  for (final e in events) {
++    if (!e.admitted) continue;
++    final prev = latest[e.authorPersonId];
++    if (prev == null || _laterThan(e, prev)) latest[e.authorPersonId] = e;
++  }
++  final rows = [
++    for (final e in latest.values)
++      {
++        'person_id': e.authorPersonId,
++        'outcome': e.payload['outcome'],
++        'event_id': e.eventId,
++      },
++  ];
++  rows.sort(
++    (a, b) => (a['person_id']! as String).compareTo(b['person_id']! as String),
++  );
++  return rows;
++}
++
++/// [a] — более поздняя подпись того же человека, чем [b] (§2.5 доп.
++/// подпроекта 2 / `nysana_private.protest_tally`: `unit_event_no` больше —
++/// событие позже в потоке этого протеста; `unitEventNo` — `null` для события,
++/// которое ещё не прошло приём, но `admittedEventsOfStage`/`admitted` уже
++/// отфильтровали такие раньше, чем этот код их увидит).
++bool _laterThan(StoredEvent a, StoredEvent b) =>
++    (a.unitEventNo ?? 0) > (b.unitEventNo ?? 0);
+diff --git a/server/worker/lib/src/recompute.dart b/server/worker/lib/src/recompute.dart
+index 650b67d..99fb804 100644
+--- a/server/worker/lib/src/recompute.dart
++++ b/server/worker/lib/src/recompute.dart
+@@ -160,7 +160,24 @@ final class RecomputeQueue {
+   /// `{...job.scope, 'stages': …}` меняет только один ключ. Возвращает id
+   /// новой строки — для `report.continued_as`.
+   Future<String> _continueJob(RecomputeJob job, int fromIndex) {
+-    final remainingStages = (job.scope['stages']! as List).sublist(fromIndex);
++    final rawStages = job.scope['stages']! as List;
++    final stageIds = _stageIdsOf(job.scope);
++    // Task 11 report, Deferred (Minor): `recomputeStep`'s loop indexes into
++    // `stageIds` (`_stageIdsOf(job.scope)`), while this method slices the
++    // *raw* `scope['stages']` by that same index (`fromIndex`) — correct
++    // only if the two lists have identical length (`_stageIdsOf` silently
++    // drops any entry it doesn't recognize, §9: a `rules_reapproved`
++    // `{'stage_id': …, 'lifecycle_before': …}` map, a bare stage id string,
++    // or, in a future scope shape, something else). A mismatch would
++    // silently continue the wrong stages rather than fail loudly — assert it
++    // once here instead of trusting it forever.
++    assert(
++      stageIds.length == rawStages.length,
++      '_continueJob: _stageIdsOf(job.scope) kept ${stageIds.length} of '
++      '${rawStages.length} raw scope.stages entries — sublist(fromIndex) '
++      "would misalign against recomputeStep's stageIds indexing",
++    );
++    final remainingStages = rawStages.sublist(fromIndex);
+     return _store.enqueueRecomputeJob(
+       scope: {...job.scope, 'stages': remainingStages},
+       reason: job.reason,
+diff --git a/server/worker/lib/src/store.dart b/server/worker/lib/src/store.dart
+index 9638358..4741bad 100644
+--- a/server/worker/lib/src/store.dart
++++ b/server/worker/lib/src/store.dart
+@@ -241,6 +241,56 @@ final class StageWrite {
+   final Map<String, List<Map<String, Object?>>> deletes;
+ }
+ 
++/// Строка `tournament_discipline` без проверки параметров (§10 доп.
++/// подпроекта 3, задача 12): `params_validated_hash is null and
++/// params_errors is null`. [params] несёт ровно то значение, что было
++/// прочитано вместе с [id] — `WorkerStore.setParamsValidated`/
++/// [WorkerStore.setParamsErrors] сверяют его назад в `where params = …`
++/// (условная запись: изменились между чтением и записью — не пишет ничего).
++final class DisciplineParamsRow {
++  const DisciplineParamsRow({required this.id, required this.params});
++
++  final String id;
++  final Map<String, Object?> params;
++}
++
++/// Одна строка `protest_case` этапа, как её видит воркер (§7: `proj_protest`
++/// — «зеркало `protest_case` + подписи из журнала»), для сборки `proj_protest`
++/// в `protests.protestRowsOf` — здесь только сырые данные из БД, ту сборку
++/// (последняя подпись каждого человека, канонический порядок) этот класс сам
++/// не делает.
++final class ProtestCase {
++  const ProtestCase({
++    required this.filedEventId,
++    required this.unitId,
++    required this.status,
++    required this.deadline,
++    required this.signatures,
++  });
++
++  /// `protest_case.filed_event_id` — событие подачи, первичный ключ
++  /// `proj_protest.protest_event_id` (§7).
++  final String filedEventId;
++  final String unitId;
++
++  /// `protest_case.status` (open | disagreement | decided) — уже посчитан
++  /// триггером приёма (`nysana_private.protest_tally`, §2.5 доп. подпроекта
++  /// 2); воркер его не пересчитывает, только зеркалит (глобальное
++  /// ограничение: «никакой логики подсчёта в воркере»).
++  final String status;
++
++  /// `result_unit_side.protest_deadline` стороны протеста (§7: «дедлайн
++  /// стороны», сам дедлайн проверяет триггер приёма, не воркер) — `null`, если
++  /// у этапа нет окна протеста.
++  final DateTime? deadline;
++
++  /// Действующие `protest.decision_signed` этого протеста (`nysana_private.
++  /// admitted`), в порядке `(tx_id, seq)` журнала — `protests.protestRowsOf`
++  /// сводит их к последней подписи каждого `author_person_id` и канонически
++  /// сортирует список.
++  final List<StoredEvent> signatures;
++}
++
+ /// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres
+ /// (`PgStore`) и подмена в памяти для модульных тестов (`MemoryStore`,
+ /// `test/support`).
+@@ -317,8 +367,7 @@ abstract interface class WorkerStore {
+   Future<Map<String, String>> entryGroups(String tournamentId, String groupBy);
+ 
+   // Методы ниже — очередь пересчёта и версия ядра турнира (§5.3, §9, §3,
+-  // задача 11: `recompute.RecomputeQueue`). Параметры дисциплин, протесты —
+-  // задачи 12–13.
++  // задача 11: `recompute.RecomputeQueue`).
+ 
+   /// Одно задание `status = 'queued'` (по `priority desc, created_at`),
+   /// атомарно переведённое в `status = 'running'` (`for update skip locked`
+@@ -387,4 +436,39 @@ abstract interface class WorkerStore {
+   /// кандидат самопроверки (§9: «раз в `selfCheckEvery` итераций случайный
+   /// открытый этап»). `null` — таких этапов нет вовсе.
+   Future<String?> randomOpenStage();
++
++  // Методы ниже — проверка параметров дисциплин (§10 доп. подпроекта 3,
++  // задача 12) и зеркало протестов (§7, задача 13).
++
++  /// Следующая строка `tournament_discipline` без проверки параметров (§10:
++  /// `params_validated_hash is null and params_errors is null`) — `null`,
++  /// если таких больше нет.
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline();
++
++  /// `params_validated_hash = [hash]` (§10) — условно: `where id = [id] and
++  /// params = [params]` (то же значение, что вернуло [nextUnvalidatedDiscipline]),
++  /// иначе ничего не пишет (параметры успели измениться между чтением и
++  /// записью — строка будет проверена заново в следующей итерации, §10). В
++  /// транзакции, начатой `proj_begin(epoch)` (§4 доп. подпроекта 3 — каждая
++  /// пишущая транзакция воркера).
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  );
++
++  /// `params_errors = [errors]` (§10) — та же условная запись, что
++  /// [setParamsValidated], для параметров, не прошедших проверку ядра.
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  );
++
++  /// Протесты грязного этапа [stageId] (§7: `proj_protest` из `protest_case`
++  /// этапа) — сырые данные, сборка строк `proj_protest` в
++  /// `protests.protestRowsOf`.
++  Future<List<ProtestCase>> protestsOfStage(String stageId);
+ }
+diff --git a/server/worker/test/it/loop_test.dart b/server/worker/test/it/loop_test.dart
+index 8fb65a4..57066b2 100644
+--- a/server/worker/test/it/loop_test.dart
++++ b/server/worker/test/it/loop_test.dart
+@@ -381,4 +381,27 @@ final class _CloseMidWriteStore implements WorkerStore {
+ 
+   @override
+   Future<String?> randomOpenStage() => _inner.randomOpenStage();
++  @override
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
++      _inner.nextUnvalidatedDiscipline();
++
++  @override
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  ) => _inner.setParamsValidated(epoch, id, params, hash);
++
++  @override
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  ) => _inner.setParamsErrors(epoch, id, params, errors);
++
++  @override
++  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
++      _inner.protestsOfStage(stageId);
+ }
+diff --git a/server/worker/test/it/params_test.dart b/server/worker/test/it/params_test.dart
+new file mode 100644
+index 0000000..b9558d3
+--- /dev/null
++++ b/server/worker/test/it/params_test.dart
+@@ -0,0 +1,218 @@
++import 'dart:convert';
++
++import 'package:nysana_worker/src/params.dart';
++import 'package:nysana_worker/src/pg_store.dart';
++import 'package:nysana_worker/src/store.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++
++/// Валидные параметры дисциплины (§10 доп. подпроекта 3): `tests.world` по
++/// умолчанию ставит `tournament_discipline.params = '{}'`, которую
++/// `parseDisciplineParams` отвергает (см. `loop_test.dart`'s
++/// `_qualOnlyDiscipline` — та же форма).
++Map<String, Object?> _validParams() => {
++  'stages': [
++    {
++      'format': 'qualification.ends@1',
++      'params': {
++        'ends': 1,
++        'arrows_per_end': 2,
++        'arrow_values': [0, 1, 2, 3],
++        'input': 'end_total',
++        'entry_mode': 'single',
++        'tiebreak': [
++          {'kind': 'total'},
++        ],
++      },
++    },
++  ],
++};
++
++Future<void> _setParams(
++  Connection admin,
++  String tdId,
++  Map<String, Object?> params,
++) => admin.execute(
++  Sql.named(
++    'update public.tournament_discipline set params = @p::jsonb '
++    'where id = @id::uuid',
++  ),
++  parameters: {'p': jsonEncode(params), 'id': tdId},
++);
++
++Future<Map<String, Object?>> _readRow(Connection admin, String tdId) async {
++  final r = await admin.execute(
++    Sql.named(
++      'select params_validated_hash, params_errors '
++      'from public.tournament_discipline where id = @id::uuid',
++    ),
++    parameters: {'id': tdId},
++  );
++  return r.first.toColumnMap();
++}
++
++/// Событие уровня турнира (§2.8: `rules.approve` не несёт `stage_id`), в
++/// отличие от `db.dart`'s `ev()`, которая всегда его ставит.
++Map<String, Object?> _tournamentEvent(
++  World w,
++  String type,
++  Map<String, Object?> payload,
++) => {
++  'event_id': uuid(),
++  'tournament_id': w.id('t'),
++  'type': type,
++  'source': 'device',
++  'payload': payload,
++};
++
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++    await installHelpers(admin);
++  });
++
++  tearDownAll(() async {
++    await dropHelpers(admin);
++    await admin.close();
++  });
++
++  const epoch = 1;
++  setUp(
++    () => admin.execute(
++      Sql.named(
++        'update public.worker_lease set epoch = @e, holder = @h, '
++        'heartbeat_at = now() where singleton',
++      ),
++      parameters: {'e': epoch, 'h': 'params-test'},
++    ),
++  );
++
++  /// `nextUnvalidatedDiscipline` picks "the next" unvalidated row globally,
++  /// not per tournament (§10 — the check isn't scoped to one tournament at
++  /// all): other IT test files share this same Postgres instance and keep
++  /// creating their own `tests.world()`-default (`params = '{}'`, also
++  /// unvalidated) tournament_discipline rows concurrently, with no `db
++  /// reset` between test files (same shared-state caveat the Task 9/11
++  /// reports already noted for `worker_lease`/`recompute_job`). So [tdId]'s
++  /// own row is not guaranteed to be the very next one `checkOne` picks —
++  /// keep calling it (each call safely processes whichever row is next,
++  /// theirs or ours) until [tdId] itself is done, rather than assume a
++  /// single call reaches it.
++  Future<void> checkUntilProcessed(WorkerStore store, String tdId) async {
++    final check = ParamsCheck(store);
++    for (var i = 0; i < 500; i++) {
++      final row = await _readRow(admin, tdId);
++      if (row['params_validated_hash'] != null ||
++          row['params_errors'] != null) {
++        return;
++      }
++      final processedSomething = await check.checkOne(epoch);
++      if (!processedSomething) {
++        fail(
++          'ParamsCheck.checkOne: the queue is empty but $tdId is still '
++          'unvalidated',
++        );
++      }
++    }
++    fail(
++      'ParamsCheck.checkOne: $tdId was not reached after 500 calls — '
++      'shared-queue starvation from other concurrently running IT tests?',
++    );
++  }
++
++  test('valid parameters get params_validated_hash, and rules.approve with '
++      'that hash is accepted', () async {
++    final w = await newWorld(admin);
++    await _setParams(admin, w.id('td'), _validParams());
++
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    await checkUntilProcessed(store, w.id('td'));
++
++    final row = await _readRow(admin, w.id('td'));
++    expect(row['params_errors'], isNull);
++    final hash = row['params_validated_hash'] as String?;
++    expect(hash, matches(RegExp(r'^[0-9a-f]{64}$')));
++
++    final td = await open();
++    addTearDown(td.close);
++    await actAs(td, w.id('u_td'));
++    final approved = await submit(
++      td,
++      _tournamentEvent(w, 'rules.approve', {
++        'rules_hash': hash,
++        'tournament_discipline_id': w.id('td'),
++      }),
++    );
++    expect(approved['status'], 'accepted');
++  });
++
++  test(
++    'invalid parameters get params_errors, not params_validated_hash',
++    () async {
++      final w = await newWorld(admin);
++      // tests.world's default params ('{}') is already invalid — no
++      // _setParams call needed to reach the invalid branch.
++
++      final worker = await openAsWorker();
++      addTearDown(worker.close);
++      final store = PgStore(worker);
++
++      await checkUntilProcessed(store, w.id('td'));
++
++      final row = await _readRow(admin, w.id('td'));
++      expect(row['params_validated_hash'], isNull);
++      final errors = row['params_errors'];
++      expect(errors, isA<List<Object?>>());
++      expect(errors as List<Object?>, isNotEmpty);
++    },
++  );
++
++  test('parameters changed between read and write: the conditional update '
++      'writes nothing', () async {
++    final w = await newWorld(admin);
++    await _setParams(admin, w.id('td'), _validParams());
++
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    // "read": what a check would have seen before the concurrent change
++    // below — a plain snapshot of the params at that moment, same shape
++    // WorkerStore.nextUnvalidatedDiscipline would have handed back.
++    final paramsAsRead = _validParams();
++
++    // A concurrent actor changes the real params for real, after the
++    // (simulated) read above and before the write below — same window the
++    // brief's own contract exists for ("если параметры успели измениться,
++    // запись ничего не меняет").
++    await _setParams(admin, w.id('td'), {...paramsAsRead, 'changed': true});
++
++    await store.setParamsValidated(epoch, w.id('td'), paramsAsRead, 'a' * 64);
++
++    final row = await _readRow(admin, w.id('td'));
++    expect(
++      row['params_validated_hash'],
++      isNull,
++      reason: 'a write against stale params must not apply',
++    );
++
++    // Same conditional guard for the error-writing branch (setParamsErrors
++    // shares the same "where params = …" contract).
++    await store.setParamsErrors(epoch, w.id('td'), paramsAsRead, [
++      {'path': r'$', 'code': 'schema', 'message': 'stale'},
++    ]);
++    final row2 = await _readRow(admin, w.id('td'));
++    expect(
++      row2['params_errors'],
++      isNull,
++      reason: 'a write against stale params must not apply',
++    );
++  });
++}
+diff --git a/server/worker/test/it/protests_test.dart b/server/worker/test/it/protests_test.dart
+new file mode 100644
+index 0000000..4692eed
+--- /dev/null
++++ b/server/worker/test/it/protests_test.dart
+@@ -0,0 +1,331 @@
++import 'dart:convert';
++
++import 'package:nysana_worker/src/loop.dart';
++import 'package:nysana_worker/src/pg_store.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++
++/// Дисциплина только с квалификацией (без сетки) — см. `loop_test.dart`'s
++/// `_qualOnlyDiscipline`: `tests.world` по умолчанию ставит `params = '{}'`,
++/// которую `parseDisciplineParams` отвергает — без валидных параметров
++/// `computeProjectionSet` возвращает `ProjectionSet.error` для этапа, и
++/// `proj_protest` (§7, задача 13) на такой ошибочный проход намеренно не
++/// пишется (см. `loop.dart`'s doc — «эта её часть тоже остаётся нетронутой»),
++/// так что этому файлу, как и другим IT-тестам живого цикла, нужны реально
++/// валидные параметры, а не просто любой стартовавший этап.
++Map<String, Object?> _qualOnlyDiscipline() => {
++  'stages': [
++    {
++      'format': 'qualification.ends@1',
++      'params': {
++        'ends': 1,
++        'arrows_per_end': 2,
++        'arrow_values': [0, 1, 2, 3],
++        'input': 'end_total',
++        'entry_mode': 'single',
++        'tiebreak': [
++          {'kind': 'total'},
++        ],
++      },
++    },
++  ],
++};
++
++Future<void> _setDiscipline(
++  Connection admin,
++  String tournamentDisciplineId,
++  Map<String, Object?> params,
++) => admin.execute(
++  Sql.named(
++    'update public.tournament_discipline set params = @p::jsonb '
++    'where id = @id::uuid',
++  ),
++  parameters: {'p': jsonEncode(params), 'id': tournamentDisciplineId},
++);
++
++/// Коллегия из двух ролей (а не трёх по умолчанию `tests.world`, см.
++/// helpers.psql), кворум `all` — та же упрощённая коллегия, что
++/// `supabase/tests/protests.test.sql` использует для своего сценария
++/// disagreement/re-sign, чтобы решение о протесте требовало ровно двух
++/// подписей, а не трёх.
++Future<void> _twoRoleBoard(Connection admin, World w) => admin.execute(
++  Sql.named('''
++update public.tournament
++set settings = jsonb_set(
++  settings, '{protest_board,roles}', '["credentials_chair", "head_judge"]')
++where id = @t::uuid
++'''),
++  parameters: {'t': w.id('t')},
++);
++
++Map<String, Object?> _protestFiled(
++  World w,
++  String protestId,
++  String entry,
++  int end,
++) => ev(w, 'protest.filed', 's1', {
++  'protest_id': protestId,
++  'subject': {'subject': 'end', 'entry_id': entry, 'end': end},
++});
++
++Map<String, Object?> _sign(World w, String protestId, String outcome) => ev(
++  w,
++  'protest.decision_signed',
++  's1',
++  {'protest_id': protestId, 'outcome': outcome},
++);
++
++Future<String> _personOf(Connection admin, String user) async {
++  final r = await admin.execute(
++    Sql.named('select tests.person_of(@u::uuid)::text'),
++    parameters: {'u': user},
++  );
++  return r.first.first! as String;
++}
++
++/// Строка `proj_protest` протеста, поданного событием [filedEventId] —
++/// после `WorkerLoop.iterate()`.
++Future<Map<String, Object?>?> _protestRow(
++  Connection admin,
++  String filedEventId,
++) async {
++  final r = await admin.execute(
++    Sql.named('''
++select protest_event_id::text, unit_id::text, status, deadline, signatures,
++       appeal_status
++from public.proj_protest
++where protest_event_id = @e::uuid
++'''),
++    parameters: {'e': filedEventId},
++  );
++  if (r.isEmpty) return null;
++  return r.first.toColumnMap();
++}
++
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++    await installHelpers(admin);
++  });
++
++  tearDownAll(() async {
++    await dropHelpers(admin);
++    await admin.close();
++  });
++
++  const epoch = 1;
++  setUp(
++    () => admin.execute(
++      Sql.named(
++        'update public.worker_lease set epoch = @e, holder = @h, '
++        'heartbeat_at = now() where singleton',
++      ),
++      parameters: {'e': epoch, 'h': 'protests-test'},
++    ),
++  );
++
++  /// Мир, готовый к подаче протеста: валидная квалификация, коллегия из
++  /// двух ролей, конец 1 заявки `e1` отправлен (создаёт `result_unit`/
++  /// `result_unit_side` с окном протеста — 30 минут от `unit_submitted`,
++  /// `tests.world`'s дефолт), сам протест подан командным менеджером `u_tm1`
++  /// (та же роль, что подаёт протесты в `supabase/tests/protests.test.sql`).
++  /// Возвращает мир и `event_id` поданного `protest.filed` — первичный ключ
++  /// `proj_protest` (§7: «событие подачи»).
++  Future<(World, String)> fileProtest() async {
++    final w = await newWorld(admin);
++    await _setDiscipline(admin, w.id('td'), _qualOnlyDiscipline());
++    await _twoRoleBoard(admin, w);
++    await admin.execute(
++      Sql.named('select tests.force_start(@s::uuid)'),
++      parameters: {'s': w.id('s1')},
++    );
++
++    final judge = await open();
++    addTearDown(judge.close);
++    await actAs(judge, w.id('u_j1'));
++    await submit(judge, ev(w, 'score.entered', 's1', endScore(w.id('e1'), 1)));
++    await submit(
++      judge,
++      ev(w, 'score.submitted', 's1', endSubject(w.id('e1'), 1)),
++    );
++
++    final protestId = uuid();
++    final tm = await open();
++    addTearDown(tm.close);
++    await actAs(tm, w.id('u_tm1'));
++    final filed = await submit(tm, _protestFiled(w, protestId, w.id('e1'), 1));
++    expect(filed['status'], 'accepted');
++
++    return (w, filed['event_id']! as String);
++  }
++
++  test('a filed protest gets an open row with a deadline and no signatures '
++      'yet', () async {
++    final (w, filedEventId) = await fileProtest();
++
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    await WorkerLoop(
++      PgStore(worker),
++      epoch: epoch,
++      coreVersion: 'core-protests-it',
++    ).iterate();
++
++    final row = await _protestRow(admin, filedEventId);
++    expect(row, isNotNull);
++    expect(row!['status'], 'open');
++    expect(row['deadline'], isNotNull);
++    expect(row['signatures'], isEmpty);
++    expect(row['appeal_status'], isNull);
++
++    final sideDeadline = await admin.execute(
++      Sql.named('''
++select sd.protest_deadline
++from public.result_unit_side sd
++join public.result_unit u on u.id = sd.unit_id
++where u.entry_id = @e::uuid and u.kind = 'end' and u.seq = 1 and sd.side = 1
++'''),
++      parameters: {'e': w.id('e1')},
++    );
++    expect(
++      (row['deadline'] as DateTime).isAtSameMomentAs(
++        sideDeadline.first.first! as DateTime,
++      ),
++      isTrue,
++      reason: 'proj_protest.deadline mirrors result_unit_side.protest_deadline',
++    );
++  });
++
++  test('two signatures with different outcomes: disagreement, both signatures '
++      'listed, canonically sorted by person_id', () async {
++    final (w, filedEventId) = await fileProtest();
++    final protestId = await admin
++        .execute(
++          Sql.named(
++            'select id::text from public.protest_case '
++            'where filed_event_id = @e::uuid',
++          ),
++          parameters: {'e': filedEventId},
++        )
++        .then((r) => r.first.first! as String);
++
++    final cred = await open();
++    addTearDown(cred.close);
++    await actAs(cred, w.id('u_cred'));
++    final s1 = await submit(cred, _sign(w, protestId, 'upheld'));
++    expect(s1['status'], 'accepted');
++
++    final hj = await open();
++    addTearDown(hj.close);
++    await actAs(hj, w.id('u_hj'));
++    final s2 = await submit(hj, _sign(w, protestId, 'rejected'));
++    expect(s2['status'], 'accepted');
++
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    await WorkerLoop(
++      PgStore(worker),
++      epoch: epoch,
++      coreVersion: 'core-protests-it',
++    ).iterate();
++
++    final row = await _protestRow(admin, filedEventId);
++    expect(row, isNotNull);
++    expect(row!['status'], 'disagreement');
++
++    final personCred = await _personOf(admin, w.id('u_cred'));
++    final personHj = await _personOf(admin, w.id('u_hj'));
++    final expected =
++        [
++          {
++            'person_id': personCred,
++            'outcome': 'upheld',
++            'event_id': s1['event_id'],
++          },
++          {
++            'person_id': personHj,
++            'outcome': 'rejected',
++            'event_id': s2['event_id'],
++          },
++        ]..sort(
++          (a, b) =>
++              (a['person_id']! as String).compareTo(b['person_id']! as String),
++        );
++    expect(row['signatures'], expected);
++  });
++
++  test(
++    're-signing with the outcome the other board member already gave '
++    'decides the protest, keeping only the latest signature per person',
++    () async {
++      final (w, filedEventId) = await fileProtest();
++      final protestId = await admin
++          .execute(
++            Sql.named(
++              'select id::text from public.protest_case '
++              'where filed_event_id = @e::uuid',
++            ),
++            parameters: {'e': filedEventId},
++          )
++          .then((r) => r.first.first! as String);
++
++      final cred = await open();
++      addTearDown(cred.close);
++      await actAs(cred, w.id('u_cred'));
++      await submit(cred, _sign(w, protestId, 'upheld'));
++
++      final hj = await open();
++      addTearDown(hj.close);
++      await actAs(hj, w.id('u_hj'));
++      final hjSignature = await submit(hj, _sign(w, protestId, 'rejected'));
++
++      // Переподпись: тот же credentials_chair соглашается с исходом
++      // head_judge — обе роли коллегии теперь за 'rejected', кворум all
++      // решает.
++      final resign = await submit(cred, _sign(w, protestId, 'rejected'));
++      expect(resign['status'], 'accepted');
++
++      final worker = await openAsWorker();
++      addTearDown(worker.close);
++      await WorkerLoop(
++        PgStore(worker),
++        epoch: epoch,
++        coreVersion: 'core-protests-it',
++      ).iterate();
++
++      final row = await _protestRow(admin, filedEventId);
++      expect(row, isNotNull);
++      expect(row!['status'], 'decided');
++
++      final personCred = await _personOf(admin, w.id('u_cred'));
++      final personHj = await _personOf(admin, w.id('u_hj'));
++      final expected =
++          [
++            {
++              'person_id': personCred,
++              'outcome': 'rejected',
++              'event_id': resign['event_id'],
++            },
++            {
++              'person_id': personHj,
++              'outcome': 'rejected',
++              'event_id': hjSignature['event_id'],
++            },
++          ]..sort(
++            (a, b) => (a['person_id']! as String).compareTo(
++              b['person_id']! as String,
++            ),
++          );
++      // Ровно одна подпись на человека (последняя) — не три сырых события:
++      // credentials_chair подписывал дважды ('upheld', затем 'rejected'),
++      // только вторая должна попасть в список (§7 доп. подпроекта 3, задача
++      // 13: «последние подписи по людям»).
++      expect(row['signatures'], hasLength(2));
++      expect(row['signatures'], expected);
++    },
++  );
++}
+diff --git a/server/worker/test/support/memory_store.dart b/server/worker/test/support/memory_store.dart
+index 2226f33..2b4cb4e 100644
+--- a/server/worker/test/support/memory_store.dart
++++ b/server/worker/test/support/memory_store.dart
+@@ -1,5 +1,6 @@
+ import 'dart:math';
+ 
++import 'package:nysana_core/nysana_core.dart' show canonicalJson;
+ import 'package:nysana_worker/src/model.dart';
+ import 'package:nysana_worker/src/store.dart';
+ 
+@@ -42,6 +43,26 @@ final class MemoryStore implements WorkerStore {
+   /// переопределяет для сценария с архивным турниром.
+   final Map<String, String> tournamentStatuses = {};
+ 
++  /// Очередь непроверенных `tournament_discipline` (§10, задача 12) — тест
++  /// кладёт сюда строки через [seedDiscipline]; [nextUnvalidatedDiscipline]
++  /// берёт первую и не удаляет её саму (условная запись имитируется в
++  /// [setParamsValidated]/[setParamsErrors] — сверкой [params] с тем, что
++  /// сейчас лежит в этой карте).
++  final Map<String, Map<String, Object?>> disciplineParamsById = {};
++
++  void seedDiscipline(String id, Map<String, Object?> params) {
++    disciplineParamsById[id] = params;
++  }
++
++  /// Записанные `params_validated_hash`/`params_errors`, по id дисциплины —
++  /// для проверки в тестах, зеркалит `tournament_discipline`'s две колонки.
++  final Map<String, String> paramsValidatedHash = {};
++  final Map<String, List<Map<String, Object?>>> paramsErrors = {};
++
++  /// Протесты этапа (§7, задача 13), по `stage_id` — тест кладёт сюда то, что
++  /// `protestsOfStage` должна вернуть; по умолчанию пусто (нет протестов).
++  final Map<String, List<ProtestCase>> protestsByStage = {};
++
+   final Random _rnd = Random();
+ 
+   /// Верхняя граница видимости, исключая её саму (аналог `tx_id <
+@@ -249,4 +270,50 @@ final class MemoryStore implements WorkerStore {
+     if (open.isEmpty) return null;
+     return open[_rnd.nextInt(open.length)];
+   }
++
++  @override
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() async {
++    for (final entry in disciplineParamsById.entries) {
++      if (paramsValidatedHash.containsKey(entry.key) ||
++          paramsErrors.containsKey(entry.key)) {
++        continue;
++      }
++      return DisciplineParamsRow(id: entry.key, params: entry.value);
++    }
++    return null;
++  }
++
++  @override
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  ) async {
++    // Условная запись (§10, задача 12): `where … and params = …` — здесь
++    // сверка того же значения [params] с тем, что сейчас лежит в карте
++    // (тест мог поменять его между чтением и записью, как конкурентное
++    // изменение в БД).
++    if (canonicalJson(disciplineParamsById[id]) != canonicalJson(params)) {
++      return;
++    }
++    paramsValidatedHash[id] = hash;
++  }
++
++  @override
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  ) async {
++    if (canonicalJson(disciplineParamsById[id]) != canonicalJson(params)) {
++      return;
++    }
++    paramsErrors[id] = errors;
++  }
++
++  @override
++  Future<List<ProtestCase>> protestsOfStage(String stageId) async =>
++      protestsByStage[stageId] ?? const [];
+ }
+diff --git a/server/worker/test/unit/loop_test.dart b/server/worker/test/unit/loop_test.dart
+index 1e43337..d1f063b 100644
+--- a/server/worker/test/unit/loop_test.dart
++++ b/server/worker/test/unit/loop_test.dart
+@@ -751,6 +751,29 @@ final class _FlakyStore implements WorkerStore {
+ 
+   @override
+   Future<String?> randomOpenStage() => inner.randomOpenStage();
++  @override
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
++      inner.nextUnvalidatedDiscipline();
++
++  @override
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  ) => inner.setParamsValidated(epoch, id, params, hash);
++
++  @override
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  ) => inner.setParamsErrors(epoch, id, params, errors);
++
++  @override
++  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
++      inner.protestsOfStage(stageId);
+ }
+ 
+ /// Оборачивает [MemoryStore] и бросает исключение из `stageInputs` для
+@@ -881,4 +904,27 @@ final class _FlakyCrossStageStore implements WorkerStore {
+ 
+   @override
+   Future<String?> randomOpenStage() => inner.randomOpenStage();
++  @override
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
++      inner.nextUnvalidatedDiscipline();
++
++  @override
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  ) => inner.setParamsValidated(epoch, id, params, hash);
++
++  @override
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  ) => inner.setParamsErrors(epoch, id, params, errors);
++
++  @override
++  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
++      inner.protestsOfStage(stageId);
+ }
+diff --git a/server/worker/test/unit/recompute_test.dart b/server/worker/test/unit/recompute_test.dart
+index b7a5ecf..cc64e8d 100644
+--- a/server/worker/test/unit/recompute_test.dart
++++ b/server/worker/test/unit/recompute_test.dart
+@@ -805,6 +805,29 @@ final class _StaleEpochOnWriteStore implements WorkerStore {
+ 
+   @override
+   Future<String?> randomOpenStage() => inner.randomOpenStage();
++  @override
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
++      inner.nextUnvalidatedDiscipline();
++
++  @override
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  ) => inner.setParamsValidated(epoch, id, params, hash);
++
++  @override
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  ) => inner.setParamsErrors(epoch, id, params, errors);
++
++  @override
++  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
++      inner.protestsOfStage(stageId);
+ 
+   @override
+   Future<List<String>> tournamentsWithWork() => inner.tournamentsWithWork();
+@@ -960,6 +983,29 @@ final class _FailOnNthWriteStore implements WorkerStore {
+ 
+   @override
+   Future<String?> randomOpenStage() => inner.randomOpenStage();
++  @override
++  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
++      inner.nextUnvalidatedDiscipline();
++
++  @override
++  Future<void> setParamsValidated(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    String hash,
++  ) => inner.setParamsValidated(epoch, id, params, hash);
++
++  @override
++  Future<void> setParamsErrors(
++    int epoch,
++    String id,
++    Map<String, Object?> params,
++    List<Map<String, Object?>> errors,
++  ) => inner.setParamsErrors(epoch, id, params, errors);
++
++  @override
++  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
++      inner.protestsOfStage(stageId);
+ 
+   @override
+   Future<List<String>> tournamentsWithWork() => inner.tournamentsWithWork();
