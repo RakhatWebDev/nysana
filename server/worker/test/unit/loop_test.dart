@@ -751,6 +751,25 @@ final class _FlakyStore implements WorkerStore {
 
   @override
   Future<String?> randomOpenStage() => inner.randomOpenStage();
+  @override
+  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
+      inner.nextUnvalidatedDiscipline();
+
+  @override
+  Future<void> setParamsValidated(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    String hash,
+  ) => inner.setParamsValidated(epoch, id, params, hash);
+
+  @override
+  Future<void> setParamsErrors(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    List<Map<String, Object?>> errors,
+  ) => inner.setParamsErrors(epoch, id, params, errors);
 }
 
 /// Оборачивает [MemoryStore] и бросает исключение из `stageInputs` для
@@ -881,4 +900,23 @@ final class _FlakyCrossStageStore implements WorkerStore {
 
   @override
   Future<String?> randomOpenStage() => inner.randomOpenStage();
+  @override
+  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
+      inner.nextUnvalidatedDiscipline();
+
+  @override
+  Future<void> setParamsValidated(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    String hash,
+  ) => inner.setParamsValidated(epoch, id, params, hash);
+
+  @override
+  Future<void> setParamsErrors(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    List<Map<String, Object?>> errors,
+  ) => inner.setParamsErrors(epoch, id, params, errors);
 }

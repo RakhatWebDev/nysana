@@ -381,4 +381,23 @@ final class _CloseMidWriteStore implements WorkerStore {
 
   @override
   Future<String?> randomOpenStage() => _inner.randomOpenStage();
+  @override
+  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() =>
+      _inner.nextUnvalidatedDiscipline();
+
+  @override
+  Future<void> setParamsValidated(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    String hash,
+  ) => _inner.setParamsValidated(epoch, id, params, hash);
+
+  @override
+  Future<void> setParamsErrors(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    List<Map<String, Object?>> errors,
+  ) => _inner.setParamsErrors(epoch, id, params, errors);
 }

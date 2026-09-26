@@ -641,6 +641,66 @@ limit 1
     return result.first.first! as String;
   }
 
+  @override
+  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() async {
+    final result = await _connection.execute('''
+select id::text as id, params
+from public.tournament_discipline
+where params_validated_hash is null and params_errors is null
+limit 1
+''');
+    if (result.isEmpty) return null;
+    final row = result.first.toColumnMap();
+    return DisciplineParamsRow(
+      id: row['id'] as String,
+      params: _asMap(row['params']),
+    );
+  }
+
+  @override
+  Future<void> setParamsValidated(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    String hash,
+  ) async {
+    await _connection.runTx((tx) async {
+      await projBegin(tx, epoch);
+      await tx.execute(
+        Sql.named('''
+update public.tournament_discipline
+set params_validated_hash = @hash
+where id = @id::uuid and params = @params::jsonb
+'''),
+        parameters: {'hash': hash, 'id': id, 'params': jsonEncode(params)},
+      );
+    });
+  }
+
+  @override
+  Future<void> setParamsErrors(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    List<Map<String, Object?>> errors,
+  ) async {
+    await _connection.runTx((tx) async {
+      await projBegin(tx, epoch);
+      await tx.execute(
+        Sql.named('''
+update public.tournament_discipline
+set params_errors = @errors::jsonb
+where id = @id::uuid and params = @params::jsonb
+'''),
+        parameters: {
+          'errors': jsonEncode(errors),
+          'id': id,
+          'params': jsonEncode(params),
+        },
+      );
+    });
+  }
+
   StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
     seq: row['seq'] as int,
     txId: row['tx_id'] as String,

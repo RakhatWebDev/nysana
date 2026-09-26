@@ -241,6 +241,19 @@ final class StageWrite {
   final Map<String, List<Map<String, Object?>>> deletes;
 }
 
+/// Строка `tournament_discipline` без проверки параметров (§10 доп.
+/// подпроекта 3, задача 12): `params_validated_hash is null and
+/// params_errors is null`. [params] несёт ровно то значение, что было
+/// прочитано вместе с [id] — `WorkerStore.setParamsValidated`/
+/// [WorkerStore.setParamsErrors] сверяют его назад в `where params = …`
+/// (условная запись: изменились между чтением и записью — не пишет ничего).
+final class DisciplineParamsRow {
+  const DisciplineParamsRow({required this.id, required this.params});
+
+  final String id;
+  final Map<String, Object?> params;
+}
+
 /// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres
 /// (`PgStore`) и подмена в памяти для модульных тестов (`MemoryStore`,
 /// `test/support`).
@@ -317,8 +330,7 @@ abstract interface class WorkerStore {
   Future<Map<String, String>> entryGroups(String tournamentId, String groupBy);
 
   // Методы ниже — очередь пересчёта и версия ядра турнира (§5.3, §9, §3,
-  // задача 11: `recompute.RecomputeQueue`). Параметры дисциплин, протесты —
-  // задачи 12–13.
+  // задача 11: `recompute.RecomputeQueue`).
 
   /// Одно задание `status = 'queued'` (по `priority desc, created_at`),
   /// атомарно переведённое в `status = 'running'` (`for update skip locked`
@@ -387,4 +399,34 @@ abstract interface class WorkerStore {
   /// кандидат самопроверки (§9: «раз в `selfCheckEvery` итераций случайный
   /// открытый этап»). `null` — таких этапов нет вовсе.
   Future<String?> randomOpenStage();
+
+  // Методы ниже — проверка параметров дисциплин (§10 доп. подпроекта 3,
+  // задача 12).
+
+  /// Следующая строка `tournament_discipline` без проверки параметров (§10:
+  /// `params_validated_hash is null and params_errors is null`) — `null`,
+  /// если таких больше нет.
+  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline();
+
+  /// `params_validated_hash = [hash]` (§10) — условно: `where id = [id] and
+  /// params = [params]` (то же значение, что вернуло [nextUnvalidatedDiscipline]),
+  /// иначе ничего не пишет (параметры успели измениться между чтением и
+  /// записью — строка будет проверена заново в следующей итерации, §10). В
+  /// транзакции, начатой `proj_begin(epoch)` (§4 доп. подпроекта 3 — каждая
+  /// пишущая транзакция воркера).
+  Future<void> setParamsValidated(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    String hash,
+  );
+
+  /// `params_errors = [errors]` (§10) — та же условная запись, что
+  /// [setParamsValidated], для параметров, не прошедших проверку ядра.
+  Future<void> setParamsErrors(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    List<Map<String, Object?>> errors,
+  );
 }

@@ -4,6 +4,7 @@ import 'fold.dart';
 import 'lease.dart';
 import 'log.dart';
 import 'model.dart';
+import 'params.dart';
 import 'projection.dart';
 import 'snapshot.dart';
 import 'store.dart';
@@ -25,9 +26,11 @@ final class WorkerLoop {
     required this.coreVersion,
     this.batchLimit = 500,
     Log? log,
-  }) : _log = log;
+  }) : _log = log,
+       _paramsCheck = ParamsCheck(_store);
 
   final WorkerStore _store;
+  final ParamsCheck _paramsCheck;
 
   /// Эпоха аренды (§4), с которой пишет этот проход — постоянна на всё время
   /// жизни этого экземпляра; новую аренду (после потери и повторного захвата
@@ -43,9 +46,13 @@ final class WorkerLoop {
 
   final Log? _log;
 
-  /// Один проход: все турниры с работой, каждый — до полного вычерпывания
-  /// новых событий ниже горизонта на момент начала прохода.
+  /// Один проход: проверка параметров одной непроверенной дисциплины (§10
+  /// доп. подпроекта 3, задача 12 — «раз за итерацию, до живой свёртки»,
+  /// глобально по всем турнирам, не по одному), затем все турниры с работой,
+  /// каждый — до полного вычерпывания новых событий ниже горизонта на момент
+  /// начала прохода.
   Future<void> iterate() async {
+    await _paramsCheck.checkOne(epoch);
     for (final tournamentId in await _store.tournamentsWithWork()) {
       await _iterateTournament(tournamentId);
     }

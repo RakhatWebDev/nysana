@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:nysana_core/nysana_core.dart' show canonicalJson;
 import 'package:nysana_worker/src/model.dart';
 import 'package:nysana_worker/src/store.dart';
 
@@ -41,6 +42,22 @@ final class MemoryStore implements WorkerStore {
   /// `tournament.status`, по умолчанию `'running'` (не архив) — тест
   /// переопределяет для сценария с архивным турниром.
   final Map<String, String> tournamentStatuses = {};
+
+  /// Очередь непроверенных `tournament_discipline` (§10, задача 12) — тест
+  /// кладёт сюда строки через [seedDiscipline]; [nextUnvalidatedDiscipline]
+  /// берёт первую и не удаляет её саму (условная запись имитируется в
+  /// [setParamsValidated]/[setParamsErrors] — сверкой [params] с тем, что
+  /// сейчас лежит в этой карте).
+  final Map<String, Map<String, Object?>> disciplineParamsById = {};
+
+  void seedDiscipline(String id, Map<String, Object?> params) {
+    disciplineParamsById[id] = params;
+  }
+
+  /// Записанные `params_validated_hash`/`params_errors`, по id дисциплины —
+  /// для проверки в тестах, зеркалит `tournament_discipline`'s две колонки.
+  final Map<String, String> paramsValidatedHash = {};
+  final Map<String, List<Map<String, Object?>>> paramsErrors = {};
 
   final Random _rnd = Random();
 
@@ -248,5 +265,47 @@ final class MemoryStore implements WorkerStore {
     ];
     if (open.isEmpty) return null;
     return open[_rnd.nextInt(open.length)];
+  }
+
+  @override
+  Future<DisciplineParamsRow?> nextUnvalidatedDiscipline() async {
+    for (final entry in disciplineParamsById.entries) {
+      if (paramsValidatedHash.containsKey(entry.key) ||
+          paramsErrors.containsKey(entry.key)) {
+        continue;
+      }
+      return DisciplineParamsRow(id: entry.key, params: entry.value);
+    }
+    return null;
+  }
+
+  @override
+  Future<void> setParamsValidated(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    String hash,
+  ) async {
+    // Условная запись (§10, задача 12): `where … and params = …` — здесь
+    // сверка того же значения [params] с тем, что сейчас лежит в карте
+    // (тест мог поменять его между чтением и записью, как конкурентное
+    // изменение в БД).
+    if (canonicalJson(disciplineParamsById[id]) != canonicalJson(params)) {
+      return;
+    }
+    paramsValidatedHash[id] = hash;
+  }
+
+  @override
+  Future<void> setParamsErrors(
+    int epoch,
+    String id,
+    Map<String, Object?> params,
+    List<Map<String, Object?>> errors,
+  ) async {
+    if (canonicalJson(disciplineParamsById[id]) != canonicalJson(params)) {
+      return;
+    }
+    paramsErrors[id] = errors;
   }
 }
