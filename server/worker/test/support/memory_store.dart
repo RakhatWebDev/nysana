@@ -13,6 +13,18 @@ final class MemoryStore implements WorkerStore {
   final Map<String, StageInputs?> stageInputsByStage = {};
   final Map<String, ProjectionSet> projectionsByStage = {};
 
+  /// Этапы турнира (`stagesOfTournament`) — тест описывает программы и
+  /// дисциплины турнира; по умолчанию пусто (нет меж-этапной сборки).
+  final Map<String, List<StageMeta>> stagesByTournament = {};
+
+  /// Этапы, отпущенные резолюцией `quarantine.resolved` (`releasedStagesOf`),
+  /// по `event_id` резолюции.
+  final Map<String, List<String>> releasedStagesByResolution = {};
+
+  /// `entryGroups`, по `'$tournamentId:$groupBy'` — тест кладёт сюда карту
+  /// заявок в группы, которую в БД дал бы join `entry`/`delegation`.
+  final Map<String, Map<String, String>> entryGroupsByTournamentAndGroupBy = {};
+
   /// Всё, что записал `writeStage`, по порядку вызовов — для проверки в
   /// тестах.
   final List<(int epoch, StageWrite write)> writes = [];
@@ -33,6 +45,10 @@ final class MemoryStore implements WorkerStore {
     for (final t in _events.keys)
       if (_hasWork(t)) t,
   ];
+
+  @override
+  Future<Cursor?> currentCursor(String tournamentId) async =>
+      _cursors[tournamentId];
 
   bool _hasWork(String tournamentId) {
     final cursor = _cursors[tournamentId];
@@ -94,4 +110,19 @@ final class MemoryStore implements WorkerStore {
     _cursors[tournamentId] = c;
     _coreVersions[tournamentId] = coreVersion;
   }
+
+  @override
+  Future<List<StageMeta>> stagesOfTournament(String tournamentId) async =>
+      stagesByTournament[tournamentId] ?? const [];
+
+  @override
+  Future<List<String>> releasedStagesOf(String resolutionEventId) async =>
+      releasedStagesByResolution[resolutionEventId] ?? const [];
+
+  @override
+  Future<Map<String, String>> entryGroups(
+    String tournamentId,
+    String groupBy,
+  ) async =>
+      entryGroupsByTournamentAndGroupBy['$tournamentId:$groupBy'] ?? const {};
 }

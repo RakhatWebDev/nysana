@@ -17,6 +17,33 @@ final class StageMatch {
   final int position;
 }
 
+/// Один этап турнира, как его видит цикл (`loop`, задача 10) при сборке
+/// меж-этапных данных и распространении «грязноты» (§5.2 п.3, решение
+/// контролёра после ревью задач 7–8): `competitionId`/`seq`/`kind` находят
+/// квалификационный этап той же программы для сетки (`seq == stageSeq - 1`)
+/// и обе программы турнира для командного зачёта; `tournamentDisciplineId`
+/// (не в исходном списке полей задания, но без него нельзя понять, каких
+/// этапов касаются `rules.approve`/`rules.reapproval_signed` — их payload
+/// несёт только `tournament_discipline_id`, §3 доп. подпроекта 3) находит
+/// все этапы дисциплины, которую переутвердили.
+final class StageMeta {
+  const StageMeta({
+    required this.stageId,
+    required this.competitionId,
+    required this.tournamentDisciplineId,
+    required this.seq,
+    required this.kind,
+  });
+
+  final String stageId;
+  final String competitionId;
+  final String tournamentDisciplineId;
+  final int seq;
+
+  /// qualification | elimination | aggregate.
+  final String kind;
+}
+
 /// Всё, что нужно ядру для полной свёртки этапа (§6): заморожённый на
 /// `stage.started` состав и сетка, параметры дисциплины, действующие
 /// события. Снимок под конкретный вид ядра (`QualificationSnapshot` и т.
@@ -185,6 +212,11 @@ abstract interface class WorkerStore {
   /// либо нет строки `worker_cursor` (§5.2, шаг 2).
   Future<List<String>> tournamentsWithWork();
 
+  /// Текущая позиция курсора турнира (`worker_cursor.cursor_tx/cursor_seq`),
+  /// откуда `loop.WorkerLoop` продолжает чтение [readAbove] (§5.2, шаг 2).
+  /// `null` — строки `worker_cursor` ещё нет (турнир не тронут ни разу).
+  Future<Cursor?> currentCursor(String tournamentId);
+
   /// События турнира выше [after] (или с начала журнала, если `null`),
   /// строго ниже горизонта, по `(tx_id, seq)`, не более [limit] штук (§5.2,
   /// шаг 2). Возвращает сами события и курсор последней отданной строки
@@ -220,6 +252,32 @@ abstract interface class WorkerStore {
     Cursor c,
     String coreVersion,
   );
+
+  // Методы ниже нужны циклу (`loop`, задача 10) для меж-этапной сборки и
+  // распространения «грязноты» (решение контролёра после ревью задач 7–8:
+  // `buildSnapshot` видит только один этап, эту сборку делает цикл) — сам
+  // список полей был в задании только для одного из них (`stagesOf
+  // Tournament`), остальные два добавлены по необходимости, см. отчёт.
+
+  /// Этапы турнира с `competition_id`/`seq`/`kind` (и, вдобавок,
+  /// `tournament_discipline_id` — см. [StageMeta]): цикл ищет по ним
+  /// квалификационный этап программы для сетки, обе программы турнира для
+  /// командного зачёта и этапы дисциплины для `rules.approve`/`rules.
+  /// reapproval_signed`.
+  Future<List<StageMeta>> stagesOfTournament(String tournamentId);
+
+  /// Этапы событий, отпущенных из карантина резолюцией [resolutionEventId]
+  /// (`quarantine.resolved`, исход `accept` — §5.2 п.3: «этапы его выбранных
+  /// событий»). `quarantine.resolved` — событие уровня турнира без своего
+  /// `stage_id` (§2.8/`event_type_rules`), поэтому это не поле события, а
+  /// join `quarantine_outcome` → `event_log` по `resolution_event_id`.
+  Future<List<String>> releasedStagesOf(String resolutionEventId);
+
+  /// entry_id → ключ группы (`TeamStandingParams.groupBy`: `delegation` —
+  /// `entry.delegation_id`, `country` — `delegation.country`) для всех заявок
+  /// турнира [tournamentId] (§6: «источники — итоговые места программ
+  /// турнира», группировка командного зачёта пересекает все программы).
+  Future<Map<String, String>> entryGroups(String tournamentId, String groupBy);
 
   // Очередь пересчёта, параметры дисциплин, протесты — методы задач 11–13.
 }

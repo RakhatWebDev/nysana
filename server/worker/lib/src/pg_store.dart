@@ -146,8 +146,36 @@ order by round, "position"
   }
 
   @override
-  Future<List<String>> tournamentsWithWork() {
-    throw UnimplementedError('written by the loop module (a later task)');
+  Future<List<String>> tournamentsWithWork() async {
+    final result = await _connection.execute('''
+select distinct l.tournament_id::text
+from public.event_log l
+left join public.worker_cursor wc on wc.tournament_id = l.tournament_id
+where l.tx_id < pg_snapshot_xmin(pg_current_snapshot())
+  and l.ingest_status <> 'rejected'
+  and (
+    wc.tournament_id is null
+    or (l.tx_id, l.seq) > (wc.cursor_tx, wc.cursor_seq)
+  )
+''');
+    return [
+      for (final row in result) row.toColumnMap()['tournament_id'] as String,
+    ];
+  }
+
+  @override
+  Future<Cursor?> currentCursor(String tournamentId) async {
+    final result = await _connection.execute(
+      Sql.named('''
+select cursor_tx::text as cursor_tx, cursor_seq
+from public.worker_cursor
+where tournament_id = @t::uuid
+'''),
+      parameters: {'t': tournamentId},
+    );
+    if (result.isEmpty) return null;
+    final row = result.first.toColumnMap();
+    return Cursor(row['cursor_tx'] as String, row['cursor_seq'] as int);
   }
 
   @override
@@ -375,8 +403,92 @@ where stage_id = @s::uuid
     String tournamentId,
     Cursor c,
     String coreVersion,
-  ) {
-    throw UnimplementedError('written by the loop module (a later task)');
+  ) async {
+    await _connection.runTx((tx) async {
+      await projBegin(tx, epoch);
+      await tx.execute(
+        Sql.named('''
+insert into public.worker_cursor (tournament_id, cursor_tx, cursor_seq, core_version)
+values (@t::uuid, @tx::xid8, @seq, @cv)
+on conflict (tournament_id) do update set
+  cursor_tx = excluded.cursor_tx,
+  cursor_seq = excluded.cursor_seq,
+  core_version = excluded.core_version
+'''),
+        parameters: {
+          't': tournamentId,
+          'tx': c.txId,
+          'seq': c.seq,
+          'cv': coreVersion,
+        },
+      );
+    });
+  }
+
+  @override
+  Future<List<StageMeta>> stagesOfTournament(String tournamentId) async {
+    final result = await _connection.execute(
+      Sql.named('''
+select s.id, s.competition_id, c.tournament_discipline_id, s.seq,
+       s.kind::text as kind
+from public.stage s
+join public.competition c on c.id = s.competition_id
+where s.tournament_id = @t::uuid
+'''),
+      parameters: {'t': tournamentId},
+    );
+    return [
+      for (final row in result)
+        StageMeta(
+          stageId: row.toColumnMap()['id'] as String,
+          competitionId: row.toColumnMap()['competition_id'] as String,
+          tournamentDisciplineId:
+              row.toColumnMap()['tournament_discipline_id'] as String,
+          seq: row.toColumnMap()['seq'] as int,
+          kind: row.toColumnMap()['kind'] as String,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<String>> releasedStagesOf(String resolutionEventId) async {
+    final result = await _connection.execute(
+      Sql.named('''
+select distinct l.stage_id::text as stage_id
+from public.quarantine_outcome qo
+join public.event_log l on l.event_id = qo.event_id
+where qo.resolution_event_id = @r::uuid
+  and qo.outcome = 'accept'
+  and l.stage_id is not null
+'''),
+      parameters: {'r': resolutionEventId},
+    );
+    return [for (final row in result) row.toColumnMap()['stage_id'] as String];
+  }
+
+  @override
+  Future<Map<String, String>> entryGroups(
+    String tournamentId,
+    String groupBy,
+  ) async {
+    final result = await _connection.execute(
+      Sql.named('''
+select e.id::text as entry_id, e.delegation_id::text as delegation_id,
+       d.country as country
+from public.entry e
+join public.delegation d on d.id = e.delegation_id
+where e.tournament_id = @t::uuid
+'''),
+      parameters: {'t': tournamentId},
+    );
+    return {
+      for (final row in result)
+        row.toColumnMap()['entry_id'] as String:
+            (groupBy == 'country'
+                    ? row.toColumnMap()['country']
+                    : row.toColumnMap()['delegation_id'])
+                as String,
+    };
   }
 
   StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
