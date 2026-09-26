@@ -173,7 +173,12 @@ final class WorkerLoop {
     // имеет — «выполнен» без единой записи, не блокирует курсор.
     if (inputs == null) return;
     final current = await _store.currentProjections(stageId);
-    final projectionSet = await _computeProjectionSet(inputs, stages);
+    final projectionSet = await computeProjectionSet(
+      _store,
+      inputs,
+      stages,
+      coreVersion: coreVersion,
+    );
     final write = diffStage(
       projectionSet,
       current,
@@ -182,160 +187,157 @@ final class WorkerLoop {
     );
     await _store.writeStage(epoch, write);
   }
+}
 
-  /// `buildSnapshot` + сборка меж-этапных источников + `foldStage` в одном
-  /// try (§12, решение контролёра): исключение на любом из трёх шагов —
-  /// `ProjectionSet.error` для этого этапа, а не падение всего прохода.
-  /// `foldStage` сама уже ловит исключения ядра внутри самой свёртки — этот
-  /// try ловит то, что происходит раньше (`buildSnapshot`, чтение
-  /// источников), чего `foldStage` в принципе не может увидеть.
-  Future<ProjectionSet> _computeProjectionSet(
-    StageInputs inputs,
-    List<StageMeta> stages,
-  ) async {
-    try {
-      final snap = buildSnapshot(inputs);
-      if (snap == null) {
-        throw SnapshotError(
-          inputs.stageId,
-          'unknown stage kind: '
-          '${inputs.stageKind}',
-        );
-      }
-      final withSources = await _withCrossStageData(snap, inputs, stages);
-      return foldStage(withSources, inputs.events, coreVersion: coreVersion);
-    } on Object catch (error, stack) {
-      return _errorProjectionSet(inputs.stageId, inputs.events, error, stack);
-    }
-  }
-
-  /// Меж-этапная сборка, которую `buildSnapshot` сама сделать не может — она
-  /// видит только один этап (Task 7-8 report): `ElimSnap.feeding` и
-  /// `AggregateSnap.sources` собирает цикл, у которого в руках входные данные
-  /// всех этапов турнира.
-  Future<StageSnapshot> _withCrossStageData(
-    StageSnapshot snap,
-    StageInputs inputs,
-    List<StageMeta> stages,
-  ) async {
-    if (snap is ElimSnap) {
-      // Квалификационный этап той же программы: тот же competition_id,
-      // seq == stageSeq - 1.
-      final qualMeta = _find(
-        stages,
-        competitionId: inputs.competitionId,
-        seq: inputs.stageSeq - 1,
-        kind: 'qualification',
-      );
-      final feeding = await _qualificationRef(qualMeta);
-      // Источник не собран (квалификация ещё не начата, stageInputs == null)
-      // — feeding остаётся null: proj_final_ranking отсутствует в наборе, не
-      // пустая (§6/Task 9 absent-vs-empty ruling).
-      if (feeding == null) return snap;
-      return ElimSnap(snap.core, feeding, competitionId: snap.competitionId);
-    }
-    if (snap is AggregateSnap) {
-      final groupOfEntry = await _store.entryGroups(
-        inputs.tournamentId,
-        snap.params.groupBy,
-      );
-      final sources = <FinalRankingSource>[];
-      for (final competitionId in {for (final s in stages) s.competitionId}) {
-        final qualMeta = _find(
-          stages,
-          competitionId: competitionId,
-          kind: 'qualification',
-        );
-        final feeding = await _qualificationRef(qualMeta);
-        // Программа, чья квалификация ещё не начата — источник не собран,
-        // эта программа просто не входит в sources этого прохода.
-        if (feeding == null) continue;
-
-        final elimMeta = _find(
-          stages,
-          competitionId: competitionId,
-          kind: 'elimination',
-        );
-        EliminationSnapshot? eliminationSnap;
-        var eliminationEvents = const <StoredEvent>[];
-        if (elimMeta != null) {
-          final elimInputs = await _store.stageInputs(elimMeta.stageId);
-          if (elimInputs != null) {
-            final built = buildSnapshot(elimInputs);
-            if (built is ElimSnap) {
-              eliminationSnap = built.core;
-              eliminationEvents = elimInputs.events;
-            }
-          }
-        }
-
-        sources.add(
-          FinalRankingSource(
-            qualification: feeding,
-            elimination: eliminationSnap,
-            eliminationEvents: eliminationEvents,
-            dsqEffect:
-                eliminationSnap?.params.dsqEffect ?? feeding.snapshot.dsqEffect,
-            groupOfEntry: groupOfEntry,
-          ),
-        );
-      }
-      return AggregateSnap(snap.stageId, snap.params, sources);
-    }
-    return snap; // QualSnap — нет меж-этапных источников для сборки.
-  }
-
-  Future<QualificationStateRef?> _qualificationRef(StageMeta? meta) async {
-    if (meta == null) return null;
-    final inputs = await _store.stageInputs(meta.stageId);
-    if (inputs == null) return null;
+/// `buildSnapshot` + сборка меж-этапных источников + `foldStage` для одного
+/// этапа (§5.2 шаг 5, §6, §7) — общая для живого цикла ([WorkerLoop]) и
+/// очереди пересчёта (`recompute.RecomputeQueue`, задача 11: «reuse the
+/// loop's per-stage refold machinery … rather than duplicating»), вынесена
+/// сюда из приватного метода `WorkerLoop` этой же задачи.
+///
+/// Ловит только [SnapshotError] (§12, решение контролёра по итогам ревью
+/// задачи 10, task-11 fix): параметры дисциплины/зачёта, не прошедшие
+/// проверку ядра, становятся `ProjectionSet.error` для этого этапа, а не
+/// падением всего прохода — `foldStage` сама уже ловит исключения ядра
+/// внутри самой свёртки, этот `try` ловит только то, что происходит раньше
+/// неё (`buildSnapshot`, сборка меж-этапных источников), чего `foldStage` в
+/// принципе не может увидеть. Любое другое исключение — в частности, ошибка
+/// БД/соединения при чтении меж-этапных источников
+/// ([_withCrossStageData]) — не поймано здесь: оно уходит к вызывающей
+/// стороне как есть, а не становится ложной `ProjectionSet.error` строкой,
+/// которую затем ошибочно посчитали бы записанной (§12: «событие не
+/// пропускается молча» — молчаливый проглот транзитной ошибки БД в
+/// error-строку как раз и был бы такой пропажей, только что не события, а
+/// того, что этап вообще не сворачивался в этом проходе).
+Future<ProjectionSet> computeProjectionSet(
+  WorkerStore store,
+  StageInputs inputs,
+  List<StageMeta> stages, {
+  required String coreVersion,
+}) async {
+  try {
     final snap = buildSnapshot(inputs);
-    if (snap is! QualSnap) return null;
-    return QualificationStateRef(snapshot: snap.core, events: inputs.events);
-  }
-
-  StageMeta? _find(
-    List<StageMeta> stages, {
-    required String competitionId,
-    int? seq,
-    required String kind,
-  }) {
-    for (final s in stages) {
-      if (s.competitionId == competitionId &&
-          s.kind == kind &&
-          (seq == null || s.seq == seq)) {
-        return s;
-      }
+    if (snap == null) {
+      throw SnapshotError(
+        inputs.stageId,
+        'unknown stage kind: '
+        '${inputs.stageKind}',
+      );
     }
-    return null;
-  }
-
-  /// Та же error-строка, которую построила бы `foldStage`, для исключения,
-  /// брошенного раньше неё (`buildSnapshot`/сборка источников, см.
-  /// [_computeProjectionSet]) — не переиспользует приватные помощники
-  /// `fold.dart` (они не экспортированы), но считает то же самое: max `seq`/
-  /// `stage_event_no` среди событий этого этапа.
-  ProjectionSet _errorProjectionSet(
-    String stageId,
-    List<StoredEvent> events,
-    Object error,
-    StackTrace stack,
-  ) {
-    var seq = 0;
-    var stageEventNo = 0;
-    for (final e in events) {
-      if (e.stageId != stageId) continue;
-      if (e.seq > seq) seq = e.seq;
-      final no = e.stageEventNo;
-      if (no != null && no > stageEventNo) stageEventNo = no;
-    }
-    return ProjectionSet.error(
-      stageId,
-      error.toString(),
+    final withSources = await _withCrossStageData(store, snap, inputs, stages);
+    return foldStage(withSources, inputs.events, coreVersion: coreVersion);
+  } on SnapshotError catch (error, stack) {
+    return errorSetFor(
+      inputs.stageId,
+      inputs.events,
+      error,
       stack,
-      computedAtSeq: seq,
-      computedAtStageEventNo: stageEventNo,
       coreVersion: coreVersion,
     );
   }
+}
+
+/// Меж-этапная сборка, которую `buildSnapshot` сама сделать не может — она
+/// видит только один этап (Task 7-8 report): `ElimSnap.feeding` и
+/// `AggregateSnap.sources` собирает вызывающая сторона, у которой в руках
+/// входные данные всех этапов турнира.
+Future<StageSnapshot> _withCrossStageData(
+  WorkerStore store,
+  StageSnapshot snap,
+  StageInputs inputs,
+  List<StageMeta> stages,
+) async {
+  if (snap is ElimSnap) {
+    // Квалификационный этап той же программы: тот же competition_id,
+    // seq == stageSeq - 1.
+    final qualMeta = _findStage(
+      stages,
+      competitionId: inputs.competitionId,
+      seq: inputs.stageSeq - 1,
+      kind: 'qualification',
+    );
+    final feeding = await _qualificationRef(store, qualMeta);
+    // Источник не собран (квалификация ещё не начата, stageInputs == null)
+    // — feeding остаётся null: proj_final_ranking отсутствует в наборе, не
+    // пустая (§6/Task 9 absent-vs-empty ruling).
+    if (feeding == null) return snap;
+    return ElimSnap(snap.core, feeding, competitionId: snap.competitionId);
+  }
+  if (snap is AggregateSnap) {
+    final groupOfEntry = await store.entryGroups(
+      inputs.tournamentId,
+      snap.params.groupBy,
+    );
+    final sources = <FinalRankingSource>[];
+    for (final competitionId in {for (final s in stages) s.competitionId}) {
+      final qualMeta = _findStage(
+        stages,
+        competitionId: competitionId,
+        kind: 'qualification',
+      );
+      final feeding = await _qualificationRef(store, qualMeta);
+      // Программа, чья квалификация ещё не начата — источник не собран,
+      // эта программа просто не входит в sources этого прохода.
+      if (feeding == null) continue;
+
+      final elimMeta = _findStage(
+        stages,
+        competitionId: competitionId,
+        kind: 'elimination',
+      );
+      EliminationSnapshot? eliminationSnap;
+      var eliminationEvents = const <StoredEvent>[];
+      if (elimMeta != null) {
+        final elimInputs = await store.stageInputs(elimMeta.stageId);
+        if (elimInputs != null) {
+          final built = buildSnapshot(elimInputs);
+          if (built is ElimSnap) {
+            eliminationSnap = built.core;
+            eliminationEvents = elimInputs.events;
+          }
+        }
+      }
+
+      sources.add(
+        FinalRankingSource(
+          qualification: feeding,
+          elimination: eliminationSnap,
+          eliminationEvents: eliminationEvents,
+          dsqEffect:
+              eliminationSnap?.params.dsqEffect ?? feeding.snapshot.dsqEffect,
+          groupOfEntry: groupOfEntry,
+        ),
+      );
+    }
+    return AggregateSnap(snap.stageId, snap.params, sources);
+  }
+  return snap; // QualSnap — нет меж-этапных источников для сборки.
+}
+
+Future<QualificationStateRef?> _qualificationRef(
+  WorkerStore store,
+  StageMeta? meta,
+) async {
+  if (meta == null) return null;
+  final inputs = await store.stageInputs(meta.stageId);
+  if (inputs == null) return null;
+  final snap = buildSnapshot(inputs);
+  if (snap is! QualSnap) return null;
+  return QualificationStateRef(snapshot: snap.core, events: inputs.events);
+}
+
+StageMeta? _findStage(
+  List<StageMeta> stages, {
+  required String competitionId,
+  int? seq,
+  required String kind,
+}) {
+  for (final s in stages) {
+    if (s.competitionId == competitionId &&
+        s.kind == kind &&
+        (seq == null || s.seq == seq)) {
+      return s;
+    }
+  }
+  return null;
 }

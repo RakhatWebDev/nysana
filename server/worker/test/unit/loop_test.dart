@@ -526,6 +526,104 @@ void main() {
       expect(store.writes.single.$2.error, isNotNull);
       expect(await store.currentCursor('t1'), Cursor('1', 1));
     });
+
+    test(
+      'a DB/connection error from a dependency read during cross-stage '
+      'assembly is not turned into an error row — it propagates to the '
+      'retry path exactly like a top-level write failure (task-10 review '
+      'ruling: only SnapshotError/core exceptions become ProjectionSet.error)',
+      () async {
+        final inner = MemoryStore();
+        final qb = EventBuilder(stageId: 'q');
+        final (qEvents, qLastSeq) = _wrapFrom(
+          [qb.endTotal('e1', 1, 1), qb.endTotal('e2', 1, 1)],
+          0,
+          tournamentId: 't1',
+        );
+        for (final e in qEvents) {
+          inner.addEvent(e);
+        }
+        inner.stagesByTournament['t1'] = [
+          const StageMeta(
+            stageId: 'q',
+            competitionId: 'c1',
+            tournamentDisciplineId: 'd1',
+            seq: 1,
+            kind: 'qualification',
+          ),
+          const StageMeta(
+            stageId: 'e',
+            competitionId: 'c1',
+            tournamentDisciplineId: 'd1',
+            seq: 2,
+            kind: 'elimination',
+          ),
+        ];
+        final disciplineParams = _discipline();
+        inner.stageInputsByStage['q'] = StageInputs(
+          stageId: 'q',
+          tournamentId: 't1',
+          competitionId: 'c1',
+          stageKind: 'qualification',
+          stageSeq: 1,
+          stageParams: const {},
+          disciplineParams: disciplineParams,
+          fieldEntryIds: const ['e1', 'e2'],
+          matches: const [],
+          events: qEvents,
+        );
+        // q's own events are already "processed" (cursor pre-set past them)
+        // — only a new event on 'e' is unread this pass, so 'q' is never
+        // directly dirty and its stageInputs is read only via 'e's
+        // cross-stage lookup below, never via _writeStage('q', ...) itself.
+        await inner.advanceCursor(1, 't1', Cursor('1', qLastSeq), _cv);
+
+        final started = _stageEvent(
+          seq: qLastSeq + 1,
+          tournamentId: 't1',
+          stageId: 'e',
+          type: 'stage.started',
+          payload: const {
+            'seeds': ['e1', 'e2'],
+          },
+        );
+        inner.addEvent(started);
+        inner.stageInputsByStage['e'] = StageInputs(
+          stageId: 'e',
+          tournamentId: 't1',
+          competitionId: 'c1',
+          stageKind: 'elimination',
+          stageSeq: 2,
+          stageParams: const {},
+          disciplineParams: disciplineParams,
+          fieldEntryIds: const ['e1', 'e2'],
+          matches: const [
+            StageMatch(matchId: 'm1', kind: 'main', round: 1, position: 1),
+          ],
+          events: [started],
+        );
+
+        final store = _FlakyCrossStageStore(
+          inner,
+          throwForStageId: 'q',
+          failuresLeft: 1,
+        );
+        final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
+        await loop.iterate();
+
+        // No write at all for 'e' — not even a ProjectionSet.error row —
+        // and the cursor stays where it was before the new 'e' event.
+        expect(store.writes, isEmpty);
+        expect(await store.currentCursor('t1'), Cursor('1', qLastSeq));
+
+        await loop.iterate();
+
+        expect(store.writes, hasLength(1));
+        expect(store.writes.single.$2.stageId, 'e');
+        expect(store.writes.single.$2.error, isNull);
+        expect(await store.currentCursor('t1'), Cursor('1', started.seq));
+      },
+    );
   });
 }
 
@@ -575,6 +673,84 @@ final class _FlakyStore implements WorkerStore {
   @override
   Future<StageInputs?> stageInputs(String stageId) =>
       inner.stageInputs(stageId);
+
+  @override
+  Future<ProjectionSet> currentProjections(String stageId) =>
+      inner.currentProjections(stageId);
+
+  @override
+  Future<void> advanceCursor(
+    int epoch,
+    String tournamentId,
+    Cursor c,
+    String coreVersion,
+  ) => inner.advanceCursor(epoch, tournamentId, c, coreVersion);
+
+  @override
+  Future<List<StageMeta>> stagesOfTournament(String tournamentId) =>
+      inner.stagesOfTournament(tournamentId);
+
+  @override
+  Future<List<String>> releasedStagesOf(String resolutionEventId) =>
+      inner.releasedStagesOf(resolutionEventId);
+
+  @override
+  Future<Map<String, String>> entryGroups(
+    String tournamentId,
+    String groupBy,
+  ) => inner.entryGroups(tournamentId, groupBy);
+}
+
+/// Оборачивает [MemoryStore] и бросает исключение из `stageInputs` для
+/// [throwForStageId] [failuresLeft] раз (без вызова [inner] тем разом) — для
+/// эту задачу: DB/connection-подобная ошибка при чтении меж-этапного
+/// источника (не собственного этапа — тот читает `_writeStage` напрямую, вне
+/// [computeProjectionSet]'а `try`) должна дойти до цикла как есть, не стать
+/// `ProjectionSet.error`.
+final class _FlakyCrossStageStore implements WorkerStore {
+  _FlakyCrossStageStore(
+    this.inner, {
+    required this.throwForStageId,
+    required this.failuresLeft,
+  });
+
+  final MemoryStore inner;
+  final String throwForStageId;
+  int failuresLeft;
+
+  void addEvent(StoredEvent e) => inner.addEvent(e);
+  List<(int epoch, StageWrite write)> get writes => inner.writes;
+
+  @override
+  Future<StageInputs?> stageInputs(String stageId) async {
+    if (stageId == throwForStageId && failuresLeft > 0) {
+      failuresLeft--;
+      throw Exception('simulated db read failure');
+    }
+    return inner.stageInputs(stageId);
+  }
+
+  @override
+  Future<void> writeStage(int epoch, StageWrite w) =>
+      inner.writeStage(epoch, w);
+
+  @override
+  Future<List<String>> tournamentsWithWork() => inner.tournamentsWithWork();
+
+  @override
+  Future<Cursor?> currentCursor(String tournamentId) =>
+      inner.currentCursor(tournamentId);
+
+  @override
+  Future<(List<StoredEvent>, Cursor?)> readAbove(
+    String tournamentId,
+    Cursor? after, {
+    int limit = 500,
+  }) => inner.readAbove(tournamentId, after, limit: limit);
+
+  @override
+  Future<List<StoredEvent>> admittedEventsOfStage(String stageId) =>
+      inner.admittedEventsOfStage(stageId);
 
   @override
   Future<ProjectionSet> currentProjections(String stageId) =>

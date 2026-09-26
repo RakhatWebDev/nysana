@@ -45,15 +45,43 @@ ProjectionSet foldStage(
       ),
     };
   } on Object catch (error, stack) {
-    return ProjectionSet.error(
+    return errorSetFor(
       snap.stageId,
-      error.toString(),
+      admitted,
+      error,
       stack,
-      computedAtSeq: computedAtSeq,
-      computedAtStageEventNo: computedAtStageEventNo,
       coreVersion: coreVersion,
     );
   }
+}
+
+/// Строка `proj_stage_status` вида «свёртка упала» (§5.5, §12) для этапа
+/// [stageId] и его действующих событий [admitted] — общая для [foldStage]'s
+/// собственного `catch` (когда падает сама свёртка ядра) и
+/// `loop.computeProjectionSet` (когда падает сборка снимка/меж-этапных
+/// источников раньше самой свёртки — task-10 review, minor 2: раньше это была
+/// вторая, независимая копия того же вычисления в `loop.dart`).
+/// `computed_at_seq`/`computed_at_stage_event_no` — тот же максимум по
+/// собственным событиям этапа, что дала бы успешная свёртка тех же событий
+/// (иначе строка не пройдёт `not null`, `journal.sql`, и вообще не
+/// вставится) — оба вызывающих места гарантированно считают его одинаково,
+/// раз считают его здесь, один раз.
+ProjectionSet errorSetFor(
+  String stageId,
+  List<StoredEvent> admitted,
+  Object error,
+  StackTrace stack, {
+  required String coreVersion,
+}) {
+  final own = _ownEvents(admitted, stageId);
+  return ProjectionSet.error(
+    stageId,
+    error.toString(),
+    stack,
+    computedAtSeq: _computedAtSeq(own),
+    computedAtStageEventNo: _computedAtStageEventNo(own),
+    coreVersion: coreVersion,
+  );
 }
 
 ProjectionSet _foldQualification(
