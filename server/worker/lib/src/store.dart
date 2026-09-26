@@ -254,6 +254,43 @@ final class DisciplineParamsRow {
   final Map<String, Object?> params;
 }
 
+/// Одна строка `protest_case` этапа, как её видит воркер (§7: `proj_protest`
+/// — «зеркало `protest_case` + подписи из журнала»), для сборки `proj_protest`
+/// в `protests.protestRowsOf` — здесь только сырые данные из БД, ту сборку
+/// (последняя подпись каждого человека, канонический порядок) этот класс сам
+/// не делает.
+final class ProtestCase {
+  const ProtestCase({
+    required this.filedEventId,
+    required this.unitId,
+    required this.status,
+    required this.deadline,
+    required this.signatures,
+  });
+
+  /// `protest_case.filed_event_id` — событие подачи, первичный ключ
+  /// `proj_protest.protest_event_id` (§7).
+  final String filedEventId;
+  final String unitId;
+
+  /// `protest_case.status` (open | disagreement | decided) — уже посчитан
+  /// триггером приёма (`nysana_private.protest_tally`, §2.5 доп. подпроекта
+  /// 2); воркер его не пересчитывает, только зеркалит (глобальное
+  /// ограничение: «никакой логики подсчёта в воркере»).
+  final String status;
+
+  /// `result_unit_side.protest_deadline` стороны протеста (§7: «дедлайн
+  /// стороны», сам дедлайн проверяет триггер приёма, не воркер) — `null`, если
+  /// у этапа нет окна протеста.
+  final DateTime? deadline;
+
+  /// Действующие `protest.decision_signed` этого протеста (`nysana_private.
+  /// admitted`), в порядке `(tx_id, seq)` журнала — `protests.protestRowsOf`
+  /// сводит их к последней подписи каждого `author_person_id` и канонически
+  /// сортирует список.
+  final List<StoredEvent> signatures;
+}
+
 /// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres
 /// (`PgStore`) и подмена в памяти для модульных тестов (`MemoryStore`,
 /// `test/support`).
@@ -401,7 +438,7 @@ abstract interface class WorkerStore {
   Future<String?> randomOpenStage();
 
   // Методы ниже — проверка параметров дисциплин (§10 доп. подпроекта 3,
-  // задача 12).
+  // задача 12) и зеркало протестов (§7, задача 13).
 
   /// Следующая строка `tournament_discipline` без проверки параметров (§10:
   /// `params_validated_hash is null and params_errors is null`) — `null`,
@@ -429,4 +466,9 @@ abstract interface class WorkerStore {
     Map<String, Object?> params,
     List<Map<String, Object?>> errors,
   );
+
+  /// Протесты грязного этапа [stageId] (§7: `proj_protest` из `protest_case`
+  /// этапа) — сырые данные, сборка строк `proj_protest` в
+  /// `protests.protestRowsOf`.
+  Future<List<ProtestCase>> protestsOfStage(String stageId);
 }

@@ -400,4 +400,8 @@ final class _CloseMidWriteStore implements WorkerStore {
     Map<String, Object?> params,
     List<Map<String, Object?>> errors,
   ) => _inner.setParamsErrors(epoch, id, params, errors);
+
+  @override
+  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
+      _inner.protestsOfStage(stageId);
 }

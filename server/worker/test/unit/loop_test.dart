@@ -770,6 +770,10 @@ final class _FlakyStore implements WorkerStore {
     Map<String, Object?> params,
     List<Map<String, Object?>> errors,
   ) => inner.setParamsErrors(epoch, id, params, errors);
+
+  @override
+  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
+      inner.protestsOfStage(stageId);
 }
 
 /// Оборачивает [MemoryStore] и бросает исключение из `stageInputs` для
@@ -919,4 +923,8 @@ final class _FlakyCrossStageStore implements WorkerStore {
     Map<String, Object?> params,
     List<Map<String, Object?>> errors,
   ) => inner.setParamsErrors(epoch, id, params, errors);
+
+  @override
+  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
+      inner.protestsOfStage(stageId);
 }

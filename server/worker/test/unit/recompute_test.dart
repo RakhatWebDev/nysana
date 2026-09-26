@@ -826,6 +826,10 @@ final class _StaleEpochOnWriteStore implements WorkerStore {
   ) => inner.setParamsErrors(epoch, id, params, errors);
 
   @override
+  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
+      inner.protestsOfStage(stageId);
+
+  @override
   Future<List<String>> tournamentsWithWork() => inner.tournamentsWithWork();
 
   @override
@@ -998,6 +1002,10 @@ final class _FailOnNthWriteStore implements WorkerStore {
     Map<String, Object?> params,
     List<Map<String, Object?>> errors,
   ) => inner.setParamsErrors(epoch, id, params, errors);
+
+  @override
+  Future<List<ProtestCase>> protestsOfStage(String stageId) =>
+      inner.protestsOfStage(stageId);
 
   @override
   Future<List<String>> tournamentsWithWork() => inner.tournamentsWithWork();

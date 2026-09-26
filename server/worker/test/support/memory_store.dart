@@ -59,6 +59,10 @@ final class MemoryStore implements WorkerStore {
   final Map<String, String> paramsValidatedHash = {};
   final Map<String, List<Map<String, Object?>>> paramsErrors = {};
 
+  /// Протесты этапа (§7, задача 13), по `stage_id` — тест кладёт сюда то, что
+  /// `protestsOfStage` должна вернуть; по умолчанию пусто (нет протестов).
+  final Map<String, List<ProtestCase>> protestsByStage = {};
+
   final Random _rnd = Random();
 
   /// Верхняя граница видимости, исключая её саму (аналог `tx_id <
@@ -308,4 +312,8 @@ final class MemoryStore implements WorkerStore {
     }
     paramsErrors[id] = errors;
   }
+
+  @override
+  Future<List<ProtestCase>> protestsOfStage(String stageId) async =>
+      protestsByStage[stageId] ?? const [];
 }

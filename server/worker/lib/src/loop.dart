@@ -6,6 +6,7 @@ import 'log.dart';
 import 'model.dart';
 import 'params.dart';
 import 'projection.dart';
+import 'protests.dart';
 import 'snapshot.dart';
 import 'store.dart';
 
@@ -216,6 +217,25 @@ final class WorkerLoop {
 /// пропускается молча» — молчаливый проглот транзитной ошибки БД в
 /// error-строку как раз и был бы такой пропажей, только что не события, а
 /// того, что этап вообще не сворачивался в этом проходе).
+///
+/// `proj_protest` (§7, задача 13) — добавлена здесь, а не в `fold.foldStage`:
+/// протесты не входят ни в один снимок ядра (`StageSnapshot`) и не участвуют
+/// в свёртке — `protest_case`/подписи независимы от `QualificationState`/
+/// `EliminationSnapshot`, ядро о них вообще не знает (§7: «только для
+/// экранов»). Читается отдельным вызовом [WorkerStore.protestsOfStage] —
+/// решение задачи 13 (см. отчёт): он идёт *внутри* этого `try`, но не под
+/// `on SnapshotError` — Dart ловит по типу, так что ошибка БД оттуда проходит
+/// этот `catch` насквозь и уходит к вызывающей стороне как есть, той же
+/// дорогой, что и ошибка БД из [_withCrossStageData] выше (§12, тот же
+/// абзац) — не становится `ProjectionSet.error`. На пути `SnapshotError`
+/// (когда до `foldStage` вообще не дошло) `proj_protest` намеренно не
+/// добавляется — `ProjectionSet.error` несёт только `proj_stage_status`
+/// (`fold.errorSetFor`), а этот проход этапа ничего, кроме ошибки, не считал
+/// — включая протесты, которые из-за плохих параметров дисциплины никак не
+/// пострадали бы сами по себе, но раз свёртка этапа в целом провалилась, эта
+/// её часть тоже остаётся нетронутой (absent, не пустой — Task 9's
+/// absent-vs-empty ruling), а не переписывается по одному отдельному успешно
+/// прочитанному куску.
 Future<ProjectionSet> computeProjectionSet(
   WorkerStore store,
   StageInputs inputs,
@@ -232,7 +252,23 @@ Future<ProjectionSet> computeProjectionSet(
       );
     }
     final withSources = await _withCrossStageData(store, snap, inputs, stages);
-    return foldStage(withSources, inputs.events, coreVersion: coreVersion);
+    final folded = foldStage(
+      withSources,
+      inputs.events,
+      coreVersion: coreVersion,
+    );
+    final protests = await store.protestsOfStage(inputs.stageId);
+    final status = folded['proj_stage_status'].single;
+    return ProjectionSet(
+      tables: {
+        ...folded.tables,
+        'proj_protest': protestRowsOf(
+          protests,
+          computedAtSeq: status['computed_at_seq']! as int,
+          coreVersion: coreVersion,
+        ),
+      },
+    );
   } on SnapshotError catch (error, stack) {
     return errorSetFor(
       inputs.stageId,

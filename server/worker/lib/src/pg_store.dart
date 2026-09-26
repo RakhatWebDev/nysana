@@ -267,6 +267,19 @@ where stage_id = @s::uuid
 '''),
       parameters: {'s': stageId},
     );
+    // proj_protest несёт protest_event_id, не stage_id (§7 — своего этапа у
+    // неё, как и у proj_final_ranking выше, нет): «текущее» для этого этапа —
+    // join через protest_case.stage_id, единственная связь между ними.
+    final protest = await _connection.execute(
+      Sql.named('''
+select pp.protest_event_id, pp.unit_id, pp.status, pp.deadline, pp.signatures,
+       pp.appeal_status, pp.computed_at_seq, pp.core_version
+from public.proj_protest pp
+join public.protest_case pc on pc.filed_event_id = pp.protest_event_id
+where pc.stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
 
     return ProjectionSet(
       tables: {
@@ -277,6 +290,7 @@ where stage_id = @s::uuid
         'proj_bracket_slot': [for (final r in bracketSlot) r.toColumnMap()],
         'proj_final_ranking': [for (final r in finalRanking) r.toColumnMap()],
         'proj_team_standing': [for (final r in teamStanding) r.toColumnMap()],
+        'proj_protest': [for (final r in protest) _protestRowFromDb(r)],
       },
     );
   }
@@ -326,6 +340,12 @@ where stage_id = @s::uuid
         projectionPrimaryKeys['proj_team_standing']!,
         w.deletes['proj_team_standing'],
       );
+      await _deleteRows(
+        tx,
+        'proj_protest',
+        projectionPrimaryKeys['proj_protest']!,
+        w.deletes['proj_protest'],
+      );
 
       await _upsertRows(
         tx,
@@ -367,6 +387,13 @@ where stage_id = @s::uuid
         'proj_team_standing',
         projectionPrimaryKeys['proj_team_standing']!,
         w.upserts['proj_team_standing'],
+        w.tournamentId,
+      );
+      await _upsertRows(
+        tx,
+        'proj_protest',
+        projectionPrimaryKeys['proj_protest']!,
+        w.upserts['proj_protest'],
         w.tournamentId,
       );
 
@@ -701,6 +728,48 @@ where id = @id::uuid and params = @params::jsonb
     });
   }
 
+  @override
+  Future<List<ProtestCase>> protestsOfStage(String stageId) async {
+    final caseRows = await _connection.execute(
+      Sql.named('''
+select pc.filed_event_id::text as filed_event_id, pc.unit_id::text as unit_id,
+       pc.status, pc.id::text as id, sd.protest_deadline
+from public.protest_case pc
+join public.result_unit_side sd
+  on sd.unit_id = pc.unit_id and sd.side = pc.side
+where pc.stage_id = @s::uuid
+'''),
+      parameters: {'s': stageId},
+    );
+    final cases = <ProtestCase>[];
+    for (final row in caseRows) {
+      final c = row.toColumnMap();
+      final signatures = await _connection.execute(
+        Sql.named('''
+select $_eventColumns
+from public.event_log l
+where l.type = 'protest.decision_signed'
+  and l.payload ->> 'protest_id' = @p
+  and nysana_private.admitted(l)
+order by l.tx_id, l.seq
+'''),
+        parameters: {'p': c['id'] as String},
+      );
+      cases.add(
+        ProtestCase(
+          filedEventId: c['filed_event_id'] as String,
+          unitId: c['unit_id'] as String,
+          status: c['status'] as String,
+          deadline: (c['protest_deadline'] as DateTime?)?.toUtc(),
+          signatures: [
+            for (final r in signatures) _toStoredEvent(r.toColumnMap()),
+          ],
+        ),
+      );
+    }
+    return cases;
+  }
+
   StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
     seq: row['seq'] as int,
     txId: row['tx_id'] as String,
@@ -724,6 +793,17 @@ where id = @id::uuid and params = @params::jsonb
     admitted: row['admitted'] as bool,
   );
 
+  /// Строка `proj_protest`, как её вернула БД (§7): `deadline` приходит
+  /// `DateTime` (`timestamptz`), а `canonicalJson` такое не кодирует
+  /// (`packages/core/lib/src/util/canonical_json.dart`) — здесь она
+  /// конвертируется в ту же строку ISO-8601 UTC, что пишет
+  /// `protests.protestRowsOf`, чтобы диф сравнивал одинаковые типы.
+  Map<String, Object?> _protestRowFromDb(ResultRow r) {
+    final row = r.toColumnMap();
+    final deadline = row['deadline'] as DateTime?;
+    return {...row, 'deadline': deadline?.toUtc().toIso8601String()};
+  }
+
   StageMatch _toStageMatch(Map<String, dynamic> row) => StageMatch(
     matchId: row['id'] as String,
     kind: row['kind'] as String,
@@ -746,6 +826,7 @@ where id = @id::uuid and params = @params::jsonb
     'live',
     'breakdown',
     'flags',
+    'signatures',
   };
 
   static const _uuidColumns = {
@@ -758,11 +839,21 @@ where id = @id::uuid and params = @params::jsonb
     'winner_entry',
     'entry1',
     'entry2',
+    'protest_event_id',
   };
+
+  /// `proj_protest.deadline` (§7) — единственная `timestamptz`-колонка среди
+  /// всех проекций: приходит как ISO-8601 UTC строка (`protests
+  /// .protestRowsOf`/[_protestRowFromDb] уже привели `DateTime` к ней ради
+  /// `canonicalJson`, который `DateTime` не кодирует), поэтому ей, как и
+  /// `_uuidColumns`, нужен явный `::timestamptz` — без него Postgres читал бы
+  /// параметр как `text`, а не как значение времени.
+  static const _timestamptzColumns = {'deadline'};
 
   String _castFor(String column) {
     if (_jsonbColumns.contains(column)) return '::jsonb';
     if (_uuidColumns.contains(column)) return '::uuid';
+    if (_timestamptzColumns.contains(column)) return '::timestamptz';
     return '';
   }
 

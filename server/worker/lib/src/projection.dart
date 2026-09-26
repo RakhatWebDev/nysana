@@ -14,6 +14,7 @@ const Map<String, List<String>> projectionPrimaryKeys = {
   'proj_bracket_slot': ['stage_id', 'kind', 'round', 'position'],
   'proj_final_ranking': ['competition_id', 'entry_id'],
   'proj_team_standing': ['stage_id', 'group_key'],
+  'proj_protest': ['protest_event_id'],
 };
 
 /// Диф двух свёрток одного этапа (§7, задача 9): [next] — свежая свёртка
