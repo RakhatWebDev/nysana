@@ -1,0 +1,1644 @@
+diff --git a/server/worker/lib/src/loop.dart b/server/worker/lib/src/loop.dart
+new file mode 100644
+index 0000000..1ded4e3
+--- /dev/null
++++ b/server/worker/lib/src/loop.dart
+@@ -0,0 +1,341 @@
++import 'package:nysana_core/nysana_core.dart';
++
++import 'fold.dart';
++import 'lease.dart';
++import 'log.dart';
++import 'model.dart';
++import 'projection.dart';
++import 'snapshot.dart';
++import 'store.dart';
++
++/// Один проход цикла воркера (§5.2): для каждого турнира с работой — читать
++/// новые события пачками (шаг 2), найти по ним «грязные» этапы и
++/// распространить грязноту между этапами одной программы/турнира (шаг 3,
++/// решение контролёра после ревью задач 7–8), собрать каждому грязному этапу
++/// его снимок вместе с меж-этапными источниками, свернуть и записать (шаги
++/// 5–6), и продвинуть курсор турнира только если все его грязные этапы этого
++/// прохода записаны — успехом или `error` (§12: событие не пропускается
++/// молча). `LISTEN events`/таймер между вызовами [iterate] и шаг очереди
++/// пересчёта после них (§5.2 п.7) — забота `main` (задача 14), не этого
++/// класса: [iterate] сама не ждёт и не спит, только один проход.
++final class WorkerLoop {
++  WorkerLoop(
++    this._store, {
++    required this.epoch,
++    required this.coreVersion,
++    this.batchLimit = 500,
++    Log? log,
++  }) : _log = log;
++
++  final WorkerStore _store;
++
++  /// Эпоха аренды (§4), с которой пишет этот проход — постоянна на всё время
++  /// жизни этого экземпляра; новую аренду (после потери и повторного захвата
++  /// блокировки) обслуживает новый `WorkerLoop` — «все кеши сброшены» (§4
++  /// шаг 3) верно и для этого класса, у которого их и так нет между вызовами
++  /// [iterate] (полная свёртка при каждом изменении, §2).
++  final int epoch;
++  final String coreVersion;
++
++  /// Размер одной пачки [WorkerStore.readAbove] (§5.2 шаг 2: «readAbove
++  /// пачками»).
++  final int batchLimit;
++
++  final Log? _log;
++
++  /// Один проход: все турниры с работой, каждый — до полного вычерпывания
++  /// новых событий ниже горизонта на момент начала прохода.
++  Future<void> iterate() async {
++    for (final tournamentId in await _store.tournamentsWithWork()) {
++      await _iterateTournament(tournamentId);
++    }
++  }
++
++  Future<void> _iterateTournament(String tournamentId) async {
++    final directDirty = <String>{};
++    final resolutions = <String>{};
++    final disciplinesTouched = <String>{};
++
++    var cursor = await _store.currentCursor(tournamentId);
++    Cursor? lastRead;
++    while (true) {
++      final (events, next) = await _store.readAbove(
++        tournamentId,
++        cursor,
++        limit: batchLimit,
++      );
++      if (events.isEmpty) break;
++      for (final e in events) {
++        final stageId = e.stageId;
++        if (stageId != null) directDirty.add(stageId);
++        switch (e.type) {
++          case 'quarantine.resolved':
++            resolutions.add(e.eventId);
++          case 'rules.approve':
++          case 'rules.reapproval_signed':
++            final disciplineId = e.payload['tournament_discipline_id'];
++            if (disciplineId is String) disciplinesTouched.add(disciplineId);
++        }
++      }
++      lastRead = next;
++      cursor = next;
++      if (events.length < batchLimit) break;
++    }
++    // tournamentsWithWork() сказала, что здесь есть работа — но горизонт
++    // (снимок на начало этого прохода) мог за это время уже не пропустить ни
++    // одной строки; тогда просто нечего делать в этот проход.
++    if (lastRead == null) return;
++
++    // quarantine.resolved — событие уровня турнира без своего stage_id
++    // (§2.8): этапы его выпущенных событий находит только join БД.
++    for (final resolutionId in resolutions) {
++      directDirty.addAll(await _store.releasedStagesOf(resolutionId));
++    }
++
++    final stages = await _store.stagesOfTournament(tournamentId);
++    if (disciplinesTouched.isNotEmpty) {
++      for (final s in stages) {
++        if (disciplinesTouched.contains(s.tournamentDisciplineId)) {
++          directDirty.add(s.stageId);
++        }
++      }
++    }
++
++    final dirty = _propagateDirty(directDirty, stages);
++
++    var allWritten = true;
++    for (final stageId in dirty) {
++      try {
++        await _writeStage(stageId, tournamentId, lastRead, stages);
++      } on StaleEpoch {
++        // §4: зомби-воркер — не наш курсор двигать, выходим немедленно и
++        // целиком (не только из этого турнира) — вызывающая сторона (`main`)
++        // ловит это и завершает процесс кодом 3.
++        rethrow;
++      } on Object catch (error, stack) {
++        // Ошибка БД (обрыв соединения и т. п., §12) — не StaleEpoch: курсор
++        // турнира не продвигаем, следующий проход дочитает и допишет.
++        _log?.error(
++          'stage write failed — cursor withheld, retried next iteration',
++          tournamentId: tournamentId,
++          stageId: stageId,
++          error: error,
++          stack: stack,
++        );
++        allWritten = false;
++      }
++    }
++
++    // §5.2 шаг 6 / §12: курсор турнира продвигается, только если все его
++    // грязные этапы этого прохода записаны — успехом или `error`.
++    if (allWritten) {
++      await _store.advanceCursor(epoch, tournamentId, lastRead, coreVersion);
++    }
++  }
++
++  /// Распространение грязноты (§5.2 п.3, решение контролёра): грязный
++  /// квалификационный этап делает грязным сеточный этап своей программы (тот
++  /// же `competition_id`) и все агрегатные этапы турнира; грязный сеточный —
++  /// агрегатные (в т.ч. сеточный, ставший грязным только что через
++  /// квалификацию — единый проход, без отдельной точки неподвижности).
++  Set<String> _propagateDirty(Set<String> directDirty, List<StageMeta> stages) {
++    final dirty = {...directDirty};
++    final qualDirtyCompetitions = {
++      for (final s in stages)
++        if (s.kind == 'qualification' && directDirty.contains(s.stageId))
++          s.competitionId,
++    };
++    for (final s in stages) {
++      if (s.kind == 'elimination' &&
++          qualDirtyCompetitions.contains(s.competitionId)) {
++        dirty.add(s.stageId);
++      }
++    }
++    final anyBracketOrQualDirty =
++        qualDirtyCompetitions.isNotEmpty ||
++        stages.any((s) => s.kind == 'elimination' && dirty.contains(s.stageId));
++    if (anyBracketOrQualDirty) {
++      for (final s in stages) {
++        if (s.kind == 'aggregate') dirty.add(s.stageId);
++      }
++    }
++    return dirty;
++  }
++
++  Future<void> _writeStage(
++    String stageId,
++    String tournamentId,
++    Cursor cursor,
++    List<StageMeta> stages,
++  ) async {
++    final inputs = await _store.stageInputs(stageId);
++    // §6: этап без действующего stage.started не сворачивается и проекций не
++    // имеет — «выполнен» без единой записи, не блокирует курсор.
++    if (inputs == null) return;
++    final current = await _store.currentProjections(stageId);
++    final projectionSet = await _computeProjectionSet(inputs, stages);
++    final write = diffStage(
++      projectionSet,
++      current,
++      tournamentId: tournamentId,
++      cursor: cursor,
++    );
++    await _store.writeStage(epoch, write);
++  }
++
++  /// `buildSnapshot` + сборка меж-этапных источников + `foldStage` в одном
++  /// try (§12, решение контролёра): исключение на любом из трёх шагов —
++  /// `ProjectionSet.error` для этого этапа, а не падение всего прохода.
++  /// `foldStage` сама уже ловит исключения ядра внутри самой свёртки — этот
++  /// try ловит то, что происходит раньше (`buildSnapshot`, чтение
++  /// источников), чего `foldStage` в принципе не может увидеть.
++  Future<ProjectionSet> _computeProjectionSet(
++    StageInputs inputs,
++    List<StageMeta> stages,
++  ) async {
++    try {
++      final snap = buildSnapshot(inputs);
++      if (snap == null) {
++        throw SnapshotError(
++          inputs.stageId,
++          'unknown stage kind: '
++          '${inputs.stageKind}',
++        );
++      }
++      final withSources = await _withCrossStageData(snap, inputs, stages);
++      return foldStage(withSources, inputs.events, coreVersion: coreVersion);
++    } on Object catch (error, stack) {
++      return _errorProjectionSet(inputs.stageId, inputs.events, error, stack);
++    }
++  }
++
++  /// Меж-этапная сборка, которую `buildSnapshot` сама сделать не может — она
++  /// видит только один этап (Task 7-8 report): `ElimSnap.feeding` и
++  /// `AggregateSnap.sources` собирает цикл, у которого в руках входные данные
++  /// всех этапов турнира.
++  Future<StageSnapshot> _withCrossStageData(
++    StageSnapshot snap,
++    StageInputs inputs,
++    List<StageMeta> stages,
++  ) async {
++    if (snap is ElimSnap) {
++      // Квалификационный этап той же программы: тот же competition_id,
++      // seq == stageSeq - 1.
++      final qualMeta = _find(
++        stages,
++        competitionId: inputs.competitionId,
++        seq: inputs.stageSeq - 1,
++        kind: 'qualification',
++      );
++      final feeding = await _qualificationRef(qualMeta);
++      // Источник не собран (квалификация ещё не начата, stageInputs == null)
++      // — feeding остаётся null: proj_final_ranking отсутствует в наборе, не
++      // пустая (§6/Task 9 absent-vs-empty ruling).
++      if (feeding == null) return snap;
++      return ElimSnap(snap.core, feeding, competitionId: snap.competitionId);
++    }
++    if (snap is AggregateSnap) {
++      final groupOfEntry = await _store.entryGroups(
++        inputs.tournamentId,
++        snap.params.groupBy,
++      );
++      final sources = <FinalRankingSource>[];
++      for (final competitionId in {for (final s in stages) s.competitionId}) {
++        final qualMeta = _find(
++          stages,
++          competitionId: competitionId,
++          kind: 'qualification',
++        );
++        final feeding = await _qualificationRef(qualMeta);
++        // Программа, чья квалификация ещё не начата — источник не собран,
++        // эта программа просто не входит в sources этого прохода.
++        if (feeding == null) continue;
++
++        final elimMeta = _find(
++          stages,
++          competitionId: competitionId,
++          kind: 'elimination',
++        );
++        EliminationSnapshot? eliminationSnap;
++        var eliminationEvents = const <StoredEvent>[];
++        if (elimMeta != null) {
++          final elimInputs = await _store.stageInputs(elimMeta.stageId);
++          if (elimInputs != null) {
++            final built = buildSnapshot(elimInputs);
++            if (built is ElimSnap) {
++              eliminationSnap = built.core;
++              eliminationEvents = elimInputs.events;
++            }
++          }
++        }
++
++        sources.add(
++          FinalRankingSource(
++            qualification: feeding,
++            elimination: eliminationSnap,
++            eliminationEvents: eliminationEvents,
++            dsqEffect:
++                eliminationSnap?.params.dsqEffect ?? feeding.snapshot.dsqEffect,
++            groupOfEntry: groupOfEntry,
++          ),
++        );
++      }
++      return AggregateSnap(snap.stageId, snap.params, sources);
++    }
++    return snap; // QualSnap — нет меж-этапных источников для сборки.
++  }
++
++  Future<QualificationStateRef?> _qualificationRef(StageMeta? meta) async {
++    if (meta == null) return null;
++    final inputs = await _store.stageInputs(meta.stageId);
++    if (inputs == null) return null;
++    final snap = buildSnapshot(inputs);
++    if (snap is! QualSnap) return null;
++    return QualificationStateRef(snapshot: snap.core, events: inputs.events);
++  }
++
++  StageMeta? _find(
++    List<StageMeta> stages, {
++    required String competitionId,
++    int? seq,
++    required String kind,
++  }) {
++    for (final s in stages) {
++      if (s.competitionId == competitionId &&
++          s.kind == kind &&
++          (seq == null || s.seq == seq)) {
++        return s;
++      }
++    }
++    return null;
++  }
++
++  /// Та же error-строка, которую построила бы `foldStage`, для исключения,
++  /// брошенного раньше неё (`buildSnapshot`/сборка источников, см.
++  /// [_computeProjectionSet]) — не переиспользует приватные помощники
++  /// `fold.dart` (они не экспортированы), но считает то же самое: max `seq`/
++  /// `stage_event_no` среди событий этого этапа.
++  ProjectionSet _errorProjectionSet(
++    String stageId,
++    List<StoredEvent> events,
++    Object error,
++    StackTrace stack,
++  ) {
++    var seq = 0;
++    var stageEventNo = 0;
++    for (final e in events) {
++      if (e.stageId != stageId) continue;
++      if (e.seq > seq) seq = e.seq;
++      final no = e.stageEventNo;
++      if (no != null && no > stageEventNo) stageEventNo = no;
++    }
++    return ProjectionSet.error(
++      stageId,
++      error.toString(),
++      stack,
++      computedAtSeq: seq,
++      computedAtStageEventNo: stageEventNo,
++      coreVersion: coreVersion,
++    );
++  }
++}
+diff --git a/server/worker/lib/src/pg_store.dart b/server/worker/lib/src/pg_store.dart
+index e2a07e9..2ebefdc 100644
+--- a/server/worker/lib/src/pg_store.dart
++++ b/server/worker/lib/src/pg_store.dart
+@@ -146,8 +146,36 @@ order by round, "position"
+   }
+ 
+   @override
+-  Future<List<String>> tournamentsWithWork() {
+-    throw UnimplementedError('written by the loop module (a later task)');
++  Future<List<String>> tournamentsWithWork() async {
++    final result = await _connection.execute('''
++select distinct l.tournament_id::text
++from public.event_log l
++left join public.worker_cursor wc on wc.tournament_id = l.tournament_id
++where l.tx_id < pg_snapshot_xmin(pg_current_snapshot())
++  and l.ingest_status <> 'rejected'
++  and (
++    wc.tournament_id is null
++    or (l.tx_id, l.seq) > (wc.cursor_tx, wc.cursor_seq)
++  )
++''');
++    return [
++      for (final row in result) row.toColumnMap()['tournament_id'] as String,
++    ];
++  }
++
++  @override
++  Future<Cursor?> currentCursor(String tournamentId) async {
++    final result = await _connection.execute(
++      Sql.named('''
++select cursor_tx::text as cursor_tx, cursor_seq
++from public.worker_cursor
++where tournament_id = @t::uuid
++'''),
++      parameters: {'t': tournamentId},
++    );
++    if (result.isEmpty) return null;
++    final row = result.first.toColumnMap();
++    return Cursor(row['cursor_tx'] as String, row['cursor_seq'] as int);
+   }
+ 
+   @override
+@@ -375,8 +403,92 @@ where stage_id = @s::uuid
+     String tournamentId,
+     Cursor c,
+     String coreVersion,
+-  ) {
+-    throw UnimplementedError('written by the loop module (a later task)');
++  ) async {
++    await _connection.runTx((tx) async {
++      await projBegin(tx, epoch);
++      await tx.execute(
++        Sql.named('''
++insert into public.worker_cursor (tournament_id, cursor_tx, cursor_seq, core_version)
++values (@t::uuid, @tx::xid8, @seq, @cv)
++on conflict (tournament_id) do update set
++  cursor_tx = excluded.cursor_tx,
++  cursor_seq = excluded.cursor_seq,
++  core_version = excluded.core_version
++'''),
++        parameters: {
++          't': tournamentId,
++          'tx': c.txId,
++          'seq': c.seq,
++          'cv': coreVersion,
++        },
++      );
++    });
++  }
++
++  @override
++  Future<List<StageMeta>> stagesOfTournament(String tournamentId) async {
++    final result = await _connection.execute(
++      Sql.named('''
++select s.id, s.competition_id, c.tournament_discipline_id, s.seq,
++       s.kind::text as kind
++from public.stage s
++join public.competition c on c.id = s.competition_id
++where s.tournament_id = @t::uuid
++'''),
++      parameters: {'t': tournamentId},
++    );
++    return [
++      for (final row in result)
++        StageMeta(
++          stageId: row.toColumnMap()['id'] as String,
++          competitionId: row.toColumnMap()['competition_id'] as String,
++          tournamentDisciplineId:
++              row.toColumnMap()['tournament_discipline_id'] as String,
++          seq: row.toColumnMap()['seq'] as int,
++          kind: row.toColumnMap()['kind'] as String,
++        ),
++    ];
++  }
++
++  @override
++  Future<List<String>> releasedStagesOf(String resolutionEventId) async {
++    final result = await _connection.execute(
++      Sql.named('''
++select distinct l.stage_id::text as stage_id
++from public.quarantine_outcome qo
++join public.event_log l on l.event_id = qo.event_id
++where qo.resolution_event_id = @r::uuid
++  and qo.outcome = 'accept'
++  and l.stage_id is not null
++'''),
++      parameters: {'r': resolutionEventId},
++    );
++    return [for (final row in result) row.toColumnMap()['stage_id'] as String];
++  }
++
++  @override
++  Future<Map<String, String>> entryGroups(
++    String tournamentId,
++    String groupBy,
++  ) async {
++    final result = await _connection.execute(
++      Sql.named('''
++select e.id::text as entry_id, e.delegation_id::text as delegation_id,
++       d.country as country
++from public.entry e
++join public.delegation d on d.id = e.delegation_id
++where e.tournament_id = @t::uuid
++'''),
++      parameters: {'t': tournamentId},
++    );
++    return {
++      for (final row in result)
++        row.toColumnMap()['entry_id'] as String:
++            (groupBy == 'country'
++                    ? row.toColumnMap()['country']
++                    : row.toColumnMap()['delegation_id'])
++                as String,
++    };
+   }
+ 
+   StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
+diff --git a/server/worker/lib/src/store.dart b/server/worker/lib/src/store.dart
+index 422eee7..7776631 100644
+--- a/server/worker/lib/src/store.dart
++++ b/server/worker/lib/src/store.dart
+@@ -17,6 +17,33 @@ final class StageMatch {
+   final int position;
+ }
+ 
++/// Один этап турнира, как его видит цикл (`loop`, задача 10) при сборке
++/// меж-этапных данных и распространении «грязноты» (§5.2 п.3, решение
++/// контролёра после ревью задач 7–8): `competitionId`/`seq`/`kind` находят
++/// квалификационный этап той же программы для сетки (`seq == stageSeq - 1`)
++/// и обе программы турнира для командного зачёта; `tournamentDisciplineId`
++/// (не в исходном списке полей задания, но без него нельзя понять, каких
++/// этапов касаются `rules.approve`/`rules.reapproval_signed` — их payload
++/// несёт только `tournament_discipline_id`, §3 доп. подпроекта 3) находит
++/// все этапы дисциплины, которую переутвердили.
++final class StageMeta {
++  const StageMeta({
++    required this.stageId,
++    required this.competitionId,
++    required this.tournamentDisciplineId,
++    required this.seq,
++    required this.kind,
++  });
++
++  final String stageId;
++  final String competitionId;
++  final String tournamentDisciplineId;
++  final int seq;
++
++  /// qualification | elimination | aggregate.
++  final String kind;
++}
++
+ /// Всё, что нужно ядру для полной свёртки этапа (§6): заморожённый на
+ /// `stage.started` состав и сетка, параметры дисциплины, действующие
+ /// события. Снимок под конкретный вид ядра (`QualificationSnapshot` и т.
+@@ -185,6 +212,11 @@ abstract interface class WorkerStore {
+   /// либо нет строки `worker_cursor` (§5.2, шаг 2).
+   Future<List<String>> tournamentsWithWork();
+ 
++  /// Текущая позиция курсора турнира (`worker_cursor.cursor_tx/cursor_seq`),
++  /// откуда `loop.WorkerLoop` продолжает чтение [readAbove] (§5.2, шаг 2).
++  /// `null` — строки `worker_cursor` ещё нет (турнир не тронут ни разу).
++  Future<Cursor?> currentCursor(String tournamentId);
++
+   /// События турнира выше [after] (или с начала журнала, если `null`),
+   /// строго ниже горизонта, по `(tx_id, seq)`, не более [limit] штук (§5.2,
+   /// шаг 2). Возвращает сами события и курсор последней отданной строки
+@@ -221,5 +253,31 @@ abstract interface class WorkerStore {
+     String coreVersion,
+   );
+ 
++  // Методы ниже нужны циклу (`loop`, задача 10) для меж-этапной сборки и
++  // распространения «грязноты» (решение контролёра после ревью задач 7–8:
++  // `buildSnapshot` видит только один этап, эту сборку делает цикл) — сам
++  // список полей был в задании только для одного из них (`stagesOf
++  // Tournament`), остальные два добавлены по необходимости, см. отчёт.
++
++  /// Этапы турнира с `competition_id`/`seq`/`kind` (и, вдобавок,
++  /// `tournament_discipline_id` — см. [StageMeta]): цикл ищет по ним
++  /// квалификационный этап программы для сетки, обе программы турнира для
++  /// командного зачёта и этапы дисциплины для `rules.approve`/`rules.
++  /// reapproval_signed`.
++  Future<List<StageMeta>> stagesOfTournament(String tournamentId);
++
++  /// Этапы событий, отпущенных из карантина резолюцией [resolutionEventId]
++  /// (`quarantine.resolved`, исход `accept` — §5.2 п.3: «этапы его выбранных
++  /// событий»). `quarantine.resolved` — событие уровня турнира без своего
++  /// `stage_id` (§2.8/`event_type_rules`), поэтому это не поле события, а
++  /// join `quarantine_outcome` → `event_log` по `resolution_event_id`.
++  Future<List<String>> releasedStagesOf(String resolutionEventId);
++
++  /// entry_id → ключ группы (`TeamStandingParams.groupBy`: `delegation` —
++  /// `entry.delegation_id`, `country` — `delegation.country`) для всех заявок
++  /// турнира [tournamentId] (§6: «источники — итоговые места программ
++  /// турнира», группировка командного зачёта пересекает все программы).
++  Future<Map<String, String>> entryGroups(String tournamentId, String groupBy);
++
+   // Очередь пересчёта, параметры дисциплин, протесты — методы задач 11–13.
+ }
+diff --git a/server/worker/test/it/loop_test.dart b/server/worker/test/it/loop_test.dart
+new file mode 100644
+index 0000000..69c476f
+--- /dev/null
++++ b/server/worker/test/it/loop_test.dart
+@@ -0,0 +1,332 @@
++import 'dart:convert';
++
++import 'package:nysana_worker/src/loop.dart';
++import 'package:nysana_worker/src/model.dart';
++import 'package:nysana_worker/src/pg_store.dart';
++import 'package:nysana_worker/src/store.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++
++/// Дисциплина только с квалификацией (без сетки) — по умолчанию `tests.
++/// world` ставит `tournament_discipline.params = '{}'`, которую `parse
++/// DisciplineParams` не разбирает; для настоящей свёртки нужны валидные
++/// параметры.
++Map<String, Object?> _qualOnlyDiscipline() => {
++  'stages': [
++    {
++      'format': 'qualification.ends@1',
++      'params': {
++        'ends': 1,
++        'arrows_per_end': 2,
++        'arrow_values': [0, 1, 2, 3],
++        'input': 'end_total',
++        'entry_mode': 'single',
++        'tiebreak': [
++          {'kind': 'total'},
++        ],
++      },
++    },
++  ],
++};
++
++Future<void> _setDiscipline(
++  Connection admin,
++  String tournamentDisciplineId,
++  Map<String, Object?> params,
++) => admin.execute(
++  Sql.named(
++    'update public.tournament_discipline set params = @p::jsonb '
++    'where id = @id::uuid',
++  ),
++  parameters: {'p': jsonEncode(params), 'id': tournamentDisciplineId},
++);
++
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++    await installHelpers(admin);
++    // tests.raw_event (helpers.psql) hard-codes the author as u_hj of world
++    // 'a': seed it once so raw_event works for any tournament in this file.
++    await admin.execute("select tests.world('a')");
++  });
++
++  tearDownAll(() async {
++    await dropHelpers(admin);
++    await admin.close();
++  });
++
++  // Аренда — общее состояние с другими IT-файлами этого пакета (см. Task 9
++  // note): каждый тест ставит эпоху сам.
++  const epoch = 1;
++  setUp(
++    () => admin.execute(
++      Sql.named(
++        'update public.worker_lease set epoch = @e, holder = @h, '
++        'heartbeat_at = now() where singleton',
++      ),
++      parameters: {'e': epoch, 'h': 'loop-test'},
++    ),
++  );
++
++  test('a judge enters an approach; after one iteration proj_unit_score and '
++      'proj_standing are updated', () async {
++    final w = await newWorld(admin);
++    await _setDiscipline(admin, w.id('td'), _qualOnlyDiscipline());
++    await admin.execute(
++      Sql.named('select tests.force_start(@s::uuid)'),
++      parameters: {'s': w.id('s1')},
++    );
++
++    final judge = await open();
++    addTearDown(judge.close);
++    await actAs(judge, w.id('u_j1'));
++    final result = await submit(
++      judge,
++      ev(w, 'score.entered', 's1', endScore(w.id('e1'), 1)),
++    );
++    expect(result['status'], 'accepted');
++
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final loop = WorkerLoop(store, epoch: epoch, coreVersion: 'core-loop-it');
++
++    await loop.iterate();
++
++    final unitScore = await admin.execute(
++      Sql.named('''
++select pus.total, pus.side
++from public.proj_unit_score pus
++join public.result_unit ru on ru.id = pus.unit_id
++where ru.stage_id = @s::uuid
++'''),
++      parameters: {'s': w.id('s1')},
++    );
++    expect(unitScore, hasLength(1));
++    expect(unitScore.first.toColumnMap(), {'total': 5, 'side': 1});
++
++    final standing = await admin.execute(
++      Sql.named(
++        'select entry_id::text, total, rank '
++        'from public.proj_standing where stage_id = @s::uuid',
++      ),
++      parameters: {'s': w.id('s1')},
++    );
++    final byEntry = {
++      for (final r in standing) r.toColumnMap()['entry_id']: r.toColumnMap(),
++    };
++    expect(byEntry[w.id('e1')]!['total'], 5);
++    // Единственный сдавший — первый; остальные трое по нулям делят второе.
++    expect(byEntry[w.id('e1')]!['rank'], 1);
++
++    final cursor = await store.currentCursor(w.id('t'));
++    expect(cursor, isNotNull);
++  });
++
++  test(
++    'a failure mid-writeStage (the connection closes right before commit) '
++    'leaves the cursor untouched; the next iteration finishes the job',
++    () async {
++      final w = await newWorld(admin);
++      await _setDiscipline(admin, w.id('td'), _qualOnlyDiscipline());
++      await admin.execute(
++        Sql.named('select tests.force_start(@s::uuid)'),
++        parameters: {'s': w.id('s1')},
++      );
++
++      final judge = await open();
++      addTearDown(judge.close);
++      await actAs(judge, w.id('u_j1'));
++      await submit(
++        judge,
++        ev(w, 'score.entered', 's1', endScore(w.id('e1'), 1)),
++      );
++
++      final worker1 = await openAsWorker();
++      final flaky = _CloseMidWriteStore(worker1);
++      final loop1 = WorkerLoop(
++        flaky,
++        epoch: epoch,
++        coreVersion: 'core-loop-it',
++      );
++
++      // WorkerLoop лечит эту ошибку сама (§12: не StaleEpoch — курсор просто
++      // не двигается) — iterate() не бросает исключение наружу.
++      await loop1.iterate();
++
++      final cursorRow = await admin.execute(
++        Sql.named(
++          'select 1 from public.worker_cursor where tournament_id = @t::uuid',
++        ),
++        parameters: {'t': w.id('t')},
++      );
++      expect(cursorRow, isEmpty);
++      final statusRow = await admin.execute(
++        Sql.named(
++          'select 1 from public.proj_stage_status where stage_id = @s::uuid',
++        ),
++        parameters: {'s': w.id('s1')},
++      );
++      expect(statusRow, isEmpty);
++
++      // Соединение worker1 закрыто самим сбоем — следующий проход открывает
++      // новое (перезапуск/переподключение — уже забота main, не этого теста).
++      final worker2 = await openAsWorker();
++      addTearDown(worker2.close);
++      final store2 = PgStore(worker2);
++      final loop2 = WorkerLoop(
++        store2,
++        epoch: epoch,
++        coreVersion: 'core-loop-it',
++      );
++
++      await loop2.iterate();
++
++      final standing = await admin.execute(
++        Sql.named(
++          'select entry_id::text, total '
++          'from public.proj_standing where stage_id = @s::uuid',
++        ),
++        parameters: {'s': w.id('s1')},
++      );
++      final byEntry = {
++        for (final r in standing) r.toColumnMap()['entry_id']: r.toColumnMap(),
++      };
++      expect(byEntry[w.id('e1')]!['total'], 5);
++      final cursor = await store2.currentCursor(w.id('t'));
++      expect(cursor, isNotNull);
++    },
++  );
++
++  test('PgStore.entryGroups groups by delegation or country; releasedStagesOf '
++      'finds the stage of an accept-outcome released event', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    // Не через WorkerLoop: это прямая проверка двух SQL-запросов PgStore,
++    // которые ни один из двух сценариев выше не задевает (нет ни агрегатного
++    // этапа, ни карантина ни в одном из них).
++    final byDelegation = await store.entryGroups(w.id('t'), 'delegation');
++    expect(byDelegation[w.id('e1')], w.id('d1'));
++    expect(byDelegation[w.id('e3')], w.id('d2'));
++
++    final byCountry = await store.entryGroups(w.id('t'), 'country');
++    expect(byCountry[w.id('e1')], 'KZ'); // tests.world: d1.country
++    expect(byCountry[w.id('e3')], 'KG'); // tests.world: d2.country
++
++    final orgId = await admin
++        .execute(
++          Sql.named(
++            'select org_id::text from public.tournament where id = @t::uuid',
++          ),
++          parameters: {'t': w.id('t')},
++        )
++        .then((r) => r.first.first! as String);
++    final released = await rawEvent(admin, w.id('s1'), 'score.entered');
++    final resolution = await rawEvent(admin, w.id('s1'), 'quarantine.resolved');
++    await admin.execute(
++      Sql.named('''
++insert into public.quarantine_outcome
++  (event_id, resolution_event_id, tournament_id, org_id, outcome)
++values (@e::uuid, @r::uuid, @t::uuid, @org::uuid, 'accept')
++'''),
++      parameters: {
++        'e': released,
++        'r': resolution,
++        't': w.id('t'),
++        'org': orgId,
++      },
++    );
++
++    expect(await store.releasedStagesOf(resolution), [w.id('s1')]);
++    // Отклонённый исход не отпускает этап.
++    expect(
++      await store.releasedStagesOf('00000000-0000-0000-0000-000000000000'),
++      isEmpty,
++    );
++  });
++}
++
++/// Оборачивает [PgStore] и один раз закрывает [_connection] прямо перед тем,
++/// как `writeStage` закоммитит свою транзакцию — симулирует «падение
++/// соединения посреди записи» (task-10-brief) без риска сетевой
++/// нестабильности настоящего обрыва: [_connection] — та же самая, на которой
++/// `writeStage` выполняет свой неявный `COMMIT`, поэтому закрытие валит
++/// именно эту команду и транзакция откатывается (проверено эмпирически до
++/// написания этого теста — `close(force: true)` изнутри колбэка,
++/// выполняющегося на этом же соединении, гарантированно бросает исключение
++/// наружу `runTx`).
++final class _CloseMidWriteStore implements WorkerStore {
++  _CloseMidWriteStore(this._connection) : _inner = PgStore(_connection);
++
++  final Connection _connection;
++  final PgStore _inner;
++  bool _armed = true;
++
++  @override
++  Future<void> writeStage(int epoch, StageWrite w) {
++    if (_armed) {
++      _armed = false;
++      return _inner.writeStage(
++        epoch,
++        w,
++        beforeCommit: () => _connection.close(force: true),
++      );
++    }
++    return _inner.writeStage(epoch, w);
++  }
++
++  @override
++  Future<List<String>> tournamentsWithWork() => _inner.tournamentsWithWork();
++
++  @override
++  Future<Cursor?> currentCursor(String tournamentId) =>
++      _inner.currentCursor(tournamentId);
++
++  @override
++  Future<(List<StoredEvent>, Cursor?)> readAbove(
++    String tournamentId,
++    Cursor? after, {
++    int limit = 500,
++  }) => _inner.readAbove(tournamentId, after, limit: limit);
++
++  @override
++  Future<List<StoredEvent>> admittedEventsOfStage(String stageId) =>
++      _inner.admittedEventsOfStage(stageId);
++
++  @override
++  Future<StageInputs?> stageInputs(String stageId) =>
++      _inner.stageInputs(stageId);
++
++  @override
++  Future<ProjectionSet> currentProjections(String stageId) =>
++      _inner.currentProjections(stageId);
++
++  @override
++  Future<void> advanceCursor(
++    int epoch,
++    String tournamentId,
++    Cursor c,
++    String coreVersion,
++  ) => _inner.advanceCursor(epoch, tournamentId, c, coreVersion);
++
++  @override
++  Future<List<StageMeta>> stagesOfTournament(String tournamentId) =>
++      _inner.stagesOfTournament(tournamentId);
++
++  @override
++  Future<List<String>> releasedStagesOf(String resolutionEventId) =>
++      _inner.releasedStagesOf(resolutionEventId);
++
++  @override
++  Future<Map<String, String>> entryGroups(
++    String tournamentId,
++    String groupBy,
++  ) => _inner.entryGroups(tournamentId, groupBy);
++}
+diff --git a/server/worker/test/it/write_test.dart b/server/worker/test/it/write_test.dart
+index 17921f9..bcc4503 100644
+--- a/server/worker/test/it/write_test.dart
++++ b/server/worker/test/it/write_test.dart
+@@ -52,6 +52,32 @@ Future<void> _setVisibility(
+   parameters: {'v': visibility, 't': tournamentId},
+ );
+ 
++/// Строка проекции, общая для двух парных тестов ниже (приватный/публичный
++/// турнир с одним и тем же входом) — только `proj_stage_status` не дал бы
++/// публичному каналу вообще ничего слать (fix round 1: пустой набор
++/// изменённых таблиц), так что для проверки самой видимости "публичный/
++/// приватный" нужна настоящая строка данных.
++ProjectionSet _withOneStandingRow(String stageId, String entryId) =>
++    ProjectionSet(
++      tables: {
++        ..._statusOnly(stageId).tables,
++        'proj_standing': [
++          {
++            'stage_id': stageId,
++            'entry_id': entryId,
++            'rank': 1,
++            'total': 30,
++            'tiebreak': null,
++            'tie_group': null,
++            'qualified': true,
++            'seed': 1,
++            'computed_at_seq': 1,
++            'core_version': 'core-write-test',
++          },
++        ],
++      },
++    );
++
+ void main() {
+   late Connection admin;
+ 
+@@ -427,7 +453,7 @@ void main() {
+     await store.writeStage(
+       epoch,
+       diffStage(
+-        _statusOnly(stageId),
++        _withOneStandingRow(stageId, w.id('e1')),
+         const ProjectionSet(),
+         tournamentId: w.id('t'),
+         cursor: const Cursor('30', 1),
+@@ -438,6 +464,28 @@ void main() {
+     expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), hasLength(1));
+   });
+ 
++  test('the same write for a public tournament (the world default) gets a '
++      'message on both channels', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final stageId = w.id('s1');
++
++    await store.writeStage(
++      epoch,
++      diffStage(
++        _withOneStandingRow(stageId, w.id('e1')),
++        const ProjectionSet(),
++        tournamentId: w.id('t'),
++        cursor: const Cursor('31', 1),
++      ),
++    );
++
++    expect(await _messagesFor(admin, 't:${w.id('t')}:public'), hasLength(1));
++    expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), hasLength(1));
++  });
++
+   test('a metadata-only refold (fix round 1) — same data, only computed_at_seq '
+       'moved on — sends no public message (nothing in it would tell a '
+       'public viewer anything new) but still sends a staff one', () async {
+diff --git a/server/worker/test/support/memory_store.dart b/server/worker/test/support/memory_store.dart
+index cc6d225..4e5adba 100644
+--- a/server/worker/test/support/memory_store.dart
++++ b/server/worker/test/support/memory_store.dart
+@@ -13,6 +13,18 @@ final class MemoryStore implements WorkerStore {
+   final Map<String, StageInputs?> stageInputsByStage = {};
+   final Map<String, ProjectionSet> projectionsByStage = {};
+ 
++  /// Этапы турнира (`stagesOfTournament`) — тест описывает программы и
++  /// дисциплины турнира; по умолчанию пусто (нет меж-этапной сборки).
++  final Map<String, List<StageMeta>> stagesByTournament = {};
++
++  /// Этапы, отпущенные резолюцией `quarantine.resolved` (`releasedStagesOf`),
++  /// по `event_id` резолюции.
++  final Map<String, List<String>> releasedStagesByResolution = {};
++
++  /// `entryGroups`, по `'$tournamentId:$groupBy'` — тест кладёт сюда карту
++  /// заявок в группы, которую в БД дал бы join `entry`/`delegation`.
++  final Map<String, Map<String, String>> entryGroupsByTournamentAndGroupBy = {};
++
+   /// Всё, что записал `writeStage`, по порядку вызовов — для проверки в
+   /// тестах.
+   final List<(int epoch, StageWrite write)> writes = [];
+@@ -34,6 +46,10 @@ final class MemoryStore implements WorkerStore {
+       if (_hasWork(t)) t,
+   ];
+ 
++  @override
++  Future<Cursor?> currentCursor(String tournamentId) async =>
++      _cursors[tournamentId];
++
+   bool _hasWork(String tournamentId) {
+     final cursor = _cursors[tournamentId];
+     final events = _events[tournamentId] ?? const [];
+@@ -94,4 +110,19 @@ final class MemoryStore implements WorkerStore {
+     _cursors[tournamentId] = c;
+     _coreVersions[tournamentId] = coreVersion;
+   }
++
++  @override
++  Future<List<StageMeta>> stagesOfTournament(String tournamentId) async =>
++      stagesByTournament[tournamentId] ?? const [];
++
++  @override
++  Future<List<String>> releasedStagesOf(String resolutionEventId) async =>
++      releasedStagesByResolution[resolutionEventId] ?? const [];
++
++  @override
++  Future<Map<String, String>> entryGroups(
++    String tournamentId,
++    String groupBy,
++  ) async =>
++      entryGroupsByTournamentAndGroupBy['$tournamentId:$groupBy'] ?? const {};
+ }
+diff --git a/server/worker/test/unit/loop_test.dart b/server/worker/test/unit/loop_test.dart
+new file mode 100644
+index 0000000..0fab8bd
+--- /dev/null
++++ b/server/worker/test/unit/loop_test.dart
+@@ -0,0 +1,604 @@
++import 'package:nysana_core/nysana_core.dart';
++import 'package:nysana_worker/src/loop.dart';
++import 'package:nysana_worker/src/model.dart';
++import 'package:nysana_worker/src/store.dart';
++import 'package:test/test.dart';
++
++import '../../../../packages/core/test/support/event_builder.dart';
++import '../../../../packages/core/test/support/scenarios.dart'
++    show generatedMatchSlots, simulateBracket;
++import '../support/memory_store.dart';
++
++const _cv = 'core-loop-test';
++
++/// Заворачивает события ядра [events] в [StoredEvent] c монотонным `seq`,
++/// продолжая от [start] (по одному счётчику на весь сценарий теста — разные
++/// этапы одного турнира делят одну временную шкалу журнала, как в БД).
++(List<StoredEvent>, int) _wrapFrom(
++  List<Event> events,
++  int start, {
++  required String tournamentId,
++}) {
++  var seq = start;
++  final wrapped = [
++    for (final e in events)
++      StoredEvent(
++        seq: ++seq,
++        txId: '1',
++        eventId: e.eventId,
++        tournamentId: tournamentId,
++        stageId: e.stageId,
++        unitId: e.unitId,
++        type: e.type,
++        level: e.unitId != null ? 'unit' : 'stage',
++        payload: e.payload,
++        supersedesEventId: e.supersedesEventId,
++        authorityRef: e.authorityRef,
++        authorPersonId: e.authorPersonId,
++        onBehalfOfPersonId: e.onBehalfOfPersonId,
++        source: e.source,
++        unitEventNo: e.unitEventNo,
++        stageEventNo: e.stageEventNo,
++        stageEventNoSeen: e.stageEventNoSeen,
++        effectiveAt: DateTime.fromMillisecondsSinceEpoch(
++          e.effectiveAtMs,
++          isUtc: true,
++        ),
++        ingestStatus: 'accepted',
++        admitted: true,
++      ),
++  ];
++  return (wrapped, seq);
++}
++
++StoredEvent _stageEvent({
++  required int seq,
++  required String tournamentId,
++  String? stageId,
++  required String type,
++  Map<String, Object?> payload = const {},
++}) => StoredEvent(
++  seq: seq,
++  txId: '1',
++  eventId: 'raw-$seq',
++  tournamentId: tournamentId,
++  stageId: stageId,
++  type: type,
++  level: 'stage',
++  payload: payload,
++  authorPersonId: 'p1',
++  source: 'device',
++  effectiveAt: DateTime.utc(2026),
++  ingestStatus: 'accepted',
++  admitted: true,
++);
++
++/// Дисциплина программы `c1`: квалификация на 4 заявки (1 конец на 2 стрелы
++/// — разрешение, достаточное, чтобы одной правкой передвинуть участника мимо
++/// другого без ничьей), сетка только на 2 верхних места отбора (`e3`/`e4` в
++/// сетку не входят — их места в `finalRanking` решает исключительно порядок
++/// квалификации, §4.2 core design «не прошедшие в сетку»).
++Map<String, Object?> _discipline() => {
++  'stages': [
++    {
++      'format': 'qualification.ends@1',
++      'params': {
++        'ends': 1,
++        'arrows_per_end': 2,
++        'arrow_values': [0, 1, 2, 3],
++        'input': 'end_total',
++        'entry_mode': 'single',
++        'tiebreak': [
++          {'kind': 'total'},
++        ],
++      },
++      'advance': {'count_from': 'bracket_size', 'boundary_tie': 'resolve'},
++    },
++    {
++      'format': 'bracket.single_elimination@1',
++      'params': {
++        'bracket_size': {'kind': 'fixed', 'size': 2},
++        'third_place': false,
++        'byes': 'top_seeds',
++        'dsq_effect': 'annul_all',
++        'match': {
++          'format': 'match.cumulative@1',
++          'params': {
++            'rounds': 1,
++            'arrows_per_round': 1,
++            'arrow_values': [0, 1],
++            'input': 'end_total',
++            'entry_mode': 'single',
++            'shootoff': <Object?>[],
++          },
++        },
++      },
++    },
++  ],
++};
++
++const _matchParams = MatchCumulativeParams(
++  rounds: 1,
++  arrowsPerRound: 1,
++  arrowValues: [0, 1],
++  input: 'end_total',
++  entryMode: 'single',
++  shootoff: [],
++);
++const _bracketParams = BracketParams(
++  size: FixedBracketSize(2),
++  thirdPlace: false,
++  dsqEffect: 'annul_all',
++  match: _matchParams,
++);
++
++void main() {
++  group('WorkerLoop.iterate: dirty detection', () {
++    test('a plain stage event makes that stage dirty and advances the '
++        'cursor once it is written', () async {
++      final store = MemoryStore();
++      final qb = EventBuilder(stageId: 'q');
++      final (events, lastSeq) = _wrapFrom(
++        [qb.endTotal('e1', 1, 1)],
++        0,
++        tournamentId: 't1',
++      );
++      for (final e in events) {
++        store.addEvent(e);
++      }
++      store.stagesByTournament['t1'] = [
++        const StageMeta(
++          stageId: 'q',
++          competitionId: 'c1',
++          tournamentDisciplineId: 'd1',
++          seq: 1,
++          kind: 'qualification',
++        ),
++      ];
++      store.stageInputsByStage['q'] = StageInputs(
++        stageId: 'q',
++        tournamentId: 't1',
++        competitionId: 'c1',
++        stageKind: 'qualification',
++        stageSeq: 1,
++        stageParams: const {},
++        disciplineParams: _discipline(),
++        fieldEntryIds: const ['e1'],
++        matches: const [],
++        events: events,
++      );
++
++      final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
++      await loop.iterate();
++
++      expect(store.writes, hasLength(1));
++      expect(store.writes.single.$2.stageId, 'q');
++      final cursor = await store.currentCursor('t1');
++      expect(cursor, Cursor('1', lastSeq));
++    });
++
++    test(
++      'quarantine.resolved makes the stages of its released events dirty '
++      'even though the resolution event itself carries no stage_id',
++      () async {
++        final store = MemoryStore();
++        final resolution = _stageEvent(
++          seq: 1,
++          tournamentId: 't1',
++          stageId: null, // §2.8: quarantine.resolved — уровень турнира.
++          type: 'quarantine.resolved',
++          payload: const {'outcome': 'accept'},
++        );
++        store.addEvent(resolution);
++        store.releasedStagesByResolution[resolution.eventId] = ['a'];
++        store.stagesByTournament['t1'] = [
++          const StageMeta(
++            stageId: 'a',
++            competitionId: 'c1',
++            tournamentDisciplineId: 'd1',
++            seq: 1,
++            kind: 'qualification',
++          ),
++        ];
++        store.stageInputsByStage['a'] = StageInputs(
++          stageId: 'a',
++          tournamentId: 't1',
++          competitionId: 'c1',
++          stageKind: 'qualification',
++          stageSeq: 1,
++          stageParams: const {},
++          disciplineParams: _discipline(),
++          fieldEntryIds: const ['e1'],
++          matches: const [],
++          events: const [],
++        );
++
++        final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
++        await loop.iterate();
++
++        expect(store.writes, hasLength(1));
++        expect(store.writes.single.$2.stageId, 'a');
++      },
++    );
++  });
++
++  group('WorkerLoop.iterate: cross-stage recompute (dirty propagation)', () {
++    test('a qualification-only correction (no new event on the bracket or '
++        'aggregate stage) recomputes the bracket\'s proj_final_ranking and '
++        'the tournament\'s proj_team_standing', () async {
++      final store = MemoryStore();
++      const tournamentId = 't1';
++      final qb = EventBuilder(stageId: 'q');
++      final eb = EventBuilder(stageId: 'e');
++
++      // Квалификация на 4: e1 > e2 > e3 > e4 по итогу (6, 4, 2, 1) — сетка
++      // берёт только двух верхних (bracket_size: fixed 2), e3/e4 в неё не
++      // входят: их места в finalRanking решает исключительно порядок
++      // квалификации («не прошедшие в сетку», core §4.2), без единого
++      // события самой сетки — ровно то, что делает эту пару чувствительной
++      // к пересчёту квалификации отдельно от сетки.
++      final qTotals = qb.endTotal('e1', 1, 6);
++      final e2Total = qb.endTotal('e2', 1, 4);
++      final e3Total = qb.endTotal('e3', 1, 2);
++      final e4Total = qb.endTotal('e4', 1, 1);
++      var (qEvents, seq) = _wrapFrom(
++        [qTotals, e2Total, e3Total, e4Total],
++        0,
++        tournamentId: tournamentId,
++      );
++
++      // Сетка на 2 (только e1/e2), посев зафиксирован в stage.started —
++      // сторона 1 всегда выигрывает: e1 (seed 1) бьёт e2 (seed 2).
++      final matchSlots = generatedMatchSlots(
++        BracketStructure(2, thirdPlace: false),
++      );
++      final eSnapForSim = EliminationSnapshot(
++        stageId: 'e',
++        params: _bracketParams,
++        size: 2,
++        seeds: const ['e1', 'e2'],
++        matchSlots: matchSlots,
++      );
++      final bracketEvents = simulateBracket(eSnapForSim, eb, (_) => 1);
++      final (wrappedBracketEvents, seq2) = _wrapFrom(
++        bracketEvents,
++        seq,
++        tournamentId: tournamentId,
++      );
++      seq = seq2;
++      final started = _stageEvent(
++        seq: ++seq,
++        tournamentId: tournamentId,
++        stageId: 'e',
++        type: 'stage.started',
++        payload: const {
++          'seeds': ['e1', 'e2'],
++        },
++      );
++      final eEvents = [started, ...wrappedBracketEvents];
++
++      for (final e in [...qEvents, ...eEvents]) {
++        store.addEvent(e);
++      }
++
++      store.stagesByTournament[tournamentId] = [
++        const StageMeta(
++          stageId: 'q',
++          competitionId: 'c1',
++          tournamentDisciplineId: 'd1',
++          seq: 1,
++          kind: 'qualification',
++        ),
++        const StageMeta(
++          stageId: 'e',
++          competitionId: 'c1',
++          tournamentDisciplineId: 'd1',
++          seq: 2,
++          kind: 'elimination',
++        ),
++        const StageMeta(
++          stageId: 'agg',
++          competitionId: 'c-agg',
++          tournamentDisciplineId: 'd-agg',
++          seq: 1,
++          kind: 'aggregate',
++        ),
++      ];
++      final disciplineParams = _discipline();
++      store.stageInputsByStage['q'] = StageInputs(
++        stageId: 'q',
++        tournamentId: tournamentId,
++        competitionId: 'c1',
++        stageKind: 'qualification',
++        stageSeq: 1,
++        stageParams: const {},
++        disciplineParams: disciplineParams,
++        fieldEntryIds: const ['e1', 'e2', 'e3', 'e4'],
++        matches: const [],
++        events: qEvents,
++      );
++      store.stageInputsByStage['e'] = StageInputs(
++        stageId: 'e',
++        tournamentId: tournamentId,
++        competitionId: 'c1',
++        stageKind: 'elimination',
++        stageSeq: 2,
++        stageParams: const {},
++        disciplineParams: disciplineParams,
++        fieldEntryIds: const ['e1', 'e2'],
++        matches: [
++          for (final entry in matchSlots.entries)
++            StageMatch(
++              matchId: entry.key,
++              kind: 'main',
++              round: MatchSlot.parse(entry.value).round,
++              position: MatchSlot.parse(entry.value).position,
++            ),
++        ],
++        events: eEvents,
++      );
++      store.stageInputsByStage['agg'] = const StageInputs(
++        stageId: 'agg',
++        tournamentId: tournamentId,
++        competitionId: 'c-agg',
++        stageKind: 'aggregate',
++        stageSeq: 1,
++        stageParams: {'group_by': 'delegation', 'mode': 'medals'},
++        disciplineParams: {},
++        fieldEntryIds: [],
++        matches: [],
++        events: [],
++      );
++      // e3/e4 (не прошедшие в сетку — единственная пара, чьё место решает
++      // квалификация) — в разных делегациях, чтобы смена бронзы была видна
++      // в командном зачёте.
++      store.entryGroupsByTournamentAndGroupBy['$tournamentId:delegation'] = {
++        'e1': 'DA',
++        'e2': 'DB',
++        'e3': 'DC',
++        'e4': 'DD',
++      };
++
++      final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
++      await loop.iterate();
++
++      Map<String, Object?> placeOf(String entryId) => store.writes
++          .where((w) => w.$2.stageId == 'e')
++          .last
++          .$2
++          .upserts['proj_final_ranking']!
++          .singleWhere((r) => r['entry_id'] == entryId);
++      expect(placeOf('e1')['place'], 1);
++      expect(placeOf('e2')['place'], 2);
++      // Изначальный порядок квалификации (e3 впереди e4) отдаёт 3-е место e3.
++      expect(placeOf('e3')['place'], 3);
++      expect(placeOf('e4')['place'], 4);
++
++      List<Map<String, Object?>> teamRows() => store.writes
++          .where((w) => w.$2.stageId == 'agg')
++          .last
++          .$2
++          .upserts['proj_team_standing']!;
++      List<Object?> medalsOf(String groupKey) =>
++          (teamRows().singleWhere(
++                    (r) => r['group_key'] == groupKey,
++                  )['breakdown']!
++                  as Map)['medals']!
++              as List;
++      expect(medalsOf('DC'), [0, 0, 1]); // DC: e3 бронза (3-е место).
++
++      // Правка квалификации e4 (1 → 3) выводит её впереди e3 (2) в
++      // квалификации, не трогая ни сетку, ни агрегатный этап напрямую —
++      // ни один из них не получает своего нового события в этом проходе.
++      final correction = qb.correct(e4Total, total(3));
++      final (wrappedCorrection, _) = _wrapFrom(
++        [correction],
++        seq,
++        tournamentId: tournamentId,
++      );
++      for (final e in wrappedCorrection) {
++        store.addEvent(e);
++      }
++      store.stageInputsByStage['q'] = StageInputs(
++        stageId: 'q',
++        tournamentId: tournamentId,
++        competitionId: 'c1',
++        stageKind: 'qualification',
++        stageSeq: 1,
++        stageParams: const {},
++        disciplineParams: disciplineParams,
++        fieldEntryIds: const ['e1', 'e2', 'e3', 'e4'],
++        matches: const [],
++        events: [...qEvents, ...wrappedCorrection],
++      );
++
++      await loop.iterate();
++
++      // e1/e2 без изменений (сетка не тронута); e3 и e4 поменялись местами
++      // исключительно из-за правки квалификации.
++      expect(placeOf('e1')['place'], 1);
++      expect(placeOf('e2')['place'], 2);
++      expect(placeOf('e4')['place'], 3);
++      expect(placeOf('e3')['place'], 4);
++
++      // Бронза перешла от e3 (DC) к e4 (DD): без единой медали DC вообще
++      // выпадает из командного зачёта (только группы хоть с одной медалью
++      // попадают в teamStanding в режиме medals), DD в нём появляется с
++      // бронзой.
++      expect(teamRows().where((r) => r['group_key'] == 'DC'), isEmpty);
++      expect(medalsOf('DD'), [0, 0, 1]);
++
++      // Оба прохода записали все грязные этапы — курсор турнира продвинут
++      // до последнего прочитанного события обоих раз.
++      final cursor = await store.currentCursor(tournamentId);
++      expect(cursor!.seq, wrappedCorrection.last.seq);
++    });
++  });
++
++  group('WorkerLoop.iterate: cursor safety', () {
++    test('a write exception leaves the cursor untouched; the next iteration '
++        'retries and finishes the job', () async {
++      final store = _FlakyStore(failuresLeft: 1);
++      final qb = EventBuilder(stageId: 'q');
++      final (events, lastSeq) = _wrapFrom(
++        [qb.endTotal('e1', 1, 1)],
++        0,
++        tournamentId: 't1',
++      );
++      for (final e in events) {
++        store.addEvent(e);
++      }
++      store.stagesByTournament['t1'] = [
++        const StageMeta(
++          stageId: 'q',
++          competitionId: 'c1',
++          tournamentDisciplineId: 'd1',
++          seq: 1,
++          kind: 'qualification',
++        ),
++      ];
++      store.stageInputsByStage['q'] = StageInputs(
++        stageId: 'q',
++        tournamentId: 't1',
++        competitionId: 'c1',
++        stageKind: 'qualification',
++        stageSeq: 1,
++        stageParams: const {},
++        disciplineParams: _discipline(),
++        fieldEntryIds: const ['e1'],
++        matches: const [],
++        events: events,
++      );
++
++      final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
++      await loop.iterate();
++
++      expect(store.writes, isEmpty);
++      expect(await store.currentCursor('t1'), isNull);
++
++      await loop.iterate();
++
++      expect(store.writes, hasLength(1));
++      expect(await store.currentCursor('t1'), Cursor('1', lastSeq));
++    });
++
++    test('a core exception during fold gets an error status, and the cursor '
++        'still advances past it (the error was written)', () async {
++      final store = MemoryStore();
++      final broken = _stageEvent(
++        seq: 1,
++        tournamentId: 't1',
++        stageId: 'e',
++        type: 'stage.started',
++        payload: const {
++          'seeds': ['e1', 'e2'],
++        },
++      );
++      store.addEvent(broken);
++      store.stagesByTournament['t1'] = [
++        const StageMeta(
++          stageId: 'e',
++          competitionId: 'c1',
++          tournamentDisciplineId: 'd1',
++          seq: 2,
++          kind: 'elimination',
++        ),
++      ];
++      store.stageInputsByStage['e'] = StageInputs(
++        stageId: 'e',
++        tournamentId: 't1',
++        competitionId: 'c1',
++        stageKind: 'elimination',
++        stageSeq: 2,
++        stageParams: const {},
++        // Пустые параметры дисциплины — parseDisciplineParams провалится
++        // ещё до сборки снимка, ровно как в task-8's "broken snapshot".
++        disciplineParams: const {},
++        fieldEntryIds: const ['e1', 'e2'],
++        matches: const [],
++        events: [broken],
++      );
++
++      final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
++      await loop.iterate();
++
++      expect(store.writes, hasLength(1));
++      expect(store.writes.single.$2.error, isNotNull);
++      expect(await store.currentCursor('t1'), Cursor('1', 1));
++    });
++  });
++}
++
++/// Оборачивает [MemoryStore] (класс `final`, не расширяется вне своего
++/// файла) и бросает исключение из `writeStage` [failuresLeft] раз, затем
++/// ведёт себя как обычно — проверяет, что курсор не двигается, пока запись
++/// не удалась (§12), без обращения к настоящей БД.
++final class _FlakyStore implements WorkerStore {
++  _FlakyStore({required this.failuresLeft});
++
++  final MemoryStore inner = MemoryStore();
++  int failuresLeft;
++
++  void addEvent(StoredEvent e) => inner.addEvent(e);
++  Map<String, List<StageMeta>> get stagesByTournament =>
++      inner.stagesByTournament;
++  Map<String, StageInputs?> get stageInputsByStage => inner.stageInputsByStage;
++  List<(int epoch, StageWrite write)> get writes => inner.writes;
++
++  @override
++  Future<void> writeStage(int epoch, StageWrite w) async {
++    if (failuresLeft > 0) {
++      failuresLeft--;
++      throw Exception('simulated write failure');
++    }
++    return inner.writeStage(epoch, w);
++  }
++
++  @override
++  Future<List<String>> tournamentsWithWork() => inner.tournamentsWithWork();
++
++  @override
++  Future<Cursor?> currentCursor(String tournamentId) =>
++      inner.currentCursor(tournamentId);
++
++  @override
++  Future<(List<StoredEvent>, Cursor?)> readAbove(
++    String tournamentId,
++    Cursor? after, {
++    int limit = 500,
++  }) => inner.readAbove(tournamentId, after, limit: limit);
++
++  @override
++  Future<List<StoredEvent>> admittedEventsOfStage(String stageId) =>
++      inner.admittedEventsOfStage(stageId);
++
++  @override
++  Future<StageInputs?> stageInputs(String stageId) =>
++      inner.stageInputs(stageId);
++
++  @override
++  Future<ProjectionSet> currentProjections(String stageId) =>
++      inner.currentProjections(stageId);
++
++  @override
++  Future<void> advanceCursor(
++    int epoch,
++    String tournamentId,
++    Cursor c,
++    String coreVersion,
++  ) => inner.advanceCursor(epoch, tournamentId, c, coreVersion);
++
++  @override
++  Future<List<StageMeta>> stagesOfTournament(String tournamentId) =>
++      inner.stagesOfTournament(tournamentId);
++
++  @override
++  Future<List<String>> releasedStagesOf(String resolutionEventId) =>
++      inner.releasedStagesOf(resolutionEventId);
++
++  @override
++  Future<Map<String, String>> entryGroups(
++    String tournamentId,
++    String groupBy,
++  ) => inner.entryGroups(tournamentId, groupBy);
++}
