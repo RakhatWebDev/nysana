@@ -160,7 +160,24 @@ final class RecomputeQueue {
   /// `{...job.scope, 'stages': …}` меняет только один ключ. Возвращает id
   /// новой строки — для `report.continued_as`.
   Future<String> _continueJob(RecomputeJob job, int fromIndex) {
-    final remainingStages = (job.scope['stages']! as List).sublist(fromIndex);
+    final rawStages = job.scope['stages']! as List;
+    final stageIds = _stageIdsOf(job.scope);
+    // Task 11 report, Deferred (Minor): `recomputeStep`'s loop indexes into
+    // `stageIds` (`_stageIdsOf(job.scope)`), while this method slices the
+    // *raw* `scope['stages']` by that same index (`fromIndex`) — correct
+    // only if the two lists have identical length (`_stageIdsOf` silently
+    // drops any entry it doesn't recognize, §9: a `rules_reapproved`
+    // `{'stage_id': …, 'lifecycle_before': …}` map, a bare stage id string,
+    // or, in a future scope shape, something else). A mismatch would
+    // silently continue the wrong stages rather than fail loudly — assert it
+    // once here instead of trusting it forever.
+    assert(
+      stageIds.length == rawStages.length,
+      '_continueJob: _stageIdsOf(job.scope) kept ${stageIds.length} of '
+      '${rawStages.length} raw scope.stages entries — sublist(fromIndex) '
+      "would misalign against recomputeStep's stageIds indexing",
+    );
+    final remainingStages = rawStages.sublist(fromIndex);
     return _store.enqueueRecomputeJob(
       scope: {...job.scope, 'stages': remainingStages},
       reason: job.reason,
