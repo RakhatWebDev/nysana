@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(39);
+select plan(43);
 
 do $$
 begin
@@ -46,6 +46,10 @@ language sql as $$
 $$;
 create function pg_temp.as_user(p_user text) returns void
 language sql as $$ select tests.login(tests.wid(p_user)) $$;
+create function pg_temp.resolve(p_outcome text, p_selector jsonb) returns jsonb
+language sql as $$
+  select tests.ev('quarantine.resolved', jsonb_build_object('outcome', p_outcome) || p_selector)
+$$;
 
 -- судья отправляет подходы
 do $$
@@ -140,6 +144,70 @@ select is(tests.sub(pg_temp.sign('p2', 'upheld')), 'accepted', 'a board member r
 reset role;
 select is((select status || ':' || outcome from public.protest_case where id = tests.val('p2')::uuid),
   'decided:upheld', 'the latest signatures agree: decided');
+
+-- задача 14 доп. подпроекта 3 (нашла реализация воркера): предыдущая версия
+-- nysana_private.protest_tally считала прежние подписи по `ingest_status =
+-- 'accepted'`, а не по nysana_private.admitted(l) — подпись, выпущенная из
+-- карантина resolution'ом, никогда не набирала бы кворум `all`. Текущая
+-- версия (эта же миграция, ревизия после 20260924001300) уже использует
+-- admitted(l) (см. переопределение выше в 20260924001600) — этот блок
+-- закрепляет её пгТАПом как регрессию, а не переопределяет функцию заново.
+do $$ begin perform pg_temp.as_user('u_j1'); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(pg_temp.endev('score.entered', 'e3', 1));
+  perform tests.submit(pg_temp.endev('score.submitted', 'e3', 1));
+end $$;
+reset role;
+do $$ begin perform pg_temp.as_user('u_tm1'); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.put('p10', gen_random_uuid()::text);
+  perform tests.submit(pg_temp.protest('p10', 'e3', 1));
+end $$;
+reset role;
+-- живая подпись: только одна из двух ролей коллегии (кворум all — не решает)
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p10', 'upheld')), 'accepted', 'quarantine regression: first live signature');
+reset role;
+select is((select status from public.protest_case where id = tests.val('p10')::uuid), 'open',
+  'quarantine regression: one live signature does not cover both board roles yet');
+-- вторая подпись (credentials_chair) вставлена напрямую как уже карантинная
+-- (причина карантина здесь не важна — тот же ingest_status='quarantined',
+-- что дал бы, например, отозванное устройство); нормальный ingest её не
+-- проверяет и не считает — protest_tally её пока не видит.
+do $$
+declare v_unit uuid; v_side smallint;
+begin
+  select unit_id, side into v_unit, v_side from public.protest_case where id = tests.val('p10')::uuid;
+  perform tests.put('p10sig', tests.raw_event('protest.decision_signed', tests.wid('s1'),
+    jsonb_build_object(
+      'payload', jsonb_build_object('protest_id', tests.val('p10'), 'outcome', 'upheld'),
+      'author_user_id', tests.wid('u_cred'), 'author_person_id', tests.person_of(tests.wid('u_cred')),
+      'unit_id', v_unit, 'side', v_side, 'level', 'unit',
+      'ingest_status', 'quarantined', 'ingest_reason', 'manual_import'))::text);
+end $$;
+select is((select status from public.protest_case where id = tests.val('p10')::uuid), 'open',
+  'quarantine regression: a quarantined signature does not count until released');
+-- выпуск из карантина применяет её той же дорогой, что и живое событие
+-- (nysana_private.ingest_apply → protest_tally, задача 4.6/2.8): если бы
+-- protest_tally всё ещё смотрела на ingest_status = 'accepted', эта подпись
+-- никогда не покрыла бы роль credentials_chair, и протест навечно остался
+-- бы open.
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(pg_temp.resolve('accept', jsonb_build_object('event_ids',
+    jsonb_build_array(tests.val('p10sig')))));
+end $$;
+reset role;
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('p10')::uuid),
+  'decided:upheld', 'quarantine regression: a decision signature released from quarantine is counted '
+  '(nysana_private.admitted, not only ingest_status = accepted)');
 
 -- окно протеста сетки: от действующего match.completed
 do $$ begin perform pg_temp.as_user('u_j1'); end $$;
