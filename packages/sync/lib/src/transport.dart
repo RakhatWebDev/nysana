@@ -71,4 +71,39 @@ abstract interface class SyncTransport {
 
   /// Обновляет сессию автора. `false` — обновить нельзя, нужен вход.
   Future<bool> refreshSession(String userId);
+
+  /// `events_since` от имени [userId] после [after], не больше [limit] строк.
+  /// Бросает [TransportUnavailable] или [SessionExpired].
+  Future<EventsPage> eventsSince(
+    String userId,
+    String tournamentId,
+    SyncCursor after, {
+    int limit = 1000,
+  });
+
+  /// Сообщения служебного канала турнира. Поток живёт до отмены подписки;
+  /// пропуск сообщения не теряет данных (§4).
+  Stream<StaffSignal> staffSignals(String tournamentId);
+}
+
+/// Страница `events_since` (§4): видимые события и курсор последней строки
+/// (события или маркера). Пустая страница — клиент догнал журнал.
+final class EventsPage {
+  const EventsPage(this.events, this.last);
+  static const empty = EventsPage([], null);
+
+  final List<ServerEvent> events;
+  final SyncCursor? last;
+
+  bool get isEmpty => last == null;
+}
+
+/// Сообщение служебного канала `t:{tid}:staff` (§4, §7 п. 1): только сигнал,
+/// данные клиент перечитывает сам.
+final class StaffSignal {
+  const StaffSignal(this.kind, this.payload);
+
+  /// `event`, `lease`, `assignment` или другое (игнорируется).
+  final String kind;
+  final Map<String, Object?> payload;
 }

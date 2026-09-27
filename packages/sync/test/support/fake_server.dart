@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nysana_core/nysana_core.dart' as core;
 import 'package:nysana_sync/nysana_sync.dart';
 
@@ -118,6 +120,59 @@ final class FakeServer implements SyncTransport {
     _bySeq[seqKey] = id;
     return {'event_id': id, 'status': status, 'reason': ?reason};
   }
+
+  /// Журнал для `events_since`: строки по возрастанию курсора; `null` —
+  /// строка, невидимая этому клиенту (чужая область).
+  final List<(SyncCursor, ServerEvent?)> feed = [];
+  int _tx = 100;
+
+  /// Добавляет видимое событие в журнал новой транзакцией и возвращает его.
+  ServerEvent publish(ServerEvent Function(SyncCursor cursor) build) {
+    final c = SyncCursor('${++_tx}', 1, 1);
+    final e = build(c);
+    feed.add((c, e));
+    return e;
+  }
+
+  /// Строка журнала, невидимая клиенту.
+  void publishHidden() {
+    final c = SyncCursor('${++_tx}', 1, 1);
+    feed.add((c, null));
+  }
+
+  /// Все вызовы `events_since`: курсор запроса.
+  final List<SyncCursor> pulls = [];
+
+  @override
+  Future<EventsPage> eventsSince(
+    String userId,
+    String tournamentId,
+    SyncCursor after, {
+    int limit = 1000,
+  }) async {
+    if (offline) throw const TransportUnavailable('offline');
+    if (expired.contains(userId)) throw SessionExpired(userId);
+    pulls.add(after);
+    // Как events_visible: кандидаты до limit, видимые из них и маркер, если
+    // последний кандидат невидим.
+    final candidates = [
+      for (final r in feed)
+        if (r.$1 > after) r,
+    ].take(limit).toList();
+    if (candidates.isEmpty) return EventsPage.empty;
+    return EventsPage([
+      for (final r in candidates)
+        if (r.$2 != null) r.$2!,
+    ], candidates.last.$1);
+  }
+
+  final _signals = StreamController<StaffSignal>.broadcast(sync: true);
+
+  void signal(String kind, [Map<String, Object?> payload = const {}]) =>
+      _signals.add(StaffSignal(kind, {'kind': kind, ...payload}));
+
+  @override
+  Stream<StaffSignal> staffSignals(String tournamentId) => _signals.stream;
 
   @override
   Future<bool> refreshSession(String userId) async {

@@ -10,3 +10,4 @@ export 'src/clock.dart';
 export 'src/outbox.dart';
 export 'src/sender.dart';
 export 'src/transport.dart';
+export 'src/receiver.dart';
