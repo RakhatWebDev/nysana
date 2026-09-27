@@ -222,6 +222,18 @@ void storeContract(
     },
   );
 
+  test('purging an author keeps the others and the counter', () async {
+    await store.appendOutbox(envelope('a', author: 'u1'));
+    await store.appendOutbox(envelope('b', author: 'u2'));
+    final t = DateTime.utc(2026);
+    await store.putSession(SavedSession(userId: 'u1', savedAt: t));
+    await store.putSession(SavedSession(userId: 'u2', savedAt: t));
+    await store.purgeAuthor('u1');
+    expect([for (final e in await store.outbox()) e.eventId], ['b']);
+    expect([for (final s in await store.sessions()) s.userId], ['u2']);
+    expect(await store.nextClientSeq(), 3);
+  });
+
   test('wipe erases everything', () async {
     await store.appendOutbox(envelope('a'));
     await store.putEvents('t', [

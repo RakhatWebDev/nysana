@@ -38,7 +38,15 @@ final class LeaseManager {
     required String platform,
   }) async {
     final known = await device(userId);
-    if (known != null) return known;
+    if (known != null && known.revokedAt == null) return known;
+    // Отозванное устройство служит только досылке своей очереди; когда она
+    // пуста (данные стёрты), вход регистрирует новое.
+    if (known != null &&
+        (await _store.outbox(
+          authorUserId: userId,
+        )).any((e) => e.sendState != SendState.acked)) {
+      return known;
+    }
     final id = await _transport.registerDevice(userId, label, platform);
     final meta = DeviceMeta(deviceId: id, label: label, platform: platform);
     await _store.putMeta(_deviceKey(userId), meta.toJson());

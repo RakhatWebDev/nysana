@@ -28,6 +28,28 @@ final class StartWorkRefused implements Exception {
   String toString() => 'StartWorkRefused($code)';
 }
 
+/// Права автора на устройстве в турнире, перечитанные после сигнала
+/// `lease`/`assignment` или ответа `not_authorized`/`out_of_scope` (§6).
+final class AccessSnapshot {
+  const AccessSnapshot({
+    required this.deviceRevoked,
+    required this.assignments,
+    this.lease,
+    this.revokedBy,
+  });
+
+  final bool deviceRevoked;
+
+  /// Действующие назначения автора в турнире: `{role, scope}`.
+  final List<Map<String, Object?>> assignments;
+
+  /// Последняя аренда устройства в турнире (с `revoked`), `null` — нет.
+  final Lease? lease;
+
+  /// Кто отозвал аренду или устройство (для экрана «что изменилось и кем»).
+  final String? revokedBy;
+}
+
 /// Ответ `submit_events` на одно событие, как его прислал сервер.
 final class SubmitResult {
   const SubmitResult(this.json);
@@ -108,6 +130,13 @@ abstract interface class SyncTransport {
   /// Снимок области турнира для свёртки без сети (§4): `{stages: [...],
   /// export_public_key}` (см. `StageScope`).
   Future<Map<String, Object?>> loadScope(String userId, String tournamentId);
+
+  /// Перечитывает назначения автора, аренду устройства и отзыв (§6).
+  Future<AccessSnapshot> readAccess(
+    String userId,
+    String tournamentId,
+    String deviceId,
+  );
 
   /// Сообщения служебного канала турнира. Поток живёт до отмены подписки;
   /// пропуск сообщения не теряет данных (§4).

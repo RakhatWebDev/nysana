@@ -144,6 +144,10 @@ final class DriftStore implements SyncStore {
       transaction((tx) => tx.removeSession(userId));
 
   @override
+  Future<void> purgeAuthor(String authorUserId) =>
+      transaction((tx) => tx.purgeAuthor(authorUserId));
+
+  @override
   Future<void> wipe() => transaction((tx) => tx.wipe());
 }
 
@@ -483,6 +487,16 @@ final class _SqlWriter implements SyncWriter {
   @override
   Future<void> removeSession(String userId) =>
       e.runDelete('delete from saved_session where user_id = ?', [userId]);
+
+  @override
+  Future<void> purgeAuthor(String authorUserId) async {
+    await e.runDelete('delete from outbox where author_user_id = ?', [
+      authorUserId,
+    ]);
+    await e.runDelete('delete from saved_session where user_id = ?', [
+      authorUserId,
+    ]);
+  }
 
   @override
   Future<void> wipe() async {

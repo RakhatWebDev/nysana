@@ -73,6 +73,10 @@ abstract interface class SyncWriter implements SyncReader {
 
   Future<void> removeSession(String userId);
 
+  /// Стирает очередь и сохранённую сессию автора (§6: отзыв устройства
+  /// автора после досылки или по истечении срока).
+  Future<void> purgeAuthor(String authorUserId);
+
   /// Стирает все локальные данные (§6, отзыв устройства).
   Future<void> wipe();
 }

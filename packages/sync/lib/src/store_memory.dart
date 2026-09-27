@@ -129,6 +129,10 @@ final class MemoryStore implements SyncStore {
       transaction((tx) => tx.removeSession(userId));
 
   @override
+  Future<void> purgeAuthor(String authorUserId) =>
+      transaction((tx) => tx.purgeAuthor(authorUserId));
+
+  @override
   Future<void> wipe() => transaction((tx) => tx.wipe());
 }
 
@@ -348,6 +352,13 @@ final class _Tx implements SyncWriter {
   Future<void> removeSession(String userId) async {
     _write('removeSession');
     state.sessions.remove(userId);
+  }
+
+  @override
+  Future<void> purgeAuthor(String authorUserId) async {
+    _write('purgeAuthor');
+    state.outbox.removeWhere((_, e) => e.authorUserId == authorUserId);
+    state.sessions.remove(authorUserId);
   }
 
   @override

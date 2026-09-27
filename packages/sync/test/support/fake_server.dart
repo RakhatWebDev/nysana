@@ -113,7 +113,9 @@ final class FakeServer implements SyncTransport {
     if (author != caller && e['source'] != 'manual_import') {
       return {'event_id': id, 'status': 'rejected', 'reason': 'not_authorized'};
     }
-    final (status, reason) = decide(e);
+    final (status, reason) = revokedDevices.containsKey(e['device_id'])
+        ? ('quarantined', 'device_revoked')
+        : decide(e);
     final row = FakeRow(Map.of(e), author, status, reason);
     log.add(row);
     _byId[id] = row;
@@ -225,6 +227,59 @@ final class FakeServer implements SyncTransport {
   ) async {
     if (offline) throw const TransportUnavailable('offline');
     return scopeSnapshot;
+  }
+
+  /// Отозванные устройства и кто отозвал.
+  final Map<String, String> revokedDevices = {};
+
+  /// Назначения пользователей: userId → `[{role, scope}]`.
+  final Map<String, List<Map<String, Object?>>> assignments = {};
+
+  /// Отзыв аренды (как revoke_lease) с сигналом канала.
+  void revokeLease(String leaseId, {String by = 'hj'}) {
+    final i = leases.indexWhere((l) => l.id == leaseId);
+    leases[i] = leases[i].copyWith(revoked: true);
+    revokedBy = by;
+    signal('lease', {'lease_id': leaseId, 'device_id': leases[i].deviceId});
+  }
+
+  /// Отзыв устройства (как revoke_device): аренды отозваны, сессия удалена.
+  void revokeDevice(String deviceId, {String by = 'hj'}) {
+    revokedDevices[deviceId] = by;
+    revokedBy = by;
+    for (var i = 0; i < leases.length; i++) {
+      if (leases[i].deviceId == deviceId && !leases[i].revoked) {
+        leases[i] = leases[i].copyWith(revoked: true);
+        signal('lease', {'lease_id': leases[i].id, 'device_id': deviceId});
+      }
+    }
+    final user = devices[deviceId];
+    if (user != null) {
+      expired.add(user);
+      refreshable.remove(user);
+    }
+  }
+
+  String? revokedBy;
+
+  @override
+  Future<AccessSnapshot> readAccess(
+    String userId,
+    String tournamentId,
+    String deviceId,
+  ) async {
+    if (offline) throw const TransportUnavailable('offline');
+    if (expired.contains(userId)) throw SessionExpired(userId);
+    return AccessSnapshot(
+      deviceRevoked: revokedDevices.containsKey(deviceId),
+      assignments: assignments[userId] ?? const [],
+      lease: leases
+          .where(
+            (l) => l.deviceId == deviceId && l.tournamentId == tournamentId,
+          )
+          .lastOrNull,
+      revokedBy: revokedBy,
+    );
   }
 
   final _signals = StreamController<StaffSignal>.broadcast(sync: true);

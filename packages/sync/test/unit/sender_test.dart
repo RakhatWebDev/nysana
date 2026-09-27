@@ -259,8 +259,8 @@ void main() {
     await record();
     await record();
     final r = await sender.flush();
-    expect(r.deviceRevoked, isTrue);
-    expect(r.permissionsChanged, isTrue);
+    expect(r.deviceRevoked, {'u1'});
+    expect(r.permissionsChanged, {'u1'});
   });
 
   test('a sent entry left by a crash is sent again after resetSent', () async {

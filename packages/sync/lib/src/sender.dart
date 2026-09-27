@@ -13,11 +13,11 @@ final class FlushReport {
   /// Авторы, чья сессия истекла и не обновилась: нужен их вход (§5).
   final Set<String> needsLogin = {};
 
-  /// Ответы `not_authorized`/`out_of_scope`: права изменились (§6).
-  bool permissionsChanged = false;
+  /// Авторы с ответами `not_authorized`/`out_of_scope`: права изменились (§6).
+  final Set<String> permissionsChanged = {};
 
-  /// Событие ушло в карантин с причиной `device_revoked` (§6).
-  bool deviceRevoked = false;
+  /// Авторы, чьё событие ушло в карантин с причиной `device_revoked` (§6).
+  final Set<String> deviceRevoked = {};
 
   /// Время сервера из последнего ответа (§7 п. 3).
   DateTime? serverNow;
@@ -177,9 +177,11 @@ final class Sender {
         }
         if (status.reason == 'not_authorized' ||
             status.reason == 'out_of_scope') {
-          report.permissionsChanged = true;
+          report.permissionsChanged.add(e.authorUserId);
         }
-        if (status.reason == 'device_revoked') report.deviceRevoked = true;
+        if (status.reason == 'device_revoked') {
+          report.deviceRevoked.add(e.authorUserId);
+        }
       }
     });
     return (pending: pending, after: after);
