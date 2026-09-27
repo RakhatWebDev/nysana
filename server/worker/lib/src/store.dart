@@ -1,21 +1,9 @@
+import 'package:nysana_core/nysana_core.dart' show StageMatch;
+
 import 'model.dart';
 
-/// Строка `match` этапа (§6: слот сетки → `match_id`).
-final class StageMatch {
-  const StageMatch({
-    required this.matchId,
-    required this.kind,
-    required this.round,
-    required this.position,
-  });
-
-  final String matchId;
-
-  /// main | third.
-  final String kind;
-  final int round;
-  final int position;
-}
+// Строка `match` этапа — `StageMatch` ядра (общая сборка снимка, подпроект 4).
+export 'package:nysana_core/nysana_core.dart' show StageMatch;
 
 /// Один этап турнира, как его видит цикл (`loop`, задача 10) при сборке
 /// меж-этапных данных и распространении «грязноты» (§5.2 п.3, решение

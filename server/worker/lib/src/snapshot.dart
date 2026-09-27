@@ -6,16 +6,8 @@ import 'store.dart';
 /// Параметры дисциплины или командного зачёта не проходят проверку ядра
 /// (§6, §12): этап получает `error` в `proj_stage_status`, но цикл не падает
 /// — вызывающая сторона (`fold`/`loop`) ловит это исключение как обычную
-/// ошибку свёртки этапа.
-final class SnapshotError implements Exception {
-  const SnapshotError(this.stageId, this.message);
-
-  final String stageId;
-  final String message;
-
-  @override
-  String toString() => 'SnapshotError($stageId): $message';
-}
+/// ошибку свёртки этапа. Сама сборка снимка — в ядре (общая с клиентом).
+typedef SnapshotError = StageSnapshotError;
 
 /// Всё, что нужно, чтобы свернуть квалификацию другого этапа той же
 /// программы ради `finalRanking` (§7: `proj_final_ranking` сетки нуждается в
@@ -124,93 +116,20 @@ StageSnapshot? buildSnapshot(StageInputs inputs) {
   }
 }
 
-DisciplineParams _disciplineParams(StageInputs inputs) {
-  final result = parseDisciplineParams(inputs.disciplineParams);
-  return switch (result) {
-    ParamsOk<DisciplineParams>(:final value) => value,
-    ParamsInvalid<DisciplineParams>(:final errors) => throw SnapshotError(
-      inputs.stageId,
-      errors.join('; '),
-    ),
-  };
-}
+TeamStandingParams _teamStandingParams(StageInputs inputs) =>
+    teamStandingSnapshotParams(inputs.stageId, inputs.stageParams);
 
-TeamStandingParams _teamStandingParams(StageInputs inputs) {
-  final result = parseTeamStandingParams(inputs.stageParams);
-  return switch (result) {
-    ParamsOk<TeamStandingParams>(:final value) => value,
-    ParamsInvalid<TeamStandingParams>(:final errors) => throw SnapshotError(
-      inputs.stageId,
-      errors.join('; '),
-    ),
-  };
-}
-
-QualificationSnapshot _qualificationSnapshot(StageInputs inputs) {
-  final discipline = _disciplineParams(inputs);
-  final bracket = discipline.bracket;
-  return QualificationSnapshot(
-    stageId: inputs.stageId,
-    params: discipline.qualification,
-    entryIds: inputs.fieldEntryIds,
-    advanceCount: bracket?.size.resolve(inputs.fieldEntryIds.length),
-    dsqEffect: bracket?.dsqEffect ?? DsqEffect.annulAll,
-  );
-}
-
-EliminationSnapshot _eliminationSnapshot(StageInputs inputs) {
-  final discipline = _disciplineParams(inputs);
-  final bracket = discipline.bracket;
-  if (bracket == null) {
-    throw SnapshotError(
-      inputs.stageId,
-      'discipline params have no bracket stage',
+QualificationSnapshot _qualificationSnapshot(StageInputs inputs) =>
+    qualificationSnapshotOf(
+      stageId: inputs.stageId,
+      disciplineParams: inputs.disciplineParams,
+      fieldEntryIds: inputs.fieldEntryIds,
     );
-  }
-  // Круг 1 несёт ровно size/2 основных матчей — размер сетки читается из
-  // самой сетки (§6: «matchSlots — из … таблицы match»), а не пересчитан из
-  // числа участников: сетка уже построена на stage.started и не меняется.
-  final round1 = inputs.matches
-      .where((m) => m.kind == 'main' && m.round == 1)
-      .length;
-  if (round1 <= 0) {
-    throw SnapshotError(
-      inputs.stageId,
-      'no round-1 matches found for elimination stage',
-    );
-  }
-  final size = round1 * 2;
-  // BracketStructure's own assert (power of two, >= 2) is stripped in
-  // release builds — a corrupt match table must not silently build a
-  // nonsensical bracket, so this is checked explicitly here.
-  if (size < 2 || (size & (size - 1)) != 0) {
-    throw SnapshotError(
-      inputs.stageId,
-      'bracket size $size (from $round1 round-1 matches) is not a power of '
-      'two',
-    );
-  }
-  return EliminationSnapshot(
-    stageId: inputs.stageId,
-    params: bracket,
-    size: size,
-    seeds: _startedSeeds(inputs),
-    matchSlots: {for (final m in inputs.matches) m.matchId: _slotKey(m)},
-  );
-}
 
-String _slotKey(StageMatch m) =>
-    m.kind == 'third' ? 'third' : 'r${m.round}:p${m.position}';
-
-/// `seeds` действующего `stage.started` этапа (§6). Пусто, если событие ещё
-/// не найдено среди действующих событий этапа — `foldElimination` считает
-/// недостающие места непосеянными (`null`).
-List<String?> _startedSeeds(StageInputs inputs) {
-  for (final e in inputs.events) {
-    if (e.type == 'stage.started') {
-      final seeds = e.payload['seeds'] as List?;
-      return seeds == null ? const [] : seeds.cast<String?>();
-    }
-  }
-  return const [];
-}
+EliminationSnapshot _eliminationSnapshot(StageInputs inputs) =>
+    eliminationSnapshotOf(
+      stageId: inputs.stageId,
+      disciplineParams: inputs.disciplineParams,
+      matches: inputs.matches,
+      events: [for (final e in inputs.events) e.toCoreEvent()],
+    );
