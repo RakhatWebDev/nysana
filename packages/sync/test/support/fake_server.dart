@@ -120,6 +120,7 @@ final class FakeServer implements SyncTransport {
     log.add(row);
     _byId[id] = row;
     _bySeq[seqKey] = id;
+    if (autoPublish && status == 'accepted') _publishAccepted(e, author);
     return {'event_id': id, 'status': status, 'reason': ?reason};
   }
 
@@ -134,6 +135,58 @@ final class FakeServer implements SyncTransport {
     final e = build(c);
     feed.add((c, e));
     return e;
+  }
+
+  /// Принятые события сразу попадают в журнал `events_since` с номерами,
+  /// как их ставит приём (ingest_counters).
+  bool autoPublish = false;
+  final Map<String, int> _unitNo = {};
+  final Map<String, String> _unitOf = {};
+  int _stageNo = 0;
+
+  void _publishAccepted(Map<String, Object?> e, String author) {
+    final type = e['type']! as String;
+    final payload = (e['payload'] as Map?)?.cast<String, Object?>() ?? {};
+    final id = e['event_id']! as String;
+    final target = e['supersedes_event_id'] as String?;
+    final level = core.eventTypeRules[type]?.level;
+    String? unit;
+    int? unitEventNo;
+    int? stageEventNo;
+    int? seen;
+    if (level == core.EventLevel.stage) {
+      stageEventNo = ++_stageNo;
+    } else {
+      final subject = payload['subject'];
+      unit = level == core.EventLevel.byTarget && target != null
+          ? _unitOf[target]
+          : subject is Map<String, Object?>
+          ? 'U:${core.unitKeyOf(core.parseSubject(subject))}'
+          : 'U:$id';
+      unit ??= 'U:$id';
+      unitEventNo = _unitNo[unit] = (_unitNo[unit] ?? 0) + 1;
+      seen = _stageNo;
+      _unitOf[id] = unit;
+    }
+    publish(
+      (c) => ServerEvent(
+        eventId: id,
+        cursor: c,
+        type: type,
+        stageId: e['stage_id']! as String,
+        unitId: unit,
+        side: 1,
+        level: level == core.EventLevel.stage ? 'stage' : 'unit',
+        source: e['source'] as String? ?? 'device',
+        authorPersonId: 'p-$author',
+        payload: payload,
+        supersedesEventId: target,
+        effectiveAt: clock.now(),
+        unitEventNo: unitEventNo,
+        stageEventNo: stageEventNo,
+        stageEventNoSeen: seen,
+      ),
+    );
   }
 
   /// Строка журнала, невидимая клиенту.

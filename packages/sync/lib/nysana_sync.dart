@@ -17,3 +17,4 @@ export 'src/lease.dart';
 export 'src/session.dart';
 export 'src/revocation.dart';
 export 'src/export.dart';
+export 'src/engine.dart';

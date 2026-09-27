@@ -1,0 +1,164 @@
+import 'dart:async';
+
+import 'package:nysana_sync/nysana_sync.dart';
+import 'package:test/test.dart';
+
+import '../support/fake_server.dart';
+import '../support/world.dart';
+
+void main() {
+  late ManualClock clock;
+  late MemoryStore store;
+  late FakeServer server;
+  late MemoryVault vault;
+  late SyncEngine engine;
+
+  setUp(() {
+    clock = ManualClock(DateTime.utc(2026, 9, 27, 10));
+    store = MemoryStore();
+    server = worldServer(clock);
+    vault = MemoryVault();
+    engine = engineOf(store, server, clock, vault);
+  });
+
+  test('input needs a signed-in author with a lease', () async {
+    await expectLater(
+      engine.record(type: 'timer.stopped', payload: const {}),
+      throwsA(isA<InputClosed>()),
+    );
+    await signIn(engine, 'u1');
+    final e = await engine.record(
+      stageId: 's',
+      type: 'score.entered',
+      payload: scorePayload('a', 1, 5),
+    );
+    expect(e.authorPersonId, 'p-u1');
+    expect(e.leaseId, server.leases.single.id);
+  });
+
+  test('a cycle sends, receives and confirms the local state', () async {
+    await signIn(engine, 'u1');
+    await engine.record(
+      stageId: 's',
+      type: 'score.entered',
+      payload: scorePayload('a', 1, 5),
+    );
+    var s = (await engine.stage('s'))!;
+    expect(unitStatus(s, unitKey('a', 1)), ScreenStatus.notSent);
+    final r = await engine.runOnce();
+    expect(r.acked, hasLength(1));
+    expect(r.stages, {'s'});
+    expect(r.clockOffset, Duration.zero);
+    s = (await engine.stage('s'))!;
+    expect(s.events.single.unitId, 'U:${unitKey("a", 1)}');
+    expect(s.unsentEventIds, isEmpty);
+    expect(s.unconfirmedEventIds, isEmpty);
+    final server0 = ServerUnitScore(
+      unitId: 'U:${unitKey("a", 1)}',
+      side: 1,
+      arrows: [1, 1, 1, 1, 1, 0, 0, 0, 0],
+      total: 5,
+      flags: const [],
+      computedAtSeq: 1,
+    );
+    expect(
+      unitStatus(s, unitKey('a', 1), server: server0),
+      ScreenStatus.serverConfirmed,
+    );
+  });
+
+  test('a skewed device clock is reported', () async {
+    await signIn(engine, 'u1');
+    server.skew = const Duration(minutes: 3);
+    await engine.record(stageId: 's', type: 'timer.stopped', payload: const {});
+    final r = await engine.runOnce();
+    expect(r.clockSkewed, isTrue);
+  });
+
+  test('the previous author queue is sent in the background', () async {
+    await signIn(engine, 'u1');
+    await engine.record(
+      stageId: 's',
+      type: 'score.entered',
+      payload: scorePayload('a', 1, 5),
+    );
+    server.offline = true;
+    await engine.runOnce();
+    server.offline = false;
+    await signIn(engine, 'u2', previous: 'jwt-u1');
+    expect(vault.secrets.keys, ['u1']);
+    clock.advance(Sender.maxDelay);
+    final r = await engine.runOnce();
+    expect(r.acked.single.authorUserId, 'u1');
+    expect(server.calls.single.$1, 'u1');
+    // очередь пуста — сохранённая сессия стёрта
+    expect(vault.secrets, isEmpty);
+  });
+
+  test('a revoked lease closes input but keeps the queue', () async {
+    await signIn(engine, 'u1');
+    await engine.record(stageId: 's', type: 'timer.stopped', payload: const {});
+    server.offline = true;
+    await engine.runOnce();
+    server.offline = false;
+    server.revokeLease(server.leases.single.id);
+    clock.advance(Sender.maxDelay);
+    final r = await engine.runOnce();
+    expect(r.access!.leaseRevoked, isTrue);
+    await expectLater(
+      engine.record(stageId: 's', type: 'timer.stopped', payload: const {}),
+      throwsA(isA<InputClosed>()),
+    );
+    expect(await store.outbox(), hasLength(1));
+  });
+
+  test('device revocation with a live session drains then wipes', () async {
+    await signIn(engine, 'u1');
+    await engine.record(stageId: 's', type: 'timer.stopped', payload: const {});
+    server.revokedDevices[server.devices.keys.single] = 'hj';
+    final r = await engine.runOnce();
+    expect(r.acked.single.serverStatus!.reason, 'device_revoked');
+    expect(r.revocation, {'u1': RevocationStep.wiped});
+    expect(await store.outbox(), isEmpty);
+  });
+
+  test('start runs cycles on signals and stops cleanly', () async {
+    final e = SyncEngine(
+      tournamentId: 't',
+      store: store,
+      transport: server,
+      vault: vault,
+      clock: clock,
+      pollInterval: const Duration(hours: 1),
+    );
+    await signIn(e, 'u1');
+    await store.markSent([
+      (await e.outbox.record(
+        tournamentId: 't',
+        stageId: 's',
+        type: 'timer.stopped',
+        payload: const {},
+        authorUserId: 'u1',
+        authorPersonId: 'p-u1',
+        deviceId: server.devices.keys.single,
+      )).eventId,
+    ]);
+    final reports = <CycleReport>[];
+    final sub = e.reports.listen(reports.add);
+    await e.start();
+    await pumpUntil(() => reports.isNotEmpty);
+    // запись, оставшаяся sent после «падения», досылается после start
+    expect(reports.first.acked, hasLength(1));
+    server.signal('event');
+    await pumpUntil(() => reports.length >= 2);
+    await e.stop();
+    await sub.cancel();
+  });
+}
+
+Future<void> pumpUntil(bool Function() done) async {
+  for (var i = 0; i < 200 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  if (!done()) fail('condition not reached');
+}
