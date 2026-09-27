@@ -6,7 +6,7 @@ import '../support/event_builder.dart';
 const params = BracketParams(
   size: FixedBracketSize(4),
   thirdPlace: true,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: MatchCumulativeParams(
     rounds: 1,
     arrowsPerRound: 1,

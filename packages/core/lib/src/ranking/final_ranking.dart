@@ -1,3 +1,4 @@
+import '../formats/bracket_params.dart' show DsqEffect;
 import '../stage/elimination.dart';
 import '../stage/entry_status.dart';
 import '../stage/qualification.dart';
@@ -21,7 +22,7 @@ final class FinalPlace {
 List<FinalPlace>? finalRanking({
   required QualificationState qualification,
   EliminationState? elimination,
-  required String dsqEffect,
+  required DsqEffect dsqEffect,
 }) {
   // Статус сетки поверх квалификационного, но `dsq` из любого источника
   // сильнее: дисквалификация в квалификации не «снимается» статусом active,
@@ -35,7 +36,7 @@ List<FinalPlace>? finalRanking({
     }
   }
   bool removed(String id) =>
-      dsqEffect == 'annul_all' && status[id] == EntryStatus.dsq;
+      dsqEffect == DsqEffect.annulAll && status[id] == EntryStatus.dsq;
   final qualPos = {
     for (final r in qualification.standings) r.entryId: r.position,
   };

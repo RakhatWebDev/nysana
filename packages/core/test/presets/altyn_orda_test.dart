@@ -44,7 +44,7 @@ void main() {
       final b = parsed(key).bracket!;
       expect((b.size as FixedBracketSize).size, 32);
       expect(b.thirdPlace, isTrue);
-      expect(b.dsqEffect, 'annul_all');
+      expect(b.dsqEffect, DsqEffect.annulAll);
       expect(b.protestWindow!.durationS, 1800);
       expect(b.protestWindow!.anchor, 'match_completed');
       expect(b.match.rounds, 3);

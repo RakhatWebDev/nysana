@@ -15,7 +15,7 @@ const qParams = QualificationParams(
 BracketParams bParams({required bool third}) => BracketParams(
   size: const FixedBracketSize(4),
   thirdPlace: third,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: const MatchCumulativeParams(
     rounds: 1,
     arrowsPerRound: 1,
@@ -131,7 +131,7 @@ EliminationState bracket8(
       params: BracketParams(
         size: const FixedBracketSize(8),
         thirdPlace: true,
-        dsqEffect: 'annul_all',
+        dsqEffect: DsqEffect.annulAll,
         match: bParams(third: true).match,
       ),
       size: 8,
@@ -170,7 +170,11 @@ void main() {
     );
     expect(
       view(
-        finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+        finalRanking(
+          qualification: q,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
       ),
       [
         ['a', 1, 'bracket'],
@@ -196,7 +200,11 @@ void main() {
     );
     expect(
       view(
-        finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+        finalRanking(
+          qualification: q,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
       ),
       [
         ['b', 1, 'bracket'],
@@ -224,7 +232,7 @@ void main() {
         finalRanking(
           qualification: qualification(dsq: ['a']),
           elimination: e,
-          dsqEffect: 'annul_all',
+          dsqEffect: DsqEffect.annulAll,
         ),
       ),
       [
@@ -249,7 +257,11 @@ void main() {
     );
     expect(
       view(
-        finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+        finalRanking(
+          qualification: q,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
       ),
       [
         ['a', 1, 'bracket'],
@@ -278,7 +290,11 @@ void main() {
     // даёт 4 и 5 (нумерация «1 + число участников в предыдущих группах»).
     expect(
       view(
-        finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+        finalRanking(
+          qualification: q,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
       ),
       [
         ['a', 2, 'bracket'],
@@ -305,7 +321,11 @@ void main() {
     expect(e.bySlot('third').result.status, 'void');
     expect(
       view(
-        finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+        finalRanking(
+          qualification: q,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
       ),
       [
         ['a', 1, 'bracket'],
@@ -337,7 +357,11 @@ void main() {
     expect(e.bySlot('r1:p3').result.method, 'walkover');
     expect(
       view(
-        finalRanking(qualification: q8, elimination: e, dsqEffect: 'annul_all'),
+        finalRanking(
+          qualification: q8,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
       ),
       [
         ['a', 1, 'bracket'],
@@ -375,7 +399,11 @@ void main() {
     // Проигравшего боя за 3-е нет, и это не void → вакансии нет, 1/8 — 4-е.
     expect(
       view(
-        finalRanking(qualification: q8, elimination: e, dsqEffect: 'annul_all'),
+        finalRanking(
+          qualification: q8,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
       ),
       [
         ['a', 1, 'bracket'],
@@ -409,7 +437,11 @@ void main() {
       'bracket_conflict:entry:a',
     ]);
     expect(
-      finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+      finalRanking(
+        qualification: q,
+        elimination: e,
+        dsqEffect: DsqEffect.annulAll,
+      ),
       isNull,
     );
   });
@@ -417,7 +449,11 @@ void main() {
   test('incomplete bracket gives no ranking yet', () {
     final e = bracket(q, (b) => play(b, 'm11', 'a', 'd', 1, 0));
     expect(
-      finalRanking(qualification: q, elimination: e, dsqEffect: 'annul_all'),
+      finalRanking(
+        qualification: q,
+        elimination: e,
+        dsqEffect: DsqEffect.annulAll,
+      ),
       isNull,
     );
   });
@@ -440,12 +476,15 @@ void main() {
           b.statusChanged('d', 'dns'),
         ],
       );
-      expect(view(finalRanking(qualification: state, dsqEffect: 'annul_all')), [
-        ['a', 1, 'qualification'],
-        ['b', 2, 'qualification'],
-        ['c', 2, 'qualification'],
-        ['d', null, 'excluded'],
-      ]);
+      expect(
+        view(finalRanking(qualification: state, dsqEffect: DsqEffect.annulAll)),
+        [
+          ['a', 1, 'qualification'],
+          ['b', 2, 'qualification'],
+          ['c', 2, 'qualification'],
+          ['d', null, 'excluded'],
+        ],
+      );
     },
   );
 }

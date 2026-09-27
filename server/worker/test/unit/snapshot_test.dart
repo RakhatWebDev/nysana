@@ -99,7 +99,7 @@ void main() {
       expect(q.params.ends, 7);
       expect(q.params.arrowsPerEnd, 9);
       expect(q.advanceCount, 32);
-      expect(q.dsqEffect, 'annul_all');
+      expect(q.dsqEffect, DsqEffect.annulAll);
     });
 
     test('a discipline without a bracket has no advance count', () {

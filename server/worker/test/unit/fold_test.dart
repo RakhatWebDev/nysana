@@ -70,7 +70,7 @@ void main() {
         params: params,
         entryIds: ['e1', 'e2', 'e3', 'e4'],
         advanceCount: 2,
-        dsqEffect: 'annul_all',
+        dsqEffect: DsqEffect.annulAll,
       ),
     );
     final b = EventBuilder(stageId: 'q');
@@ -178,7 +178,7 @@ void main() {
       const bracketParams = BracketParams(
         size: FixedBracketSize(2),
         thirdPlace: false,
-        dsqEffect: 'annul_all',
+        dsqEffect: DsqEffect.annulAll,
         match: MatchCumulativeParams(
           rounds: 1,
           arrowsPerRound: 1,
@@ -232,7 +232,7 @@ void main() {
         params: params,
         entryIds: ['e1', 'e2'],
         advanceCount: null,
-        dsqEffect: 'annul_all',
+        dsqEffect: DsqEffect.annulAll,
       );
       final b = EventBuilder(stageId: 'q');
       final qEvents = [b.endTotal('e1', 1, 2), b.endTotal('e2', 1, 1)];
@@ -241,7 +241,7 @@ void main() {
           snapshot: qSnap,
           events: wrapAll(qEvents),
         ),
-        dsqEffect: 'annul_all',
+        dsqEffect: DsqEffect.annulAll,
         groupOfEntry: const {'e1': 'G1', 'e2': 'G2'},
       );
       final snap = AggregateSnap(
@@ -274,7 +274,7 @@ void main() {
     const bracketParams = BracketParams(
       size: FixedBracketSize(4),
       thirdPlace: false,
-      dsqEffect: 'annul_all',
+      dsqEffect: DsqEffect.annulAll,
       match: matchParams,
     );
     final snap = ElimSnap(
@@ -330,7 +330,7 @@ void main() {
           params: BracketParams(
             size: FixedBracketSize(4),
             thirdPlace: false,
-            dsqEffect: 'annul_all',
+            dsqEffect: DsqEffect.annulAll,
             match: MatchCumulativeParams(
               rounds: 1,
               arrowsPerRound: 1,
@@ -469,7 +469,7 @@ void main() {
         final expectedRanking = finalRanking(
           qualification: q,
           elimination: e,
-          dsqEffect: 'annul_all',
+          dsqEffect: DsqEffect.annulAll,
         )!;
 
         final qResult = foldStage(

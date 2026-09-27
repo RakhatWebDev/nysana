@@ -45,7 +45,7 @@ final class FinalRankingSource {
   /// `null` — у программы нет сетки (только квалификация).
   final EliminationSnapshot? elimination;
   final List<StoredEvent> eliminationEvents;
-  final String dsqEffect;
+  final DsqEffect dsqEffect;
 
   /// entry_id → ключ группы (`group_by`: делегация или страна).
   final Map<String, String> groupOfEntry;
@@ -154,7 +154,7 @@ QualificationSnapshot _qualificationSnapshot(StageInputs inputs) {
     params: discipline.qualification,
     entryIds: inputs.fieldEntryIds,
     advanceCount: bracket?.size.resolve(inputs.fieldEntryIds.length),
-    dsqEffect: bracket?.dsqEffect ?? 'annul_all',
+    dsqEffect: bracket?.dsqEffect ?? DsqEffect.annulAll,
   );
 }
 

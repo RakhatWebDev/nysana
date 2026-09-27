@@ -78,7 +78,7 @@ final class RuleBracketSize extends BracketSize {
 final class BracketParams {
   final BracketSize size;
   final bool thirdPlace;
-  final String dsqEffect;
+  final DsqEffect dsqEffect;
   final MatchCumulativeParams match;
   final ProtestWindow? protestWindow;
 
@@ -151,6 +151,25 @@ final class BracketParams {
           );
         }
       }
+      // Правила проверяются по порядку: исключающая граница каждого
+      // следующего (lte n ≡ lt n+1) должна быть больше предыдущей, иначе
+      // правило никогда не сработает.
+      int? previousBound;
+      for (var i = 0; i < rules.length - 1; i++) {
+        final r = rules[i];
+        final bound = r.lt ?? (r.lte == null ? null : r.lte! + 1);
+        if (bound == null) continue;
+        if (previousBound != null && bound <= previousBound) {
+          out.add(
+            ParamError(
+              '$path.bracket_size.rule[$i]',
+              'semantic',
+              'thresholds must increase: this rule is never reached',
+            ),
+          );
+        }
+        previousBound = bound;
+      }
       size = RuleBracketSize(rules);
     }
     final mj = j['match'] as Map<String, Object?>;
@@ -182,9 +201,29 @@ final class BracketParams {
     return BracketParams(
       size: size,
       thirdPlace: j['third_place'] as bool,
-      dsqEffect: j['dsq_effect'] as String,
+      dsqEffect: DsqEffect.parse(j['dsq_effect'] as String),
       match: match,
       protestWindow: pw == null ? null : ProtestWindow.fromJson(pw),
     );
   }
+}
+
+/// Что делает дисквалификация с результатами заявки (`dsq_effect`, §4.3):
+/// `forfeit_remaining` — сохраняет сыгранное, оставшиеся матчи — поражения;
+/// `annul_all` — аннулирует все результаты.
+enum DsqEffect {
+  forfeitRemaining('forfeit_remaining'),
+  annulAll('annul_all');
+
+  const DsqEffect(this.json);
+
+  /// Значение в параметрах дисциплины.
+  final String json;
+
+  /// По значению из параметров; неизвестное — [ArgumentError] (раньше
+  /// любая строка, кроме `forfeit_remaining`, молча считалась `annul_all`).
+  static DsqEffect parse(String s) => values.firstWhere(
+    (v) => v.json == s,
+    orElse: () => throw ArgumentError.value(s, 'dsq_effect'),
+  );
 }

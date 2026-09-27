@@ -6,9 +6,11 @@ final class ParamError {
   final String message;
   const ParamError(this.path, this.code, this.message);
 
-  /// Из строки ошибки FieldSpec вида "$.a.b: message".
+  /// Из строки ошибки FieldSpec вида "$.a.b: message". Делит по
+  /// последнему `': '`: ключ объекта может его содержать, а сообщения
+  /// FieldSpec — нет.
   factory ParamError.fromSchema(String s) {
-    final i = s.indexOf(': ');
+    final i = s.lastIndexOf(': ');
     return ParamError(s.substring(0, i), 'schema', s.substring(i + 2));
   }
 

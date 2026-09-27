@@ -276,4 +276,45 @@ void main() {
     });
     expect(inputs.matches, hasLength(4));
   });
+
+  test('an integral number stored as 1.0 in a jsonb payload reaches the core '
+      'as an int (it is an int on JS, a double on the VM)', () async {
+    final w = await newWorld(admin);
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+    final id = await rawEvent(
+      admin,
+      w.id('s1'),
+      'score.entered',
+      extra: {
+        'payload': {
+          'value': {'kind': 'total', 'total': 7},
+        },
+      },
+    );
+    await admin.runTx((tx) async {
+      await tx.execute(
+        'alter table public.event_log disable trigger event_log_append_only',
+      );
+      await tx.execute(
+        Sql.named(
+          'update public.event_log set payload = '
+          "jsonb_set(payload, '{value,total}', '7.0'::jsonb) "
+          'where event_id = @id::uuid',
+        ),
+        parameters: {'id': id},
+      );
+      await tx.execute(
+        'alter table public.event_log enable trigger event_log_append_only',
+      );
+    });
+
+    final events = await store.admittedEventsOfStage(w.id('s1'));
+    final total =
+        (events.singleWhere((e) => e.eventId == id).payload['value']!
+            as Map)['total'];
+    expect(total, isA<int>());
+    expect(total, 7);
+  });
 }

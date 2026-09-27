@@ -13,7 +13,12 @@ ValueValidator matchValueValidator(
       RoundSubject(:final matchId, :final round) =>
         !knownMatchIds.contains(matchId) || round > p.rounds
             ? 'unknown_subject'
-            : checkValue(v, arrows: p.arrowsPerRound, allowed: p.arrowValues),
+            : checkValue(
+                v,
+                arrows: p.arrowsPerRound,
+                allowed: p.arrowValues,
+                input: p.input,
+              ),
       ShootoffSubject(:final matchId, :final phase) =>
         !knownMatchIds.contains(matchId) || phase > p.shootoff.length
             ? 'unknown_subject'

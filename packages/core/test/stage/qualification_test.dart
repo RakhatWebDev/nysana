@@ -16,7 +16,7 @@ QualificationState fold(
   List<String> entries,
   List<Event> events, {
   int? advance = 2,
-  String dsqEffect = 'annul_all',
+  DsqEffect dsqEffect = DsqEffect.annulAll,
 }) => foldQualification(
   QualificationSnapshot(
     stageId: 'stage-1',
@@ -302,7 +302,7 @@ void main() {
     final s = fold(
       ['a', 'b', 'c', 'd'],
       [...fourEntries(b), b.statusChanged('b', 'dsq')],
-      dsqEffect: 'forfeit_remaining',
+      dsqEffect: DsqEffect.forfeitRemaining,
     );
     expect(s.standings.map((r) => [r.entryId, r.position, r.qualified]), [
       ['a', 1, true],

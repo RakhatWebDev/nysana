@@ -1,3 +1,4 @@
+import '../formats/bracket_params.dart' show DsqEffect;
 import '../events/event.dart';
 import '../formats/qualification_params.dart';
 import '../scoring/event_order.dart';
@@ -17,13 +18,13 @@ final class QualificationSnapshot {
   final int? advanceCount;
 
   /// forfeit_remaining | annul_all — из параметров сетки дисциплины.
-  final String dsqEffect;
+  final DsqEffect dsqEffect;
   const QualificationSnapshot({
     required this.stageId,
     required this.params,
     required this.entryIds,
     required this.advanceCount,
-    this.dsqEffect = 'annul_all',
+    this.dsqEffect = DsqEffect.annulAll,
   });
 }
 
@@ -150,7 +151,12 @@ ValueValidator qualificationValueValidator(
   if (s is! EndSubject || !entryIds.contains(s.entryId) || s.end > p.ends) {
     return 'unknown_subject';
   }
-  return checkValue(v, arrows: p.arrowsPerEnd, allowed: p.arrowValues);
+  return checkValue(
+    v,
+    arrows: p.arrowsPerEnd,
+    allowed: p.arrowValues,
+    input: p.input,
+  );
 };
 
 QualificationState foldQualification(
@@ -242,7 +248,7 @@ QualificationState foldQualification(
   bool isRanked(String id) => switch (status[id]!) {
     EntryStatus.active || EntryStatus.withdrawn => true,
     EntryStatus.dns => false,
-    EntryStatus.dsq => snap.dsqEffect == 'forfeit_remaining',
+    EntryStatus.dsq => snap.dsqEffect == DsqEffect.forfeitRemaining,
   };
   bool eligible(String id) => status[id] == EntryStatus.active;
 

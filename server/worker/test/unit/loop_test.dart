@@ -107,7 +107,8 @@ Map<String, Object?> _discipline() => {
             'rounds': 1,
             'arrows_per_round': 1,
             'arrow_values': [0, 1],
-            'input': 'end_total',
+            // simulateBracket вводит раунды стрелами.
+            'input': 'per_arrow',
             'entry_mode': 'single',
             'shootoff': <Object?>[],
           },
@@ -121,14 +122,14 @@ const _matchParams = MatchCumulativeParams(
   rounds: 1,
   arrowsPerRound: 1,
   arrowValues: [0, 1],
-  input: 'end_total',
+  input: 'per_arrow',
   entryMode: 'single',
   shootoff: [],
 );
 const _bracketParams = BracketParams(
   size: FixedBracketSize(2),
   thirdPlace: false,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: _matchParams,
 );
 

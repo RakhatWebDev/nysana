@@ -18,7 +18,7 @@ const qp = QualificationParams(
 const bp = BracketParams(
   size: FixedBracketSize(8),
   thirdPlace: true,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: MatchCumulativeParams(
     rounds: 2,
     arrowsPerRound: 3,
@@ -34,7 +34,7 @@ const bp = BracketParams(
 const bpMeasured = BracketParams(
   size: FixedBracketSize(8),
   thirdPlace: true,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: MatchCumulativeParams(
     rounds: 1,
     arrowsPerRound: 1,

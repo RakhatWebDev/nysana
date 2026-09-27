@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:nysana_core/nysana_core.dart' show normalizeJson;
 import 'package:postgres/postgres.dart';
 
 import 'broadcast.dart';
@@ -856,8 +857,11 @@ order by l.tx_id, l.seq
     position: row['position'] as int,
   );
 
+  /// jsonb из драйвера — в форме ядра ([normalizeJson]): jsonb хранит
+  /// `1.0` как есть, а на VM это `double`, который проверка ядра отвергла бы
+  /// (в JS это `int`) — событие приняли бы БД и клиент, но не воркер.
   Map<String, Object?> _asMap(Object? v) =>
-      v == null ? const {} : Map<String, Object?>.from(v as Map);
+      v == null ? const {} : normalizeJson(v)! as Map<String, Object?>;
 
   /// Колонки проекций, которые несут jsonb, а не скаляр (§7 — очки/сетка
   /// хранят структуры ядра как есть) — им нужен `::jsonb` и текст через
