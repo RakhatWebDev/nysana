@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(6);
+select plan(7);
 
 select ok(
   (select rolcanlogin from pg_roles where rolname = 'nysana_worker_login'),
@@ -11,8 +11,15 @@ select ok(
 
 select is(
   (select value from public.platform_setting where key = 'schema_version'),
-  '"3.1"'::jsonb,
+  '"3.2"'::jsonb,
   'schema_version is set for this subproject');
+
+-- задача 14: воркер сам ставит задания пересчёта (id по умолчанию — uuid_v7)
+select lives_ok($$
+  set local role nysana_worker;
+  insert into public.recompute_job (scope, reason) values ('{"stages": []}', 'self_check');
+  reset role;
+$$, 'nysana_worker can enqueue a recompute job');
 
 select is(
   (select count(*)::int from pg_tables t
