@@ -27,6 +27,7 @@ final class WorkerLoop {
     required this.coreVersion,
     this.batchLimit = 500,
     Log? log,
+    this.onFold,
   }) : _log = log,
        _paramsCheck = ParamsCheck(_store);
 
@@ -46,6 +47,10 @@ final class WorkerLoop {
   final int batchLimit;
 
   final Log? _log;
+
+  /// Длительность каждой свёртки этапа (`fold_ms`, §11) — `main` кладёт её в
+  /// гистограмму `/metrics`.
+  final void Function(Duration)? onFold;
 
   /// Один проход: проверка параметров одной непроверенной дисциплины (§10
   /// доп. подпроекта 3, задача 12 — «раз за итерацию, до живой свёртки»,
@@ -181,12 +186,14 @@ final class WorkerLoop {
     // имеет — «выполнен» без единой записи, не блокирует курсор.
     if (inputs == null) return;
     final current = await _store.currentProjections(stageId);
+    final sw = Stopwatch()..start();
     final projectionSet = await computeProjectionSet(
       _store,
       inputs,
       stages,
       coreVersion: coreVersion,
     );
+    onFold?.call(sw.elapsed);
     final write = diffStage(
       projectionSet,
       current,

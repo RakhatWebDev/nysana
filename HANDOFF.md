@@ -1,5 +1,14 @@
 # HANDOFF — subproject 3 (worker), branch feat/worker
 
+> **Update (session 2, 2026-09-27):** Task 14 is done — see the last
+> entries of progress.md. The protests.test.sql regression is fixed and
+> passing; the "In-flight" and "Not started" sections below are historical.
+> Next: Task 15 (end-to-end parity + freshness tests), Task 16 (docs), then
+> the final opus review of the whole branch. Cloud container notes: install
+> Dart 3.10.7 to /opt/dart-sdk, start dockerd, and if `supabase start` fails
+> pulling storage-api (Docker Hub 429), temporarily set `[storage] enabled =
+> false` in supabase/config.toml for the start (do not commit it).
+
 Session cut short by a weekly usage-limit error mid-Task-14. Committing
 current state as WIP per owner instruction. This file records what's done,
 what's mid-flight, and what a fresh session/agent needs to pick up.

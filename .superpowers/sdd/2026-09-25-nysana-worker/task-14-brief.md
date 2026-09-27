@@ -6,5 +6,5 @@
 
 **Tests:** unit — формат `/health` и `/metrics` на подменных данных; 503 при недоступном store.
 
-- [ ] Commit `feat(worker): health, metrics, entrypoint and container`.
+- [x] Commit `feat(worker): health, metrics, entrypoint and container`.
 

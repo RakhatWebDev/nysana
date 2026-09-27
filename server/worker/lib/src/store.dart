@@ -291,6 +291,45 @@ final class ProtestCase {
   final List<StoredEvent> signatures;
 }
 
+/// Отставание курсора одного турнира для `/health` (§11): `now()` минус
+/// `server_received_at` первого непрочитанного события выше `worker_cursor`
+/// (0 — всё прочитано).
+final class TournamentLag {
+  const TournamentLag({required this.id, required this.cursorLagMs});
+
+  final String id;
+  final int cursorLagMs;
+}
+
+/// Значения из БД для `/health`/`/metrics` (§11, задача 14) — все возрасты
+/// считает сама БД (`now()`), не часы воркера.
+final class HealthStats {
+  const HealthStats({
+    required this.horizonAgeMs,
+    required this.tournaments,
+    required this.stagesWithError,
+    required this.quarantineOpen,
+    required this.recomputeQueued,
+  });
+
+  /// `now()` минус `server_received_at` самого старого видимого события,
+  /// которое ещё не ниже горизонта (`tx_id >= pg_snapshot_xmin`) — сколько
+  /// горизонт уже держит события от цикла; 0 — не держит ничего.
+  final int horizonAgeMs;
+
+  /// Незакрытые турниры (не `closed`/`archived`).
+  final List<TournamentLag> tournaments;
+
+  /// Строки `proj_stage_status` с `error is not null`.
+  final int stagesWithError;
+
+  /// События в карантине без исхода в `quarantine_outcome`.
+  final int quarantineOpen;
+
+  /// `recompute_job` со `status = 'queued'`.
+  final int recomputeQueued;
+}
+
 /// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres
 /// (`PgStore`) и подмена в памяти для модульных тестов (`MemoryStore`,
 /// `test/support`).
@@ -471,4 +510,22 @@ abstract interface class WorkerStore {
   /// этапа) — сырые данные, сборка строк `proj_protest` в
   /// `protests.protestRowsOf`.
   Future<List<ProtestCase>> protestsOfStage(String stageId);
+
+  // Методы ниже — старт процесса и наблюдаемость (§3, §11, задача 14).
+
+  /// `platform_setting('schema_version')` как строка (§3) — `main` сверяет
+  /// её с `expectedSchemaVersion` и выходит с кодом 2 при несовпадении.
+  /// `null` — настройки нет.
+  Future<String?> schemaVersion();
+
+  /// Турниры со строкой `worker_cursor` — `main` сразу после захвата аренды
+  /// вызывает для каждого `RecomputeQueue.checkCoreVersion` (§3), до
+  /// первого прохода цикла: `advanceCursor` перезаписывает
+  /// `worker_cursor.core_version` текущей версией, и расхождение, не
+  /// замеченное до этого, потерялось бы.
+  Future<List<String>> cursorTournaments();
+
+  /// Значения `/health`/`/metrics` (§11). Бросает, если БД недоступна —
+  /// `http` отвечает 503.
+  Future<HealthStats> healthStats();
 }

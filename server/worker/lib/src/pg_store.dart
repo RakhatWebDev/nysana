@@ -17,6 +17,36 @@ const _eventColumns = '''
   nysana_private.admitted(l) as admitted
 ''';
 
+/// Открывает [dbUrl] (`postgres://user[:password]@host[:port]/db`) как
+/// `Connection.open`, затем `set role nysana_worker` (§5.1) — и для
+/// хранилища, и для отдельной сессии аренды (`Lease`). `?sslmode=require`/
+/// `verify-full` в [dbUrl] включает TLS; по умолчанию — без TLS (локальный
+/// стек).
+Future<Connection> openWorkerConnection(String dbUrl) async {
+  final uri = Uri.parse(dbUrl);
+  final userInfo = uri.userInfo.split(':');
+  final connection = await Connection.open(
+    Endpoint(
+      host: uri.host,
+      port: uri.hasPort ? uri.port : 5432,
+      database: uri.pathSegments.isEmpty ? 'postgres' : uri.pathSegments.first,
+      username: userInfo.isEmpty || userInfo.first.isEmpty
+          ? null
+          : Uri.decodeComponent(userInfo.first),
+      password: userInfo.length > 1 ? Uri.decodeComponent(userInfo[1]) : null,
+    ),
+    settings: ConnectionSettings(
+      sslMode: switch (uri.queryParameters['sslmode']) {
+        'require' => SslMode.require,
+        'verify-full' => SslMode.verifyFull,
+        _ => SslMode.disable,
+      },
+    ),
+  );
+  await connection.execute('set role nysana_worker');
+  return connection;
+}
+
 /// [WorkerStore] на Postgres (§2): воркер работает только как роль
 /// `nysana_worker` (§5.1) — [connect] открывает `NYSANA_DB_URL` и сразу
 /// переключает сессию через `set role nysana_worker`. Чтение — §5.2
@@ -29,28 +59,15 @@ final class PgStore implements WorkerStore {
 
   final Connection _connection;
 
-  /// Открывает [dbUrl] (`postgres://user[:password]@host[:port]/db`) как
-  /// `Connection.open`, затем `set role nysana_worker`.
-  static Future<PgStore> connect(String dbUrl) async {
-    final uri = Uri.parse(dbUrl);
-    final userInfo = uri.userInfo.split(':');
-    final connection = await Connection.open(
-      Endpoint(
-        host: uri.host,
-        port: uri.hasPort ? uri.port : 5432,
-        database: uri.pathSegments.isEmpty
-            ? 'postgres'
-            : uri.pathSegments.first,
-        username: userInfo.isEmpty || userInfo.first.isEmpty
-            ? null
-            : userInfo.first,
-        password: userInfo.length > 1 ? userInfo[1] : null,
-      ),
-      settings: const ConnectionSettings(sslMode: SslMode.disable),
-    );
-    await connection.execute('set role nysana_worker');
-    return PgStore(connection);
-  }
+  /// Открывает [dbUrl] ([openWorkerConnection]) как хранилище воркера.
+  static Future<PgStore> connect(String dbUrl) async =>
+      PgStore(await openWorkerConnection(dbUrl));
+
+  /// Соединение хранилища открыто — `false` после разрыва, `main` тогда
+  /// выходит с кодом 1 (перезапуск делает контейнер).
+  bool get isOpen => _connection.isOpen;
+
+  Future<void> close() => _connection.close();
 
   @override
   Future<(List<StoredEvent>, Cursor?)> readAbove(
@@ -987,6 +1004,84 @@ on conflict (stage_id) do update set
         "(@payload::jsonb, 'projection', @topic, true)",
       ),
       parameters: {'payload': jsonEncode(m.payload), 'topic': m.channel},
+    );
+  }
+
+  @override
+  Future<String?> schemaVersion() async {
+    final result = await _connection.execute(
+      "select value #>> '{}' from public.platform_setting "
+      "where key = 'schema_version'",
+    );
+    return result.isEmpty ? null : result.first.first as String?;
+  }
+
+  @override
+  Future<List<String>> cursorTournaments() async {
+    final result = await _connection.execute(
+      'select tournament_id::text from public.worker_cursor '
+      'order by tournament_id',
+    );
+    return [for (final row in result) row.first! as String];
+  }
+
+  @override
+  Future<HealthStats> healthStats() async {
+    final lags = await _connection.execute('''
+select t.id::text as id,
+       coalesce((extract(epoch from now() - first_unread.at) * 1000)::bigint, 0)
+         as cursor_lag_ms,
+       coalesce((extract(epoch from now() - held.at) * 1000)::bigint, 0)
+         as horizon_age_ms
+from public.tournament t
+left join public.worker_cursor c on c.tournament_id = t.id
+left join lateral (
+  select l.server_received_at as at from public.event_log l
+  where l.tournament_id = t.id
+    and (l.tx_id, l.seq) > (coalesce(c.cursor_tx, '0'::xid8), coalesce(c.cursor_seq, 0))
+    and l.ingest_status <> 'rejected'
+  order by l.tx_id, l.seq
+  limit 1
+) first_unread on true
+left join lateral (
+  select l.server_received_at as at from public.event_log l
+  where l.tournament_id = t.id
+    and l.tx_id >= pg_snapshot_xmin(pg_current_snapshot())
+  order by l.tx_id, l.seq
+  limit 1
+) held on true
+where t.status not in ('closed', 'archived')
+order by t.id
+''');
+    final counts = await _connection.execute('''
+select
+  (select count(*) from public.proj_stage_status where error is not null)::int,
+  (select count(*) from public.event_log l
+     where l.ingest_status = 'quarantined'
+       and not exists (select 1 from public.quarantine_outcome q
+                       where q.event_id = l.event_id))::int,
+  (select count(*) from public.recompute_job where status = 'queued')::int
+''');
+    final row = counts.first;
+    var horizonAgeMs = 0;
+    final tournaments = <TournamentLag>[];
+    for (final r in lags) {
+      final m = r.toColumnMap();
+      final held = m['horizon_age_ms']! as int;
+      if (held > horizonAgeMs) horizonAgeMs = held;
+      tournaments.add(
+        TournamentLag(
+          id: m['id']! as String,
+          cursorLagMs: m['cursor_lag_ms']! as int,
+        ),
+      );
+    }
+    return HealthStats(
+      horizonAgeMs: horizonAgeMs,
+      tournaments: tournaments,
+      stagesWithError: row[0]! as int,
+      quarantineOpen: row[1]! as int,
+      recomputeQueued: row[2]! as int,
     );
   }
 }

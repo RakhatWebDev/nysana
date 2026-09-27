@@ -316,4 +316,21 @@ final class MemoryStore implements WorkerStore {
   @override
   Future<List<ProtestCase>> protestsOfStage(String stageId) async =>
       protestsByStage[stageId] ?? const [];
+
+  /// `platform_setting('schema_version')` — тест задаёт своё значение.
+  String? schemaVersionValue;
+
+  /// Ответ [healthStats]; `null` — «БД недоступна», бросает.
+  HealthStats? health;
+
+  @override
+  Future<String?> schemaVersion() async => schemaVersionValue;
+
+  @override
+  Future<List<String>> cursorTournaments() async =>
+      _cursors.keys.toList()..sort();
+
+  @override
+  Future<HealthStats> healthStats() async =>
+      health ?? (throw StateError('MemoryStore: no database'));
 }

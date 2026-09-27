@@ -807,6 +807,15 @@ final class _StaleEpochOnWriteStore implements WorkerStore {
   Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
 
   @override
+  Future<String?> schemaVersion() => inner.schemaVersion();
+
+  @override
+  Future<List<String>> cursorTournaments() => inner.cursorTournaments();
+
+  @override
+  Future<HealthStats> healthStats() => inner.healthStats();
+
+  @override
   Future<String> tournamentStatus(String tournamentId) =>
       inner.tournamentStatus(tournamentId);
 
@@ -983,6 +992,15 @@ final class _FailOnNthWriteStore implements WorkerStore {
 
   @override
   Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
+
+  @override
+  Future<String?> schemaVersion() => inner.schemaVersion();
+
+  @override
+  Future<List<String>> cursorTournaments() => inner.cursorTournaments();
+
+  @override
+  Future<HealthStats> healthStats() => inner.healthStats();
 
   @override
   Future<String> tournamentStatus(String tournamentId) =>

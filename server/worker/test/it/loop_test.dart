@@ -361,6 +361,15 @@ final class _CloseMidWriteStore implements WorkerStore {
   Future<int> requeueRunningJobs() => _inner.requeueRunningJobs();
 
   @override
+  Future<String?> schemaVersion() => _inner.schemaVersion();
+
+  @override
+  Future<List<String>> cursorTournaments() => _inner.cursorTournaments();
+
+  @override
+  Future<HealthStats> healthStats() => _inner.healthStats();
+
+  @override
   Future<String> tournamentStatus(String tournamentId) =>
       _inner.tournamentStatus(tournamentId);
 

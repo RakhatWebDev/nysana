@@ -1,3 +1,7 @@
+/// `platform_setting('schema_version')`, под которую собран этот воркер (§3):
+/// другое значение в БД — выход с кодом 2.
+const String expectedSchemaVersion = '3.2';
+
 /// Ошибка конфигурации воркера: переменная окружения [variable] отсутствует
 /// или не может быть разобрана; [reason], если задан, уточняет, почему.
 final class ConfigError extends Error {
