@@ -1,79 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:nysana_worker/src/app.dart';
 import 'package:nysana_worker/src/config.dart';
-import 'package:nysana_worker/src/log.dart';
 import 'package:nysana_worker/src/pg_store.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 
 import 'support/db.dart';
-
-final _dbUrl =
-    'postgres://postgres:'
-    '${Platform.environment['NYSANA_DB_PASSWORD'] ?? 'postgres'}@'
-    '${Platform.environment['NYSANA_DB_HOST'] ?? '127.0.0.1'}:'
-    '${Platform.environment['NYSANA_DB_PORT'] ?? '54322'}/postgres';
-
-WorkerConfig _config({String holder = 'app-test'}) => WorkerConfig(
-  dbUrl: _dbUrl,
-  holder: holder,
-  httpPort: 0,
-  pollMs: 50,
-  recomputeBudgetMs: 200,
-  selfCheckEvery: 0,
-);
-
-/// Один запущенный `runWorker` — код выхода, порт HTTP, остановка.
-final class _Running {
-  _Running(WorkerConfig config) {
-    exitCode = runWorker(
-      config,
-      log: Log(logs),
-      stop: _stop.future,
-      onHttp: (s) => _port.complete(s.port),
-    )..then((_) => exited = true);
-  }
-
-  final logs = StringBuffer();
-  final _stop = Completer<void>();
-  final _port = Completer<int>();
-  late final Future<int> exitCode;
-  var exited = false;
-
-  void stop() {
-    if (!_stop.isCompleted) _stop.complete();
-  }
-
-  Future<(int, Map<String, Object?>)> health() async {
-    final port = await _port.future;
-    final client = HttpClient();
-    try {
-      final response = await (await client.get(
-        '127.0.0.1',
-        port,
-        '/health',
-      )).close();
-      final body = await response.transform(utf8.decoder).join();
-      return (response.statusCode, jsonDecode(body) as Map<String, Object?>);
-    } finally {
-      client.close();
-    }
-  }
-
-  Future<Map<String, Object?>> waitForRole(String role) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 20));
-    while (DateTime.now().isBefore(deadline)) {
-      if (exited) fail('worker exited before becoming $role; logs:\n$logs');
-      final (_, body) = await health();
-      if (body['role'] == role) return body;
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-    fail('worker never became $role; logs:\n$logs');
-  }
-}
+import 'support/running.dart';
 
 Future<void> _resetLease(Connection admin) => admin.execute(
   'update public.worker_lease set epoch = 0, holder = null, heartbeat_at = null '
@@ -95,7 +30,7 @@ void main() {
 
   test('PgStore.connect: the URL connects as nysana_worker and health stats '
       'read', () async {
-    final store = await PgStore.connect(_dbUrl);
+    final store = await PgStore.connect(workerDbUrl);
     addTearDown(store.close);
 
     expect(await store.schemaVersion(), expectedSchemaVersion);
@@ -103,7 +38,7 @@ void main() {
     expect(stats.horizonAgeMs, greaterThanOrEqualTo(0));
     expect(stats.recomputeQueued, greaterThanOrEqualTo(0));
 
-    final c = await openWorkerConnection(_dbUrl);
+    final c = await openWorkerConnection(workerDbUrl);
     addTearDown(c.close);
     expect(
       (await c.execute('select current_user')).first.first,
@@ -114,7 +49,7 @@ void main() {
   test(
     'starts, takes the lease, serves /health, and exits 0 on stop',
     () async {
-      final w = _Running(_config());
+      final w = WorkerRun(workerConfig());
       final body = await w.waitForRole('active');
 
       expect(body['error'], isNull, reason: '$body');
@@ -141,9 +76,9 @@ void main() {
 
   test('a second instance stays standby while the first holds the lease, '
       'and stops with 0', () async {
-    final a = _Running(_config(holder: 'a'));
+    final a = WorkerRun(workerConfig(holder: 'a'));
     await a.waitForRole('active');
-    final b = _Running(_config(holder: 'b'));
+    final b = WorkerRun(workerConfig(holder: 'b'));
     final body = await b.waitForRole('standby');
     expect(body['epoch'], isNull);
 
@@ -171,7 +106,7 @@ void main() {
       "where key = 'schema_version'",
     );
 
-    final w = _Running(_config());
+    final w = WorkerRun(workerConfig());
     expect(await w.exitCode, ExitCode.schemaMismatch);
     expect(w.logs.toString(), contains('schema_version mismatch'));
   });
@@ -190,7 +125,7 @@ void main() {
       ),
     );
 
-    final w = _Running(_config());
+    final w = WorkerRun(workerConfig());
     await w.waitForRole('active');
     final deadline = DateTime.now().add(const Duration(seconds: 20));
     String? status;
@@ -212,7 +147,7 @@ void main() {
   });
 
   test('a write under a stale epoch exits 3', () async {
-    final w = _Running(_config());
+    final w = WorkerRun(workerConfig());
     await w.waitForRole('active');
     // Another instance took over: the epoch moved on without this one.
     await admin.execute(
@@ -228,7 +163,7 @@ void main() {
   });
 
   test('losing the lock session exits 4', () async {
-    final w = _Running(_config());
+    final w = WorkerRun(workerConfig());
     await w.waitForRole('active');
     await admin.execute('''
 select pg_terminate_backend(pid) from pg_locks

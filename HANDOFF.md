@@ -1,9 +1,9 @@
 # HANDOFF — subproject 3 (worker), branch feat/worker
 
-> **Update (session 2, 2026-09-27):** Task 14 is done — see the last
+> **Update (session 2, 2026-09-27):** Tasks 14 and 15 are done — see the last
 > entries of progress.md. The protests.test.sql regression is fixed and
 > passing; the "In-flight" and "Not started" sections below are historical.
-> Next: Task 15 (end-to-end parity + freshness tests), Task 16 (docs), then
+> Next: Task 16 (docs), then
 > the final opus review of the whole branch. Cloud container notes: install
 > Dart 3.10.7 to /opt/dart-sdk, start dockerd, and if `supabase start` fails
 > pulling storage-api (Docker Hub 429), temporarily set `[storage] enabled =

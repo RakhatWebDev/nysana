@@ -7,5 +7,5 @@
 - `stage.validated` отклоняется (`not_fresh`), пока воркер не догнал, и принимается после итерации воркера.
 - Два воркера параллельно на этом сценарии: пишет только один; после убийства первого второй пересобирает и результат тот же.
 
-- [ ] Commit `test(worker): end-to-end parity and freshness`.
+- [x] Commit `test(worker): end-to-end parity and freshness`.
 
