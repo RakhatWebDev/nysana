@@ -222,6 +222,19 @@ void main() {
     expect(codes(parseDisciplineParams(d)), ['semantic@\$.stages[0].advance']);
   });
 
+  test('a shaped match.sets config is answered not_enabled_in_v1, not a '
+      'schema error', () {
+    final b = bracket();
+    (b['match'] as Map)['format'] = 'match.sets@1';
+    (b['match'] as Map)['params'] = <String, Object?>{
+      'sets_to_win': 3,
+      'arrows_per_set': 3,
+    };
+    expect(codes(parseDisciplineParams(discipline(qual(), b))), [
+      'not_enabled_in_v1@\$.stages[1].params.match.format',
+    ]);
+  });
+
   test('match.sets is not enabled in v1', () {
     final b = bracket();
     (b['match'] as Map)['format'] = 'match.sets@1';

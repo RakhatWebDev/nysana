@@ -20,8 +20,30 @@ ParamsResult<T> _parse<T>(
 }
 
 /// Основная проверка параметров дисциплины (§4.4): схема, затем смысл.
-ParamsResult<DisciplineParams> parseDisciplineParams(Object? json) =>
-    _parse(json, disciplineSpec.validate, DisciplineParams.parse);
+ParamsResult<DisciplineParams> parseDisciplineParams(Object? json) {
+  // match.sets@1 — функция после v1: её параметры ещё не описаны (в схеме —
+  // пустой объект), и настоящая конфигурация сетов получила бы ошибку
+  // схемы раньше понятного `not_enabled_in_v1`. Отвечаем им сразу.
+  final sets = _matchSetsPaths(json);
+  if (sets.isNotEmpty) {
+    return ParamsInvalid([
+      for (final path in sets)
+        ParamError(path, 'not_enabled_in_v1', 'match.sets is after v1'),
+    ]);
+  }
+  return _parse(json, disciplineSpec.validate, DisciplineParams.parse);
+}
+
+List<String> _matchSetsPaths(Object? json) {
+  if (json is! Map) return const [];
+  final stages = json['stages'];
+  if (stages is! List) return const [];
+  return [
+    for (var i = 0; i < stages.length; i++)
+      if (stages[i] case {'params': {'match': {'format': 'match.sets@1'}}})
+        '\$.stages[$i].params.match.format',
+  ];
+}
 
 ParamsResult<TeamStandingParams> parseTeamStandingParams(Object? json) =>
     _parse(json, teamStandingSpec.validate, TeamStandingParams.parse);
