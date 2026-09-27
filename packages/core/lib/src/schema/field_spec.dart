@@ -51,13 +51,19 @@ final class StringSpec extends FieldSpec {
       errors.add('$path: must be a string');
       return;
     }
-    if (value.length < minLength) errors.add('$path: too short');
-    if (value.length > maxLength) errors.add('$path: too long');
+    // Длина в кодовых точках, как у JSON Schema (pg_jsonschema), а не в
+    // единицах UTF-16: символ вне BMP — один, а не два.
+    final length = value.runes.length;
+    if (length < minLength) errors.add('$path: too short');
+    if (length > maxLength) errors.add('$path: too long');
     final p = pattern;
-    if (p != null && !RegExp(p).hasMatch(value)) {
+    if (p != null && !(_patterns[p] ??= RegExp(p)).hasMatch(value)) {
       errors.add('$path: does not match pattern');
     }
   }
+
+  /// Скомпилированные шаблоны: `StringSpec` — `const`, поля-кеша у него нет.
+  static final Map<String, RegExp> _patterns = {};
 
   @override
   Map<String, Object?> toJsonSchema() => {
@@ -144,13 +150,40 @@ final class NullableSpec extends FieldSpec {
     inner.check(value, path, errors);
   }
 
+  /// `NullableSpec(NullableSpec(x))` — то же, что `NullableSpec(x)`: иначе
+  /// `null` подошёл бы обеим ветвям `oneOf`, и схема отвергла бы то, что
+  /// принимает проверка в Dart.
   @override
-  Map<String, Object?> toJsonSchema() => {
-    'oneOf': [
-      {'type': 'null'},
-      inner.toJsonSchema(),
-    ],
-  };
+  Map<String, Object?> toJsonSchema() {
+    final i = inner;
+    if (i is NullableSpec) return i.toJsonSchema();
+    return {
+      'oneOf': [
+        {'type': 'null'},
+        i.toJsonSchema(),
+      ],
+    };
+  }
+}
+
+/// JSON-объект с ключами-строками как `Map<String, Object?>` — в том числе
+/// map другого статического типа (не из `jsonDecode`) со строковыми ключами.
+/// `null` — не объект или есть нестроковый ключ (ошибка уже добавлена).
+Map<String, Object?>? _asObject(
+  Object? value,
+  String path,
+  List<String> errors,
+) {
+  if (value is Map<String, Object?>) return value;
+  if (value is! Map) {
+    errors.add('$path: must be an object');
+    return null;
+  }
+  if (value.keys.any((k) => k is! String)) {
+    errors.add('$path: object keys must be strings');
+    return null;
+  }
+  return value.cast<String, Object?>();
 }
 
 final class ObjectSpec extends FieldSpec {
@@ -160,10 +193,16 @@ final class ObjectSpec extends FieldSpec {
 
   @override
   void check(Object? value, String path, List<String> errors) {
-    if (value is! Map<String, Object?>) {
-      errors.add('$path: must be an object');
-      return;
-    }
+    final object = _asObject(value, path, errors);
+    if (object == null) return;
+    _checkObject(object, path, errors);
+  }
+
+  void _checkObject(
+    Map<String, Object?> value,
+    String path,
+    List<String> errors,
+  ) {
     for (final key in required.keys) {
       if (!value.containsKey(key)) {
         errors.add('$path.$key: required');
@@ -218,11 +257,9 @@ final class UnionSpec extends FieldSpec {
 
   @override
   void check(Object? value, String path, List<String> errors) {
-    if (value is! Map<String, Object?>) {
-      errors.add('$path: must be an object');
-      return;
-    }
-    final tag = value[discriminator];
+    final object = _asObject(value, path, errors);
+    if (object == null) return;
+    final tag = object[discriminator];
     final variant = tag is String ? variants[tag] : null;
     if (variant == null) {
       errors.add(
@@ -230,8 +267,16 @@ final class UnionSpec extends FieldSpec {
       );
       return;
     }
-    final rest = Map<String, Object?>.of(value)..remove(discriminator);
-    variant.check(rest, path, errors);
+    // Вариант не описывает дискриминатор сам: в схеме его значение задаёт
+    // `const`, и повтор в варианте разошёлся бы с этой проверкой.
+    if (variant.required.containsKey(discriminator) ||
+        variant.optional.containsKey(discriminator)) {
+      throw StateError(
+        'UnionSpec variant "$tag" redeclares discriminator "$discriminator"',
+      );
+    }
+    final rest = Map<String, Object?>.of(object)..remove(discriminator);
+    variant._checkObject(rest, path, errors);
   }
 
   @override
