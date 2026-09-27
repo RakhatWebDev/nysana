@@ -106,6 +106,7 @@ limit @limit
 select $_eventColumns
 from public.event_log l
 where l.stage_id = @s::uuid and nysana_private.admitted(l)
+  and l.tx_id < pg_snapshot_xmin(pg_current_snapshot())
 order by l.tx_id, l.seq
 '''),
       parameters: {'s': stageId},
@@ -320,6 +321,9 @@ where pc.stage_id = @s::uuid
   }) async {
     await _connection.runTx((tx) async {
       await projBegin(tx, epoch);
+      // `unique (stage_id, seed) deferrable`: строки пишутся по одной, и при
+      // обмене посевами промежуточное состояние занимает один seed дважды.
+      await tx.execute('set constraints all deferred');
 
       await _deleteRows(
         tx,

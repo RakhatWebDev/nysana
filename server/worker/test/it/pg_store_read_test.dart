@@ -182,6 +182,40 @@ void main() {
     });
   });
 
+  test('admittedEventsOfStage stops at the same horizon: an event committed '
+      'after a still-open transaction is not folded yet (a recompute cursor '
+      'at it would hide the open transaction from stage_fresh)', () async {
+    final w = await newWorld(admin);
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+
+    final before = await insertEventBypassingTrigger(admin, w, w.id('s1'));
+
+    final b = await open();
+    addTearDown(b.close);
+    final holderReady = Completer<void>();
+    final releaseHolder = Completer<void>();
+    late String held;
+    final holderDone = b.runTx((s) async {
+      held = await insertEventBypassingTrigger(s, w, w.id('s1'));
+      holderReady.complete();
+      await releaseHolder.future;
+    });
+    await holderReady.future;
+
+    final after = await insertEventBypassingTrigger(admin, w, w.id('s1'));
+
+    final whileOpen = await store.admittedEventsOfStage(w.id('s1'));
+    expect(whileOpen.map((e) => e.eventId).toList(), [before]);
+
+    releaseHolder.complete();
+    await holderDone;
+
+    final afterCommit = await store.admittedEventsOfStage(w.id('s1'));
+    expect(afterCommit.map((e) => e.eventId).toList(), [before, held, after]);
+  });
+
   test(
     'stageInputs is null for a stage without an active stage.started',
     () async {

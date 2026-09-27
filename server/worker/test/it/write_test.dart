@@ -609,4 +609,57 @@ void main() {
     expect(await _messagesFor(admin, 't:${w.id('t')}:staff'), isEmpty);
     expect(await _messagesFor(admin, 't:${w.id('t')}:public'), isEmpty);
   });
+
+  test('two entries swapping seeds are written in one stage write '
+      '(unique (stage_id, seed) is checked at commit, not per row)', () async {
+    final w = await newWorld(admin);
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+    final stageId = w.id('s1');
+
+    ProjectionSet seeded(Map<String, int> seedOf) => ProjectionSet(
+      tables: {
+        ..._statusOnly(stageId).tables,
+        'proj_standing': [
+          for (final MapEntry(key: e, value: seed) in seedOf.entries)
+            {
+              'stage_id': stageId,
+              'entry_id': w.id(e),
+              'rank': seed,
+              'total': 10 - seed,
+              'tiebreak': null,
+              'tie_group': null,
+              'qualified': true,
+              'seed': seed,
+              'computed_at_seq': 1,
+              'core_version': 'core-write-test',
+            },
+        ],
+      },
+    );
+
+    Future<void> write(ProjectionSet next) async => store.writeStage(
+      epoch,
+      diffStage(
+        next,
+        await store.currentProjections(stageId),
+        tournamentId: w.id('t'),
+        cursor: const Cursor('1', 1),
+      ),
+    );
+
+    await write(seeded({'e1': 1, 'e2': 2}));
+    // e2 обходит e1: e2 пишется первым и на миг занимает seed 1.
+    await write(seeded({'e2': 1, 'e1': 2}));
+
+    final rows = await admin.execute(
+      Sql.named(
+        'select entry_id::text, seed from public.proj_standing '
+        'where stage_id = @s::uuid order by seed',
+      ),
+      parameters: {'s': stageId},
+    );
+    expect([for (final r in rows) r[0]], [w.id('e2'), w.id('e1')]);
+  });
 }

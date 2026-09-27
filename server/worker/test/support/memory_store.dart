@@ -119,7 +119,7 @@ final class MemoryStore implements WorkerStore {
       ..sort((a, b) => a.cursor.compareTo(b.cursor));
     return [
       for (final e in all)
-        if (e.stageId == stageId && e.admitted) e,
+        if (e.stageId == stageId && e.admitted && _visible(e.cursor)) e,
     ];
   }
 
