@@ -113,4 +113,32 @@ void main() {
 
     expect((await leaseRow(admin))['holder'], isNot(marker));
   });
+
+  test('a failed epoch update releases the advisory lock it just took, so '
+      'another instance can acquire the lease', () async {
+    // authenticated may take an advisory lock but not update worker_lease.
+    final a = await open();
+    addTearDown(a.close);
+    await a.execute('set role authenticated');
+    final b = await openAsWorker();
+    addTearDown(b.close);
+
+    await expectLater(
+      Lease(a, holder: 'worker-a').tryAcquire(),
+      throwsA(isA<ServerException>()),
+    );
+
+    final leaseB = Lease(b, holder: 'worker-b');
+    expect(await leaseB.tryAcquire(), isTrue);
+    expect(leaseB.epoch, 1);
+  });
+
+  test('isAlive is true on an open lease session and false once it is '
+      'closed', () async {
+    final a = await openAsWorker();
+    final lease = Lease(a, holder: 'worker-a');
+    expect(await lease.isAlive(), isTrue);
+    await a.close();
+    expect(await lease.isAlive(), isFalse);
+  });
 }

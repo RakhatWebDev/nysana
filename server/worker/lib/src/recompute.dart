@@ -169,14 +169,16 @@ final class RecomputeQueue {
     // drops any entry it doesn't recognize, §9: a `rules_reapproved`
     // `{'stage_id': …, 'lifecycle_before': …}` map, a bare stage id string,
     // or, in a future scope shape, something else). A mismatch would
-    // silently continue the wrong stages rather than fail loudly — assert it
-    // once here instead of trusting it forever.
-    assert(
-      stageIds.length == rawStages.length,
-      '_continueJob: _stageIdsOf(job.scope) kept ${stageIds.length} of '
-      '${rawStages.length} raw scope.stages entries — sublist(fromIndex) '
-      "would misalign against recomputeStep's stageIds indexing",
-    );
+    // silently continue the wrong stages rather than fail loudly. A real
+    // check, not `assert`: asserts are compiled out of the release binary
+    // (`dart compile exe`, Task 14).
+    if (stageIds.length != rawStages.length) {
+      throw StateError(
+        '_continueJob: _stageIdsOf(job.scope) kept ${stageIds.length} of '
+        '${rawStages.length} raw scope.stages entries — sublist(fromIndex) '
+        "would misalign against recomputeStep's stageIds indexing",
+      );
+    }
     final remainingStages = rawStages.sublist(fromIndex);
     return _store.enqueueRecomputeJob(
       scope: {...job.scope, 'stages': remainingStages},

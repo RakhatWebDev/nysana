@@ -483,6 +483,28 @@ void main() {
       expect((report['changes']! as List).length, 2);
       expect(store.jobs, hasLength(1)); // no continuation job was created.
     });
+
+    test('an unrecognised scope.stages entry fails the job instead of '
+        'continuing misaligned stages (a real check, not an assert — '
+        'release builds drop asserts)', () async {
+      final store = _worldWithTwoStageJob(priority: 0);
+      store.jobs.single['scope'] = {
+        'stages': ['q1', 42, 'q2'],
+      };
+      final queue = RecomputeQueue(
+        store,
+        epoch: 1,
+        coreVersion: _cv,
+        stopwatch: () => _FakeStopwatch(const Duration(seconds: 1)),
+      );
+
+      await queue.recomputeStep(const Duration(milliseconds: 1));
+
+      final job = store.jobs.single;
+      expect(job['status'], 'failed');
+      final report = job['report']! as Map<String, Object?>;
+      expect(report['error'], contains('_continueJob'));
+    });
   });
 
   group('RecomputeQueue.recomputeStep: partial failure keeps prior changes '

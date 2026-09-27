@@ -68,17 +68,43 @@ final class Lease {
       parameters: {'key': leaseLockKey},
     );
     if (locked.first.first != true) return false;
-    final result = await _connection.execute(
-      Sql.named('''
-        update public.worker_lease
-        set epoch = epoch + 1, holder = @holder, heartbeat_at = now()
-        where singleton
-        returning epoch
-      '''),
-      parameters: {'holder': holder},
-    );
-    _epoch = result.first.first! as int;
+    try {
+      final result = await _connection.execute(
+        Sql.named('''
+          update public.worker_lease
+          set epoch = epoch + 1, holder = @holder, heartbeat_at = now()
+          where singleton
+          returning epoch
+        '''),
+        parameters: {'holder': holder},
+      );
+      _epoch = result.first.first! as int;
+    } on Object {
+      // Блокировка без эпохи бесполезна и мешала бы другому экземпляру:
+      // отпускаем её (если сессия ещё жива) и отдаём ошибку вызывающему.
+      try {
+        await _connection.execute(
+          Sql.named('select pg_advisory_unlock(@key)'),
+          parameters: {'key': leaseLockKey},
+        );
+      } on Object {
+        // Сессия потеряна — блокировка ушла вместе с ней.
+      }
+      rethrow;
+    }
     return true;
+  }
+
+  /// Сессия блокировки жива (§4 шаг 6): `select 1` на ней. `false` —
+  /// соединение потеряно, а с ним и блокировка; `main` выходит с кодом 4.
+  Future<bool> isAlive() async {
+    if (!_connection.isOpen) return false;
+    try {
+      await _connection.execute('select 1');
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   /// `heartbeat_at = now()` (§4 шаг 5); не проверяет и не меняет эпоху.
