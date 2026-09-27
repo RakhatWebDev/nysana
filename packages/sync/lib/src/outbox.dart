@@ -14,9 +14,6 @@ final class InvalidEvent implements Exception {
   String toString() => 'InvalidEvent($reasons)';
 }
 
-/// Ключ `local_meta`: поправка часов устройства к серверу, мс (§5, §7 п. 3).
-const clockOffsetKey = 'clock_offset_ms';
-
 /// Запись события в очередь (§3 п. 1).
 final class Outbox {
   Outbox(this._store, this._clock, {String Function()? newId})
@@ -47,8 +44,7 @@ final class Outbox {
     if (spec != null && !spec.enabledInV1) reasons.add('not_enabled_in_v1');
     if (reasons.isNotEmpty) throw InvalidEvent(reasons);
     return _store.transaction((tx) async {
-      final offset = (await tx.meta(clockOffsetKey) as num?)?.toInt() ?? 0;
-      final recordedAt = _clock.now().add(Duration(milliseconds: offset));
+      final recordedAt = _clock.now().add(await clockOffset(tx));
       return tx.appendOutbox({
         'event_id': _newId(),
         'tournament_id': tournamentId,

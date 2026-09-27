@@ -166,6 +166,67 @@ final class FakeServer implements SyncTransport {
     ], candidates.last.$1);
   }
 
+  /// Устройства: id → пользователь.
+  final Map<String, String> devices = {};
+
+  /// Аренды в порядке выдачи.
+  final List<Lease> leases = [];
+
+  /// Отказ `start_work` (код), `null` — аренда выдаётся.
+  String? refuseStartWork;
+  Duration leaseLength = const Duration(hours: 8);
+
+  /// Снимок области, который отдаёт `loadScope`.
+  Map<String, Object?> scopeSnapshot = const {'stages': []};
+
+  @override
+  Future<String> registerDevice(
+    String userId,
+    String label,
+    String platform,
+  ) async {
+    if (offline) throw const TransportUnavailable('offline');
+    final id = 'dev-${devices.length + 1}';
+    devices[id] = userId;
+    return id;
+  }
+
+  @override
+  Future<Lease> startWork(
+    String userId,
+    String tournamentId,
+    String deviceId,
+    Map<String, Object?> scope,
+    String coreVersion,
+  ) async {
+    if (offline) throw const TransportUnavailable('offline');
+    if (expired.contains(userId)) throw SessionExpired(userId);
+    final refusal = refuseStartWork;
+    if (refusal != null) throw StartWorkRefused(refusal);
+    if (devices[deviceId] != userId) {
+      throw const StartWorkRefused('not_authorized');
+    }
+    final lease = Lease(
+      id: 'lease-${leases.length + 1}',
+      tournamentId: tournamentId,
+      deviceId: deviceId,
+      personId: 'p-$userId',
+      scope: scope,
+      expiresAt: clock.now().add(skew).add(leaseLength),
+    );
+    leases.add(lease);
+    return lease;
+  }
+
+  @override
+  Future<Map<String, Object?>> loadScope(
+    String userId,
+    String tournamentId,
+  ) async {
+    if (offline) throw const TransportUnavailable('offline');
+    return scopeSnapshot;
+  }
+
   final _signals = StreamController<StaffSignal>.broadcast(sync: true);
 
   void signal(String kind, [Map<String, Object?> payload = const {}]) =>

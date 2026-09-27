@@ -18,6 +18,16 @@ final class SessionExpired implements Exception {
   String toString() => 'SessionExpired($userId)';
 }
 
+/// Сервер отказал в «Начать работу» (§5): `core_version_too_old`,
+/// `not_authorized`, `scope_not_assigned`, `tournament_ended`,
+/// `not_enabled_in_v1`.
+final class StartWorkRefused implements Exception {
+  const StartWorkRefused(this.code);
+  final String code;
+  @override
+  String toString() => 'StartWorkRefused($code)';
+}
+
 /// Ответ `submit_events` на одно событие, как его прислал сервер.
 final class SubmitResult {
   const SubmitResult(this.json);
@@ -80,6 +90,24 @@ abstract interface class SyncTransport {
     SyncCursor after, {
     int limit = 1000,
   });
+
+  /// `register_device` от имени [userId]: устройство принадлежит
+  /// пользователю, на общем планшете у каждого автора своё.
+  Future<String> registerDevice(String userId, String label, String platform);
+
+  /// `start_work` (§5): новая аренда. Бросает [StartWorkRefused],
+  /// [TransportUnavailable], [SessionExpired].
+  Future<Lease> startWork(
+    String userId,
+    String tournamentId,
+    String deviceId,
+    Map<String, Object?> scope,
+    String coreVersion,
+  );
+
+  /// Снимок области турнира для свёртки без сети (§4): `{stages: [...],
+  /// export_public_key}` (см. `StageScope`).
+  Future<Map<String, Object?>> loadScope(String userId, String tournamentId);
 
   /// Сообщения служебного канала турнира. Поток живёт до отмены подписки;
   /// пропуск сообщения не теряет данных (§4).

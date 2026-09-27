@@ -13,3 +13,5 @@ export 'src/transport.dart';
 export 'src/receiver.dart';
 export 'src/local_state.dart';
 export 'src/screen_status.dart';
+export 'src/lease.dart';
+export 'src/session.dart';
