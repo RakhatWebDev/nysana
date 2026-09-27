@@ -122,6 +122,32 @@ void main() {
     expect(await store.outbox(), isEmpty);
   });
 
+  test('a store failure in a cycle is reported and the queue kept', () async {
+    final e = SyncEngine(
+      tournamentId: 't',
+      store: store,
+      transport: server,
+      vault: vault,
+      clock: clock,
+      pollInterval: const Duration(hours: 1),
+    );
+    await signIn(e, 'u1');
+    await e.record(stageId: 's', type: 'timer.stopped', payload: const {});
+    store.faults = (op) => op == 'ack';
+    final reports = <CycleReport>[];
+    final sub = e.reports.listen(reports.add);
+    await e.start();
+    await pumpUntil(() => reports.isNotEmpty);
+    expect(reports.first.error, isA<SimulatedCrash>());
+    expect((await store.outbox()).single.sendState, SendState.pending);
+    store.faults = null;
+    await e.stop();
+    await sub.cancel();
+    // следующий цикл досылает: сервер отвечает duplicate с исходным статусом
+    final r = await engine.runOnce();
+    expect(r.acked.single.serverStatus!.duplicate, isTrue);
+  });
+
   test('start runs cycles on signals and stops cleanly', () async {
     final e = SyncEngine(
       tournamentId: 't',

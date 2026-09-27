@@ -32,6 +32,10 @@ final class SupabaseTransport implements SyncTransport {
   final Set<String> _owned = {};
   String? _signalUser;
 
+  /// Открытые подписки на служебный канал: при смене пользователя
+  /// ([attach]) канал переоткрывается от имени нового.
+  final List<_Signals> _subscriptions = [];
+
   /// Секрет сессии клиента для [SessionVault] (`Sessions.switchTo`).
   static String secretOf(SupabaseClient client) {
     final s = client.auth.currentSession;
@@ -44,6 +48,9 @@ final class SupabaseTransport implements SyncTransport {
     _clients[userId] = client;
     _owned.remove(userId);
     _signalUser = userId;
+    for (final s in _subscriptions) {
+      unawaited(s.reopen(client));
+    }
   }
 
   /// Закрывает клиентов, поднятых из сохранённых сессий.
@@ -512,35 +519,55 @@ final class SupabaseTransport implements SyncTransport {
 
   @override
   Stream<StaffSignal> staffSignals(String tournamentId) {
-    late StreamController<StaffSignal> out;
-    RealtimeChannel? channel;
-    out = StreamController<StaffSignal>.broadcast(
+    late final _Signals sub;
+    final out = StreamController<StaffSignal>.broadcast(
       onListen: () {
+        _subscriptions.add(sub);
         final user = _signalUser;
         final c = user == null ? null : _clients[user];
-        if (c == null) return;
-        var ch = c.channel(
-          't:$tournamentId:staff',
-          opts: const RealtimeChannelConfig(private: true),
-        );
-        for (final kind in ['event', 'lease', 'assignment', 'projection']) {
-          ch = ch.onBroadcast(
-            event: kind,
-            callback: (p) {
-              final payload = ((p['payload'] ?? p) as Map)
-                  .cast<String, Object?>();
-              out.add(StaffSignal(payload['kind'] as String? ?? kind, payload));
-            },
-          );
-        }
-        channel = ch..subscribe();
+        if (c != null) unawaited(sub.reopen(c));
       },
       onCancel: () async {
-        final ch = channel;
-        channel = null;
-        if (ch != null) await ch.unsubscribe();
+        _subscriptions.remove(sub);
+        await sub.close();
       },
     );
+    sub = _Signals(tournamentId, out);
     return out.stream;
+  }
+}
+
+/// Одна подписка на `t:{tid}:staff`: канал открыт от имени текущего клиента.
+final class _Signals {
+  _Signals(this.tournamentId, this.out);
+
+  final String tournamentId;
+  final StreamController<StaffSignal> out;
+  RealtimeChannel? _channel;
+
+  Future<void> reopen(SupabaseClient c) async {
+    await close();
+    var ch = c.channel(
+      't:$tournamentId:staff',
+      opts: const RealtimeChannelConfig(private: true),
+    );
+    for (final kind in ['event', 'lease', 'assignment', 'projection']) {
+      ch = ch.onBroadcast(
+        event: kind,
+        callback: (p) {
+          final payload = ((p['payload'] ?? p) as Map).cast<String, Object?>();
+          if (!out.isClosed) {
+            out.add(StaffSignal(payload['kind'] as String? ?? kind, payload));
+          }
+        },
+      );
+    }
+    _channel = ch..subscribe();
+  }
+
+  Future<void> close() async {
+    final ch = _channel;
+    _channel = null;
+    if (ch != null) await ch.unsubscribe();
   }
 }

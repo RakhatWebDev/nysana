@@ -84,7 +84,9 @@ abstract interface class SyncWriter implements SyncReader {
 /// Хранилище движка. Реализации: [MemoryStore] (тесты) и `DriftStore`.
 abstract interface class SyncStore implements SyncWriter {
   /// Выполняет [body] атомарно: при исключении не применяется ничего.
-  /// Транзакции выполняются по одной.
+  /// Транзакции выполняются по одной, поэтому внутри [body] — только
+  /// переданный `tx`: вызов самого хранилища ждал бы конца этой же
+  /// транзакции.
   Future<T> transaction<T>(Future<T> Function(SyncWriter tx) body);
 
   Future<void> close();

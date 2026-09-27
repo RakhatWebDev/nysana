@@ -44,6 +44,10 @@ final class CycleReport {
 
   /// Шаги отзыва по авторам (§6.6).
   final Map<String, RevocationStep> revocation = {};
+
+  /// Цикл прерван ошибкой (хранилище, неожиданный ответ): повтор — по
+  /// таймеру опроса, записи `sent` возвращены в очередь.
+  Object? error;
 }
 
 /// Движок синхронизации турнира (§2 `engine`): собирает модули и выполняет
@@ -145,7 +149,19 @@ final class SyncEngine {
     try {
       do {
         _again = false;
-        final report = await runOnce();
+        CycleReport report;
+        try {
+          report = await runOnce();
+        } on Object catch (e) {
+          // Цикл один в полёте: отправки сейчас нет, и записи, оставшиеся
+          // `sent` после сбоя, можно вернуть в очередь.
+          report = CycleReport()..error = e;
+          try {
+            await _store.resetSent();
+          } on Object {
+            // Хранилище недоступно — вернёт recover() при следующем старте.
+          }
+        }
         if (!_reports.isClosed) _reports.add(report);
         _scheduleRetry();
       } while (_again && !_stopped);
