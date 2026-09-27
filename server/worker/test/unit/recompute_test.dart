@@ -3,6 +3,7 @@ import 'package:nysana_worker/src/lease.dart';
 import 'package:nysana_worker/src/model.dart';
 import 'package:nysana_worker/src/recompute.dart';
 import 'package:nysana_worker/src/store.dart';
+import 'package:postgres/postgres.dart' show PgException;
 import 'package:test/test.dart';
 
 import '../../../../packages/core/test/support/event_builder.dart';
@@ -534,6 +535,40 @@ void main() {
     });
   });
 
+  group('RecomputeQueue.recomputeStep: transient DB errors (final review)', () {
+    test('a lost connection mid-job requeues the job and rethrows, so the '
+        'caller backs off and the job runs again', () async {
+      final inner = _worldWithTwoStageJob(priority: 0);
+      final store = _FailOnNthWriteStore(
+        inner,
+        failOn: 1,
+        error: PgException('connection closed'),
+      );
+      final queue = RecomputeQueue(store, epoch: 1, coreVersion: _cv);
+
+      await expectLater(
+        queue.recomputeStep(const Duration(milliseconds: 200)),
+        throwsA(isA<PgException>()),
+      );
+
+      expect(inner.jobs.single['status'], 'queued');
+      expect(inner.jobs.single['report'], isNull);
+
+      // Следующий шаг — то же задание, уже без сбоя.
+      await queue.recomputeStep(const Duration(milliseconds: 200));
+      expect(inner.jobs.single['status'], 'done');
+    });
+
+    test(
+      'isTransientDbError: client-side PgException yes, anything else no',
+      () {
+        expect(isTransientDbError(PgException('socket closed')), isTrue);
+        expect(isTransientDbError(Exception('core bug')), isFalse);
+        expect(isTransientDbError(StateError('misaligned')), isFalse);
+      },
+    );
+  });
+
   group('WorkerStore.requeueRunningJobs (fix round 1, п.3)', () {
     test('returns running jobs to queued and reports how many, leaving '
         'queued/done/failed jobs alone', () async {
@@ -777,7 +812,12 @@ final class _StaleEpochOnWriteStore implements WorkerStore {
   }
 
   @override
-  Future<RecomputeJob?> claimRecomputeJob() => inner.claimRecomputeJob();
+  Future<RecomputeJob?> claimRecomputeJob(int epoch) =>
+      inner.claimRecomputeJob(epoch);
+
+  @override
+  Future<void> requeueRecomputeJob(String jobId) =>
+      inner.requeueRecomputeJob(jobId);
 
   @override
   Future<void> completeRecomputeJob(
@@ -948,23 +988,31 @@ final class _FakeStopwatch implements Stopwatch {
 /// (`inner.writes`) остаются реальными, ровно как и посмотрел бы
 /// `RecomputeQueue.recomputeStep`'s catch (fix round 1, Minor).
 final class _FailOnNthWriteStore implements WorkerStore {
-  _FailOnNthWriteStore(this.inner, {required this.failOn});
+  _FailOnNthWriteStore(this.inner, {required this.failOn, Object? error})
+    : _error = error;
 
   final MemoryStore inner;
   final int failOn;
+  final Object? _error;
   int _writeCount = 0;
 
   @override
   Future<void> writeStage(int epoch, StageWrite w) async {
     _writeCount++;
     if (_writeCount == failOn) {
-      throw Exception('simulated write failure on stage ${w.stageId}');
+      throw _error ??
+          Exception('simulated write failure on stage ${w.stageId}');
     }
     return inner.writeStage(epoch, w);
   }
 
   @override
-  Future<RecomputeJob?> claimRecomputeJob() => inner.claimRecomputeJob();
+  Future<RecomputeJob?> claimRecomputeJob(int epoch) =>
+      inner.claimRecomputeJob(epoch);
+
+  @override
+  Future<void> requeueRecomputeJob(String jobId) =>
+      inner.requeueRecomputeJob(jobId);
 
   @override
   Future<void> completeRecomputeJob(

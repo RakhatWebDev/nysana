@@ -331,7 +331,12 @@ final class _CloseMidWriteStore implements WorkerStore {
   ) => _inner.entryGroups(tournamentId, groupBy);
 
   @override
-  Future<RecomputeJob?> claimRecomputeJob() => _inner.claimRecomputeJob();
+  Future<RecomputeJob?> claimRecomputeJob(int epoch) =>
+      _inner.claimRecomputeJob(epoch);
+
+  @override
+  Future<void> requeueRecomputeJob(String jobId) =>
+      _inner.requeueRecomputeJob(jobId);
 
   @override
   Future<void> completeRecomputeJob(

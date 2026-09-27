@@ -1,4 +1,5 @@
 import 'package:nysana_core/nysana_core.dart' show canonicalJson;
+import 'package:postgres/postgres.dart' show PgException, ServerException;
 
 import 'lease.dart';
 import 'log.dart';
@@ -83,7 +84,7 @@ final class RecomputeQueue {
   /// `false` — очередь пуста, шагу нечего делать; `true` — задание найдено
   /// (и обработано — полностью, частично с продолжением, или неудачей).
   Future<bool> recomputeStep(Duration budget) async {
-    final job = await _store.claimRecomputeJob();
+    final job = await _store.claimRecomputeJob(epoch);
     if (job == null) return false;
 
     final stageIds = _stageIdsOf(job.scope);
@@ -135,6 +136,19 @@ final class RecomputeQueue {
       // концерн в отчёте задачи).
       rethrow;
     } on Object catch (error, stack) {
+      if (isTransientDbError(error)) {
+        // §12: временная ошибка БД — повтор, а не `failed`: задание снова в
+        // очереди (если соединение живо; иначе его вернёт
+        // `requeueRunningJobs` следующего запуска), исключение — в backoff
+        // вызывающего. Иначе `core_version`-задание, чья версия в
+        // `worker_cursor` уже обновлена, не повторилось бы никогда.
+        try {
+          await _store.requeueRecomputeJob(job.id);
+        } on Object {
+          // соединение потеряно — см. выше.
+        }
+        rethrow;
+      }
       // Fix round 1, Minor: этапы, успевшие записаться до сбоя, — реальные
       // строки в БД, не выдумка — отчёт проваленного задания не должен их
       // прятать, а лог алярма о них должен прозвучать, даже раз всё задание
@@ -438,4 +452,19 @@ bool _stale(ProjectionSet fresh, ProjectionSet current) {
   final oldStatus = oldStatusRows.single;
   return canonicalJson(probe.flags) != canonicalJson(oldStatus['flags']) ||
       probe.error != oldStatus['error'];
+}
+
+/// Ошибка БД, которую имеет смысл повторить (§12): потеря соединения
+/// (`PgException` без кода сервера, класс `08`), сериализация и deadlock
+/// (`40…`), `lock_not_available`, отмена по таймауту, остановка сервера.
+bool isTransientDbError(Object error) {
+  if (error is ServerException) {
+    final code = error.code ?? '';
+    return code.startsWith('08') ||
+        code.startsWith('40') ||
+        code == '55P03' ||
+        code == '57014' ||
+        code.startsWith('57P');
+  }
+  return error is PgException;
 }

@@ -701,7 +701,12 @@ final class _FlakyStore implements WorkerStore {
   ) => inner.entryGroups(tournamentId, groupBy);
 
   @override
-  Future<RecomputeJob?> claimRecomputeJob() => inner.claimRecomputeJob();
+  Future<RecomputeJob?> claimRecomputeJob(int epoch) =>
+      inner.claimRecomputeJob(epoch);
+
+  @override
+  Future<void> requeueRecomputeJob(String jobId) =>
+      inner.requeueRecomputeJob(jobId);
 
   @override
   Future<void> completeRecomputeJob(
@@ -863,7 +868,12 @@ final class _FlakyCrossStageStore implements WorkerStore {
   ) => inner.entryGroups(tournamentId, groupBy);
 
   @override
-  Future<RecomputeJob?> claimRecomputeJob() => inner.claimRecomputeJob();
+  Future<RecomputeJob?> claimRecomputeJob(int epoch) =>
+      inner.claimRecomputeJob(epoch);
+
+  @override
+  Future<void> requeueRecomputeJob(String jobId) =>
+      inner.requeueRecomputeJob(jobId);
 
   @override
   Future<void> completeRecomputeJob(

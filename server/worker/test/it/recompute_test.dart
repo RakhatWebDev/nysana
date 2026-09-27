@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:nysana_worker/src/lease.dart';
 import 'package:nysana_worker/src/loop.dart';
 import 'package:nysana_worker/src/pg_store.dart';
 import 'package:nysana_worker/src/recompute.dart';
@@ -362,6 +363,34 @@ returning id::text
     final status = await admin.execute(
       Sql.named('select status from public.recompute_job where id = @id::uuid'),
       parameters: {'id': jobId},
+    );
+    expect(status.first.first, 'queued');
+  });
+
+  test('a zombie with a stale epoch cannot claim a queued job (claim runs '
+      'under proj_begin); the job stays queued for the leader', () async {
+    final job = await admin.execute(
+      "insert into public.recompute_job (scope, reason) "
+      "values ('{\"stages\": []}', 'operator') returning id::text",
+    );
+    final id = job.first.first! as String;
+    addTearDown(
+      () => admin.execute(
+        Sql.named('delete from public.recompute_job where id = @id::uuid'),
+        parameters: {'id': id},
+      ),
+    );
+    final worker = await openAsWorker();
+    addTearDown(worker.close);
+    final store = PgStore(worker);
+
+    await expectLater(
+      store.claimRecomputeJob(epoch - 1),
+      throwsA(isA<StaleEpoch>()),
+    );
+    final status = await admin.execute(
+      Sql.named('select status from public.recompute_job where id = @id::uuid'),
+      parameters: {'id': id},
     );
     expect(status.first.first, 'queued');
   });

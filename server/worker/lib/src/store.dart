@@ -414,7 +414,15 @@ abstract interface class WorkerStore {
   /// Одно задание `status = 'queued'` (по `priority desc, created_at`),
   /// атомарно переведённое в `status = 'running'` (`for update skip locked`
   /// — §9: «берёт одно задание»). `null` — очередь пуста.
-  Future<RecomputeJob?> claimRecomputeJob();
+  ///
+  /// В транзакции, начатой `proj_begin(epoch)` (финальное ревью): зомби, уже
+  /// потерявший аренду, не заберёт задание после `requeueRunningJobs` нового
+  /// главного — бросает `StaleEpoch`.
+  Future<RecomputeJob?> claimRecomputeJob(int epoch);
+
+  /// Задание [jobId] снова `queued` (было `running`): временная ошибка БД
+  /// посреди пересчёта (§12 — повтор, а не `failed`).
+  Future<void> requeueRecomputeJob(String jobId);
 
   /// Задание пересчёта выполнено (§9): `status = 'done'`, `report` — список
   /// официальных изменений (`{'changes': [...]}`, пусто — изменений не было).

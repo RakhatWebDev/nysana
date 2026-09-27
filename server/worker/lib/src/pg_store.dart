@@ -540,8 +540,10 @@ where e.tournament_id = @t::uuid
   }
 
   @override
-  Future<RecomputeJob?> claimRecomputeJob() async {
-    final result = await _connection.execute('''
+  Future<RecomputeJob?> claimRecomputeJob(int epoch) async {
+    final result = await _connection.runTx((tx) async {
+      await projBegin(tx, epoch);
+      return tx.execute('''
 update public.recompute_job
 set status = 'running'
 where id = (
@@ -553,6 +555,7 @@ where id = (
 )
 returning id::text, scope, reason, priority
 ''');
+    });
     if (result.isEmpty) return null;
     final row = result.first.toColumnMap();
     return RecomputeJob(
@@ -560,6 +563,17 @@ returning id::text, scope, reason, priority
       scope: _asMap(row['scope']),
       reason: row['reason'] as String,
       priority: row['priority'] as int,
+    );
+  }
+
+  @override
+  Future<void> requeueRecomputeJob(String jobId) async {
+    await _connection.execute(
+      Sql.named(
+        "update public.recompute_job set status = 'queued' "
+        "where id = @id::uuid and status = 'running'",
+      ),
+      parameters: {'id': jobId},
     );
   }
 

@@ -163,7 +163,7 @@ final class MemoryStore implements WorkerStore {
       entryGroupsByTournamentAndGroupBy['$tournamentId:$groupBy'] ?? const {};
 
   @override
-  Future<RecomputeJob?> claimRecomputeJob() async {
+  Future<RecomputeJob?> claimRecomputeJob(int epoch) async {
     final queued =
         [
           for (final j in jobs)
@@ -184,6 +184,13 @@ final class MemoryStore implements WorkerStore {
       reason: job['reason']! as String,
       priority: job['priority']! as int,
     );
+  }
+
+  @override
+  Future<void> requeueRecomputeJob(String jobId) async {
+    for (final j in jobs) {
+      if (j['id'] == jobId && j['status'] == 'running') j['status'] = 'queued';
+    }
   }
 
   @override
