@@ -16,3 +16,4 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
       - run: dart test test/unit
+      - run: dart compile exe bin/worker.dart -o build/worker
