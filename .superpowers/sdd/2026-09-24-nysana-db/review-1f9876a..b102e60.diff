@@ -1,0 +1,665 @@
+## Commits
+b102e60 fix(db): devices/leases review round 2: triple cursor for grouped quarantine accepts, real-last-row marker, tournament-read gate, explicit order
+## Stat
+ .../migrations/20260924001800_devices_leases.sql   | 171 ++++++++----
+ supabase/tests/devices_leases.test.sql             | 292 ++++++++++++---------
+ 2 files changed, 291 insertions(+), 172 deletions(-)
+## Diff
+diff --git a/supabase/migrations/20260924001800_devices_leases.sql b/supabase/migrations/20260924001800_devices_leases.sql
+index b371610..e59ba2f 100644
+--- a/supabase/migrations/20260924001800_devices_leases.sql
++++ b/supabase/migrations/20260924001800_devices_leases.sql
+@@ -169,101 +169,139 @@ begin
+   update public.device set revoked_at = now(), revoked_by = auth.uid()
+   where id = d.id and revoked_at is null;
+   update public.scoring_lease set revoked_at = now(), revoked_by = auth.uid()
+   where device_id = d.id and revoked_at is null;
+   if d.session_id is not null then
+     delete from auth.sessions where id = d.session_id;
+   end if;
+ end $$;
+ revoke execute on function public.revoke_device(uuid) from public, anon;
+ 
++-- Есть ли у вызывающего вообще какое-то отношение к турниру: действующее
++-- назначение (любое, не только с правами), администрирование организации
++-- турнира, или оператор платформы. Ревью раунда 2, #3: без этой проверки
++-- events_visible превращается в оракул активности турнира даже для того, у
++-- кого там нет вообще никаких прав — маркер продвижения курсора выдавал бы
++-- сам факт существования и темп событий постороннему.
++create function nysana_private.can_read_tournament(p_tournament uuid) returns boolean
++language sql stable security definer set search_path = '' as $$
++  select coalesce(
++    nysana_private.is_member(p_tournament,
++      (select u.person_id from public.app_user u where u.id = auth.uid()), now(), now())
++    or nysana_private.is_platform_operator()
++    or exists (select 1 from public.tournament t where t.id = p_tournament
++               and nysana_private.is_org_admin(t.org_id)),
++    false)
++$$;
++revoke execute on function nysana_private.can_read_tournament(uuid) from public;
++
+ -- У вызывающего есть назначение, покрывающее этап по дисциплине и категории;
+ -- мишень и делегация не учитываются (плановое правило 15).
+ create function nysana_private.covers_stage(p_tournament uuid, p_stage uuid) returns boolean
+ language sql stable security definer set search_path = '' as $$
+   select exists (
+     select 1 from public.staff_assignment a
+     join public.role r on r.id = a.role_id
+     where a.tournament_id = p_tournament
+       and a.person_id = (select u.person_id from public.app_user u where u.id = auth.uid())
+       and a.valid_from <= now() and (a.valid_to is null or now() < a.valid_to)
+       and not (r.scope_required and nysana_private.scope_is_empty(a.scope))
+       and nysana_private.scope_covers(a.scope - 'targets' - 'delegation_id',
+                                       nysana_private.area_of(p_stage, null)))
+ $$;
+ revoke execute on function nysana_private.covers_stage(uuid, uuid) from public;
+ 
+ -- events_since: события, принятые сразу или из карантина, строго ниже
+--- горизонта, после курсора (tx_id, seq) (плановое правило 15).
++-- горизонта, после курсора (плановое правило 15).
++--
++-- Ревью раунда 1, #1 и раунда 2, #1/#a: событию, принятому из карантина,
++-- курсор даётся по решающему событию (quarantine.resolved), а не по своей
++-- исходной позиции — иначе клиент, чей курсор уже прошёл мимо исходной
++-- транзакции (тогда она была невидима — событие ещё в карантине), никогда
++-- не увидел бы его, даже после того как оно принято. Тот же приём — у
++-- nysana_private.stage_fresh (задача 16, ~строки 624-631): join
++-- quarantine_outcome -> решающее событие -> его (tx_id, seq).
+ --
+--- Ревью раунда 1, #1: событию, принятому из карантина, курсор даётся по
+--- решающему событию (quarantine.resolved), а не по своей исходной позиции —
+--- иначе клиент, чей курсор уже прошёл мимо исходной транзакции (тогда она
+--- была невидима — событие ещё в карантине), никогда не увидел бы его, даже
+--- после того как оно принято. Тот же приём — у nysana_private.stage_fresh
+--- (задача 16, ~строки 624-631): join quarantine_outcome -> решающее событие
+--- -> его (tx_id, seq).
++-- Раунд 2, #a: несколько событий, принятых ОДНИМ quarantine.resolved,
++-- получают ОДИНАКОВЫЙ эффективный (tx_id, seq) — курсор из пары перестаёт
++-- быть уникальным, и страница, кончившаяся внутри такой группы, теряла бы
++-- остаток группы (следующий вызов строго после той же пары исключил бы всю
++-- группу разом). Курсор — тройка (eff_tx, eff_seq, own_seq), где own_seq —
++-- собственный seq события (внутри группы разные, что и разбивает "ничью").
++-- events_since получает параметр p_after_own_seq (null = «до всего» на этой
++-- eff-позиции — начало страницы или начало группы).
+ --
+ -- Видимость (на той же выборке candidates, что ограничивает курсор):
+ -- - событие стороны (side не null, единица — часть матча) — область
+ --   известной серверу стороны через nysana_private.side_entry (задача 11,
+ --   с подстраховкой через proj_match), а не заявленной клиентом;
+ -- - событие уровня матча, а также бессторонние события единиц матча
+ --   (side is null, но единица — часть матча) — по области любой стороны
+ --   матча;
+ -- - единица вне матча (индивидуальный 'end') — по её собственной заявке
+ --   (result_unit.entry_id);
+ -- - событие уровня этапа — nysana_private.covers_stage;
+ -- - события уровня турнира не отдаются вовсе (явно level <> 'tournament' —
+ --   ревью раунда 1, #5; у них и так нет stage_id, обе проверки для ясности).
+ --
+--- Ревью раунда 1, #6: курсор ограничивает работу по ДОПУЩЕННЫМ кандидатам
+--- (candidates, лимит p_limit); видимость дальше отбирает из них подмножество
+--- для конкретного вызывающего (visible) — а не наоборот. Это и ограничивает
+--- объём работы за вызов, и гарантирует продвижение курсора вперёд, даже
+--- когда ни один кандидат окна не оказался видимым: тогда вместо обычных
+--- строк добавляется одна замыкающая строка-маркер (event_id null, курсор —
+--- по последнему просмотренному кандидату), чтобы опрашивающий не
+--- пересканировал один и тот же невидимый ему хвост на каждом вызове. Маркер
+--- добавляется, только если курсор кандидатов ушёл дальше курсора видимых
+--- строк (иначе последняя обычная строка уже несёт этот курсор).
++-- Раунд 2, #3: без всякого отношения к турниру (не участник с текущим
++-- назначением, не админ организации, не оператор платформы) — candidates
++-- пуст, а значит нет ни строк, ни маркера: иначе сам факт продвижения
++-- курсора работал бы оракулом активности турнира для постороннего.
++--
++-- Ревью раунда 1, #6 и раунда 2, #b: курсор ограничивает работу по
++-- ДОПУЩЕННЫМ кандидатам (candidates, лимит p_limit, в порядке той же
++-- тройки); видимость дальше отбирает из них подмножество для конкретного
++-- вызывающего (visible) — а не наоборот. Маркер — это ПОСЛЕДНЯЯ строка
++-- candidates в их собственном порядке (order by … desc limit 1), а НЕ
++-- независимые max(tx)/max(seq)/max(own_seq) по отдельности: у независимых
++-- максимумов при параллельных фиксациях (старая транзакция получила seq
++-- позже) итоговая "пара" может не соответствовать ни одной настоящей
++-- строке и оказаться дальше настоящей последней видимой — тогда честное
++-- следующее видимое событие между courser'ом и этим фантомом пропадает
++-- навсегда. Маркер добавляется, только если тройка последнего кандидата
++-- строго больше тройки последней видимой строки (иначе она уже несёт этот
++-- курсор).
+ --
+ -- CASE-выражения не используются: у Supabase CLI-сплиттера бывают проблемы
+ -- с `case … end` внутри тела функции (см. предыдущие задачи).
+ create function nysana_private.events_visible(p_tournament uuid, p_after_tx xid8,
+-  p_after_seq bigint, p_horizon xid8, p_limit int)
+-returns table (event_id uuid, tx_id text, seq bigint, type text, stage_id uuid, unit_id uuid,
+-               side smallint, level text, author_person_id uuid, on_behalf_of_person_id uuid,
+-               source text, payload jsonb, supersedes_event_id uuid, effective_at timestamptz,
+-               unit_event_no int, stage_event_no int, stage_event_no_seen int)
++  p_after_seq bigint, p_horizon xid8, p_limit int, p_after_own_seq bigint default null)
++returns table (event_id uuid, tx_id text, seq bigint, own_seq bigint, type text, stage_id uuid,
++               unit_id uuid, side smallint, level text, author_person_id uuid,
++               on_behalf_of_person_id uuid, source text, payload jsonb,
++               supersedes_event_id uuid, effective_at timestamptz, unit_event_no int,
++               stage_event_no int, stage_event_no_seen int)
+ language sql stable security definer set search_path = '' as $$
+   with candidates as (
+     select l.event_id, l.type, l.stage_id, l.unit_id, l.side, l.level,
+            l.author_person_id, l.on_behalf_of_person_id, l.source, l.payload,
+            l.supersedes_event_id, l.effective_at, l.unit_event_no, l.stage_event_no,
+            l.stage_event_no_seen,
+            coalesce(r.tx_id, l.tx_id) as cursor_tx,
+            coalesce(r.seq, l.seq) as cursor_seq,
++           l.seq as own_seq,
+            u.match_id as unit_match_id, u.entry_id as unit_entry_id
+     from public.event_log l
+     left join public.quarantine_outcome q
+       on q.event_id = l.event_id and q.outcome = 'accept'
+     left join public.event_log r on r.event_id = q.resolution_event_id
+     left join public.result_unit u on u.id = l.unit_id
+     where l.tournament_id = p_tournament
+       and l.stage_id is not null
+       and l.level <> 'tournament'
+       and nysana_private.admitted(l)
++      and nysana_private.can_read_tournament(p_tournament)
+       and coalesce(r.tx_id, l.tx_id) < p_horizon
+-      and (coalesce(r.tx_id, l.tx_id), coalesce(r.seq, l.seq))
+-          > (coalesce(p_after_tx, '0'::xid8), coalesce(p_after_seq, 0))
+-    order by cursor_tx, cursor_seq
++      and (coalesce(r.tx_id, l.tx_id), coalesce(r.seq, l.seq), l.seq)
++          > (coalesce(p_after_tx, '0'::xid8), coalesce(p_after_seq, 0), coalesce(p_after_own_seq, 0))
++    order by cursor_tx, cursor_seq, own_seq
+     limit p_limit
+   ),
+   visible as (
+     select c.* from candidates c
+     where
+       (c.level = 'stage'
+        and nysana_private.covers_stage(p_tournament, c.stage_id))
+       or ((c.level = 'match' or c.side is null) and c.level <> 'stage'
+           and c.unit_match_id is not null
+           and exists (
+@@ -274,56 +312,81 @@ language sql stable security definer set search_path = '' as $$
+                     nysana_private.area_of(c.stage_id, s2.entry_id))))
+       or (c.level <> 'stage' and c.level <> 'match' and c.side is not null
+           and c.unit_match_id is not null
+           and nysana_private.covers_area(p_tournament,
+                 nysana_private.area_of(c.stage_id,
+                   nysana_private.side_entry(c.unit_id, c.unit_match_id, c.side))))
+       or (c.level <> 'stage' and c.level <> 'match' and c.unit_match_id is null
+           and nysana_private.covers_area(p_tournament,
+                 nysana_private.area_of(c.stage_id, c.unit_entry_id)))
+   ),
+-  cand_max as (
+-    select max(cursor_tx) as mx_tx, max(cursor_seq) as mx_seq, count(*) as n from candidates
++  cand_last as (
++    select cursor_tx, cursor_seq, own_seq from candidates
++    order by cursor_tx desc, cursor_seq desc, own_seq desc
++    limit 1
++  ),
++  visible_last as (
++    select cursor_tx, cursor_seq, own_seq from visible
++    order by cursor_tx desc, cursor_seq desc, own_seq desc
++    limit 1
+   ),
+-  visible_max as (
+-    select max(cursor_tx) as mx_tx, max(cursor_seq) as mx_seq from visible
++  unioned as (
++    select v.event_id as event_id, v.cursor_tx as tx_id_x, v.cursor_seq as seq,
++           v.own_seq as own_seq, v.type as type, v.stage_id as stage_id, v.unit_id as unit_id,
++           v.side as side, v.level as level, v.author_person_id as author_person_id,
++           v.on_behalf_of_person_id as on_behalf_of_person_id, v.source::text as source,
++           v.payload as payload, v.supersedes_event_id as supersedes_event_id,
++           v.effective_at as effective_at, v.unit_event_no as unit_event_no,
++           v.stage_event_no as stage_event_no, v.stage_event_no_seen as stage_event_no_seen
++    from visible v
++    union all
++    select null::uuid, cl.cursor_tx, cl.cursor_seq, cl.own_seq, null::text, null::uuid,
++           null::uuid, null::smallint, null::text, null::uuid, null::uuid, null::text, null::jsonb,
++           null::uuid, null::timestamptz, null::int, null::int, null::int
++    from cand_last cl
++    left join visible_last vl on true
++    where (cl.cursor_tx, cl.cursor_seq, cl.own_seq) >
++          (coalesce(vl.cursor_tx, '0'::xid8), coalesce(vl.cursor_seq, 0), coalesce(vl.own_seq, 0))
+   )
+-  select v.event_id, v.cursor_tx::text, v.cursor_seq, v.type, v.stage_id, v.unit_id, v.side,
+-         v.level, v.author_person_id, v.on_behalf_of_person_id, v.source::text, v.payload,
+-         v.supersedes_event_id, v.effective_at, v.unit_event_no, v.stage_event_no,
+-         v.stage_event_no_seen
+-  from visible v
+-  union all
+-  select null::uuid, cm.mx_tx::text, cm.mx_seq, null::text, null::uuid, null::uuid,
+-         null::smallint, null::text, null::uuid, null::uuid, null::text, null::jsonb,
+-         null::uuid, null::timestamptz, null::int, null::int, null::int
+-  from cand_max cm, visible_max vm
+-  where cm.n > 0
+-    and (cm.mx_tx, cm.mx_seq) > (coalesce(vm.mx_tx, '0'::xid8), coalesce(vm.mx_seq, 0))
++  select event_id, tx_id_x::text as tx_id, seq, own_seq, type, stage_id, unit_id, side, level,
++         author_person_id, on_behalf_of_person_id, source, payload, supersedes_event_id,
++         effective_at, unit_event_no, stage_event_no, stage_event_no_seen
++  from unioned
++  order by tx_id_x, seq, own_seq
+ $$;
+ revoke execute on function
+-  nysana_private.events_visible(uuid, xid8, bigint, xid8, int) from public;
++  nysana_private.events_visible(uuid, xid8, bigint, xid8, int, bigint) from public;
+ 
+--- Отрицательный лимит — 22023 (ревью раунда 1, #6); дальше — тот же
+--- events_visible с горизонтом на текущий снимок и лимитом не выше 1000.
++-- Отрицательный лимит и неразбираемый курсор — 22023 (ревью раунда 1, #6;
++-- раунда 2, #4); дальше — тот же events_visible с горизонтом на текущий
++-- снимок и лимитом не выше 1000.
+ create function public.events_since(p_tournament uuid, p_after_tx text default null,
+-  p_after_seq bigint default null, p_limit int default 1000)
+-returns table (event_id uuid, tx_id text, seq bigint, type text, stage_id uuid, unit_id uuid,
+-               side smallint, level text, author_person_id uuid, on_behalf_of_person_id uuid,
+-               source text, payload jsonb, supersedes_event_id uuid, effective_at timestamptz,
+-               unit_event_no int, stage_event_no int, stage_event_no_seen int)
++  p_after_seq bigint default null, p_limit int default 1000, p_after_own_seq bigint default null)
++returns table (event_id uuid, tx_id text, seq bigint, own_seq bigint, type text, stage_id uuid,
++               unit_id uuid, side smallint, level text, author_person_id uuid,
++               on_behalf_of_person_id uuid, source text, payload jsonb,
++               supersedes_event_id uuid, effective_at timestamptz, unit_event_no int,
++               stage_event_no int, stage_event_no_seen int)
+ language plpgsql stable security definer set search_path = '' as $$
++declare v_after_tx xid8;
+ begin
+   if p_limit is not null and p_limit < 0 then
+     raise exception 'invalid_limit' using errcode = '22023';
+   end if;
++  begin
++    v_after_tx := p_after_tx::xid8;
++  exception
++    when invalid_text_representation then
++      raise exception 'invalid_cursor' using errcode = '22023';
++  end;
+   return query
+-    select * from nysana_private.events_visible(p_tournament, p_after_tx::xid8, p_after_seq,
+-      pg_snapshot_xmin(pg_current_snapshot()), least(coalesce(p_limit, 1000), 1000));
++    select * from nysana_private.events_visible(p_tournament, v_after_tx, p_after_seq,
++      pg_snapshot_xmin(pg_current_snapshot()), least(coalesce(p_limit, 1000), 1000),
++      p_after_own_seq);
+ end $$;
+-revoke execute on function public.events_since(uuid, text, bigint, int) from public, anon;
++revoke execute on function public.events_since(uuid, text, bigint, int, bigint) from public, anon;
+ 
+ grant execute on function public.register_device(text, public.device_platform) to authenticated;
+ grant execute on function public.start_work(uuid, uuid, jsonb, text) to authenticated;
+ grant execute on function public.revoke_lease(uuid) to authenticated;
+ grant execute on function public.revoke_device(uuid) to authenticated;
+-grant execute on function public.events_since(uuid, text, bigint, int) to authenticated;
++grant execute on function public.events_since(uuid, text, bigint, int, bigint) to authenticated;
+diff --git a/supabase/tests/devices_leases.test.sql b/supabase/tests/devices_leases.test.sql
+index 603ee57..552e0fa 100644
+--- a/supabase/tests/devices_leases.test.sql
++++ b/supabase/tests/devices_leases.test.sql
+@@ -1,13 +1,13 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(39);
++select plan(43);
+ 
+ do $$ begin perform tests.world(); perform tests.force_start(tests.wid('s1')); end $$;
+ 
+ create function pg_temp.local(p_day int, p_time text, p_tz text default 'Asia/Almaty') returns timestamptz
+ language sql as $$ select ((current_date + p_day) + p_time::time)::timestamp at time zone p_tz $$;
+ 
+ -- срок аренды по дням турнира (22:00 + 2 ч, Asia/Almaty, три дня)
+ select is(nysana_private.lease_expiry(tests.wid('t'), pg_temp.local(0, '10:00')),
+   pg_temp.local(0, '22:00') + interval '2 hours', 'daytime lease ends at day end plus grace');
+ select is(nysana_private.lease_expiry(tests.wid('t'), pg_temp.local(0, '23:00')),
+@@ -148,20 +148,38 @@ begin
+ end $$;
+ reset role;
+ do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+ set local role authenticated;
+ do $$ begin perform public.revoke_lease((tests.val('lease4')::jsonb ->> 'lease_id')::uuid); end $$;
+ reset role;
+ select ok((select revoked_at is not null from public.scoring_lease
+            where id = (tests.val('lease4')::jsonb ->> 'lease_id')::uuid),
+   'staff of the lease''s own tournament can revoke it (quarantine.resolve)');
+ 
++-- ревью раунда 2, #e: сильный тест на смешение турниров — у устройства ЕСТЬ
++-- живая аренда в турнире b (не только "никакой связи"), поэтому старая
++-- (по-устройству, а не по-аренде) проверка ошибочно разрешила бы отзыв через
++-- полномочия b (см. probe3.sql, P3).
++do $$
++begin
++  perform tests.put('d6', tests.device(tests.wid('u_j1'))::text);
++  perform tests.put('lease6a', tests.lease(tests.wid('u_j1'), tests.val('d6')::uuid,
++    '{"targets": [1]}')::text);
++  perform tests.lease(tests.wid('u_j1'), tests.val('d6')::uuid, '{}', '8 hours', 'b');
++end $$;
++do $$ begin perform tests.login(tests.wid('u_director', 'b')); end $$;
++set local role authenticated;
++select throws_ok(format($f$select public.revoke_lease(%L)$f$, tests.val('lease6a')),
++  '42501', null,
++  'tournament b staff cannot revoke a tournament-a lease even from a device with a live lease in b too');
++reset role;
++
+ -- events_since: видимость по области
+ do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+ set local role authenticated;
+ do $$ begin perform tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+   jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e1'), 'end', 1),
+   'value', '{"kind": "total", "total": 5}'::jsonb), jsonb_build_object('stage_id', tests.wid('s1')))); end $$;
+ reset role;
+ do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
+ set local role authenticated;
+ do $$ begin perform tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+@@ -183,164 +201,202 @@ begin
+   select count(*) into n from nysana_private.events_visible(tests.wid('t'), null, null,
+     pg_temp.hz(), 1000) v
+   where v.type = 'score.entered';
+   return n;
+ end $$;
+ select is(pg_temp.visible('u_j1'), 1, 'judge 1 sees only target 1 scores');
+ select is(pg_temp.visible('u_hj'), 2, 'head judge sees all scores');
+ do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+ select is((select count(*)::int from public.events_since(tests.wid('t'))), 0,
+   'events of an open transaction are above the horizon');
++
++-- ревью раунда 2, #c: без всякого отношения к турниру — пусто, ни данных, ни
++-- маркера (иначе продвижение курсора работало бы оракулом активности
++-- турнира для постороннего). Раунд 2, #e: турнир b теперь ДЕЙСТВИТЕЛЬНО
++-- содержит событие (вставлено напрямую, с tx_id заведомо ниже горизонта —
++-- независимо от того, что весь тест сам сидит в одной открытой транзакции;
++-- см. probe4.sql), а не просто "пустой турнир", который был бы empty и без
++-- всякой проверки прав.
++do $$
++declare org uuid; x bigint := pg_current_xact_id()::text::bigint;
++begin
++  select org_id into org from public.tournament where id = tests.wid('t', 'b');
++  set local session_replication_role = replica;
++  insert into public.event_log (seq, tx_id, event_id, tournament_id, org_id, stage_id, level,
++      author_user_id, author_person_id, source, type, payload, payload_hash, effective_at,
++      ingest_status)
++  values (900101, (x - 5)::text::xid8, gen_random_uuid(), tests.wid('t', 'b'), org,
++      tests.wid('s1', 'b'), 'stage', tests.wid('u_hj', 'b'),
++      tests.person_of(tests.wid('u_hj', 'b')), 'device', 'probe.hidden_from_outsiders',
++      '{}', '\x00', now(), 'accepted');
++  set local session_replication_role = origin;
++end $$;
++do $$ begin perform tests.login(tests.wid('u_hj', 'b')); end $$;
++select is((select count(*)::int from nysana_private.events_visible(tests.wid('t', 'b'), null, null,
++    pg_temp.hz(), 1000)), 1, 'own staff of tournament b sees its own event');
++do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
++select is((select count(*)::int from nysana_private.events_visible(tests.wid('t', 'b'), null, null,
++    pg_temp.hz(), 1000)), 0, 'staff of a different tournament sees nothing there, not even a marker');
++do $$ begin perform tests.login(tests.wid('u_none')); end $$;
+ select is((select count(*)::int from public.events_since(tests.wid('t', 'b'))), 0,
+-  'a foreign tournament id answers empty, like a non-existent one');
++  'a non-member reading a tournament that has events sees empty (real horizon, commit-independent)');
++select is((select count(*)::int from nysana_private.events_visible(gen_random_uuid(), null, null,
++    pg_temp.hz(), 1000)), 0, 'a nonexistent tournament answers empty the same way');
++
+ set local role authenticated;
+ select throws_ok(format($f$select count(*) from public.events_since(%L, null, null, -1)$f$,
+     tests.wid('t')), '22023', null, 'a negative limit is refused');
++select throws_ok(format($f$select count(*) from public.events_since(%L, 'not-a-cursor')$f$,
++    tests.wid('t')), '22023', null, 'a malformed cursor is refused, not a raw parse error');
+ reset role;
+ 
+--- ревью раунда 1, #1: событие, принятое из карантина, получает курсор по
+--- решающему quarantine.resolved, а не по своей исходной (уже пройденной
+--- клиентом) позиции
++-- Курсор из трёх частей (eff_tx, eff_seq, own_seq): следующая страница берёт
++-- всё это у последней полученной строки. 'advance' сохраняет их под
++-- <key>_event/_tx/_seq/_own; 'after' — ключ предыдущего шага (null — с
++-- самого начала). Возвращает ПОСЛЕДНЮЮ (по тому же порядку) из полученных
++-- строк — не первую: иначе большой p_limit ловил бы не ту позицию.
++create function pg_temp.advance(p_key text, p_user text, p_after text, p_limit int default 1)
++returns void language plpgsql as $$
++declare
++  v record;
++  at xid8;
++  aseq bigint;
++  aown bigint;
++begin
++  perform tests.login(tests.wid(p_user));
++  if p_after is not null then
++    at := nullif(tests.val(p_after || '_tx'), '')::xid8;
++    aseq := nullif(tests.val(p_after || '_seq'), '')::bigint;
++    aown := nullif(tests.val(p_after || '_own'), '')::bigint;
++  end if;
++  select r.event_id, r.tx_id, r.seq, r.own_seq into v
++  from nysana_private.events_visible(tests.wid('t'), at, aseq, pg_temp.hz(), p_limit, aown) r
++  order by r.tx_id::xid8 desc, r.seq desc, r.own_seq desc
++  limit 1;
++  perform tests.put(p_key || '_event', coalesce(v.event_id::text, ''));
++  perform tests.put(p_key || '_tx', coalesce(v.tx_id, ''));
++  perform tests.put(p_key || '_seq', coalesce(v.seq::text, ''));
++  perform tests.put(p_key || '_own', coalesce(v.own_seq::text, ''));
++end $$;
++
++-- ревью раунда 2, #a: несколько событий, принятых ОДНИМ quarantine.resolved,
++-- получают одинаковый (eff_tx, eff_seq) — страница, кончившаяся внутри такой
++-- группы, не должна терять остаток (own_seq разбивает эту "ничью").
+ do $$
+ begin
+-  perform tests.put('d6', tests.device(tests.wid('u_j1'))::text);
+-  perform tests.put('stale6', tests.lease(tests.wid('u_j1'), tests.val('d6')::uuid,
++  perform tests.put('d7', tests.device(tests.wid('u_j1'))::text);
++  perform tests.put('stale7', tests.lease(tests.wid('u_j1'), tests.val('d7')::uuid,
+     '{"targets": [1]}', '30 seconds')::text);
+ end $$;
++select pg_temp.advance('base', 'u_hj', null, 1000000);
+ do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+ set local role authenticated;
+-do $$ begin perform tests.put('qz', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+-    jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e2'), 'end', 2),
+-    'value', '{"kind": "total", "total": 6}'::jsonb),
+-  jsonb_build_object('stage_id', tests.wid('s1'), 'device_id', tests.val('d6'),
+-    'lease_id', tests.val('stale6')))) ->> 'event_id'); end $$;
++do $$
++begin
++  perform tests.put('g1', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
++      jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e1'), 'end', 2),
++      'value', '{"kind": "total", "total": 6}'::jsonb),
++    jsonb_build_object('stage_id', tests.wid('s1'), 'device_id', tests.val('d7'),
++      'lease_id', tests.val('stale7')))) ->> 'event_id');
++  perform tests.put('g2', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
++      jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e2'), 'end', 1),
++      'value', '{"kind": "total", "total": 6}'::jsonb),
++    jsonb_build_object('stage_id', tests.wid('s1'), 'device_id', tests.val('d7'),
++      'lease_id', tests.val('stale7')))) ->> 'event_id');
++end $$;
+ reset role;
+-select is((select ingest_status::text from public.event_log where event_id = tests.val('qz')::uuid),
+-  'quarantined', 'a score under an already-expired lease is quarantined, not accepted');
+-do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
++select is((select count(*)::int from public.event_log where event_id in
++    (tests.val('g1')::uuid, tests.val('g2')::uuid) and ingest_status = 'quarantined'),
++  2, 'both events under the expired lease are quarantined, not accepted directly');
+ select is((select count(*)::int from nysana_private.events_visible(tests.wid('t'), null, null,
+-    pg_temp.hz(), 1000) v where v.event_id = tests.val('qz')::uuid),
+-  0, 'the quarantined event is not returned while pending');
+-
+--- курсор "уже прочитано" — на следующем видимом событии после карантинного
+-do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
++    pg_temp.hz(), 1000000) v where v.event_id in (tests.val('g1')::uuid, tests.val('g2')::uuid)),
++  0, 'neither event of the pending group is visible before it is resolved');
++do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+ set local role authenticated;
+-do $$ begin perform tests.put('after1', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+-    jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e1'), 'end', 5),
+-    'value', '{"kind": "total", "total": 5}'::jsonb),
+-  jsonb_build_object('stage_id', tests.wid('s1')))) ->> 'event_id'); end $$;
++do $$ begin perform tests.submit(tests.ev('quarantine.resolved', jsonb_build_object('outcome',
++  'accept', 'event_ids', jsonb_build_array(tests.val('g1'), tests.val('g2'))))); end $$;
+ reset role;
+-create function pg_temp.mark(p_key text, p_event text) returns void language plpgsql as $$
+-declare v record;
++select pg_temp.advance('gp1', 'u_j1', 'base', 1);
++select is(tests.val('gp1_event'), tests.val('g1'),
++  'the first event accepted by the group resolution arrives first, paging from before the group');
++select pg_temp.advance('gp2', 'u_j1', 'gp1', 1);
++select is(tests.val('gp2_event'), tests.val('g2'),
++  'the second event of the same resolution still arrives — not lost behind the shared cursor');
++select pg_temp.advance('gp3', 'u_j1', 'gp2', 1);
++select is(tests.val('gp3_event'), '', 'nothing more remains once both group members are consumed');
++
++-- ревью раунда 2, #b: маркер — последняя строка кандидатов в их собственном
++-- порядке, а не независимые max(tx)/max(seq)/max(own_seq): при параллельных
++-- фиксациях (старая транзакция получила более поздний seq) независимые
++-- максимумы могут не соответствовать никакой настоящей строке и оказаться
++-- дальше настоящего следующего видимого события — тогда оно теряется
++-- навсегда (см. probe3.sql, P4).
++do $$
++declare org uuid; x bigint := pg_current_xact_id()::text::bigint; ua uuid; ub uuid;
+ begin
+-  select tx_id, seq into v from nysana_private.events_visible(tests.wid('t'), null, null,
+-    pg_temp.hz(), 1000000) where event_id = p_event::uuid;
+-  perform tests.put(p_key || '_tx', v.tx_id);
+-  perform tests.put(p_key || '_seq', v.seq::text);
++  select org_id into org from public.tournament where id = tests.wid('t');
++  insert into public.result_unit (stage_id, tournament_id, org_id, kind, entry_id, seq)
++    values (tests.wid('s1'), tests.wid('t'), org, 'end', tests.wid('e3'), 9) returning id into ua;
++  insert into public.result_unit (stage_id, tournament_id, org_id, kind, entry_id, seq)
++    values (tests.wid('s1'), tests.wid('t'), org, 'end', tests.wid('e1'), 9) returning id into ub;
++  set local session_replication_role = replica;
++  insert into public.event_log (seq, tx_id, event_id, tournament_id, org_id, stage_id, unit_id,
++      side, level, author_user_id, author_person_id, source, type, payload, payload_hash,
++      effective_at, ingest_status) values
++    (900010, (x - 2)::text::xid8, 'cccccccc-0000-4000-8000-000000000001', tests.wid('t'), org,
++     tests.wid('s1'), ua, 1, 'unit', tests.wid('u_hj'), tests.person_of(tests.wid('u_hj')),
++     'device', 'probe.inv_a', '{}', '\x00', now(), 'accepted'),
++    (900001, (x - 1)::text::xid8, 'cccccccc-0000-4000-8000-000000000002', tests.wid('t'), org,
++     tests.wid('s1'), ua, 1, 'unit', tests.wid('u_hj'), tests.person_of(tests.wid('u_hj')),
++     'device', 'probe.inv_b', '{}', '\x00', now(), 'accepted'),
++    (900002, (x - 1)::text::xid8, 'cccccccc-0000-4000-8000-000000000003', tests.wid('t'), org,
++     tests.wid('s1'), ub, 1, 'unit', tests.wid('u_hj'), tests.person_of(tests.wid('u_hj')),
++     'device', 'probe.visible', '{}', '\x00', now(), 'accepted');
++  set local session_replication_role = origin;
++  perform tests.put('cc_tx', (x - 3)::text);
++  perform tests.put('cc_seq', '');
++  perform tests.put('cc_own', '');
+ end $$;
+-do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+-select pg_temp.mark('after1', tests.val('after1'));
++select pg_temp.advance('cc1', 'u_j1', 'cc', 2);
++select is(tests.val('cc1_event'), '',
++  'a page whose two out-of-order candidates are both invisible still returns a marker, not a phantom skip');
++select pg_temp.advance('cc2', 'u_j1', 'cc1', 1);
++select is(tests.val('cc2_event'), 'cccccccc-0000-4000-8000-000000000003',
++  'the genuinely visible event past the out-of-order pair is not skipped');
+ 
+--- глава судейства принимает карантинное событие
+-do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+-set local role authenticated;
+-do $$ begin perform tests.submit(tests.ev('quarantine.resolved',
+-  jsonb_build_object('outcome', 'accept', 'event_ids', jsonb_build_array(tests.val('qz'))))); end $$;
+-reset role;
+-do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+-select is((select count(*)::int from nysana_private.events_visible(tests.wid('t'),
+-    tests.val('after1_tx')::xid8, tests.val('after1_seq')::bigint, pg_temp.hz(), 1000) v
+-  where v.event_id = tests.val('qz')::uuid),
+-  1, 'accepting it out of quarantine makes it arrive when paging from the old cursor');
+-do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+-select pg_temp.mark('qz', tests.val('qz'));
++-- база для следующей проверки: одним броском (как u_hj, кто видит всё) —
++-- сразу после всего, что уже случилось, включая три синтетические строки
++-- выше (у них нарочно маленький tx_id, так что они сортируются раньше
++-- обычных событий этого теста).
++select pg_temp.advance('base2', 'u_hj', null, 1000000);
+ 
+--- ревью раунда 1, #6: пагинация, включая страницы, где ни один кандидат не
+--- виден вызывающему (маркер продвигает курсор, чтобы не пересканировать их)
++-- ревью раунда 2, #d: явный ORDER BY на выходе — без него порядок строк не
++-- гарантирован.
+ do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+ set local role authenticated;
+-do $$ begin perform tests.put('v1', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+-    jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e1'), 'end', 6),
+-    'value', '{"kind": "total", "total": 5}'::jsonb),
+-  jsonb_build_object('stage_id', tests.wid('s1')))) ->> 'event_id'); end $$;
+-reset role;
+-do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
+-set local role authenticated;
+ do $$
+ begin
+-  perform tests.put('n1', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+-      jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e3'), 'end', 3),
++  perform tests.put('w1', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
++      jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e1'), 'end', 7),
+       'value', '{"kind": "total", "total": 5}'::jsonb),
+     jsonb_build_object('stage_id', tests.wid('s1')))) ->> 'event_id');
+-  perform tests.put('n2', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+-      jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e4'), 'end', 2),
++  perform tests.put('w2', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
++      jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e2'), 'end', 2),
+       'value', '{"kind": "total", "total": 5}'::jsonb),
+     jsonb_build_object('stage_id', tests.wid('s1')))) ->> 'event_id');
+ end $$;
+ reset role;
+-do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+-set local role authenticated;
+-do $$ begin perform tests.put('v2', tests.submit(tests.ev('score.entered', jsonb_build_object('subject',
+-    jsonb_build_object('subject', 'end', 'entry_id', tests.wid('e2'), 'end', 3),
+-    'value', '{"kind": "total", "total": 5}'::jsonb),
+-  jsonb_build_object('stage_id', tests.wid('s1')))) ->> 'event_id'); end $$;
+-reset role;
+-
+--- страница 1 (limit 1) с курсора qz: следующее видимое событие судье 1 — v1
+-do $$
+-declare v record;
+-begin
+-  perform tests.login(tests.wid('u_j1'));
+-  select event_id, tx_id, seq into v from nysana_private.events_visible(tests.wid('t'),
+-    tests.val('qz_tx')::xid8, tests.val('qz_seq')::bigint, pg_temp.hz(), 1);
+-  perform tests.put('p1_event', coalesce(v.event_id::text, ''));
+-  perform tests.put('p1_tx', v.tx_id);
+-  perform tests.put('p1_seq', v.seq::text);
+-end $$;
+-select is(tests.val('p1_event'), tests.val('v1'), 'paging one at a time returns the next visible event first');
+-
+--- страница 2: следующий кандидат (n1) невидим судье 1 — приходит только маркер
+-do $$
+-declare v record;
+-begin
+-  perform tests.login(tests.wid('u_j1'));
+-  select event_id, tx_id, seq into v from nysana_private.events_visible(tests.wid('t'),
+-    tests.val('p1_tx')::xid8, tests.val('p1_seq')::bigint, pg_temp.hz(), 1);
+-  perform tests.put('p2_event', coalesce(v.event_id::text, ''));
+-  perform tests.put('p2_tx', v.tx_id);
+-  perform tests.put('p2_seq', v.seq::text);
+-end $$;
+-select is(tests.val('p2_event'), '',
+-  'a page with nothing visible still returns an advanced cursor, not a real event');
+-select cmp_ok(tests.val('p2_seq')::bigint, '>', tests.val('p1_seq')::bigint,
+-  'the marker cursor is strictly past the previous page');
+-
+--- страница 3: следующий кандидат (n2) тоже невидим — курсор снова продвигается
+-do $$
+-declare v record;
+-begin
+-  perform tests.login(tests.wid('u_j1'));
+-  select event_id, tx_id, seq into v from nysana_private.events_visible(tests.wid('t'),
+-    tests.val('p2_tx')::xid8, tests.val('p2_seq')::bigint, pg_temp.hz(), 1);
+-  perform tests.put('p3_event', coalesce(v.event_id::text, ''));
+-  perform tests.put('p3_tx', v.tx_id);
+-  perform tests.put('p3_seq', v.seq::text);
+-end $$;
+-select is(tests.val('p3_event'), '',
+-  'the cursor keeps advancing past further invisible events, never rescanning them');
+-select cmp_ok(tests.val('p3_seq')::bigint, '>', tests.val('p2_seq')::bigint,
+-  'each poll moves strictly past the last one, even without visible rows');
+-
+--- страница 4: наконец видимое событие (v2)
+ do $$
+-declare v record;
++declare ids uuid[];
+ begin
+   perform tests.login(tests.wid('u_j1'));
+-  select event_id, tx_id, seq into v from nysana_private.events_visible(tests.wid('t'),
+-    tests.val('p3_tx')::xid8, tests.val('p3_seq')::bigint, pg_temp.hz(), 1000);
+-  perform tests.put('p4_event', coalesce(v.event_id::text, ''));
++  select array_agg(event_id) into ids from nysana_private.events_visible(tests.wid('t'),
++    tests.val('base2_tx')::xid8, tests.val('base2_seq')::bigint, pg_temp.hz(), 1000,
++    tests.val('base2_own')::bigint);
++  perform tests.put('worder', ids::text);
+ end $$;
+-select is(tests.val('p4_event'), tests.val('v2'),
+-  'the next page (from the advanced cursor) returns the following visible event');
++select is(tests.val('worder'),
++  array[tests.val('w1')::uuid, tests.val('w2')::uuid]::text,
++  'events_visible returns rows in cursor order on its own, not by caller luck');
+ 
+ select * from finish();
+ rollback;

@@ -97,7 +97,8 @@ select is(pg_temp.lc(), 'validated', 'stage is validated');
 
 -- после validated исправления закрыты (id цели — от postgres)
 do $$ begin perform tests.put('first_entry', (select event_id from public.event_log
-  where type = 'score.entered' and ingest_status = 'accepted' order by seq limit 1)::text); end $$;
+  where type = 'score.entered' and ingest_status = 'accepted' and stage_id = tests.wid('s1')
+  order by seq limit 1)::text); end $$;
 set local role authenticated;
 select is(tests.sub(tests.ev('score.voided', '{"reason_code": "typo"}', jsonb_build_object(
     'stage_id', tests.wid('s1'), 'supersedes_event_id', tests.val('first_entry')))),

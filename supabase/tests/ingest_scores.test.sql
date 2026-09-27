@@ -46,7 +46,8 @@ set local role authenticated;
 select is(tests.sub(pg_temp.endev('score.entered', 'e1', 1)), 'accepted', 'judge enters an end');
 select is(tests.sub(pg_temp.endev('score.entered', 'e1', 1)), 'accepted', 'second entry to the same end');
 reset role;
-select is((select array_agg(unit_event_no order by seq) from public.event_log where type = 'score.entered'),
+select is((select array_agg(unit_event_no order by seq) from public.event_log
+           where type = 'score.entered' and tournament_id = tests.wid('t')),
   array[1, 2], 'unit_event_no counts events of the unit');
 select is(pg_temp.side_state('end', 'e1', 1, 1), 'entered', 'the side row exists in entered');
 set local role authenticated;
@@ -79,7 +80,7 @@ select is((select count(*)::int from public.result_unit_side s join public.resul
 do $$
 begin
   perform tests.put('first_entry', (select event_id from public.event_log
-    where type = 'score.entered' order by seq limit 1)::text);
+    where type = 'score.entered' and tournament_id = tests.wid('t') order by seq limit 1)::text);
   perform tests.login(tests.wid('u_hj'));
 end $$;
 set local role authenticated;
