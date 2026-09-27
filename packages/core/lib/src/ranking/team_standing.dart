@@ -7,7 +7,8 @@ final class TeamRow {
   final int rank;
   final List<int> medals;
   final int points;
-  const TeamRow(this.groupKey, this.rank, this.medals, this.points);
+  TeamRow(this.groupKey, this.rank, List<int> medals, this.points)
+    : medals = List.unmodifiable(medals);
 
   Map<String, Object?> toJson() => {
     'group_key': groupKey,

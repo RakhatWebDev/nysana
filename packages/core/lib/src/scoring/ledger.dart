@@ -23,16 +23,19 @@ final class SubjectEntry {
   SubjectEntry(this.subject);
 
   final SubjectKey subject;
-  final List<Candidate> candidates = [];
+  final List<Candidate> _candidates = [];
+
+  /// Значения-кандидаты субъекта (только чтение: книгу меняет свёртка).
+  List<Candidate> get candidates => List.unmodifiable(_candidates);
 
   /// eventId события score.submitted → автор.
   final Map<String, String> _submits = {};
 
   bool get submitted => _submits.isNotEmpty;
-  bool get invalid => candidates.any((c) => c.invalidReason != null);
+  bool get invalid => _candidates.any((c) => c.invalidReason != null);
 
   List<Candidate> get _valid => [
-    for (final c in candidates)
+    for (final c in _candidates)
       if (c.invalidReason == null) c,
   ];
 
@@ -53,7 +56,7 @@ final class SubjectEntry {
   }
 
   Set<String> get entryIds => {
-    for (final c in candidates)
+    for (final c in _candidates)
       if (c.entryId != null) c.entryId!,
   };
 }
@@ -69,8 +72,10 @@ final class SubjectLedger {
   /// eventId → ключ субъекта (для supersedes).
   final Map<String, String> _eventSubject = {};
 
-  /// score.corrected / score.voided с неизвестной целью, в порядке свёртки.
-  final List<String> orphanEventIds = [];
+  /// score.corrected / score.voided с неизвестной целью, в порядке свёртки
+  /// (только чтение).
+  List<String> get orphanEventIds => List.unmodifiable(_orphanEventIds);
+  final List<String> _orphanEventIds = [];
 
   /// void, снявшие сироту, и void от них.
   final Set<String> _orphanVoids = {};
@@ -99,8 +104,8 @@ final class SubjectLedger {
         final s = parseSubject(e.payload['subject']! as Map<String, Object?>);
         final v = parseValue(e.payload['value']! as Map<String, Object?>);
         final entry = _entry(s);
-        entry.candidates.removeWhere((c) => c.author == e.effectiveAuthor);
-        entry.candidates.add(_candidate(e, s, v, subjectEntryId(s)));
+        entry._candidates.removeWhere((c) => c.author == e.effectiveAuthor);
+        entry._candidates.add(_candidate(e, s, v, subjectEntryId(s)));
         _eventSubject[e.eventId] = s.key;
       case 'score.submitted':
         final s = parseSubject(e.payload['subject']! as Map<String, Object?>);
@@ -110,13 +115,13 @@ final class SubjectLedger {
         final entry = _target(e);
         if (entry == null) return;
         final v = parseValue(e.payload['value']! as Map<String, Object?>);
-        final target = entry.candidates.where(
+        final target = entry._candidates.where(
           (c) => c.eventId == e.supersedesEventId,
         );
         final entryId = target.isNotEmpty
             ? target.first.entryId
             : subjectEntryId(entry.subject);
-        entry.candidates
+        entry._candidates
           ..clear()
           ..add(_candidate(e, entry.subject, v, entryId));
         _eventSubject[e.eventId] = entry.subject.key;
@@ -128,7 +133,7 @@ final class SubjectLedger {
         // нечего. score.corrected(supersedes void) заменяет кандидатов
         // субъекта (entryId — из subjectEntryId).
         _eventSubject[e.eventId] = entry.subject.key;
-        entry.candidates.removeWhere((c) => c.eventId == e.supersedesEventId);
+        entry._candidates.removeWhere((c) => c.eventId == e.supersedesEventId);
         entry._submits.remove(e.supersedesEventId);
     }
   }
@@ -139,7 +144,7 @@ final class SubjectLedger {
       final target = e.supersedesEventId;
       if (e.type == 'score.voided' &&
           target != null &&
-          (orphanEventIds.remove(target) ||
+          (_orphanEventIds.remove(target) ||
               _clearedOrphans.contains(target) ||
               _orphanVoids.contains(target))) {
         // Void сироты снимает её флаг и сам сиротой не становится;
@@ -147,7 +152,7 @@ final class SubjectLedger {
         _clearedOrphans.add(target);
         _orphanVoids.add(e.eventId);
       } else {
-        orphanEventIds.add(e.eventId);
+        _orphanEventIds.add(e.eventId);
       }
       return null;
     }
