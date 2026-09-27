@@ -718,8 +718,13 @@ void main() {
       // Nothing recorded yet — a fresh fold definitely disagrees with
       // "no rows at all".
       store.projectionsByStage['q'] = const ProjectionSet();
-
       final queue = RecomputeQueue(store, epoch: 1, coreVersion: _cv);
+
+      // The live loop has not read the event yet: a lag, not a divergence.
+      await queue.selfCheck();
+      expect(store.jobs, isEmpty);
+
+      await store.advanceCursor(1, 't1', events.last.cursor, _cv);
       await queue.selfCheck();
 
       expect(store.jobs, hasLength(1));

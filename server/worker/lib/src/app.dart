@@ -82,7 +82,7 @@ Future<int> runWorker(
 
     leaseConnection = await openWorkerConnection(config.dbUrl);
     lease = Lease(leaseConnection, holder: config.holder);
-    final wake = _Waker();
+    final wake = Waker();
     leaseConnection.channels['events'].listen((_) => wake.wake());
 
     // Standby: ждать блокировку, пробуя раз в pollMs (§4 шаг 2).
@@ -147,6 +147,7 @@ Future<int> runWorker(
           await lease.heartbeat();
           lastHeartbeat = DateTime.now();
         }
+        wake.reset();
         await loop.iterate();
         await queue.recomputeStep(
           Duration(milliseconds: config.recomputeBudgetMs),
@@ -245,10 +246,11 @@ final class _HealthConnection {
   }
 }
 
-/// Пробуждение цикла по `LISTEN events` (§5.2 шаг 1): уведомление,
-/// пришедшее, пока цикл работал, не теряется — следующее [next] завершается
-/// сразу.
-final class _Waker {
+/// Пробуждение цикла по `LISTEN events` (§5.2 шаг 1). [reset] — перед
+/// проходом цикла: всё закоммиченное до него проход и так прочитает.
+/// Уведомление, пришедшее во время прохода, не теряется — следующее [next]
+/// завершается сразу.
+final class Waker {
   bool _pending = false;
   Completer<void>? _waiter;
 
@@ -258,12 +260,11 @@ final class _Waker {
     if (w != null && !w.isCompleted) w.complete();
   }
 
+  void reset() => _pending = false;
+
   Future<void> next() {
-    if (_pending) {
-      _pending = false;
-      return Future.value();
-    }
+    if (_pending) return Future.value();
     final w = _waiter = Completer<void>();
-    return w.future.then((_) => _pending = false);
+    return w.future;
   }
 }

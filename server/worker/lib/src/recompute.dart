@@ -235,6 +235,15 @@ final class RecomputeQueue {
     if (stageId == null) return;
     final inputs = await _store.stageInputs(stageId);
     if (inputs == null) return; // этап успел закрыться между чтениями.
+    // Живой цикл ещё не дочитал турнир (событие пришло после его прохода):
+    // расхождение было бы не ошибкой, а отставанием — проверим в другой раз.
+    final cursor = await _store.currentCursor(inputs.tournamentId);
+    final (unread, _) = await _store.readAbove(
+      inputs.tournamentId,
+      cursor,
+      limit: 1,
+    );
+    if (unread.isNotEmpty) return;
     final stages = await _store.stagesOfTournament(inputs.tournamentId);
     final current = await _store.currentProjections(stageId);
     final fresh = await computeProjectionSet(

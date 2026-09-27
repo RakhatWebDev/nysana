@@ -182,14 +182,25 @@ Future<HttpServer> serveHttp(
 ) async {
   final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
   server.listen((request) async {
-    final reply = request.method == 'GET'
-        ? await handleRequest(request.uri.path, status, stats)
-        : const HttpReply(405, 'text/plain; charset=utf-8', 'GET only\n');
-    request.response
-      ..statusCode = reply.status
-      ..headers.contentType = ContentType.parse(reply.contentType)
-      ..write(reply.body);
-    await request.response.close();
-  });
+    // Ошибка ответа (клиент ушёл, проба оборвала соединение) не должна
+    // уронить процесс: необработанная асинхронная ошибка завершила бы его
+    // мимо контракта кодов выхода.
+    try {
+      final reply = request.method == 'GET'
+          ? await handleRequest(request.uri.path, status, stats)
+          : const HttpReply(405, 'text/plain; charset=utf-8', 'GET only\n');
+      request.response
+        ..statusCode = reply.status
+        ..headers.contentType = ContentType.parse(reply.contentType)
+        ..write(reply.body);
+      await request.response.close();
+    } on Object {
+      try {
+        await request.response.close();
+      } on Object {
+        // соединения уже нет.
+      }
+    }
+  }, onError: (Object _) {});
   return server;
 }

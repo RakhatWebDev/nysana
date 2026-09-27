@@ -165,16 +165,19 @@ order by round, "position"
 
   @override
   Future<List<String>> tournamentsWithWork() async {
+    // По турниру — один индексный probe (`event_log_tournament_order`), а не
+    // скан всего журнала на каждый опрос.
     final result = await _connection.execute('''
-select distinct l.tournament_id::text
-from public.event_log l
-left join public.worker_cursor wc on wc.tournament_id = l.tournament_id
-where l.tx_id < pg_snapshot_xmin(pg_current_snapshot())
-  and l.ingest_status <> 'rejected'
-  and (
-    wc.tournament_id is null
-    or (l.tx_id, l.seq) > (wc.cursor_tx, wc.cursor_seq)
-  )
+select t.id::text as tournament_id
+from public.tournament t
+left join public.worker_cursor wc on wc.tournament_id = t.id
+where exists (
+  select 1 from public.event_log l
+  where l.tournament_id = t.id
+    and (l.tx_id, l.seq) > (coalesce(wc.cursor_tx, '0'::xid8), coalesce(wc.cursor_seq, 0))
+    and l.tx_id < pg_snapshot_xmin(pg_current_snapshot())
+    and l.ingest_status <> 'rejected'
+)
 ''');
     return [
       for (final row in result) row.toColumnMap()['tournament_id'] as String,
@@ -694,8 +697,10 @@ where tournament_id = @t::uuid and started_at is not null
   @override
   Future<String?> randomOpenStage() async {
     final result = await _connection.execute('''
-select id::text as id from public.stage
-where started_at is not null
+select s.id::text as id from public.stage s
+join public.tournament t on t.id = s.tournament_id
+where s.started_at is not null and s.lifecycle <> 'published'
+  and t.status not in ('closed', 'archived')
 order by random()
 limit 1
 ''');
@@ -773,36 +778,41 @@ from public.protest_case pc
 join public.result_unit_side sd
   on sd.unit_id = pc.unit_id and sd.side = pc.side
 where pc.stage_id = @s::uuid
+order by pc.id
 '''),
       parameters: {'s': stageId},
     );
-    final cases = <ProtestCase>[];
-    for (final row in caseRows) {
-      final c = row.toColumnMap();
-      final signatures = await _connection.execute(
-        Sql.named('''
-select $_eventColumns
-from public.event_log l
-where l.type = 'protest.decision_signed'
-  and l.payload ->> 'protest_id' = @p
-  and nysana_private.admitted(l)
+    if (caseRows.isEmpty) return const [];
+    // Подписи всех протестов этапа — одним запросом в пределах турнира.
+    final signatureRows = await _connection.execute(
+      Sql.named('''
+select pc.id::text as protest_id, $_eventColumns
+from public.protest_case pc
+join public.event_log l
+  on l.tournament_id = pc.tournament_id
+ and l.type = 'protest.decision_signed'
+ and l.payload ->> 'protest_id' = pc.id::text
+where pc.stage_id = @s::uuid and nysana_private.admitted(l)
 order by l.tx_id, l.seq
 '''),
-        parameters: {'p': c['id'] as String},
-      );
-      cases.add(
-        ProtestCase(
-          filedEventId: c['filed_event_id'] as String,
-          unitId: c['unit_id'] as String,
-          status: c['status'] as String,
-          deadline: (c['protest_deadline'] as DateTime?)?.toUtc(),
-          signatures: [
-            for (final r in signatures) _toStoredEvent(r.toColumnMap()),
-          ],
-        ),
-      );
+      parameters: {'s': stageId},
+    );
+    final signaturesOf = <String, List<StoredEvent>>{};
+    for (final r in signatureRows) {
+      final m = r.toColumnMap();
+      (signaturesOf[m['protest_id'] as String] ??= []).add(_toStoredEvent(m));
     }
-    return cases;
+    return [
+      for (final row in caseRows)
+        for (final c in [row.toColumnMap()])
+          ProtestCase(
+            filedEventId: c['filed_event_id'] as String,
+            unitId: c['unit_id'] as String,
+            status: c['status'] as String,
+            deadline: (c['protest_deadline'] as DateTime?)?.toUtc(),
+            signatures: signaturesOf[c['id'] as String] ?? const [],
+          ),
+    ];
   }
 
   StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
