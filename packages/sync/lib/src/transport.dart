@@ -1,4 +1,5 @@
 import 'model.dart';
+import 'screen_status.dart';
 
 /// Сеть недоступна, таймаут или ошибка сервера (5xx): пачка остаётся в
 /// очереди, повтор с задержкой (§3 п. 3).
@@ -136,6 +137,14 @@ abstract interface class SyncTransport {
     String userId,
     String tournamentId,
     String deviceId,
+  );
+
+  /// Строки `proj_unit_score` единиц [unitIds] — сверка статусов экрана
+  /// (§9).
+  Future<List<ServerUnitScore>> unitScores(
+    String userId,
+    String tournamentId,
+    List<String> unitIds,
   );
 
   /// Сообщения служебного канала турнира. Поток живёт до отмены подписки;

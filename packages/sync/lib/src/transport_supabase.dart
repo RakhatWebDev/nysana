@@ -1,0 +1,546 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' show ClientException;
+import 'package:supabase/supabase.dart';
+
+import 'model.dart';
+import 'screen_status.dart';
+import 'session.dart';
+import 'transport.dart';
+
+/// [SyncTransport] через пакет `supabase` (чистый Dart): Auth, RPC приёма и
+/// получения, чтение области и прав через PostgREST под RLS, служебный канал
+/// турнира через Realtime (§2 `transport_supabase`).
+///
+/// Сессия текущего автора — клиент, в который вошло приложение
+/// ([attach]). Сессии сохранённых авторов общего планшета транспорт
+/// поднимает сам из [SessionVault] (секрет — [secretOf]) и после обновления
+/// кладёт новый секрет обратно: refresh-токен одноразовый.
+final class SupabaseTransport implements SyncTransport {
+  SupabaseTransport({
+    required this.url,
+    required this.anonKey,
+    required SessionVault vault,
+  }) : _vault = vault;
+
+  final String url;
+  final String anonKey;
+  final SessionVault _vault;
+  final Map<String, SupabaseClient> _clients = {};
+  final Set<String> _owned = {};
+  String? _signalUser;
+
+  /// Секрет сессии клиента для [SessionVault] (`Sessions.switchTo`).
+  static String secretOf(SupabaseClient client) {
+    final s = client.auth.currentSession;
+    if (s == null) throw StateError('client has no session');
+    return jsonEncode(s.toJson());
+  }
+
+  /// Клиент, в который вошёл [userId]: через него идут его запросы и канал.
+  void attach(String userId, SupabaseClient client) {
+    _clients[userId] = client;
+    _owned.remove(userId);
+    _signalUser = userId;
+  }
+
+  /// Закрывает клиентов, поднятых из сохранённых сессий.
+  Future<void> close() async {
+    for (final id in _owned) {
+      await _clients.remove(id)?.dispose();
+    }
+    _owned.clear();
+  }
+
+  Future<SupabaseClient> _client(String userId) async {
+    final known = _clients[userId];
+    if (known != null) return known;
+    final secret = await _vault.load(userId);
+    if (secret == null) throw SessionExpired(userId);
+    final c = SupabaseClient(
+      url,
+      anonKey,
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    try {
+      await c.auth.recoverSession(secret);
+    } on AuthException {
+      await c.dispose();
+      throw SessionExpired(userId);
+    } on Object catch (e) {
+      await c.dispose();
+      throw _network(e) ?? e;
+    }
+    _clients[userId] = c;
+    _owned.add(userId);
+    await _keep(userId, c);
+    return c;
+  }
+
+  /// Новый секрет сохранённой сессии — обратно в хранилище.
+  Future<void> _keep(String userId, SupabaseClient c) async {
+    if (_owned.contains(userId) && c.auth.currentSession != null) {
+      await _vault.save(userId, secretOf(c));
+    }
+  }
+
+  static TransportUnavailable? _network(Object e) => switch (e) {
+    SocketException() ||
+    ClientException() ||
+    TimeoutException() ||
+    HandshakeException() => TransportUnavailable('$e'),
+    _ => null,
+  };
+
+  /// Ошибки вызова от имени [userId]: сеть и 5xx — [TransportUnavailable],
+  /// истёкший JWT — [SessionExpired], остальное — как есть.
+  Future<T> _guard<T>(String userId, Future<T> Function() call) async {
+    try {
+      return await call();
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST301' ||
+          e.code == 'PGRST303' ||
+          e.message.contains('JWT expired')) {
+        throw SessionExpired(userId);
+      }
+      final status = int.tryParse(e.code ?? '');
+      if ((status != null && status >= 500) ||
+          e.code == '57014' ||
+          e.code == '55P03' ||
+          e.code == '40P01') {
+        throw TransportUnavailable('${e.code}: ${e.message}');
+      }
+      rethrow;
+    } on AuthException {
+      throw SessionExpired(userId);
+    } on Object catch (e) {
+      throw _network(e) ?? e;
+    }
+  }
+
+  @override
+  Future<List<SubmitResult>> submit(
+    String authorUserId,
+    List<Map<String, Object?>> envelopes,
+  ) async {
+    final c = await _client(authorUserId);
+    final rows = await _guard(
+      authorUserId,
+      () =>
+          c.rpc<List<dynamic>>('submit_events', params: {'p_batch': envelopes}),
+    );
+    return [
+      for (final r in rows) SubmitResult((r as Map).cast<String, Object?>()),
+    ];
+  }
+
+  @override
+  Future<bool> refreshSession(String userId) async {
+    final SupabaseClient c;
+    try {
+      c = await _client(userId);
+    } on SessionExpired {
+      return false;
+    }
+    try {
+      await c.auth.refreshSession();
+    } on AuthException {
+      return false;
+    } on Object catch (e) {
+      throw _network(e) ?? e;
+    }
+    await _keep(userId, c);
+    return true;
+  }
+
+  @override
+  Future<EventsPage> eventsSince(
+    String userId,
+    String tournamentId,
+    SyncCursor after, {
+    int limit = 1000,
+  }) async {
+    final c = await _client(userId);
+    final rows = await _guard(
+      userId,
+      () => c.rpc<List<dynamic>>(
+        'events_since',
+        params: {
+          'p_tournament': tournamentId,
+          'p_after_tx': after.effTx,
+          'p_after_seq': after.effSeq,
+          'p_after_own_seq': after.ownSeq,
+          'p_limit': limit,
+        },
+      ),
+    );
+    if (rows.isEmpty) return EventsPage.empty;
+    SyncCursor? last;
+    final events = <ServerEvent>[];
+    for (final raw in rows) {
+      final r = (raw as Map).cast<String, Object?>();
+      final cursor = SyncCursor(
+        r['tx_id']! as String,
+        (r['seq']! as num).toInt(),
+        (r['own_seq']! as num).toInt(),
+      );
+      last = cursor;
+      if (r['event_id'] == null) continue; // маркер
+      events.add(
+        ServerEvent(
+          eventId: r['event_id']! as String,
+          cursor: cursor,
+          type: r['type']! as String,
+          stageId: r['stage_id']! as String,
+          unitId: r['unit_id'] as String?,
+          side: (r['side'] as num?)?.toInt(),
+          level: r['level']! as String,
+          authorPersonId: r['author_person_id']! as String,
+          onBehalfOfPersonId: r['on_behalf_of_person_id'] as String?,
+          source: r['source']! as String,
+          payload: ((r['payload'] ?? const <String, Object?>{}) as Map)
+              .cast<String, Object?>(),
+          supersedesEventId: r['supersedes_event_id'] as String?,
+          effectiveAt: DateTime.parse(r['effective_at']! as String).toUtc(),
+          unitEventNo: (r['unit_event_no'] as num?)?.toInt(),
+          stageEventNo: (r['stage_event_no'] as num?)?.toInt(),
+          stageEventNoSeen: (r['stage_event_no_seen'] as num?)?.toInt(),
+        ),
+      );
+    }
+    return EventsPage(events, last);
+  }
+
+  @override
+  Future<String> registerDevice(
+    String userId,
+    String label,
+    String platform,
+  ) async {
+    final c = await _client(userId);
+    return _guard(
+      userId,
+      () => c.rpc<String>(
+        'register_device',
+        params: {'p_label': label, 'p_platform': platform},
+      ),
+    );
+  }
+
+  static const _refusals = {
+    'core_version_too_old',
+    'not_authorized',
+    'scope_not_assigned',
+    'tournament_ended',
+    'not_enabled_in_v1',
+  };
+
+  @override
+  Future<Lease> startWork(
+    String userId,
+    String tournamentId,
+    String deviceId,
+    Map<String, Object?> scope,
+    String coreVersion,
+  ) async {
+    final c = await _client(userId);
+    final Map<String, Object?> r;
+    try {
+      r = (await _guard(
+        userId,
+        () => c.rpc<Map<String, dynamic>>(
+          'start_work',
+          params: {
+            'p_tournament': tournamentId,
+            'p_device': deviceId,
+            'p_scope': scope,
+            'p_core_version': coreVersion,
+          },
+        ),
+      )).cast<String, Object?>();
+    } on PostgrestException catch (e) {
+      if (_refusals.contains(e.message)) throw StartWorkRefused(e.message);
+      rethrow;
+    }
+    final me = await _guard(
+      userId,
+      () => c.from('app_user').select('person_id').eq('id', userId).single(),
+    );
+    return Lease(
+      id: r['lease_id']! as String,
+      tournamentId: tournamentId,
+      deviceId: deviceId,
+      personId: me['person_id']! as String,
+      scope: ((r['scope'] ?? const <String, Object?>{}) as Map)
+          .cast<String, Object?>(),
+      expiresAt: DateTime.parse(r['expires_at']! as String).toUtc(),
+    );
+  }
+
+  /// Все строки выборки страницами по 1000 (предел PostgREST).
+  Future<List<Map<String, dynamic>>> _all(
+    String userId,
+    PostgrestTransformBuilder<List<Map<String, dynamic>>> Function(int from)
+    query,
+  ) async {
+    const page = 1000;
+    final out = <Map<String, dynamic>>[];
+    for (var from = 0; ; from += page) {
+      final rows = await _guard(userId, () => query(from));
+      out.addAll(rows);
+      if (rows.length < page) return out;
+    }
+  }
+
+  @override
+  Future<Map<String, Object?>> loadScope(
+    String userId,
+    String tournamentId,
+  ) async {
+    final c = await _client(userId);
+    PostgrestFilterBuilder<List<Map<String, dynamic>>> of(
+      String table,
+      String columns,
+    ) => c.from(table).select(columns).eq('tournament_id', tournamentId);
+
+    final stages = await _all(
+      userId,
+      (f) => of(
+        'stage',
+        'id, kind, competition_id, params, lifecycle',
+      ).order('id').range(f, f + 999),
+    );
+    final competitions = await _all(
+      userId,
+      (f) => of(
+        'competition',
+        'id, tournament_discipline_id',
+      ).order('id').range(f, f + 999),
+    );
+    final disciplines = await _all(
+      userId,
+      (f) => of(
+        'tournament_discipline',
+        'id, params',
+      ).order('id').range(f, f + 999),
+    );
+    final field = await _all(
+      userId,
+      (f) => of(
+        'stage_field',
+        'stage_id, entry_id',
+      ).order('stage_id').order('entry_id').range(f, f + 999),
+    );
+    final matches = await _all(
+      userId,
+      (f) => of(
+        'match',
+        'id, stage_id, kind, round, position',
+      ).order('id').range(f, f + 999),
+    );
+    final tournament = await _guard(
+      userId,
+      () => c
+          .from('tournament')
+          .select('org_id, settings')
+          .eq('id', tournamentId)
+          .single(),
+    );
+    final org = await _guard(
+      userId,
+      () => c
+          .from('organization')
+          .select('export_public_key')
+          .eq('id', tournament['org_id'] as String)
+          .maybeSingle(),
+    );
+
+    final tdOfCompetition = {
+      for (final r in competitions)
+        r['id'] as String: r['tournament_discipline_id'] as String,
+    };
+    final paramsOfTd = {
+      for (final r in disciplines) r['id'] as String: r['params'],
+    };
+    final settings = (tournament['settings'] as Map?) ?? const {};
+    return {
+      'stages': [
+        for (final s in stages)
+          {
+            'stage_id': s['id'],
+            'kind': s['kind'],
+            'discipline_params':
+                paramsOfTd[tdOfCompetition[s['competition_id']]] ??
+                const <String, Object?>{},
+            'stage_params': s['params'] ?? const <String, Object?>{},
+            'field_entry_ids': [
+              for (final f in field)
+                if (f['stage_id'] == s['id']) f['entry_id'],
+            ],
+            'matches': [
+              for (final m in matches)
+                if (m['stage_id'] == s['id'])
+                  {
+                    'match_id': m['id'],
+                    'kind': m['kind'],
+                    'round': m['round'],
+                    'position': m['position'],
+                  },
+            ],
+            'lifecycle': s['lifecycle'],
+          },
+      ],
+      'export_public_key': org?['export_public_key'],
+      if (_graceSeconds(settings['device_revoke_grace']) case final g?)
+        'device_revoke_grace_s': g,
+    };
+  }
+
+  /// `device_revoke_grace` в настройках турнира: секунды числом или
+  /// интервал вида «72 hours».
+  static int? _graceSeconds(Object? v) {
+    if (v is num) return v.toInt();
+    if (v is! String) return null;
+    final m = RegExp(
+      r'^\s*(\d+)\s*(second|minute|hour|day)s?\s*$',
+    ).firstMatch(v);
+    if (m == null) return null;
+    final n = int.parse(m[1]!);
+    return switch (m[2]) {
+      'second' => n,
+      'minute' => n * 60,
+      'hour' => n * 3600,
+      _ => n * 86400,
+    };
+  }
+
+  @override
+  Future<AccessSnapshot> readAccess(
+    String userId,
+    String tournamentId,
+    String deviceId,
+  ) async {
+    final c = await _client(userId);
+    final me = await _guard(
+      userId,
+      () => c.from('app_user').select('person_id').eq('id', userId).single(),
+    );
+    final person = me['person_id'] as String;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final assignments = await _guard(
+      userId,
+      () => c
+          .from('staff_assignment')
+          .select('scope, valid_to, role(key)')
+          .eq('tournament_id', tournamentId)
+          .eq('person_id', person)
+          .lte('valid_from', now)
+          .order('id'),
+    );
+    final device = await _guard(
+      userId,
+      () => c
+          .from('device')
+          .select('revoked_at, revoked_by')
+          .eq('id', deviceId)
+          .maybeSingle(),
+    );
+    final lease = await _guard(
+      userId,
+      () => c
+          .from('scoring_lease')
+          .select('id, scope, expires_at, revoked_at, revoked_by')
+          .eq('tournament_id', tournamentId)
+          .eq('device_id', deviceId)
+          .order('issued_at', ascending: false)
+          .limit(1)
+          .maybeSingle(),
+    );
+    return AccessSnapshot(
+      // Устройство не видно — значит, не наше или удалено: как отозванное.
+      deviceRevoked: device == null || device['revoked_at'] != null,
+      assignments: [
+        for (final a in assignments)
+          if (a['valid_to'] == null ||
+              DateTime.parse(a['valid_to'] as String).isAfter(DateTime.now()))
+            {
+              'role': (a['role'] as Map?)?['key'],
+              'scope': a['scope'] ?? const <String, Object?>{},
+            },
+      ],
+      lease: lease == null
+          ? null
+          : Lease(
+              id: lease['id'] as String,
+              tournamentId: tournamentId,
+              deviceId: deviceId,
+              personId: person,
+              scope: ((lease['scope'] ?? const <String, Object?>{}) as Map)
+                  .cast<String, Object?>(),
+              expiresAt: DateTime.parse(lease['expires_at'] as String).toUtc(),
+              revoked: lease['revoked_at'] != null,
+            ),
+      revokedBy: (lease?['revoked_by'] ?? device?['revoked_by']) as String?,
+    );
+  }
+
+  @override
+  Future<List<ServerUnitScore>> unitScores(
+    String userId,
+    String tournamentId,
+    List<String> unitIds,
+  ) async {
+    if (unitIds.isEmpty) return const [];
+    final c = await _client(userId);
+    final rows = await _all(
+      userId,
+      (f) => c
+          .from('proj_unit_score')
+          .select('unit_id, side, arrows, total, flags, computed_at_seq')
+          .eq('tournament_id', tournamentId)
+          .inFilter('unit_id', unitIds)
+          .order('unit_id')
+          .order('side')
+          .range(f, f + 999),
+    );
+    return [
+      for (final r in rows) ServerUnitScore.fromRow(r.cast<String, Object?>()),
+    ];
+  }
+
+  @override
+  Stream<StaffSignal> staffSignals(String tournamentId) {
+    late StreamController<StaffSignal> out;
+    RealtimeChannel? channel;
+    out = StreamController<StaffSignal>.broadcast(
+      onListen: () {
+        final user = _signalUser;
+        final c = user == null ? null : _clients[user];
+        if (c == null) return;
+        var ch = c.channel(
+          't:$tournamentId:staff',
+          opts: const RealtimeChannelConfig(private: true),
+        );
+        for (final kind in ['event', 'lease', 'assignment', 'projection']) {
+          ch = ch.onBroadcast(
+            event: kind,
+            callback: (p) {
+              final payload = ((p['payload'] ?? p) as Map)
+                  .cast<String, Object?>();
+              out.add(StaffSignal(payload['kind'] as String? ?? kind, payload));
+            },
+          );
+        }
+        channel = ch..subscribe();
+      },
+      onCancel: () async {
+        final ch = channel;
+        channel = null;
+        if (ch != null) await ch.unsubscribe();
+      },
+    );
+    return out.stream;
+  }
+}

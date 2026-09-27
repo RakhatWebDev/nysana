@@ -335,6 +335,22 @@ final class FakeServer implements SyncTransport {
     );
   }
 
+  /// Проекция `proj_unit_score`, которую отдаёт `unitScores`.
+  final List<ServerUnitScore> projections = [];
+
+  @override
+  Future<List<ServerUnitScore>> unitScores(
+    String userId,
+    String tournamentId,
+    List<String> unitIds,
+  ) async {
+    if (offline) throw const TransportUnavailable('offline');
+    return [
+      for (final p in projections)
+        if (unitIds.contains(p.unitId)) p,
+    ];
+  }
+
   final _signals = StreamController<StaffSignal>.broadcast(sync: true);
 
   void signal(String kind, [Map<String, Object?> payload = const {}]) =>
