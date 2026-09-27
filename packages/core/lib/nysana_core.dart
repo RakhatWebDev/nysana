@@ -23,6 +23,7 @@ export 'src/scoring/event_order.dart';
 export 'src/scoring/score_value.dart';
 export 'src/scoring/subject.dart';
 export 'src/scoring/ledger.dart';
+export 'src/scoring/unit_score.dart';
 export 'src/stage/flags.dart';
 export 'src/stage/entry_status.dart';
 export 'src/stage/qualification.dart';
