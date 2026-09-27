@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:nysana_core/nysana_core.dart' as core;
 
 /// Модель движка синхронизации (§2–§5 дополнения
@@ -99,6 +101,29 @@ final class OutboxEntry {
   final SendState sendState;
   final ServerStatus? serverStatus;
 
+  /// Запись для конверта с выданным `client_seq` (`SyncWriter.appendOutbox`):
+  /// из конверта берутся `event_id`, `tournament_id`, `author_user_id`,
+  /// `lease_id`; номер записывается в конверт.
+  factory OutboxEntry.forEnvelope(
+    Map<String, Object?> envelope,
+    int clientSeq,
+  ) {
+    String need(String key) => switch (envelope[key]) {
+      final String v => v,
+      _ => throw ArgumentError.value(envelope, 'envelope', 'no $key'),
+    };
+    return OutboxEntry(
+      eventId: need('event_id'),
+      clientSeq: clientSeq,
+      tournamentId: need('tournament_id'),
+      authorUserId: need('author_user_id'),
+      leaseId: envelope['lease_id'] as String?,
+      envelope:
+          frozenJson({...envelope, 'client_seq': clientSeq})!
+              as Map<String, Object?>,
+    );
+  }
+
   String? get stageId => envelope['stage_id'] as String?;
 
   OutboxEntry copyWith({SendState? sendState, ServerStatus? serverStatus}) =>
@@ -130,7 +155,7 @@ final class OutboxEntry {
     tournamentId: j['tournament_id']! as String,
     authorUserId: j['author_user_id']! as String,
     leaseId: j['lease_id'] as String?,
-    envelope: (j['envelope']! as Map).cast<String, Object?>(),
+    envelope: frozenJson(j['envelope'])! as Map<String, Object?>,
     sendState: SendState.values.byName(j['send_state']! as String),
     serverStatus: j['server_status'] == null
         ? null
@@ -293,7 +318,7 @@ final class ServerEvent {
     authorPersonId: j['author_person_id']! as String,
     onBehalfOfPersonId: j['on_behalf_of_person_id'] as String?,
     source: j['source']! as String,
-    payload: (j['payload']! as Map).cast<String, Object?>(),
+    payload: frozenJson(j['payload'])! as Map<String, Object?>,
     supersedesEventId: j['supersedes_event_id'] as String?,
     effectiveAt: DateTime.parse(j['effective_at']! as String).toUtc(),
     unitEventNo: (j['unit_event_no'] as num?)?.toInt(),
@@ -360,7 +385,7 @@ final class Lease {
     tournamentId: j['tournament_id']! as String,
     deviceId: j['device_id']! as String,
     personId: j['person_id']! as String,
-    scope: (j['scope']! as Map).cast<String, Object?>(),
+    scope: frozenJson(j['scope'])! as Map<String, Object?>,
     expiresAt: DateTime.parse(j['expires_at']! as String).toUtc(),
     revoked: j['revoked'] == true,
   );
@@ -461,3 +486,15 @@ final class DeviceMeta {
   @override
   String toString() => 'DeviceMeta(${toJson()})';
 }
+
+/// Глубокая неизменяемая копия JSON-значения: хранилища не держат ссылок на
+/// изменяемые объекты вызывающего и отвергают не-JSON ([JsonUnsupportedObjectError]).
+Object? frozenJson(Object? value) => _freeze(jsonDecode(jsonEncode(value)));
+
+Object? _freeze(Object? v) => switch (v) {
+  final Map<String, Object?> m => Map<String, Object?>.unmodifiable({
+    for (final e in m.entries) e.key: _freeze(e.value),
+  }),
+  final List<Object?> l => List<Object?>.unmodifiable(l.map(_freeze)),
+  _ => v,
+};
