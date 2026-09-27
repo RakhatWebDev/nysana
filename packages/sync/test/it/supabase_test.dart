@@ -1,5 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:nysana_sync/nysana_sync.dart';
+import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
+import 'package:uuid/uuid.dart';
 
 import 'support/local.dart';
 
@@ -9,27 +15,20 @@ void main() {
 
   setUpAll(() async => sb = await LocalSupabase.open());
   tearDownAll(() => sb.close());
-  setUp(() async {
-    w = await SyncWorld.create(sb);
+  setUp(() async => w = await SyncWorld.create(sb));
+
+  Future<OutboxEntry> stopTimer(SyncEngine engine) => engine.record(
+    stageId: w.id('s1'),
+    type: 'timer.stopped',
+    payload: const {},
+  );
+
+  test('register, start work, send and receive, duplicate', () async {
     await w.forceStart();
-  });
-
-  test('register, start work, send and receive', () async {
-    final (engine, transport, client) = await deviceFor(
-      sb,
-      w,
-      w.timer,
-      scope: w.timerScope,
-    );
-    final lease = (await engine.leases.lease(w.timer.id, w.tournamentId))!;
-    expect(lease.personId, isNotEmpty);
+    final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+    final engine = d.engine;
     expect(await engine.stage(w.id('s1')), isNotNull);
-
-    final e = await engine.record(
-      stageId: w.id('s1'),
-      type: 'timer.stopped',
-      payload: const {},
-    );
+    final e = await stopTimer(engine);
     final r = await engine.runOnce();
     expect(r.offline, isFalse);
     expect(
@@ -41,12 +40,262 @@ void main() {
     expect(got!.events.map((x) => x.eventId), contains(e.eventId));
 
     // повтор того же конверта — duplicate с исходным статусом
-    final again = await transport.submit(w.timer.id, [e.envelope]);
+    final again = await d.transport.submit(w.timer.id, [e.envelope]);
     expect(again.single.status, 'duplicate');
     expect(
       again.single.finalStatus,
       const ServerStatus(IngestStatus.accepted, duplicate: true),
     );
-    await client.dispose();
+    await d.close();
   });
+
+  test(
+    'a lease revoked by the head judge arrives through the channel',
+    () async {
+      await w.forceStart();
+      final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+      final engine = d.engine;
+      final reports = <CycleReport>[];
+      final sub = engine.reports.listen(reports.add);
+      await engine.start();
+      await _until(() => reports.isNotEmpty);
+      // канал успевает подписаться
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final lease = (await engine.leases.lease(w.timer.id, w.tournamentId))!;
+      final hj = await sb.signIn(w.headJudge);
+      await hj.rpc<void>('revoke_lease', params: {'p_lease': lease.id});
+      await _until(() => reports.any((r) => r.access?.leaseRevoked ?? false));
+      final change = reports.lastWhere((r) => r.access?.leaseRevoked ?? false);
+      expect(change.access!.revokedBy, w.headJudge.id);
+      await expectLater(stopTimer(engine), throwsA(isA<InputClosed>()));
+      await engine.stop();
+      await sub.cancel();
+      await hj.dispose();
+      await d.close();
+    },
+  );
+
+  test('a revoked device drains into quarantine while the JWT lives', () async {
+    await w.forceStart();
+    final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+    final (engine, store) = (d.engine, d.store);
+    await stopTimer(engine);
+    final device = (await engine.leases.device(w.timer.id))!.deviceId;
+    final hj = await sb.signIn(w.headJudge);
+    await hj.rpc<void>('revoke_device', params: {'p_device': device});
+    final r = await engine.runOnce();
+    expect(r.acked.single.serverStatus!.reason, 'device_revoked');
+    expect(r.revocation[w.timer.id], RevocationStep.wiped);
+    expect(await store.outbox(), isEmpty);
+    await hj.dispose();
+    await d.close();
+  });
+
+  test(
+    'export, head-judge import into quarantine, device resend duplicate',
+    () async {
+      await w.forceStart();
+      final keys = await generateExportKeyPair();
+      await sb.admin.execute(
+        Sql.named(
+          'update public.organization set export_public_key = @k where id = @o::uuid',
+        ),
+        parameters: {'k': keys.publicKey, 'o': w.id('org')},
+      );
+      final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+      final (engine, store) = (d.engine, d.store);
+      final e = await stopTimer(engine);
+      final file = await exportQueue(
+        store,
+        const SystemClock(),
+        tournamentId: w.tournamentId,
+        deviceId: (await engine.leases.device(w.timer.id))!.deviceId,
+      );
+      final opened = await openExport(file, keys.privateKey);
+      expect(opened.events.single['event_id'], e.eventId);
+
+      final hj = await sb.signIn(w.headJudge);
+      final imported = await hj.rpc<List<dynamic>>(
+        'submit_events',
+        params: {'p_batch': opened.importEnvelopes()},
+      );
+      expect((imported.single as Map)['status'], 'quarantined');
+      expect((imported.single as Map)['reason'], 'manual_import');
+
+      final r = await engine.runOnce();
+      expect(
+        r.acked.single.serverStatus,
+        const ServerStatus(
+          IngestStatus.quarantined,
+          reason: 'manual_import',
+          duplicate: true,
+        ),
+      );
+      await hj.dispose();
+      await d.close();
+    },
+  );
+
+  test('two devices of one judge see each other', () async {
+    await w.forceStart();
+    final da0 = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+    final db0 = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+    final (a, b) = (da0.engine, db0.engine);
+    final da = (await a.leases.device(w.timer.id))!.deviceId;
+    final db = (await b.leases.device(w.timer.id))!.deviceId;
+    expect(da, isNot(db));
+    final ea = await stopTimer(a);
+    final eb = await stopTimer(b);
+    // оба начинают с client_seq 1 — уникальность по (device_id, client_seq)
+    expect([ea.clientSeq, eb.clientSeq], [1, 1]);
+    await a.runOnce();
+    await b.runOnce();
+    await a.runOnce();
+    for (final engine in [a, b]) {
+      final ids = (await engine.stage(
+        w.id('s1'),
+      ))!.events.map((x) => x.eventId);
+      expect(ids, containsAll([ea.eventId, eb.eventId]));
+    }
+    await da0.close();
+    await db0.close();
+  });
+
+  test('the worker catches up and the unit becomes server_confirmed', () async {
+    await sb.admin.execute(
+      Sql.named(
+        'update public.tournament_discipline set params = @p::jsonb '
+        'where id = @id::uuid',
+      ),
+      parameters: {'p': jsonEncode(_discipline), 'id': w.id('td')},
+    );
+    final hj = await sb.signIn(w.headJudge);
+    final started = await hj.rpc<List<dynamic>>(
+      'submit_events',
+      params: {
+        'p_batch': [
+          {
+            'event_id': _uuid(),
+            'tournament_id': w.tournamentId,
+            'stage_id': w.id('s1'),
+            'type': 'stage.started',
+            'source': 'device',
+            'payload': {
+              'entries': [
+                for (final (e, t, p) in [
+                  ('e1', 1, 'A'),
+                  ('e2', 1, 'B'),
+                  ('e3', 2, 'A'),
+                  ('e4', 2, 'B'),
+                ])
+                  {'entry_id': w.id(e), 'target_no': t, 'position': p},
+              ],
+            },
+          },
+        ],
+      },
+    );
+    expect((started.single as Map)['status'], 'accepted', reason: '$started');
+
+    final d = await deviceFor(
+      sb,
+      w,
+      w.judge,
+      scope: const {
+        'targets': [1, 2],
+      },
+    );
+    final engine = d.engine;
+    final e = await engine.record(
+      stageId: w.id('s1'),
+      type: 'score.entered',
+      payload: {
+        'subject': {'subject': 'end', 'entry_id': w.id('e1'), 'end': 1},
+        'value': {'kind': 'total', 'total': 2},
+      },
+    );
+    final r = await engine.runOnce();
+    expect(
+      r.acked.single.serverStatus!.status,
+      IngestStatus.accepted,
+      reason: '${r.acked.single.serverStatus}',
+    );
+    final key = 'end:${w.id('e1')}:1';
+    var local = (await engine.stage(w.id('s1')))!;
+    expect(local.error, isNull);
+    expect(unitStatus(local, key), ScreenStatus.unofficial);
+
+    final worker = await _startWorker();
+    try {
+      final unitId = local.unitIdByKey[key]!;
+      List<ServerUnitScore> rows = const [];
+      await _until(() async {
+        rows = await d.transport.unitScores(w.judge.id, w.tournamentId, [
+          unitId,
+        ]);
+        return rows.isNotEmpty;
+      }, timeout: const Duration(seconds: 60));
+      local = (await engine.stage(w.id('s1')))!;
+      expect(
+        unitStatus(local, key, server: rows.single),
+        ScreenStatus.serverConfirmed,
+      );
+      final unit = unitStatus(local, key, server: rows.single);
+      expect(
+        eventStatus((await d.store.outboxEntry(e.eventId))!, unit: unit),
+        ScreenStatus.serverConfirmed,
+      );
+    } finally {
+      worker.kill();
+      await worker.exitCode;
+      await hj.dispose();
+      await d.close();
+    }
+  });
+}
+
+const _discipline = {
+  'stages': [
+    {
+      'format': 'qualification.ends@1',
+      'params': {
+        'ends': 2,
+        'arrows_per_end': 1,
+        'arrow_values': [0, 1, 2, 3],
+        'input': 'end_total',
+        'entry_mode': 'single',
+        'tiebreak': [
+          {'kind': 'total'},
+        ],
+      },
+    },
+  ],
+};
+
+String _uuid() => const Uuid().v4();
+
+Future<Process> _startWorker() => Process.start(
+  'dart',
+  ['run', 'bin/worker.dart'],
+  workingDirectory: '../../server/worker',
+  environment: {
+    'NYSANA_DB_URL':
+        'postgres://postgres:${Platform.environment['NYSANA_DB_PASSWORD'] ?? 'postgres'}'
+        '@${Platform.environment['NYSANA_DB_HOST'] ?? '127.0.0.1'}:'
+        '${Platform.environment['NYSANA_DB_PORT'] ?? '54322'}/postgres',
+    'NYSANA_HTTP_PORT': '0',
+    'NYSANA_POLL_MS': '50',
+    'NYSANA_WORKER_HOLDER': 'sync-it',
+  },
+);
+
+Future<void> _until(
+  FutureOr<bool> Function() done, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (!await done()) {
+    if (DateTime.now().isAfter(end)) fail('condition not reached');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
 }

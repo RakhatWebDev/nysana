@@ -171,27 +171,39 @@ final class SyncWorld {
   );
 }
 
-/// Движок на памяти и настоящем транспорте для пользователя [u].
-Future<(SyncEngine, SupabaseTransport, SupabaseClient)> deviceFor(
+/// Планшет: движок на памяти и настоящем транспорте для пользователя.
+final class Device {
+  Device(this.engine, this.transport, this.client, this.store);
+  final SyncEngine engine;
+  final SupabaseTransport transport;
+  final SupabaseClient client;
+  final MemoryStore store;
+
+  Future<void> close() async {
+    await transport.close();
+    await client.dispose();
+  }
+}
+
+Future<Device> deviceFor(
   LocalSupabase sb,
   SyncWorld w,
   AuthUser u, {
-  MemoryStore? store,
-  MemoryVault? vault,
   Map<String, Object?>? scope,
 }) async {
-  final v = vault ?? MemoryVault();
+  final vault = MemoryVault();
+  final store = MemoryStore();
   final client = await sb.signIn(u);
   final transport = SupabaseTransport(
     url: sb.url,
     anonKey: sb.anonKey,
-    vault: v,
+    vault: vault,
   )..attach(u.id, client);
   final engine = SyncEngine(
     tournamentId: w.tournamentId,
-    store: store ?? MemoryStore(),
+    store: store,
     transport: transport,
-    vault: v,
+    vault: vault,
     pollInterval: const Duration(hours: 1),
   );
   await engine.signIn(
@@ -200,5 +212,5 @@ Future<(SyncEngine, SupabaseTransport, SupabaseClient)> deviceFor(
     deviceLabel: 'IT tablet',
     platform: 'android',
   );
-  return (engine, transport, client);
+  return Device(engine, transport, client, store);
 }
