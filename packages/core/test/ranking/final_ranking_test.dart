@@ -487,4 +487,63 @@ void main() {
       );
     },
   );
+
+  group('forfeit_remaining (polish debt)', () {
+    test('a dsq after the last match keeps the places already earned', () {
+      final e = bracket(
+        q,
+        (b) => [
+          ...play(b, 'm11', 'a', 'd', 1, 0),
+          ...play(b, 'm12', 'c', 'b', 0, 1),
+          ...play(b, 'm21', 'a', 'b', 1, 0),
+          ...play(b, 'm3', 'd', 'c', 0, 1),
+          b.statusChanged('a', 'dsq'),
+        ],
+      );
+      expect(
+        view(
+          finalRanking(
+            qualification: q,
+            elimination: e,
+            dsqEffect: DsqEffect.forfeitRemaining,
+          ),
+        ),
+        [
+          ['a', 1, 'bracket'],
+          ['b', 2, 'bracket'],
+          ['c', 3, 'bracket'],
+          ['d', 4, 'bracket'],
+          ['e', 5, 'qualification'],
+          ['f', 6, 'qualification'],
+        ],
+      );
+    });
+
+    test('a dsq before the final forfeits it: the opponent wins by '
+        'walkover', () {
+      final e = bracket(
+        q,
+        (b) => [
+          ...play(b, 'm11', 'a', 'd', 1, 0),
+          ...play(b, 'm12', 'c', 'b', 0, 1),
+          b.statusChanged('a', 'dsq'),
+          ...play(b, 'm3', 'd', 'c', 0, 1),
+        ],
+      );
+      expect(e.bySlot('r2:p1').result.method, 'walkover');
+      expect(
+        view(
+          finalRanking(
+            qualification: q,
+            elimination: e,
+            dsqEffect: DsqEffect.forfeitRemaining,
+          ),
+        ).take(2),
+        [
+          ['b', 1, 'bracket'],
+          ['a', 2, 'bracket'],
+        ],
+      );
+    });
+  });
 }
