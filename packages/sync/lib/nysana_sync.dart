@@ -6,3 +6,7 @@ export 'src/model.dart';
 export 'src/store.dart';
 export 'src/store_memory.dart';
 export 'src/store_drift.dart';
+export 'src/clock.dart';
+export 'src/outbox.dart';
+export 'src/sender.dart';
+export 'src/transport.dart';
