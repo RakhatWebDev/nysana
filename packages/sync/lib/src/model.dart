@@ -88,6 +88,7 @@ final class OutboxEntry {
     required this.authorUserId,
     required this.envelope,
     this.leaseId,
+    this.authorPersonId,
     this.sendState = SendState.pending,
     this.serverStatus,
   });
@@ -97,6 +98,10 @@ final class OutboxEntry {
   final String tournamentId;
   final String authorUserId;
   final String? leaseId;
+
+  /// Персона автора (из аренды) — только для локальной свёртки: ядро
+  /// различает авторов по персоне. На сервер не уходит.
+  final String? authorPersonId;
   final Map<String, Object?> envelope;
   final SendState sendState;
   final ServerStatus? serverStatus;
@@ -106,8 +111,9 @@ final class OutboxEntry {
   /// `lease_id`; номер записывается в конверт.
   factory OutboxEntry.forEnvelope(
     Map<String, Object?> envelope,
-    int clientSeq,
-  ) {
+    int clientSeq, {
+    String? authorPersonId,
+  }) {
     String need(String key) => switch (envelope[key]) {
       final String v => v,
       _ => throw ArgumentError.value(envelope, 'envelope', 'no $key'),
@@ -118,6 +124,7 @@ final class OutboxEntry {
       tournamentId: need('tournament_id'),
       authorUserId: need('author_user_id'),
       leaseId: envelope['lease_id'] as String?,
+      authorPersonId: authorPersonId,
       envelope:
           frozenJson({...envelope, 'client_seq': clientSeq})!
               as Map<String, Object?>,
@@ -133,6 +140,7 @@ final class OutboxEntry {
         tournamentId: tournamentId,
         authorUserId: authorUserId,
         leaseId: leaseId,
+        authorPersonId: authorPersonId,
         envelope: envelope,
         sendState: sendState ?? this.sendState,
         serverStatus: serverStatus ?? this.serverStatus,
@@ -144,6 +152,7 @@ final class OutboxEntry {
     'tournament_id': tournamentId,
     'author_user_id': authorUserId,
     'lease_id': leaseId,
+    'author_person_id': authorPersonId,
     'envelope': envelope,
     'send_state': sendState.name,
     'server_status': serverStatus?.toJson(),
@@ -155,6 +164,7 @@ final class OutboxEntry {
     tournamentId: j['tournament_id']! as String,
     authorUserId: j['author_user_id']! as String,
     leaseId: j['lease_id'] as String?,
+    authorPersonId: j['author_person_id'] as String?,
     envelope: frozenJson(j['envelope'])! as Map<String, Object?>,
     sendState: SendState.values.byName(j['send_state']! as String),
     serverStatus: j['server_status'] == null

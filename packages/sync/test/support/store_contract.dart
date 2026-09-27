@@ -14,10 +14,14 @@ void storeContract(
   test('the outbox issues client_seq from 1 without gaps', () async {
     expect(await store.nextClientSeq(), 1);
     final a = await store.appendOutbox(envelope('a'));
-    final b = await store.appendOutbox(envelope('b', lease: 'l1'));
+    final b = await store.appendOutbox(
+      envelope('b', lease: 'l1'),
+      authorPersonId: 'p1',
+    );
     expect([a.clientSeq, b.clientSeq], [1, 2]);
     expect(b.envelope['client_seq'], 2);
     expect(b.leaseId, 'l1');
+    expect(b.authorPersonId, 'p1');
     expect(b.sendState, SendState.pending);
     expect(await store.nextClientSeq(), 3);
     expect(await store.outboxEntry('b'), b);
@@ -240,7 +244,7 @@ void storeContract(
 
   if (reopen != null) {
     test('everything survives a reopen', () async {
-      await store.appendOutbox(envelope('a'));
+      await store.appendOutbox(envelope('a'), authorPersonId: 'p1');
       await store.appendOutbox(envelope('b'));
       await store.markSent(['a', 'b']);
       await store.ack(

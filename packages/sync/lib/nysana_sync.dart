@@ -11,3 +11,5 @@ export 'src/outbox.dart';
 export 'src/sender.dart';
 export 'src/transport.dart';
 export 'src/receiver.dart';
+export 'src/local_state.dart';
+export 'src/screen_status.dart';

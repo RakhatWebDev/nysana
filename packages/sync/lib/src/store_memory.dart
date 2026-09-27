@@ -86,8 +86,12 @@ final class MemoryStore implements SyncStore {
   Future<List<SavedSession>> sessions() => _read((s) => s.sessionList());
 
   @override
-  Future<OutboxEntry> appendOutbox(Map<String, Object?> envelope) =>
-      transaction((tx) => tx.appendOutbox(envelope));
+  Future<OutboxEntry> appendOutbox(
+    Map<String, Object?> envelope, {
+    String? authorPersonId,
+  }) => transaction(
+    (tx) => tx.appendOutbox(envelope, authorPersonId: authorPersonId),
+  );
 
   @override
   Future<void> markSent(Iterable<String> eventIds) =>
@@ -243,9 +247,16 @@ final class _Tx implements SyncWriter {
   Future<List<SavedSession>> sessions() async => state.sessionList();
 
   @override
-  Future<OutboxEntry> appendOutbox(Map<String, Object?> envelope) async {
+  Future<OutboxEntry> appendOutbox(
+    Map<String, Object?> envelope, {
+    String? authorPersonId,
+  }) async {
     _write('appendOutbox');
-    final entry = OutboxEntry.forEnvelope(envelope, state.nextClientSeq);
+    final entry = OutboxEntry.forEnvelope(
+      envelope,
+      state.nextClientSeq,
+      authorPersonId: authorPersonId,
+    );
     if (state.outbox.containsKey(entry.eventId)) {
       throw StateError('event ${entry.eventId} is already in the outbox');
     }

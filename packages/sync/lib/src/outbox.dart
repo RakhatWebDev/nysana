@@ -33,6 +33,7 @@ final class Outbox {
     required String type,
     required Map<String, Object?> payload,
     required String authorUserId,
+    required String authorPersonId,
     required String deviceId,
     String? stageId,
     String? leaseId,
@@ -62,7 +63,7 @@ final class Outbox {
         'on_behalf_of_person_id': ?onBehalfOfPersonId,
         'authority_ref': ?authorityRef,
         'client_recorded_at': recordedAt.toUtc().toIso8601String(),
-      });
+      }, authorPersonId: authorPersonId);
     });
   }
 }

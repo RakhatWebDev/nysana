@@ -27,6 +27,7 @@ void main() {
         type: 'timer.stopped',
         payload: const {},
         authorUserId: author,
+        authorPersonId: 'p-$author',
         deviceId: 'd',
         leaseId: lease,
       );
@@ -61,6 +62,7 @@ void main() {
           type: 'no.such.type',
           payload: const {},
           authorUserId: 'u1',
+          authorPersonId: 'p-u1',
           deviceId: 'd',
         ),
         throwsA(isA<InvalidEvent>()),

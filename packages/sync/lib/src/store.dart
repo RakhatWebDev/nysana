@@ -38,8 +38,12 @@ abstract interface class SyncWriter implements SyncReader {
   /// Ставит событие в очередь (§3 п. 1): выдаёт `client_seq` и увеличивает
   /// счётчик в той же транзакции, что и вставка. Из [envelope] берутся
   /// `event_id`, `tournament_id`, `author_user_id`, `lease_id`; в конверт
-  /// записывается выданный `client_seq`.
-  Future<OutboxEntry> appendOutbox(Map<String, Object?> envelope);
+  /// записывается выданный `client_seq`. [authorPersonId] хранится рядом с
+  /// конвертом для локальной свёртки.
+  Future<OutboxEntry> appendOutbox(
+    Map<String, Object?> envelope, {
+    String? authorPersonId,
+  });
 
   /// `pending → sent` для перечисленных; прочие не трогает.
   Future<void> markSent(Iterable<String> eventIds);

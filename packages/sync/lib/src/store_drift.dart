@@ -101,8 +101,12 @@ final class DriftStore implements SyncStore {
   Future<List<SavedSession>> sessions() => transaction((tx) => tx.sessions());
 
   @override
-  Future<OutboxEntry> appendOutbox(Map<String, Object?> envelope) =>
-      transaction((tx) => tx.appendOutbox(envelope));
+  Future<OutboxEntry> appendOutbox(
+    Map<String, Object?> envelope, {
+    String? authorPersonId,
+  }) => transaction(
+    (tx) => tx.appendOutbox(envelope, authorPersonId: authorPersonId),
+  );
 
   @override
   Future<void> markSent(Iterable<String> eventIds) =>
@@ -151,6 +155,7 @@ const _tables = [
     tournament_id text not null,
     author_user_id text not null,
     lease_id text,
+    author_person_id text,
     envelope text not null,
     send_state text not null,
     server_status text
@@ -225,6 +230,7 @@ final class _SqlWriter implements SyncWriter {
     tournamentId: r['tournament_id']! as String,
     authorUserId: r['author_user_id']! as String,
     leaseId: r['lease_id'] as String?,
+    authorPersonId: r['author_person_id'] as String?,
     envelope: frozenJson(_map(r['envelope']))! as Map<String, Object?>,
     sendState: SendState.values.byName(r['send_state']! as String),
     serverStatus: r['server_status'] == null
@@ -346,21 +352,30 @@ final class _SqlWriter implements SyncWriter {
   }
 
   @override
-  Future<OutboxEntry> appendOutbox(Map<String, Object?> envelope) async {
+  Future<OutboxEntry> appendOutbox(
+    Map<String, Object?> envelope, {
+    String? authorPersonId,
+  }) async {
     final seq = await nextClientSeq();
-    final entry = OutboxEntry.forEnvelope(envelope, seq);
+    final entry = OutboxEntry.forEnvelope(
+      envelope,
+      seq,
+      authorPersonId: authorPersonId,
+    );
     if (await outboxEntry(entry.eventId) != null) {
       throw StateError('event ${entry.eventId} is already in the outbox');
     }
     await e.runInsert(
       'insert into outbox (event_id, client_seq, tournament_id, author_user_id,'
-      ' lease_id, envelope, send_state) values (?, ?, ?, ?, ?, ?, ?)',
+      ' lease_id, author_person_id, envelope, send_state)'
+      ' values (?, ?, ?, ?, ?, ?, ?, ?)',
       [
         entry.eventId,
         entry.clientSeq,
         entry.tournamentId,
         entry.authorUserId,
         entry.leaseId,
+        entry.authorPersonId,
         _json(entry.envelope),
         entry.sendState.name,
       ],
