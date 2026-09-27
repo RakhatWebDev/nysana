@@ -269,4 +269,210 @@ void main() {
       }),
     );
   });
+
+  group('tiebreak chain invariants (polish debt)', () {
+    List<String> tb(List<Object?> chain) =>
+        codes(parseDisciplineParams(discipline(qual(tiebreak: chain), null)));
+    const path = r'semantic@$.stages[0].params.tiebreak';
+
+    test('nothing after a marker is ever applied', () {
+      expect(
+        tb([
+          {'kind': 'total'},
+          {'kind': 'shootoff'},
+          {'kind': 'count_arrow_value', 'value': 1},
+        ]),
+        ['$path[2]'],
+      );
+    });
+
+    test('total only comes first', () {
+      expect(
+        tb([
+          {'kind': 'total'},
+          {'kind': 'count_arrow_value', 'value': 1},
+          {'kind': 'total'},
+        ]),
+        ['$path[2]'],
+      );
+    });
+
+    test('count_end_value cannot exceed the largest end total (9 × 1)', () {
+      expect(
+        tb([
+          {'kind': 'total'},
+          {'kind': 'count_end_value', 'value': 10},
+        ]),
+        ['$path[1]'],
+      );
+      expect(
+        tb([
+          {'kind': 'total'},
+          {'kind': 'count_end_value', 'value': 9},
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('an element may not repeat', () {
+      expect(
+        tb([
+          {'kind': 'total'},
+          {'kind': 'count_arrow_value', 'value': 1},
+          {'kind': 'count_arrow_value', 'value': 1},
+        ]),
+        ['$path[2]'],
+      );
+    });
+  });
+
+  test('bracket size rule thresholds must increase', () {
+    Map<String, Object?> rule(List<Object?> rules) => {
+      'kind': 'rule',
+      'rule': rules,
+    };
+    expect(
+      codes(
+        parseDisciplineParams(
+          discipline(
+            qual(),
+            bracket(
+              size: rule([
+                {'lte': 100, 'size': 16},
+                {'lt': 50, 'size': 8},
+                {'size': 32},
+              ]),
+            ),
+          ),
+        ),
+      ),
+      [r'semantic@$.stages[1].params.bracket_size.rule[1]'],
+    );
+    // lte 49 ≡ lt 50: the second rule's lt 50 is never reached.
+    expect(
+      codes(
+        parseDisciplineParams(
+          discipline(
+            qual(),
+            bracket(
+              size: rule([
+                {'lte': 49, 'size': 8},
+                {'lt': 50, 'size': 16},
+                {'size': 32},
+              ]),
+            ),
+          ),
+        ),
+      ),
+      [r'semantic@$.stages[1].params.bracket_size.rule[1]'],
+    );
+  });
+
+  test('an unknown dsq_effect is a schema error', () {
+    final b = bracket()..['dsq_effect'] = 'annul';
+    expect(codes(parseDisciplineParams(discipline(qual(), b))), [
+      r'schema@$.stages[1].params.dsq_effect',
+    ]);
+  });
+
+  test('error branches not covered elsewhere (polish debt, Task 5)', () {
+    Map<String, Object?> withMatch(String key, Object? value) {
+      final b = bracket();
+      ((b['match'] as Map)['params'] as Map)[key] = value;
+      return discipline(qual(), b);
+    }
+
+    Map<String, Object?> withRule(List<Object?> rules) =>
+        discipline(qual(), bracket(size: {'kind': 'rule', 'rule': rules}));
+
+    final advanceWithoutBracket = discipline(qual(), null);
+    ((advanceWithoutBracket['stages'] as List)[0] as Map)['advance'] = {
+      'count_from': 'bracket_size',
+      'boundary_tie': 'resolve',
+    };
+
+    final cases = <String, (Map<String, Object?>, List<String>)>{
+      'team programs are after v1': (
+        discipline(qual()..['arrows_per_member'] = 3, null),
+        [r'not_enabled_in_v1@$.stages[0].params.arrows_per_member'],
+      ),
+      'double entry in a match is after v1': (
+        withMatch('entry_mode', 'double'),
+        [r'not_enabled_in_v1@$.stages[1].params.match.params.entry_mode'],
+      ),
+      'a rule size must be a power of two': (
+        withRule([
+          {'lt': 50, 'size': 6},
+          {'size': 32},
+        ]),
+        [r'semantic@$.stages[1].params.bracket_size.rule[0].size'],
+      ),
+      'a rule has lt or lte, not both': (
+        withRule([
+          {'lt': 50, 'lte': 60, 'size': 8},
+          {'size': 32},
+        ]),
+        [r'semantic@$.stages[1].params.bracket_size.rule[0]'],
+      ),
+      'a non-final rule needs lt or lte': (
+        withRule([
+          {'size': 8},
+          {'size': 32},
+        ]),
+        [r'semantic@$.stages[1].params.bracket_size.rule[0]'],
+      ),
+      'advance needs a bracket stage': (
+        advanceWithoutBracket,
+        [r'semantic@$.stages[0].advance'],
+      ),
+      'protest window anchor is checked': (
+        discipline(
+          qual()..['protest_window'] = {'duration_s': 60, 'anchor': 'noon'},
+          null,
+        ),
+        [r'schema@$.stages[0].params.protest_window.anchor'],
+      ),
+    };
+    for (final MapEntry(key: name, value: (d, expected)) in cases.entries) {
+      expect(codes(parseDisciplineParams(d)), expected, reason: name);
+    }
+
+    final swapped = discipline(qual(), bracket());
+    ((swapped['stages'] as List)[0] as Map)['format'] =
+        'bracket.single_elimination@1';
+    expect(
+      codes(parseDisciplineParams(swapped)),
+      contains(r'schema@$.stages[0].params.ends'),
+      reason: 'a bracket format in the qualification slot',
+    );
+
+    expect(
+      codes(
+        parseTeamStandingParams({
+          'group_by': 'country',
+          'mode': 'medals',
+          'best_n': 2,
+        }),
+      ),
+      [r'semantic@$.best_n'],
+    );
+  });
+
+  test('protest window parses into the qualification params', () {
+    final q =
+        (parseDisciplineParams(
+                  discipline(
+                    qual()
+                      ..['protest_window'] = {
+                        'duration_s': 600,
+                        'anchor': 'unit_submitted',
+                      },
+                    null,
+                  ),
+                )
+                as ParamsOk<DisciplineParams>)
+            .value;
+    expect(q.qualification.protestWindow?.durationS, 600);
+    expect(q.qualification.protestWindow?.anchor, 'unit_submitted');
+  });
 }

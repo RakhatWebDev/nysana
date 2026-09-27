@@ -65,4 +65,50 @@ void main() {
     expect((jamby[0] as ArrowsPhase).arrows, 5);
     expect((jamby[1] as ArrowsPhase).arrowValues, [0, 1, 2, 3, 4, 5]);
   });
+
+  test('input mode, match timing and open questions per discipline', () {
+    expect(
+      [
+        for (final k in ['puta', 'qalqan', 'jamby'])
+          parsed(k).qualification.input,
+      ],
+      ['per_arrow', 'end_total', 'per_arrow'],
+    );
+    expect(
+      [
+        for (final k in ['puta', 'qalqan', 'jamby'])
+          parsed(k).bracket!.match.input,
+      ],
+      ['per_arrow', 'end_total', 'per_arrow'],
+    );
+    expect(
+      [
+        for (final k in ['puta', 'qalqan', 'jamby'])
+          parsed(k).bracket!.match.endTimeS,
+      ],
+      [180, 180, 100],
+    );
+    expect(parsed('qalqan').bracket!.match.arrowsPerRound, 9);
+    expect(
+      [
+        for (final k in ['puta', 'qalqan', 'jamby'])
+          parsed(k).bracket!.match.shootoff.length,
+      ],
+      [3, 3, 2],
+    );
+    final jamby = altynOrdaPresetDrafts.firstWhere((d) => d.key == 'jamby');
+    expect(jamby.openQuestions, contains('10.2'));
+  });
+
+  test('the drafts are immutable global data', () {
+    final puta = altynOrdaPresetDrafts.first;
+    expect(() => altynOrdaPresetDrafts.removeLast(), throwsUnsupportedError);
+    expect(() => puta.params['stages'] = <Object?>[], throwsUnsupportedError);
+    final stages = puta.params['stages']! as List;
+    expect(() => stages.clear(), throwsUnsupportedError);
+    final qual = (stages.first as Map)['params']! as Map;
+    expect(() => qual['ends'] = 1, throwsUnsupportedError);
+    expect(() => puta.openQuestions.add('x'), throwsUnsupportedError);
+    expect(() => puta.name['en'] = 'x', throwsUnsupportedError);
+  });
 }
