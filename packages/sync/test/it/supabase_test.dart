@@ -120,7 +120,8 @@ void main() {
       platform: 'android',
     );
     await expectLater(again(), throwsA(isA<FreshSignInRequired>()));
-    // ...а сервер и не позволил бы.
+    // ...а сервер и не позволил бы: его отказ (42501) транспорт
+    // переводит в тот же FreshSignInRequired.
     await expectLater(
       d.transport.registerDevice(
         w.timer.id,
@@ -129,9 +130,11 @@ void main() {
         signingKey: (await generateSigningKey()).publicKey,
       ),
       throwsA(
-        isA<PostgrestException>()
-            .having((e) => e.code, 'code', '42501')
-            .having((e) => e.message, 'message', 'not_authorized'),
+        isA<FreshSignInRequired>().having(
+          (e) => e.userId,
+          'userId',
+          w.timer.id,
+        ),
       ),
     );
     final devices = await sb.rows(

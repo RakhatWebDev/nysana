@@ -357,17 +357,25 @@ final class SupabaseTransport implements SyncTransport {
     required String signingKey,
   }) async {
     final c = await _client(userId);
-    return guard(
-      userId,
-      () => c.rpc<String>(
-        'register_device',
-        params: {
-          'p_label': label,
-          'p_platform': platform,
-          'p_signing_key': signingKey,
-        },
-      ),
-    );
+    try {
+      return await guard(
+        userId,
+        () => c.rpc<String>(
+          'register_device',
+          params: {
+            'p_label': label,
+            'p_platform': platform,
+            'p_signing_key': signingKey,
+          },
+        ),
+      );
+    } on PostgrestException catch (e) {
+      // register_device отказывает (42501) только токену удалённой сессии
+      // (отзыв устройства, I4) или пользователю без app_user: в обоих
+      // случаях нужен новый вход с учётными данными.
+      if (e.code == '42501') throw FreshSignInRequired(userId);
+      rethrow;
+    }
   }
 
   static const _refusals = {
