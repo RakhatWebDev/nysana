@@ -7,7 +7,7 @@
 /// Compared items (§7.6): the place and total of every qualification entry;
 /// the bracket pairs round by round with their positions (the athlete of
 /// every slot); the rounds, shoot-off, total and winner of every match; the
-/// final places (final and third-place rows); the bracket size (with the
+/// final and third-place match places; the bracket size (with the
 /// protocol and `bracket_config`). Athletes are named by their target and
 /// position (`12A`), else by document id — never by name; the report holds
 /// ids, numbers and codes only.
@@ -31,57 +31,9 @@ import 'import/events.dart' show compareOld;
 import 'import/session.dart';
 import 'import/structure.dart';
 import 'protocols.dart';
+import 'verdict.dart';
 
-/// The §7.6 table (and what a missing source means).
-enum Verdict {
-  agree('agree', 'core = Firestore = protocol'),
-  coreBug('core_bug', 'core bug (core ≠ Firestore = protocol)'),
-  protocolEdit(
-    'protocol_edit',
-    'protocol edited by hand or transcription error (core = Firestore ≠ '
-        'protocol)',
-  ),
-  firestoreError(
-    'firestore_error',
-    'error in the old data (core = protocol ≠ Firestore)',
-  ),
-  manual(
-    'manual',
-    'manual review (all three differ, or core ≠ Firestore without a protocol '
-        'row)',
-  ),
-  coverage(
-    'coverage',
-    'protocol coverage: no protocol row for it, or a protocol row that '
-        'matches nothing imported',
-  ),
-  unreconciled(
-    'unreconciled',
-    'the two protocol copies disagree (unreconciled.csv): check the PDF and '
-        'reconcile again; cannot be described',
-  );
-
-  const Verdict(this.code, this.meaning);
-
-  final String code;
-  final String meaning;
-}
-
-/// The §7.6 table. `null` = the source has no such item (no protocol row);
-/// [noValue] (`-`) = the source has the item without a value.
-Verdict classify(String? core, String? firestore, String? protocol) {
-  if (protocol == null) {
-    return core == firestore ? Verdict.agree : Verdict.manual;
-  }
-  final cf = core == firestore;
-  final fp = firestore == protocol;
-  final cp = core == protocol;
-  if (cf && fp) return Verdict.agree;
-  if (fp) return Verdict.coreBug;
-  if (cf) return Verdict.protocolEdit;
-  if (cp) return Verdict.firestoreError;
-  return Verdict.manual;
-}
+export 'verdict.dart';
 
 /// One compared value.
 class CompareItem {
@@ -293,9 +245,33 @@ class CompareResult {
       if (!i.agrees) i,
   ];
 
-  /// The correction describing [i]; never for an unreconciled row.
-  KnownCorrection? describedBy(CompareItem i) =>
-      i.verdict == Verdict.unreconciled ? null : corrections.byItem[i.id];
+  /// The correction describing [i]: one that names its id with the same
+  /// three values (so the same verdict) as compare found now; never for an
+  /// unreconciled row.
+  KnownCorrection? describedBy(CompareItem i) {
+    if (i.verdict == Verdict.unreconciled) return null;
+    final entry = corrections.byItem[i.id];
+    if (entry == null) return null;
+    final (c, pinned) = entry;
+    final same =
+        pinned.core == shown(i.core) &&
+        pinned.firestore == shown(i.firestore) &&
+        pinned.protocol == shown(i.protocol) &&
+        pinned.verdict == i.verdict;
+    return same ? c : null;
+  }
+
+  /// Why [i] is undescribed.
+  String undescribedReason(CompareItem i) {
+    if (i.verdict == Verdict.unreconciled) {
+      return 'copies disagree: reconcile again';
+    }
+    final entry = corrections.byItem[i.id];
+    if (entry == null) return 'not described';
+    final (c, pinned) = entry;
+    return 'described values changed: `${c.id}` approved ${pinned.values} '
+        '(${pinned.verdict.code})';
+  }
 
   List<CompareItem> get undescribed => [
     for (final i in discrepancies)
@@ -303,12 +279,12 @@ class CompareResult {
   ];
 
   /// Correction items that name no discrepancy (stale or mistyped).
-  List<(KnownCorrection, String)> get unusedCorrectionItems {
+  List<(KnownCorrection, PinnedItem)> get unusedCorrectionItems {
     final open = {for (final i in discrepancies) i.id};
     return [
       for (final c in corrections.corrections)
         for (final i in c.items)
-          if (!open.contains(i)) (c, i),
+          if (!open.contains(i.id)) (c, i),
     ];
   }
 
@@ -316,6 +292,10 @@ class CompareResult {
 }
 
 String _num(int? v) => v == null ? noValue : '$v';
+
+/// A value as the report prints it (and as `known_corrections.yaml` pins
+/// it).
+String shown(String? v) => v ?? noItem;
 
 /// Compares the three sources.
 CompareResult compareSources({
@@ -707,16 +687,16 @@ String renderCompareReport(CompareResult r, {required String slug}) {
   void table(List<CompareItem> rows, {required bool described}) {
     b
       ..writeln(
-        '| item | core | Firestore | protocol | verdict |'
-        '${described ? ' correction (category) |' : ''}',
+        '| item | core | Firestore | protocol | verdict | '
+        '${described ? 'correction (category)' : 'why undescribed'} |',
       )
-      ..writeln('|---|---|---|---|---|${described ? '---|' : ''}');
+      ..writeln('|---|---|---|---|---|---|');
     for (final i in rows) {
       final c = r.describedBy(i);
       b.writeln(
         '| `${_cell(i.id)}` | ${_cell(i.core)} | ${_cell(i.firestore)} | '
-        '${_cell(i.protocol)} | ${i.verdict.code} |'
-        '${described ? ' `${c!.id}` (${c.category.wire}) |' : ''}',
+        '${_cell(i.protocol)} | ${i.verdict.code} | '
+        '${described ? '`${c!.id}` (${c.category.wire})' : _cell(r.undescribedReason(i))} |',
       );
     }
     b.writeln();
@@ -757,7 +737,7 @@ String renderCompareReport(CompareResult r, {required String slug}) {
       )
       ..writeln();
     for (final (c, i) in unused) {
-      b.writeln('- `${_cell(i)}` in `${c.id}`');
+      b.writeln('- `${_cell(i.id)}` in `${c.id}`');
     }
     b.writeln();
   }

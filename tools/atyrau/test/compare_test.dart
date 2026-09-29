@@ -235,6 +235,87 @@ void main() {
       expect(corrections.byItem.keys.where((k) => k.startsWith(jw)), isEmpty);
     });
 
+    test('review probe: a described protocol cell changed (8 -> 14) is '
+        'undescribed, "described values changed", exit 2', () {
+      final te = caseOf('protocol_transcription_error');
+      final key = te['key']! as Map<String, Object?>;
+      final col = te['column']! as String;
+      final b = expected[ProtocolKind.bracket]!;
+      final changed = [
+        for (final r in b.rows)
+          r.values['discipline'] == 'Puta' &&
+                  r.values['category'] == 'Womens' &&
+                  r.values['stage'] == '1_8' &&
+                  r.values['match'] == key['match'] &&
+                  r.values['slot'] == key['slot']
+              ? ProtocolRow(r.line, {...r.values, col: '14'}, r.key)
+              : r,
+      ];
+      final r = run(
+        protocols: {
+          ...expected,
+          ProtocolKind.bracket: ProtocolFile(
+            ProtocolKind.bracket,
+            b.source,
+            changed,
+          ),
+        },
+      );
+      expect(r.exitCode, ExitCodes.unresolved);
+      final id =
+          'bracket/Puta/Womens/1_8/${key['match']}/slot${key['slot']}/$col';
+      final u = r.undescribed.singleWhere((i) => i.id == id);
+      expect(u.protocol, '14');
+      expect(r.undescribedReason(u), contains('described values changed'));
+      final report = renderCompareReport(r, slug: 'compare-unit');
+      expect(report, contains('described values changed'));
+    });
+
+    test('a core value changed under a described item is undescribed', () {
+      final m40 = caseOf('qualification_total_mismatch');
+      final item = corrections.corrections
+          .singleWhere((c) => c.id == 'jamby-mens-stored-total')
+          .items
+          .single;
+      // The core total of that entry one higher than approved.
+      final tp = item.id.split('/')[3];
+      final athlete = plan.targets.entries
+          .singleWhere(
+            (e) =>
+                e.key.$1 == Discipline.jamby &&
+                '${e.value.$1}${e.value.$2}' == tp,
+          )
+          .key
+          .$2;
+      final entry = st.entry(Discipline.jamby, athlete);
+      final stage = st.qualificationStage(Discipline.jamby, Category.mens);
+      final changedCore = CoreData(
+        standings: {
+          ...core.standings,
+          stage: {
+            ...core.standings[stage]!,
+            entry: (
+              rank: core.standings[stage]![entry]!.rank,
+              total: (m40['ends_sum']! as int) + 1,
+            ),
+          },
+        },
+        matches: core.matches,
+        places: core.places,
+      );
+      final r = compareSources(
+        plan: plan,
+        st: st,
+        core: changedCore,
+        protocols: expected,
+        unreconciled: const [],
+        corrections: corrections,
+      );
+      expect(r.exitCode, ExitCodes.unresolved);
+      final u = r.undescribed.singleWhere((i) => i.id == item.id);
+      expect(r.undescribedReason(u), contains('described values changed'));
+    });
+
     test('a correction removed: its items are undescribed, exit 2, one '
         'report line each', () {
       final kept = [
@@ -306,7 +387,14 @@ void main() {
           what: 'x',
           why: 'x',
           approvedBy: 'x',
-          items: ['unreconciled/protocol_qualification.csv/Puta/Womens/19/C'],
+          items: [
+            PinnedItem(
+              'unreconciled/protocol_qualification.csv/Puta/Womens/19/C',
+              core: '(none)',
+              firestore: '(none)',
+              protocol: 'copies disagree',
+            ),
+          ],
         ),
       ]);
       final r = run(unreconciled: [row], with_: named);
@@ -340,7 +428,8 @@ corrections:
     what: w
     why: y
     approved_by: owner
-    items: [a/b]
+    items:
+      - {id: a/b, core: '2', firestore: '3', protocol: '3'}
 ''';
     test('the synthetic file round-trips', () {
       final text = File(
@@ -348,7 +437,8 @@ corrections:
       ).readAsStringSync();
       final parsed = KnownCorrections.parse(text);
       expect(correctionsYaml(parsed.corrections), text);
-      expect(KnownCorrections.parse(good).byItem['a/b']!.id, 'c-1');
+      expect(KnownCorrections.parse(good).byItem['a/b']!.$1.id, 'c-1');
+      expect(KnownCorrections.parse(good).byItem['a/b']!.$2.core, '2');
       expect(KnownCorrections.parse('').corrections, isEmpty);
     });
 
@@ -365,7 +455,14 @@ corrections:
         good.replaceAll('legacy_rule', 'because'),
         'category "because" is not one of',
       ),
-      ('no items', good.replaceAll('[a/b]', '[]'), 'items must be'),
+      (
+        'no items',
+        good.replaceAll(
+          "\n      - {id: a/b, core: '2', firestore: '3', protocol: '3'}",
+          ' []',
+        ),
+        'items must be',
+      ),
       (
         'unknown field',
         good.replaceAll('items:', 'note: x\n    items:'),
@@ -373,17 +470,41 @@ corrections:
       ),
       (
         'an item twice',
-        '$good  - id: c-2\n    category: data_error\n    what: w\n'
-            '    why: y\n    approved_by: o\n    items: [a/b]\n',
+        '$good  - id: c-2\n    category: legacy_rule\n    what: w\n'
+            '    why: y\n    approved_by: o\n    items:\n'
+            "      - {id: a/b, core: '2', firestore: '3', protocol: '3'}\n",
         'already described by "c-1"',
       ),
       (
         'an id twice',
-        '$good  - id: c-1\n    category: data_error\n    what: w\n'
-            '    why: y\n    approved_by: o\n    items: [c/d]\n',
+        '$good  - id: c-1\n    category: legacy_rule\n    what: w\n'
+            '    why: y\n    approved_by: o\n    items:\n'
+            "      - {id: c/d, core: '2', firestore: '3', protocol: '3'}\n",
         'used twice',
       ),
       ('a bad id', good.replaceAll('id: c-1', 'id: C 1'), 'id must match'),
+      (
+        'category does not fit the verdict (data_error on core_bug)',
+        good.replaceAll('legacy_rule', 'data_error'),
+        'category data_error does not fit verdict core_bug',
+      ),
+      (
+        'an item without pinned values',
+        good.replaceAll(
+          "- {id: a/b, core: '2', firestore: '3', protocol: '3'}",
+          '- a/b',
+        ),
+        'every item is a map',
+      ),
+      (
+        'unreconciled rows cannot be described',
+        good.replaceAll(
+          "{id: a/b, core: '2', firestore: '3', protocol: '3'}",
+          "{id: unreconciled/f/k, core: '(none)', firestore: '(none)', "
+              "protocol: copies disagree}",
+        ),
+        'does not fit verdict unreconciled',
+      ),
     ]) {
       test('rejects: $name', () {
         expect(

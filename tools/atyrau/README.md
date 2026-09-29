@@ -137,7 +137,7 @@ name):
 | `bracket/<D>/<C>/size` | bracket size: the core's structure, `bracket_config`, the protocol's first stage |
 | `bracket/<D>/<C>/<stage>/<n>/slot<k>/athlete` | the pairs, round by round, with positions (`bye` for an empty first-round slot) |
 | `…/round_1` … `round_3`, `…/shootoff`, `…/total`, `…/winner` | the score and the winner of every match |
-| `bracket/<D>/<C>/final/1/slot<k>/place`, `…/third/1/…/place` | final places |
+| `bracket/<D>/<C>/final/1/slot<k>/place`, `…/third/1/…/place` | final and third-place match places (5c: an unplayed final gives no 1st, both finalists 2nd, the bronze match 4th and 5th) |
 | `…/row`, `…/unmatched` | coverage: an entry or match slot without a protocol row; a protocol row that matches nothing imported |
 | `unreconciled/<file>/<key>` | a row of `<expected>/unreconciled.csv`: the copies disagree |
 
@@ -148,30 +148,43 @@ protocol ≠ Firestore: an error of the old data), `manual` (all differ, or
 core ≠ Firestore without a protocol row), `coverage`, `unreconciled`.
 
 A discrepancy is described only by a `known_corrections.yaml` entry that
-names its item id exactly:
+names its item id **and pins the approved values** exactly as compare prints
+them (`-` = no value, `(none)` = no such item):
 
 ```yaml
 corrections:
   - id: countback-below-the-cut
-    category: legacy_rule   # tie_order_protocol | boundary_order_firestore |
-                            # legacy_rule | protocol_edit | data_error
+    category: legacy_rule
     what: Equal totals below the cut have distinct places in the old app.
     why: The old app orders them by countback, then by name.
     approved_by: <who approved, and when>
     items:
-      - qualification/Jamby/Mens/7C/place
+      - {id: qualification/Jamby/Mens/7C/place, core: '33', firestore: '34', protocol: '34'}
 ```
 
-Every field is required; an item belongs to one entry. The first three
-categories are those of core spec §7.6; `protocol_edit` (the §7.6 verdict
-"ручная правка протокола или ошибка переноса", confirmed against the PDF),
-`data_error` (an old-data error decided in precheck) and the verdict
-`firestore_error` are the accepted addition to §7.6 (subproject 5 spec §4.1). Unreconciled rows
-cannot be described: check the PDF and reconcile again. Exit 2 while any
+Every field is required; an item belongs to one entry. When any of the three
+values (and so the verdict) differs from the approved ones — a retyped
+protocol cell, a changed core result — the item is undescribed again, with
+the reason "described values changed" (exit 2).
+
+The category must fit the verdict of the pinned values, else the file is
+refused (exit 1):
+
+| category | describes |
+|---|---|
+| `legacy_rule` (§7.6) | `core_bug` (the core applies the regulation, the old app its own rule, e.g. countback), `manual` |
+| `tie_order_protocol` (§7.6) | `firestore_error` (the core took the protocol's order), `manual` |
+| `boundary_order_firestore` (§7.6) | `protocol_edit` (the core took Firestore's order, the protocol shows none or another), `manual` |
+| `protocol_edit` | `protocol_edit` (a hand edit or a transcription error, checked against the PDF), `coverage` (e.g. a lost protocol page) |
+| `data_error` | `firestore_error` (an old-data error decided in precheck) |
+
+`protocol_edit`, `data_error` and the verdict `firestore_error` are the
+accepted addition to §7.6 (subproject 5 spec §4.1). Unreconciled rows cannot
+be described: check the PDF and reconcile again. Exit 2 while any
 discrepancy is undescribed; `compare_report.md` lists each one (item, the
-three values, verdict), the described ones with their entry, correction items
-that match nothing, and the protocol coverage. The report prints the entry id
-and category only, never its free text.
+three values, verdict, why it is undescribed), the described ones with their
+entry, correction items that match nothing, and the protocol coverage. The
+report prints the entry id and category only, never its free text.
 
 ## Run: the whole acceptance in one command
 

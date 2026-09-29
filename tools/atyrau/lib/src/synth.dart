@@ -1407,6 +1407,8 @@ class _Builder {
       'column': ProtocolKind.bracket.columns[teRound],
       'firestore': teBefore,
       'protocol': teRow[teRound],
+      'total_firestore': '${int.parse(teRow[11]) - 1}',
+      'total_protocol': teRow[11],
     });
 
     final qualA = _csv(ProtocolKind.qualification.columns, qual);
@@ -1497,7 +1499,7 @@ class _Builder {
     // Equal totals below the cut: the core shares the place (the
     // regulation), the old app and its protocol order them by countback,
     // then name — every member after the first differs.
-    final countback = <String>[];
+    final countback = <PinnedItem>[];
     for (final ds in _discs) {
       for (final c in _cats) {
         final d = ds.discipline;
@@ -1508,9 +1510,15 @@ class _Builder {
               ranked[j].endsSum(d) == ranked[i].endsSum(d)) {
             j++;
           }
+          // The core shares place i + 1; the old app counts on.
           for (var k = i + 1; k < j; k++) {
             countback.add(
-              'qualification/${ds.wire}/${c.wire}/${tp(ranked[k], d)}/place',
+              PinnedItem(
+                'qualification/${ds.wire}/${c.wire}/${tp(ranked[k], d)}/place',
+                core: '${i + 1}',
+                firestore: '${k + 1}',
+                protocol: '${k + 1}',
+              ),
             );
           }
           i = j;
@@ -1548,7 +1556,12 @@ class _Builder {
             'core and the protocol use the sum of the ends.',
         approvedBy: approved,
         items: [
-          'qualification/Jamby/Mens/${tp(totalMismatch, Discipline.jamby)}/total',
+          PinnedItem(
+            'qualification/Jamby/Mens/${tp(totalMismatch, Discipline.jamby)}/total',
+            core: '${totalMismatch.endsSum(Discipline.jamby)}',
+            firestore: '${totalMismatch.storedTotal[Discipline.jamby]}',
+            protocol: '${totalMismatch.endsSum(Discipline.jamby)}',
+          ),
         ],
       ),
       KnownCorrection(
@@ -1561,7 +1574,20 @@ class _Builder {
             'Both copies carry it (planted protocol_transcription_error): '
             'the printed protocol differs from what was recorded.',
         approvedBy: approved,
-        items: ['$teBase/${te['column']}', '$teBase/total'],
+        items: [
+          PinnedItem(
+            '$teBase/${te['column']}',
+            core: '${te['firestore']}',
+            firestore: '${te['firestore']}',
+            protocol: '${te['protocol']}',
+          ),
+          PinnedItem(
+            '$teBase/total',
+            core: '${te['total_firestore']}',
+            firestore: '${te['total_firestore']}',
+            protocol: '${te['total_protocol']}',
+          ),
+        ],
       ),
     ];
   }

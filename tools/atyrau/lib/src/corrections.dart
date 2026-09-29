@@ -9,18 +9,25 @@
 ///     why: The old app orders them by countback, then name; the regulation
 ///       shares the place.
 ///     approved_by: owner, 2026-10-01
-///     items:                               # compare item ids, exactly
-///       - qualification/Jamby/Mens/7C/place
+///     items:                  # compare item ids with the approved values
+///       - {id: qualification/Jamby/Mens/7C/place, core: '33', firestore: '34', protocol: '34'}
 /// ```
 ///
 /// Every field is required and non-empty; an item belongs to one correction
-/// only. A correction removes a discrepancy from the undescribed ones only
-/// for the items it names — nothing is matched by pattern, so a new
-/// discrepancy is never described by accident. The report prints the
-/// correction id and category, never the free text (it may name people).
+/// only. Each item pins the three values exactly as `compare` prints them
+/// (`-` for "no value", `(none)` for "no such item"). A discrepancy is
+/// described only when its id, its three values and so its verdict are the
+/// approved ones — nothing is matched by pattern, and a changed value
+/// (a retyped protocol cell, a different core result) makes the item
+/// undescribed again. The category must fit the verdict of the pinned
+/// values ([CorrectionCategory.verdicts]); a mismatch is an error of the
+/// file. The report prints the correction id and category, never the free
+/// text (it may name people).
 library;
 
 import 'package:yaml/yaml.dart';
+
+import 'verdict.dart';
 
 /// Why a discrepancy is accepted.
 enum CorrectionCategory {
@@ -48,6 +55,50 @@ enum CorrectionCategory {
   const CorrectionCategory(this.wire);
 
   final String wire;
+
+  /// The verdicts this category may describe (subproject 5 spec §4.1):
+  /// - `legacy_rule`: the core applies the regulation, the old app and its
+  ///   protocol its own rule → core ≠ Firestore = protocol (`core_bug`), or
+  ///   `manual`;
+  /// - `tie_order_protocol`: the core took the protocol's order, Firestore
+  ///   has its own → core = protocol ≠ Firestore (`firestore_error`), or
+  ///   `manual`;
+  /// - `boundary_order_firestore`: the core took Firestore's order, the
+  ///   protocol shows none or another → core = Firestore ≠ protocol
+  ///   (`protocol_edit`), or `manual`;
+  /// - `protocol_edit`: the protocol differs from what was recorded →
+  ///   `protocol_edit`, or `coverage` (a lost page, a row with nothing
+  ///   behind it);
+  /// - `data_error`: an old-data error → `firestore_error` only.
+  ///
+  /// Nothing describes `unreconciled`.
+  Set<Verdict> get verdicts => switch (this) {
+    legacyRule => {Verdict.coreBug, Verdict.manual},
+    tieOrderProtocol => {Verdict.firestoreError, Verdict.manual},
+    boundaryOrderFirestore => {Verdict.protocolEdit, Verdict.manual},
+    protocolEdit => {Verdict.protocolEdit, Verdict.coverage},
+    dataError => {Verdict.firestoreError},
+  };
+}
+
+/// One described item: its id and the approved values, as `compare` prints
+/// them.
+class PinnedItem {
+  const PinnedItem(
+    this.id, {
+    required this.core,
+    required this.firestore,
+    required this.protocol,
+  });
+
+  final String id;
+  final String core;
+  final String firestore;
+  final String protocol;
+
+  Verdict get verdict => verdictOf(id, core, firestore, protocol);
+
+  String get values => 'core $core, Firestore $firestore, protocol $protocol';
 }
 
 /// One described discrepancy (or group of them).
@@ -67,8 +118,8 @@ class KnownCorrection {
   final String why;
   final String approvedBy;
 
-  /// Compare item ids (see `compare.dart`).
-  final List<String> items;
+  /// The described items with their approved values.
+  final List<PinnedItem> items;
 }
 
 /// A malformed `known_corrections.yaml`.
@@ -87,15 +138,15 @@ class KnownCorrections {
   KnownCorrections(this.corrections)
     : byItem = {
         for (final c in corrections)
-          for (final i in c.items) i: c,
+          for (final i in c.items) i.id: (c, i),
       };
 
   static final empty = KnownCorrections(const []);
 
   final List<KnownCorrection> corrections;
 
-  /// Item id → the correction that describes it.
-  final Map<String, KnownCorrection> byItem;
+  /// Item id → the correction that names it and its approved values.
+  final Map<String, (KnownCorrection, PinnedItem)> byItem;
 
   static KnownCorrections parse(String text) {
     final Object? doc;
@@ -172,22 +223,51 @@ class KnownCorrections {
           '$where ($id): items must be a non-empty list of compare item ids',
         );
       }
-      final itemIds = <String>[];
+      final pinned = <PinnedItem>[];
       for (final i in items) {
-        if (i is! String || i.trim().isEmpty) {
+        const keys = ['id', 'core', 'firestore', 'protocol'];
+        if (i is! YamlMap ||
+            i.keys.length != keys.length ||
+            !keys.every(i.containsKey)) {
           throw CorrectionsFormatException(
-            '$where ($id): every item is a compare item id (text)',
+            '$where ($id): every item is a map {id, core, firestore, '
+            'protocol} with the approved values as compare prints them',
           );
         }
-        final item = i.trim();
-        final before = owner[item];
+        String value(String k) {
+          final v = i[k];
+          if (v == null || (v is! String && v is! num) || '$v'.trim().isEmpty) {
+            throw CorrectionsFormatException(
+              '$where ($id): item $k must be a value as compare prints it '
+              '("-" for no value, "(none)" for no such item)',
+            );
+          }
+          return '$v'.trim();
+        }
+
+        final item = PinnedItem(
+          value('id'),
+          core: value('core'),
+          firestore: value('firestore'),
+          protocol: value('protocol'),
+        );
+        final before = owner[item.id];
         if (before != null) {
           throw CorrectionsFormatException(
-            '$where ($id): item "$item" is already described by "$before"',
+            '$where ($id): item "${item.id}" is already described by '
+            '"$before"',
           );
         }
-        owner[item] = id;
-        itemIds.add(item);
+        final verdict = item.verdict;
+        if (!category.verdicts.contains(verdict)) {
+          throw CorrectionsFormatException(
+            '$where ($id): category ${category.wire} does not fit verdict '
+            '${verdict.code} of item "${item.id}" (${item.values}); it '
+            'describes ${category.verdicts.map((v) => v.code).join(', ')}',
+          );
+        }
+        owner[item.id] = id;
+        pinned.add(item);
       }
       out.add(
         KnownCorrection(
@@ -196,7 +276,7 @@ class KnownCorrections {
           what: text('what'),
           why: text('why'),
           approvedBy: text('approved_by'),
-          items: List.unmodifiable(itemIds),
+          items: List.unmodifiable(pinned),
         ),
       );
     }
@@ -219,7 +299,10 @@ String correctionsYaml(List<KnownCorrection> corrections) {
       ..writeln('    approved_by: ${_quote(c.approvedBy)}')
       ..writeln('    items:');
     for (final i in c.items) {
-      b.writeln('      - ${_quote(i)}');
+      b.writeln(
+        '      - {id: ${_quote(i.id)}, core: ${_quote(i.core)}, '
+        'firestore: ${_quote(i.firestore)}, protocol: ${_quote(i.protocol)}}',
+      );
     }
   }
   return b.toString();
