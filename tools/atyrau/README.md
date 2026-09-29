@@ -56,8 +56,12 @@ be free text. `--reveal-values` prints them in clear to stderr only.
 entered as end totals; `format_param/bracket_size/<D>/<C>` for a programme
 whose `bracket_config` size is not the preset's 32 — decided `format_param`,
 the import gives that programme a bracket of that size, fixed, in its own
-tournament discipline, and compare checks against it); `fix` = corrected
-before import. Info findings (stale
+tournament discipline, and compare checks against it; a size that is not a
+power of two is refused with an error; a programme without a
+`bracket_config` document gets `bracket_config_missing/bracket_config/<D>/<C>`
+and the import refuses it until it is decided
+`{decision: format_param, bracket_size: N}`); `fix` = corrected before
+import. Info findings (stale
 arrows after a reopen, a winner without a score, a bye, a final not played,
 archives, the unreadable `athletes/*/results`) need nothing.
 
@@ -246,19 +250,29 @@ computer.
 
 ```
 cd asia_championsip
-node tools/backup_firestore.mjs --full --out ./atyrau-export
+# The script signs in with BACKUP_EMAIL / BACKUP_PASSWORD (or a
+# tools/backup_credentials.json, git-ignored). Prefer the variables, for this
+# shell only, and write the export OUTSIDE any repository:
+export BACKUP_EMAIL='<admin e-mail>'
+read -rs BACKUP_PASSWORD && export BACKUP_PASSWORD
+node tools/backup_firestore.mjs --full --out ~/atyrau-work/atyrau-export
+unset BACKUP_EMAIL BACKUP_PASSWORD
 ```
 
-All collections and subcollections with a SHA-256 manifest.
+All collections and subcollections with a SHA-256 manifest. `--out` must not
+be inside this repository or the old one (a stray `git add` would publish
+personal data); a folder such as `~/atyrau-work` is fine.
 
 ### 2. Encrypt at once, delete the plain copy
 
-Put the export folder and the organisers' protocol PDFs into one archive:
+Put the export folder and the organisers' protocol PDFs into one archive,
+then delete both plain copies:
 
 ```
+cd ~/atyrau-work
 7z a -p -mhe=on atyrau-2026.7z atyrau-export protocols-pdf   # AES-256; -mhe=on hides the file names too
 # or: tar czf - atyrau-export protocols-pdf | age -p > atyrau-2026.tar.gz.age
-rm -rf atyrau-export
+rm -rf atyrau-export protocols-pdf
 ```
 
 Keep `atyrau-2026.7z` (and its password) only on the owner's disk and its
@@ -268,7 +282,8 @@ backup.
 
 Two people transcribe the PDFs independently into copies of the templates
 (keys only, no names; `templates/README.md`, confirm it on one real page
-first). Then:
+first). They read the PDFs from a temporary decrypted copy (step 4) that is
+deleted afterwards (step 8). Then:
 
 ```
 dart run bin/atyrau.dart reconcile copy_a copy_b --out ../../acceptance/atyrau/expected
@@ -381,12 +396,16 @@ Imported people get `consent_status = unknown` and are hidden on public pages
 
 ### 9. After acceptance
 
-- The imported tournament keeps `settings.import_mode = true` while the
-  acceptance is repeated: a repeat import needs it (with it off, a repeat
-  answers `legacy_source_mismatch` instead of `duplicate`). **Switch it off
-  only after the owner has accepted** (run exits 0 and
-  `known_corrections.yaml` is approved), on the database that keeps the
-  accepted import:
+The local runbook ends at acceptance: the run exits 0 and the owner has
+approved `known_corrections.yaml`. The local stack is only the acceptance
+bench.
+
+- Loading the accepted import into a target database (production) is out of
+  scope for this subproject; it is decided with plan Task 11 or later.
+- On **that target database**, once the import is loaded there and
+  accepted, switch the tournament's import mode off. Until then keep it on:
+  a repeat import needs it (with it off, a repeat answers
+  `legacy_source_mismatch` instead of `duplicate`).
 
   ```sql
   update public.tournament
@@ -394,6 +413,10 @@ Imported people get `consent_status = unknown` and are hidden on public pages
    where slug = 'altyn-orda-atyrau-2026';
   ```
 
-  Only an operator can reopen it; the tournament then stays `closed`.
+  The switch is one way for the import role: the database refuses
+  `nysana_import` turning `import_mode` back on (`import_mode_one_way`), so
+  the import can no longer write to the tournament. Only a database
+  operator (a superuser, outside the tool) could turn it on again. The
+  tournament stays `closed`.
 - Then freeze the ALTYN ORDA presets @1 (`frozen: true`) with the owner's
   precheck decisions — plan Task 11, the last step.
