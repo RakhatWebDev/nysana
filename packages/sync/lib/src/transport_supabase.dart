@@ -44,7 +44,22 @@ final class SupabaseTransport implements SyncTransport {
   }
 
   /// Клиент, в который вошёл [userId]: через него идут его запросы и канал.
+  ///
+  /// Общий планшет может передать один и тот же объект [client] от одного
+  /// автора другому (вход B поверх ещё не отсоединённого A, §5): запись A
+  /// на этот же объект больше не его сессия и не должна больше
+  /// использоваться для его отправки, иначе очередь A ушла бы на сервер как
+  /// B и была бы отклонена `not_authorized` навсегда (C1). Любой другой
+  /// автор, сейчас указывающий на этот же экземпляр, отвязывается —
+  /// `_client` затем поднимет его настоящую сессию из [SessionVault].
   void attach(String userId, SupabaseClient client) {
+    for (final other in [
+      for (final e in _clients.entries)
+        if (e.key != userId && identical(e.value, client)) e.key,
+    ]) {
+      _clients.remove(other);
+      _owned.remove(other);
+    }
     _clients[userId] = client;
     _owned.remove(userId);
     _signalUser = userId;
@@ -63,7 +78,18 @@ final class SupabaseTransport implements SyncTransport {
 
   Future<SupabaseClient> _client(String userId) async {
     final known = _clients[userId];
-    if (known != null) return known;
+    if (known != null && _sessionUserId(known) == userId) return known;
+    if (known != null) {
+      // The client last attached for `userId` now holds someone else's
+      // session (defence in depth alongside `attach`'s own cleanup, e.g. if
+      // the app signed a different author into it directly, §5). Sending
+      // under it would submit this author's queue authenticated as whoever
+      // the client now is; the server would reject it `not_authorized` and a
+      // blind ack would lose the data (C1). Fall back to this author's own
+      // saved session instead of trusting the stale mapping.
+      _clients.remove(userId);
+      _owned.remove(userId);
+    }
     final secret = await _vault.load(userId);
     if (secret == null) throw SessionExpired(userId);
     final c = SupabaseClient(
@@ -92,6 +118,10 @@ final class SupabaseTransport implements SyncTransport {
       await _vault.save(userId, secretOf(c));
     }
   }
+
+  /// Пользователь, чья сессия сейчас в клиенте — `null`, если он не вошёл.
+  static String? _sessionUserId(SupabaseClient c) =>
+      c.auth.currentSession?.user.id;
 
   static TransportUnavailable? _network(Object e) => switch (e) {
     SocketException() ||
