@@ -158,9 +158,10 @@ corrections:
 ```
 
 Every field is required; an item belongs to one entry. The first three
-categories are those of core spec §7.6; `protocol_edit` is the §7.6 verdict
-"ручная правка протокола или ошибка переноса" confirmed against the PDF;
-`data_error` is an old-data error decided in precheck. Unreconciled rows
+categories are those of core spec §7.6; `protocol_edit` (the §7.6 verdict
+"ручная правка протокола или ошибка переноса", confirmed against the PDF),
+`data_error` (an old-data error decided in precheck) and the verdict
+`firestore_error` are the accepted addition to §7.6 (subproject 5 spec §4.1). Unreconciled rows
 cannot be described: check the PDF and reconcile again. Exit 2 while any
 discrepancy is undescribed; `compare_report.md` lists each one (item, the
 three values, verdict), the described ones with their entry, correction items
@@ -322,7 +323,15 @@ The run stops at the first step that does not exit 0. Its report is in
   remove its cause (a transcription error: correct the copy against the PDF
   and reconcile again; an old-data error: decide it in precheck) or describe
   it in `acceptance/atyrau/known_corrections.yaml` (see "Compare": what, why,
-  who approved, category, the exact item ids). No names in that file — it
+  who approved, category, the exact item ids). How to read the verdict:
+  `core_bug` (core ≠ Firestore = protocol) — report it, unless it is a rule
+  of the old app (`legacy_rule`, e.g. countback below the cut) or a tie order
+  taken from the protocol (`tie_order_protocol`); `protocol_edit` (core =
+  Firestore ≠ protocol) — check the PDF: a transcription error is fixed in
+  the copies, a hand edit by the organisers is described with category
+  `protocol_edit`; `firestore_error` (core = protocol ≠ Firestore) — an
+  error of the old data, category `data_error` (it matches a precheck
+  `data_error` decision); `manual` — look at all three. No names in that file — it
   goes into the repository; for `approved_by` write a role and a date.
 
 ### 7. Repeat
