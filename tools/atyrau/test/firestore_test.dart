@@ -292,7 +292,11 @@ void main() {
       expect(a.shootOffScore, 3);
       expect(a.qalqanRounds, {1: 9});
       expect(a.isTestData, isTrue);
-      expect(w.items, isEmpty);
+      // An unset round is dropped, but not silently: an info-level warning.
+      expect(w.items.single.level, WarningLevel.info);
+      expect(w.items.single.path, 'athletes/a1');
+      expect(w.items.single.message, contains('qalqan_rounds.round_2'));
+      expect(w.issues, isEmpty);
     });
 
     test('match with everything a duel can carry', () {
@@ -435,7 +439,7 @@ void main() {
       );
     });
 
-    test('non-integer numbers and bad enums are errors', () {
+    test('non-integer numbers are errors', () {
       expect(
         () => AthleteDoc.parse(
           'athletes/a1',
@@ -444,19 +448,51 @@ void main() {
         ),
         throwsA(isA<FirestoreFormatException>()),
       );
+    });
+
+    test('an unknown enum value is an issue, not an error', () {
+      final w = WarningSink();
+      final m = MatchDoc.parse(
+        'matches/m',
+        matchJson(extra: {'stage': '1_64'}),
+        w,
+      );
+      expect(m.stage, isNull);
+      final i = w.issues.single;
+      expect(i.path, 'matches/m');
+      expect(i.field, 'stage');
+      expect(i.rawValue, '1_64');
+    });
+
+    test('unknown category and discipline on a current athlete are issues', () {
+      final w = WarningSink();
+      final a = AthleteDoc.parse(
+        'athletes/a1',
+        athleteJson(
+          extra: {
+            'category': 'Juniors',
+            'disciplines': ['Puta', 'Kishi Fetih'],
+          },
+        ),
+        w,
+      );
+      expect(a.category, isNull);
+      expect(a.disciplines, [Discipline.puta]);
+      expect(w.issues.map((i) => (i.path, i.field, i.rawValue)), [
+        ('athletes/a1', 'category', 'Juniors'),
+        ('athletes/a1', 'disciplines', 'Kishi Fetih'),
+      ]);
+      expect(w.items, isEmpty);
+    });
+
+    test('a JSON type error in an enum field is still an error', () {
       expect(
-        () => MatchDoc.parse(
-          'matches/m',
-          matchJson(extra: {'stage': '1_64'}),
+        () => AthleteDoc.parse(
+          'athletes/a1',
+          athleteJson(extra: {'category': 1}),
           WarningSink(),
         ),
-        throwsA(
-          isA<FirestoreFormatException>().having(
-            (e) => e.message,
-            'message',
-            contains('1_64'),
-          ),
-        ),
+        throwsA(isA<FirestoreFormatException>()),
       );
     });
 
@@ -522,6 +558,79 @@ void main() {
     });
   });
 
+  group('protest categories', () {
+    Map<String, Object?> matchProtest(String category, String recordId) => {
+      ...protestJson,
+      'category': category,
+      'recordId': recordId,
+      'recordType': 'match',
+      'status': 'pending',
+    };
+
+    test('a match protest stores the lowercase category of the match id', () {
+      final w = WarningSink();
+      final p = ProtestDoc.parse(
+        'protests/p2',
+        matchProtest('mens', 'puta_mens_1_16_1'),
+        w,
+      );
+      expect(p.category, Category.mens);
+      expect(p.recordType, ProtestRecordType.match);
+      expect(w.items, isEmpty);
+      expect(w.issues, isEmpty);
+    });
+
+    test('a qualification protest category is read case-insensitively', () {
+      final w = WarningSink();
+      final p = ProtestDoc.parse('protests/p1', {
+        ...protestJson,
+        'category': 'womens',
+      }, w);
+      expect(p.category, Category.womens);
+      expect(w.issues, isEmpty);
+    });
+
+    test('a match protest whose category disagrees with the match id', () {
+      final w = WarningSink();
+      final p = ProtestDoc.parse(
+        'protests/p2',
+        matchProtest('womens', 'jamby_mens_final_1'),
+        w,
+      );
+      expect(p.category, Category.mens, reason: 'the match id wins');
+      expect(w.items.single.path, 'protests/p2');
+      expect(w.items.single.message, contains('recordId'));
+    });
+
+    test('the category comes from a multi-word discipline match id', () {
+      final w = WarningSink();
+      final p = ProtestDoc.parse('protests/p3', {
+        ...matchProtest('azia', 'orta_azia_womens_1_8_2'),
+        'discipline': 'Orta Azia',
+      }, w);
+      expect(p.category, Category.womens);
+      expect(w.items.single.message, contains('azia'));
+      expect(w.issues, isEmpty);
+    });
+
+    test('an unknown category on a qualification protest is an issue', () {
+      final w = WarningSink();
+      final p = ProtestDoc.parse('protests/p1', {
+        ...protestJson,
+        'category': 'Juniors',
+      }, w);
+      expect(p.category, isNull);
+      expect(w.issues.single.field, 'category');
+    });
+
+    test('categoryFromMatchId', () {
+      expect(categoryFromMatchId('qalqan_womens_1_4_2'), Category.womens);
+      expect(categoryFromMatchId('orta_azia_mens_third_1'), Category.mens);
+      expect(categoryFromMatchId('unknown_mens_1_4_2'), isNull);
+      expect(categoryFromMatchId('puta_juniors_1_4_2'), isNull);
+    });
+  });
+
   group('readExport', () {
     test('reads a consistent export without warnings', () {
       final e = readExport(writeExport(goodExport()).path);
@@ -533,12 +642,90 @@ void main() {
       expect(e.protests['p1']!.status, ProtestStatus.resolved);
       expect(e.targets!.puta!.count, 30);
       expect(e.archives['Tournament_1_1']!.tournamentName, 'Tournament 2026');
-      expect(e.archiveResults['Tournament_1_1']!['a1']!.totalPuta, 40);
+      expect(e.archiveResults['Tournament_1_1']!['a1']!.parsed!.totalPuta, 40);
+      expect(
+        e.archiveResults['Tournament_1_1']!['a1']!.raw,
+        isA<Map<String, dynamic>>(),
+      );
       expect(e.athleteSeries['a1']!['s1']!.total, 2);
       expect(e.broadcastCount, 1);
       expect(e.judgeFeedbackCount, 1);
       expect(e.manifest.files.length, 11);
       expect(e.warnings, isEmpty);
+      expect(e.issues, isEmpty);
+    });
+
+    test('a lowercase match protest reads through readExport', () {
+      final d = goodExport();
+      d.collections['protests']!['p2'] = {
+        ...protestJson,
+        'category': 'mens',
+        'recordId': 'puta_mens_1_16_1',
+        'recordType': 'match',
+      };
+      final e = readExport(writeExport(d).path);
+      expect(e.protests['p2']!.category, Category.mens);
+      expect(e.issues, isEmpty);
+    });
+
+    test('an unknown category on a current athlete is recorded, no throw', () {
+      final d = goodExport();
+      d.collections['athletes']!['a2'] = athleteJson(
+        extra: {'category': 'Juniors'},
+      );
+      final e = readExport(writeExport(d).path);
+      expect(e.athletes['a2']!.category, isNull);
+      final i = e.issues.single;
+      expect(
+        (i.path, i.field, i.rawValue),
+        ('athletes/a2', 'category', 'Juniors'),
+      );
+    });
+
+    test('archive results parse leniently', () {
+      final d = goodExport();
+      d.subs['archives__results.json']!['Tournament_1_1']!['a2'] = athleteJson(
+        extra: {
+          'disciplines': ['Kishi Fetih'],
+        },
+      );
+      d.subs['archives__results.json']!['Tournament_1_1']!['a3'] = athleteJson(
+        extra: {'total_puta': 'forty'},
+      );
+      final e = readExport(writeExport(d).path);
+      final r = e.archiveResults['Tournament_1_1']!;
+      expect(r['a2']!.parsed!.disciplines, isEmpty);
+      expect(r['a3']!.parsed, isNull);
+      expect((r['a3']!.raw! as Map<String, dynamic>)['total_puta'], 'forty');
+      expect(e.issues, isEmpty, reason: 'archives are only listed');
+      final paths = e.warnings.map((w) => w.path).toList();
+      expect(paths, contains('archives/Tournament_1_1/results/a2'));
+      expect(paths, contains('archives/Tournament_1_1/results/a3'));
+      expect(
+        e.warnings.map((w) => w.message).join('\n'),
+        allOf(contains('Kishi Fetih'), contains('total_puta')),
+      );
+    });
+
+    test('permission-denied on athletes/*/results is a warning', () {
+      final dir = writeExport(
+        goodExport()..subs['athletes__results.json'] = {},
+        tweakManifest: (m) {
+          final s =
+              (m['subcollections']!
+                      as Map<String, Object?>)['athletes/*/results']!
+                  as Map<String, Object?>;
+          s['errors'] = 2;
+          s['error_kinds'] = ['permission-denied'];
+        },
+      );
+      final e = readExport(dir.path);
+      expect(e.athleteSeries, isEmpty);
+      final w = e.warnings.singleWhere(
+        (w) => w.path == 'athletes__results.json',
+      );
+      expect(w.message, contains('firestore.rules'));
+      expect(w.message, contains('permission-denied'));
     });
 
     test('unknown fields and unknown files come back as warnings', () {
@@ -675,20 +862,62 @@ void main() {
       );
     });
 
-    test('a subcollection with read failures', () {
+    void Function(Map<String, Object?>) subErrors(
+      String key,
+      List<String> kinds,
+    ) => (m) {
+      final s =
+          (m['subcollections']! as Map<String, Object?>)[key]!
+              as Map<String, Object?>;
+      s['errors'] = 2;
+      s['error_kinds'] = kinds;
+    };
+
+    test('a subcollection with other read failures stays fatal', () {
       expectManifestError(
         goodExport(),
         'athletes__results.json',
         'could not read 2 parent',
-        tweak: (m) {
-          final s =
-              (m['subcollections']!
-                      as Map<String, Object?>)['athletes/*/results']!
-                  as Map<String, Object?>;
-          s['errors'] = 2;
-          s['error_kinds'] = ['permission-denied'];
-        },
+        tweak: subErrors('athletes/*/results', [
+          'permission-denied',
+          'unavailable',
+        ]),
       );
+      expectManifestError(
+        goodExport(),
+        'archives__results.json',
+        'permission-denied',
+        tweak: subErrors('archives/*/results', ['permission-denied']),
+      );
+    });
+
+    test('a malformed manifest value is a ManifestException', () {
+      for (final tweak in <void Function(Map<String, Object?>)>[
+        (m) => m['project'] = 5,
+        (m) => m['created_at'] = <String>[],
+        (m) =>
+            ((m['collections']! as Map<String, Object?>)['judges']!
+                    as Map<String, Object?>)['error'] =
+                7,
+        (m) =>
+            ((m['subcollections']!
+                        as Map<String, Object?>)['archives/*/results']!
+                    as Map<String, Object?>)['error_kinds'] =
+                'permission-denied',
+      ]) {
+        expectManifestError(goodExport(), 'manifest.json', '', tweak: tweak);
+      }
+    });
+
+    test('a manifest file key that escapes the directory is rejected', () {
+      for (final key in ['../x.json', 'a/b.json', r'a\b.json', '..']) {
+        expectManifestError(
+          goodExport(),
+          'manifest.json',
+          key,
+          tweak: (m) => (m['files']! as Map<String, Object?>)[key] = 'ab',
+        );
+      }
     });
 
     test('a missing or invalid manifest.json', () {

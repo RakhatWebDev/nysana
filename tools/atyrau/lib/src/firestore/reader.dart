@@ -87,6 +87,7 @@ class FirestoreExport {
     required this.broadcastCount,
     required this.judgeFeedbackCount,
     required this.warnings,
+    required this.issues,
   });
 
   final ExportManifest manifest;
@@ -107,8 +108,9 @@ class FirestoreExport {
   final TargetsSettings? targets;
   final Map<String, ArchiveDoc> archives;
 
-  /// `archives/*/results`: archive id to athlete id to the archived athlete.
-  final Map<String, Map<String, AthleteDoc>> archiveResults;
+  /// `archives/*/results`: archive id to athlete id to the archived athlete
+  /// (parsed leniently: archives are only listed, not imported).
+  final Map<String, Map<String, ArchivedAthlete>> archiveResults;
 
   /// Documents in `broadcast` (live overlay control): counted, not parsed.
   final int broadcastCount;
@@ -118,6 +120,11 @@ class FirestoreExport {
 
   /// Unknown files and fields found while reading.
   final List<ExportWarning> warnings;
+
+  /// Unknown values in documents that parsed with that field null. Precheck
+  /// lists them as unresolved; import refuses when an affected document is in
+  /// scope.
+  final List<ExportIssue> issues;
 }
 
 const _collections = [
@@ -150,11 +157,36 @@ int _manifestInt(String file, Map<String, dynamic> m, String key) {
   throw ManifestException(file, 'manifest field $key is not an integer');
 }
 
+String? _manifestStringOrNull(
+  String file,
+  Map<String, dynamic> m,
+  String key,
+  String where,
+) {
+  final v = m[key];
+  if (v == null) return null;
+  if (v is String) return v;
+  throw ManifestException(file, 'manifest field $where is not a string');
+}
+
+/// A manifest file name must be a plain name inside the export directory.
+bool _isPlainFileName(String name) =>
+    name.isNotEmpty &&
+    !name.contains('/') &&
+    !name.contains(r'\') &&
+    !name.contains('..');
+
 ExportManifest _parseManifest(Object? raw) {
   const file = 'manifest.json';
   final m = _object(file, raw, 'manifest');
   final files = <String, String>{};
   for (final e in _object(file, m['files'], 'manifest.files').entries) {
+    if (!_isPlainFileName(e.key)) {
+      throw ManifestException(
+        file,
+        'file name "${e.key}" is not a plain name in the export directory',
+      );
+    }
     final v = e.value;
     if (v is! String) {
       throw ManifestException(file, 'hash of ${e.key} is not a string');
@@ -168,10 +200,14 @@ ExportManifest _parseManifest(Object? raw) {
     'manifest.collections',
   ).entries) {
     final c = _object(file, e.value, 'manifest.collections.${e.key}');
-    final err = c['error'];
     collections[e.key] = ManifestCollection(
       documents: _manifestInt(file, c, 'documents'),
-      error: err?.toString(),
+      error: _manifestStringOrNull(
+        file,
+        c,
+        'error',
+        'collections.${e.key}.error',
+      ),
     );
   }
   final subs = <String, ManifestSubcollection>{};
@@ -182,19 +218,29 @@ ExportManifest _parseManifest(Object? raw) {
   ).entries) {
     final c = _object(file, e.value, 'manifest.subcollections.${e.key}');
     final kinds = c['error_kinds'];
+    final kindsWhere = 'subcollections.${e.key}.error_kinds';
+    if (kinds != null && kinds is! List<dynamic>) {
+      throw ManifestException(file, 'manifest field $kindsWhere is not a list');
+    }
     subs[e.key] = ManifestSubcollection(
       documents: _manifestInt(file, c, 'documents'),
       parentsWithDocuments: _manifestInt(file, c, 'parents_with_documents'),
       errors: _manifestInt(file, c, 'errors'),
-      errorKinds: kinds is List<dynamic>
-          ? [for (final k in kinds) k.toString()]
-          : const [],
+      errorKinds: [
+        for (final k in (kinds as List<dynamic>?) ?? const <Object?>[])
+          k is String
+              ? k
+              : throw ManifestException(
+                  file,
+                  'manifest field $kindsWhere has a non-string entry',
+                ),
+      ],
     );
   }
   return ExportManifest(
-    project: m['project'] as String?,
-    createdAt: m['created_at'] as String?,
-    mode: m['mode'] as String?,
+    project: _manifestStringOrNull(file, m, 'project', 'project'),
+    createdAt: _manifestStringOrNull(file, m, 'created_at', 'created_at'),
+    mode: _manifestStringOrNull(file, m, 'mode', 'mode'),
     collections: collections,
     subcollections: subs,
     files: files,
@@ -214,7 +260,8 @@ Map<String, dynamic> _readJsonFile(File f, String name) {
 /// Reads and verifies the export in [dir]. Throws [ManifestException] when the
 /// manifest and the files disagree (naming the file) and
 /// [FirestoreFormatException] for a document of the wrong shape (naming its
-/// path). Unknown files and fields are returned in [FirestoreExport.warnings].
+/// path). Unknown files and fields are returned in [FirestoreExport.warnings],
+/// unknown enum values in [FirestoreExport.issues].
 FirestoreExport readExport(String dir) {
   final root = Directory(dir);
   if (!root.existsSync()) {
@@ -293,7 +340,21 @@ FirestoreExport readExport(String dir) {
         'subcollection is missing from manifest.subcollections',
       );
     }
-    if (entry.errors > 0) {
+    if (entry.errors > 0 &&
+        _subKey(p, n) == 'athletes/*/results' &&
+        entry.errorKinds.isNotEmpty &&
+        entry.errorKinds.every((k) => k == 'permission-denied')) {
+      // The old app's firestore.rules have no read rule for this
+      // subcollection, and the old app never writes it (only the retired
+      // generic scoring screen did), so every real export reports this.
+      warnings.add(
+        _subFile(p, n),
+        'the export could not read ${entry.errors} parent(s): '
+        'permission-denied — the old firestore.rules have no read rule for '
+        'athletes/{id}/results (a subcollection the old app no longer '
+        'writes); read as empty',
+      );
+    } else if (entry.errors > 0) {
       throw ManifestException(
         _subFile(p, n),
         'the export could not read ${entry.errors} parent(s): '
@@ -403,7 +464,7 @@ FirestoreExport readExport(String dir) {
   final archiveResults = eachSub(
     'archives',
     'results',
-    (p, raw) => AthleteDoc.parse(p, raw, warnings),
+    (p, raw) => ArchivedAthlete.parse(p, raw, warnings),
   );
 
   TargetsSettings? targets;
@@ -429,5 +490,6 @@ FirestoreExport readExport(String dir) {
     broadcastCount: collections['broadcast']!.length,
     judgeFeedbackCount: collections['judge_feedback']!.length,
     warnings: List.unmodifiable(warnings.items),
+    issues: List.unmodifiable(warnings.issues),
   );
 }

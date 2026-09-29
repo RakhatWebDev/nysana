@@ -209,5 +209,20 @@ void main() {
       expect(code, ExitCodes.error);
       expect(err.toString(), contains('atyrau compare'));
     });
+
+    test('a handler Error (a TypeError) becomes exit 1 without a stack '
+        'trace', () async {
+      final err = StringBuffer();
+      final Object v = 5;
+      final code = await runCli(
+        ['compare', 'a', 'b'],
+        out: StringBuffer(),
+        err: err,
+        handlers: {'compare': (a, o) async => (v as String).length},
+      );
+      expect(code, ExitCodes.error);
+      expect(err.toString(), contains('atyrau compare'));
+      expect(err.toString(), isNot(contains('#0')));
+    });
   });
 }

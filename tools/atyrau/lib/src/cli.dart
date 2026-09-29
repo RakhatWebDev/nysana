@@ -316,5 +316,9 @@ Future<int> runCli(
   } on Exception catch (e) {
     err.writeln('atyrau ${command.name}: $e');
     return ExitCodes.error;
+  } on Error catch (e) {
+    // A bug, not bad input: keep the exit-code contract, no stack trace.
+    err.writeln('atyrau ${command.name}: internal error: $e');
+    return ExitCodes.error;
   }
 }

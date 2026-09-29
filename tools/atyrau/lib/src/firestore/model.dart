@@ -1,35 +1,83 @@
 /// Typed documents of the old app's Firestore export.
 ///
 /// The shapes come from the old app's code (lib/**/*.dart, tools/*.mjs), not
-/// from data. Parsing is strict about types (an error naming the document and
-/// field) and loud about unknown fields (a warning naming the document), so
-/// nothing in an export is dropped silently. See the field table in the
-/// task 3 report for where each field is read and written in the old code.
+/// from data. Parsing is strict about JSON types (an error naming the
+/// document and field), records an unknown enum value as an [ExportIssue]
+/// (the field parses as null, the rest of the document is kept) and is loud
+/// about unknown fields (a warning naming the document), so nothing in an
+/// export is dropped silently. See the field table in the task 3 report for
+/// where each field is read and written in the old code.
 library;
 
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+/// How much an [ExportWarning] matters.
+enum WarningLevel {
+  /// Expected in genuine exports; recorded so nothing is dropped silently.
+  info,
+
+  /// Something the code of the old app does not explain.
+  warning,
+}
+
 /// A non-fatal finding while reading an export.
 class ExportWarning {
-  const ExportWarning(this.path, this.message);
+  const ExportWarning(
+    this.path,
+    this.message, {
+    this.level = WarningLevel.warning,
+  });
 
   /// Document path, e.g. `matches/puta_mens_1_16_3` or
   /// `archives/T_1/results/abc`.
   final String path;
   final String message;
+  final WarningLevel level;
 
   @override
-  String toString() => '$path: $message';
+  String toString() =>
+      level == WarningLevel.info ? '$path: (info) $message' : '$path: $message';
 }
 
-/// Collects warnings during a read.
+/// A value the tool does not know (an enum value outside what the old code
+/// writes). The document still parses, with the field null (or, for a list,
+/// without the element). Precheck lists every issue as unresolved; import
+/// refuses only when an affected document is in scope.
+class ExportIssue {
+  const ExportIssue(this.path, this.field, this.rawValue, this.message);
+
+  /// Document path (judges use their pseudonym, see [judgeLabel]).
+  final String path;
+
+  /// Field name, e.g. `category` or `disciplines`.
+  final String field;
+
+  /// The value as stored in the export.
+  final Object? rawValue;
+  final String message;
+
+  @override
+  String toString() => '$path: field $field: $message';
+}
+
+/// Collects warnings and issues during a read.
 class WarningSink {
   final List<ExportWarning> items = [];
+  final List<ExportIssue> issues = [];
 
-  void add(String path, String message) =>
-      items.add(ExportWarning(path, message));
+  void add(
+    String path,
+    String message, {
+    WarningLevel level = WarningLevel.warning,
+  }) => items.add(ExportWarning(path, message, level: level));
+
+  void info(String path, String message) =>
+      add(path, message, level: WarningLevel.info);
+
+  void issue(String path, String field, Object? raw, String message) =>
+      issues.add(ExportIssue(path, field, raw, message));
 }
 
 /// A document that does not have the shape the old app writes.
@@ -246,26 +294,53 @@ class FieldReader {
     throw _bad(key, 'timestamp {seconds, nanoseconds}', v);
   }
 
-  T enumValue<T extends WireEnum>(String key, List<T> values) {
-    final v = enumOrNull(key, values);
-    if (v == null) {
-      throw FirestoreFormatException(path, 'missing required field $key');
-    }
-    return v;
+  /// A required enum field. Missing or not a string is an error; an unknown
+  /// value is recorded as an [ExportIssue] and returns null.
+  T? enumValue<T extends WireEnum>(String key, List<T> values) {
+    final raw = string(key);
+    return _enumFrom(key, raw, values);
   }
 
+  /// An optional enum field; an unknown value is an [ExportIssue] (null).
   T? enumOrNull<T extends WireEnum>(String key, List<T> values) {
     final raw = stringOrNull(key);
     if (raw == null) return null;
-    for (final e in values) {
-      if (e.wire == raw) return e;
-    }
-    throw FirestoreFormatException(
-      path,
-      'field $key: unknown value "$raw" '
-      '(expected one of ${values.map((e) => e.wire).join(', ')})',
-    );
+    return _enumFrom(key, raw, values);
   }
+
+  T? _enumFrom<T extends WireEnum>(String key, String raw, List<T> values) {
+    final v = wireValue(raw, values);
+    if (v == null) unknownValue(key, raw, values);
+    return v;
+  }
+
+  /// An optional enum field with the old app's default when absent; an
+  /// unknown value is an [ExportIssue] (null).
+  T? enumOr<T extends WireEnum>(String key, List<T> values, T fallback) {
+    final raw = stringOrNull(key);
+    if (raw == null) return fallback;
+    return _enumFrom(key, raw, values);
+  }
+
+  /// A list of enum values; unknown elements are left out, each recorded as
+  /// an [ExportIssue].
+  List<T> enumList<T extends WireEnum>(String key, List<T> values) => [
+    for (final raw in stringListOrNull(key) ?? const <String>[])
+      ?_enumFrom(key, raw, values),
+  ];
+
+  /// Records [raw] as an unknown value of [key].
+  void unknownValue<T extends WireEnum>(
+    String key,
+    String raw,
+    List<T> values,
+  ) => warnings.issue(
+    path,
+    key,
+    raw,
+    'unknown value "$raw" '
+    '(expected one of ${values.map((e) => e.wire).join(', ')})',
+  );
 
   List<Object?>? _listOrNull(String key) {
     final v = _take(key);
@@ -312,6 +387,33 @@ class FieldReader {
   }
 }
 
+/// The enum value whose wire form is [raw], or null.
+T? wireValue<T extends WireEnum>(
+  String raw,
+  List<T> values, {
+  bool ignoreCase = false,
+}) {
+  final key = ignoreCase ? raw.toLowerCase() : raw;
+  for (final e in values) {
+    if ((ignoreCase ? e.wire.toLowerCase() : e.wire) == key) return e;
+  }
+  return null;
+}
+
+/// The category segment of a match id (`{discipline}_{category}_{stage}_{n}`,
+/// discipline lowercase with spaces as `_`, e.g. `orta_azia_mens_1_8_2`),
+/// read case-insensitively; null when the id does not look like that.
+Category? categoryFromMatchId(String matchId) {
+  for (final d in Discipline.values) {
+    final prefix = '${d.wire.toLowerCase().replaceAll(' ', '_')}_';
+    if (matchId.startsWith(prefix)) {
+      final segment = matchId.substring(prefix.length).split('_').first;
+      return wireValue(segment, Category.values, ignoreCase: true);
+    }
+  }
+  return null;
+}
+
 /// Parses a `{"<int>": <int>}` map of round scores.
 Map<int, int> _roundMap(
   FieldReader r,
@@ -331,7 +433,11 @@ Map<int, int> _roundMap(
       );
     }
     final v = e.value;
-    if (v == null) continue; // an unset round: same as absent in the old code
+    if (v == null) {
+      // An unset round: same as absent in the old code.
+      r.warnings.info(r.path, 'field $key.${e.key} is null, read as not set');
+      continue;
+    }
     if (v is! int) {
       throw FirestoreFormatException(
         r.path,
@@ -391,9 +497,14 @@ class AthleteDoc {
     this.rank,
   });
 
+  /// Contains personal data — never print.
   final String fullName;
   final String country;
-  final Category category;
+
+  /// Null when the stored value is unknown (see [ExportIssue]).
+  final Category? category;
+
+  /// Unknown values are left out (each one is an [ExportIssue]).
   final List<Discipline> disciplines;
 
   /// Legacy shared target position ("12A"); '' when not assigned.
@@ -429,6 +540,8 @@ class AthleteDoc {
   final int? shootOffScoreJamby;
   final int? shootOffScoreQalqan;
   final String? photoUrl;
+
+  /// Judge email. Contains personal data — never print.
   final String? lastEnteredBy;
   final FsTimestamp? lastEnteredAt;
   final bool? isTestData;
@@ -447,16 +560,7 @@ class AthleteDoc {
       fullName: r.string('fullName'),
       country: r.stringOr('country', ''),
       category: r.enumValue('category', Category.values),
-      disciplines: [
-        for (final d in r.stringListOrNull('disciplines') ?? const <String>[])
-          Discipline.values.firstWhere(
-            (e) => e.wire == d,
-            orElse: () => throw FirestoreFormatException(
-              path,
-              'field disciplines: unknown value "$d"',
-            ),
-          ),
-      ],
+      disciplines: r.enumList('disciplines', Discipline.values),
       targetAssignment: r.stringOr('targetAssignment', ''),
       targetPuta: r.stringOrNull('target_puta'),
       targetJamby: r.stringOrNull('target_jamby'),
@@ -616,14 +720,19 @@ class MatchDoc {
   final String? matchId;
 
   /// Absent in documents written before the duel screens stamped it.
+  /// Unknown values parse as null (see [ExportIssue]).
   final Discipline? discipline;
   final Category? category;
   final MatchStage? stage;
-  final MatchStatus status;
+
+  /// Null only when the stored value is unknown (an [ExportIssue]).
+  final MatchStatus? status;
 
   /// Absent until the winner of the feeding match is promoted here.
   final String? athlete1Id;
   final String? athlete2Id;
+
+  /// Athlete full names. Contain personal data — never print.
   final String? athlete1Name;
   final String? athlete2Name;
 
@@ -641,6 +750,8 @@ class MatchDoc {
   final Map<int, DuelRound> roundScores;
   final int? shootOff1;
   final int? shootOff2;
+
+  /// Judge email (edit lock). Contains personal data — never print.
   final String? openedBy;
   final FsTimestamp? openedAt;
   final LiveRound? liveRound;
@@ -648,8 +759,12 @@ class MatchDoc {
   /// Round number to arrows (finals judged shot by shot): athlete 1, 2.
   final Map<int, ({List<int> athlete1, List<int> athlete2})> arrowsByRound;
   final MatchTimer? timer;
+
+  /// Judge email. Contains personal data — never print.
   final String? lastEnteredBy;
   final FsTimestamp? lastEnteredAt;
+
+  /// Judge email. Contains personal data — never print.
   final String? reopenedBy;
   final FsTimestamp? reopenedAt;
 
@@ -754,7 +869,9 @@ class JudgeDoc {
 
   /// The raw document id (an email). Never print it.
   final String id;
-  final JudgeRole role;
+
+  /// 'judge' when absent (as the old app reads it); null when unknown.
+  final JudgeRole? role;
   final int? targetStart;
   final int? targetEnd;
   final List<String>? assignedDisciplines;
@@ -767,7 +884,7 @@ class JudgeDoc {
     final r = FieldReader('judges/${judgeLabel(id)}', raw, warnings);
     final doc = JudgeDoc(
       id: id,
-      role: r.enumOrNull('role', JudgeRole.values) ?? JudgeRole.judge,
+      role: r.enumOr('role', JudgeRole.values, JudgeRole.judge),
       targetStart: r.intOrNull('targetStart'),
       targetEnd: r.intOrNull('targetEnd'),
       assignedDisciplines: r.stringListOrNull('assignedDisciplines'),
@@ -792,9 +909,10 @@ class BracketConfigDoc {
     this.updatedAt,
   });
 
-  final Discipline discipline;
-  final Category category;
-  final MatchStage startStage;
+  /// Unknown values parse as null (see [ExportIssue]).
+  final Discipline? discipline;
+  final Category? category;
+  final MatchStage? startStage;
 
   /// Number of seeded athletes (64, 32, 16, 8 or 4).
   final int size;
@@ -832,24 +950,39 @@ class ProtestDoc {
     this.resolutionNote,
   });
 
-  final Discipline discipline;
-  final Category category;
+  /// Unknown values parse as null (see [ExportIssue]).
+  final Discipline? discipline;
+
+  /// Read case-insensitively: qualification screens store `Mens`/`Womens`,
+  /// the duel screens the lowercase segment of the match id (`mens`). For a
+  /// match protest the category comes from [recordId] when it can be read
+  /// there (a disagreeing field is a warning). Null when unknown.
+  final Category? category;
 
   /// Athlete document id (qualification) or match id (match).
   final String recordId;
-  final ProtestRecordType recordType;
+  final ProtestRecordType? recordType;
   final String? disputedByAthleteId;
+
+  /// Contains personal data — never print.
   final String? disputedByAthleteName;
 
   /// Athlete document id to the score label shown at the dispute.
   final Map<String, String> scoresAtDispute;
+
+  /// Judge email (or 'unknown'). Contains personal data — never print.
   final String? reportedByJudge;
-  final ProtestStatus status;
+
+  /// 'pending' when absent; null when unknown.
+  final ProtestStatus? status;
   final FsTimestamp? createdAt;
+
+  /// Admin email. Contains personal data — never print.
   final String? resolvedBy;
   final FsTimestamp? resolvedAt;
 
   /// The only decision content: the old app records "resolved" plus a note.
+  /// Free text that may contain personal data — never print.
   final String? resolutionNote;
 
   static ProtestDoc parse(String path, Object? raw, WarningSink w) {
@@ -866,17 +999,34 @@ class ProtestDoc {
       }
       scores[e.key] = v;
     }
+    final recordId = r.string('recordId');
+    final recordType = r.enumValue('recordType', ProtestRecordType.values);
+    final rawCategory = r.string('category');
+    final fromField = wireValue(rawCategory, Category.values, ignoreCase: true);
+    final fromId = recordType == ProtestRecordType.match
+        ? categoryFromMatchId(recordId)
+        : null;
+    if (fromId != null && fromField != fromId) {
+      w.add(
+        path,
+        'field category "$rawCategory" does not match the category '
+        '"${fromId.wire}" of the recordId match id; using the match id',
+      );
+    }
+    final category = fromId ?? fromField;
+    if (category == null) {
+      r.unknownValue('category', rawCategory, Category.values);
+    }
     final doc = ProtestDoc(
       discipline: r.enumValue('discipline', Discipline.values),
-      category: r.enumValue('category', Category.values),
-      recordId: r.string('recordId'),
-      recordType: r.enumValue('recordType', ProtestRecordType.values),
+      category: category,
+      recordId: recordId,
+      recordType: recordType,
       disputedByAthleteId: r.stringOrNull('disputedByAthleteId'),
       disputedByAthleteName: r.stringOrNull('disputedByAthleteName'),
       scoresAtDispute: Map.unmodifiable(scores),
       reportedByJudge: r.stringOrNull('reportedByJudge'),
-      status:
-          r.enumOrNull('status', ProtestStatus.values) ?? ProtestStatus.pending,
+      status: r.enumOr('status', ProtestStatus.values, ProtestStatus.pending),
       createdAt: r.timeOrNull('createdAt'),
       resolvedBy: r.stringOrNull('resolvedBy'),
       resolvedAt: r.timeOrNull('resolvedAt'),
@@ -950,7 +1100,10 @@ class ArchiveDoc {
   final FsTimestamp? createdAt;
   final String? tournamentName;
 
-  /// `DateTime.toString()` of the local time, e.g. `2026-09-12 14:03:11.000`.
+  /// Free-form local time text: the app writes Dart `DateTime.toString()`
+  /// (`2026-09-12 14:03:11.000`), tools/reset_discipline.mjs writes JS
+  /// `Date.toString()` (`Sat Sep 12 2026 14:03:11 GMT+0500 (...)`). Not
+  /// parsed; [createdAt] is the reliable time.
   final String? archiveDate;
 
   static ArchiveDoc parse(String path, Object? raw, WarningSink w) {
@@ -962,6 +1115,34 @@ class ArchiveDoc {
     );
     r.finish();
     return doc;
+  }
+}
+
+/// `archives/{id}/results/{athleteId}`: a copy of an athlete document at
+/// archive time. Archives are only listed, never imported, so they parse
+/// leniently: [raw] is always kept and every problem is a warning.
+class ArchivedAthlete {
+  const ArchivedAthlete(this.raw, this.parsed);
+
+  /// The document as exported. Contains personal data — never print.
+  final Object? raw;
+
+  /// The typed view; null when the document has a wrong JSON type.
+  final AthleteDoc? parsed;
+
+  static ArchivedAthlete parse(String path, Object? raw, WarningSink w) {
+    final local = WarningSink();
+    AthleteDoc? parsed;
+    try {
+      parsed = AthleteDoc.parse(path, raw, local);
+    } on FirestoreFormatException catch (e) {
+      w.add(path, 'archived athlete kept untyped: $e');
+    }
+    w.items.addAll(local.items);
+    for (final i in local.issues) {
+      w.add(i.path, 'archived athlete: field ${i.field}: ${i.message}');
+    }
+    return ArchivedAthlete(raw, parsed);
   }
 }
 
