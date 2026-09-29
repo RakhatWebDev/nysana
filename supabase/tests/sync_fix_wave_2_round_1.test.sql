@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(5);
+select plan(9);
 
 -- Ревью wave 2, пункт 1: устройство регистрируется в сессии s1, а на
 -- каждом следующем входе клиент переиспользует его и берёт аренду уже в
@@ -57,6 +57,17 @@ set local role authenticated;
 select throws_ok($$select * from public.device_session$$, '42501', null,
   'device_session is reachable only through the security-definer functions');
 reset role;
+
+-- Новые публичные функции: явные права, anon — нет.
+select ok(has_function_privilege('authenticated',
+  'public.device_signing_key(uuid, uuid)', 'execute'), 'authenticated may verify export keys');
+select ok(not has_function_privilege('anon',
+  'public.device_signing_key(uuid, uuid)', 'execute'), 'anon may not');
+select ok(has_function_privilege('authenticated',
+  'public.register_device(text, public.device_platform, text)', 'execute'),
+  'authenticated may register a device with a signing key');
+select ok(not has_function_privilege('anon',
+  'public.register_device(text, public.device_platform, text)', 'execute'), 'anon may not');
 
 select * from finish();
 rollback;
