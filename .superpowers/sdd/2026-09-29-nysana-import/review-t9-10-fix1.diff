@@ -1,0 +1,1615 @@
+diff --git a/README.md b/README.md
+index 896218e..96af885 100644
+--- a/README.md
++++ b/README.md
+@@ -161,7 +161,7 @@ dart test test/it                   # локальный Supabase: настоя
+ | `compare <выгрузка> <expected> --db …` | сравнение по §7.6 с `known_corrections.yaml` → `compare_report.md`; код 2 при неописанном расхождении |
+ | `run --export … --expected … [--reset]` | всё подряд на чистом локальном Supabase, остановка на первом шаге с кодом ≠ 0 |
+ 
+-Реальный прогон делает владелец у себя по шагам из `tools/atyrau/README.md` («Owner's runbook»): выгрузка `backup_firestore.mjs --full` → зашифрованный архив (`7z -p -mhe=on` или `age`) → расшифровка во временную папку → `run --reset` → решения по отчётам → повтор до нуля неописанных расхождений → утверждение `known_corrections.yaml` → удаление временной папки → `import_mode` выключается только после приёмки → фиксация пресетов @1. Только чистый локальный стек: `recompute` сворачивает все турниры в базе. Таблица «псевдоним → человек» хранится только в архиве.
++Реальный прогон делает владелец у себя по шагам из `tools/atyrau/README.md` («Owner's runbook»): выгрузка `backup_firestore.mjs --full` → зашифрованный архив (`7z -p -mhe=on` или `age`) → расшифровка во временную папку → `run --reset` → решения по отчётам → повтор до нуля неописанных расхождений → утверждение `known_corrections.yaml` → удаление временной папки. Локальный прогон заканчивается приёмкой; загрузка в целевую базу — вне этого подпроекта (задача 11 или позже), и `import_mode` выключается на целевой базе после приёмки там → фиксация пресетов @1. Только чистый локальный стек: `recompute` сворачивает все турниры в базе. Таблица «псевдоним → человек» хранится только в архиве.
+ 
+ ```bash
+ cd tools/atyrau
+diff --git a/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md b/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md
+index 8857fe3..8c1ed7d 100644
+--- a/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md
++++ b/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md
+@@ -145,7 +145,7 @@ delegation.read       protocol.export
+   - в журнал — только `source: legacy_import`, событие без аренды и устройства;
+   - типы событий: `score.entered`, `score.submitted`, `confirmation.recorded`, `match.completed`, `entry.status_changed`, `tie.resolved` (кроме `method: draw`), `stage.started`, `match.legacy_result`, `protest.filed`, `protest.legacy_decided`, `stage.legacy_certified`.
+   - `match.completed` добавлен подпроектом 5 (импорт Атырау, каталог событий v2): матч, решённый счётом или перестрелкой, без действующего `match.completed` несёт флаг `match_completion_missing`, а окно протеста сетки (якорь `match_completed`) без него не открывается и не истекает. Время события — время старой системы (`client_recorded_at`), поэтому окна импортированных матчей уже истекли (§7.5).
+-  - `entry.status_changed` добавлен подпроектом 5 (каталог событий v3): несостоявшийся финал (ответ владельца 5c) выражается как `dns` обоих финалистов на этапе сетки — финал становится `void`, 1-е место не присуждается, финалисты делят 2-е, бой за 3-е даёт 4-е и 5-е. Импорт пишет его только в этом случае и только со статусом `dns`; квалификационный статус и сумма участника не меняются.
++  - `entry.status_changed` добавлен подпроектом 5 (каталог событий v3): несостоявшийся финал (ответ владельца 5c) выражается как `dns` обоих финалистов на этапе сетки — финал становится `void`, 1-е место не присуждается, финалисты делят 2-е, бой за 3-е даёт 4-е и 5-е. Импорт пишет его только в этом случае и только со статусом `dns`; квалификационный статус и сумма участника не меняются. **Правило БД** (триггер приёма, `ingest_content`): `entry.status_changed` с `source: legacy_import` принимается только со статусом `dns` и только на этапе вида `elimination`; иначе отказ `legacy_status_not_dns` / `legacy_status_not_elimination`.
+ - **Что не может:** всё остальное, в том числе любые события без `source: legacy_import`, события вне своих турниров и `person.merged`.
+ - **Обратное правило:** `source: legacy_import` от любой другой роли отклоняется.
+ - **Выход из режима:** после импорта `import_mode` выключается, и роль теряет запись в турнир.
+diff --git a/docs/superpowers/specs/2026-09-29-nysana-import-design.md b/docs/superpowers/specs/2026-09-29-nysana-import-design.md
+index 2d88ff4..307deb9 100644
+--- a/docs/superpowers/specs/2026-09-29-nysana-import-design.md
++++ b/docs/superpowers/specs/2026-09-29-nysana-import-design.md
+@@ -59,9 +59,21 @@
+ 
+ - **Вердикт `firestore_error`**: ядро = протокол ≠ Firestore → ошибка данных Firestore (таблица §7.6 этот случай не называет). Остальные вердикты — по таблице: `agree` (ядро = протокол = Firestore), `core_bug` (ядро ≠ Firestore = протокол), `protocol_edit` (ядро = Firestore ≠ протокол: ручная правка протокола или ошибка переноса), `manual` (все различаются; без строки протокола — ядро ≠ Firestore). Отдельно: `coverage` (для заявки или слота матча нет строки протокола, или строка протокола ни с чем не сопоставилась) и `unreconciled` (строка `unreconciled.csv`: копии не совпали; описать нельзя, только сверить с PDF заново).
+ - **Категории `known_corrections`** — три из §7.6 (`tie_order_protocol`, `boundary_order_firestore`, `legacy_rule`) и ещё две:
+-  - `protocol_edit` — протокол отличается от записанного (ручная правка организаторов или ошибка переноса), сверено с PDF;
++  - `protocol_edit` — протокол отличается от записанного (ручная правка организаторов, ошибка переноса, потерянная страница), сверено с PDF;
+   - `data_error` — ошибка старых данных, решённая в precheck как `data_error` (ядро и протокол совпадают, Firestore — нет).
+-- Запись `known_corrections.yaml`: `id`, `category`, `what`, `why`, `approved_by`, `items` — точные идентификаторы пунктов сравнения; без шаблонов, пункт — ровно в одной записи. В отчёт идут только `id` и категория, свободный текст — нет.
++- **Категория обязана подходить к вердикту** (иначе файл с ошибкой, код 1):
++
++  | Категория | Какие вердикты описывает |
++  |---|---|
++  | `legacy_rule` | `core_bug` (ядро применяет регламент, старое приложение и его протокол — своё правило), `manual` |
++  | `tie_order_protocol` | `firestore_error` (ядро взяло порядок протокола, у Firestore свой), `manual` |
++  | `boundary_order_firestore` | `protocol_edit` (ядро взяло порядок Firestore, протокол его не показывает или показывает другой), `manual` |
++  | `protocol_edit` | `protocol_edit`, `coverage` |
++  | `data_error` | `firestore_error` |
++
++  `unreconciled` не описывается никакой категорией.
++- **Пункты покрытия** (`…/row` — нет строки протокола для заявки или слота; `…/unmatched` — строка протокола ни с чем не сопоставилась) можно описать (например, потерянная страница протокола) категорией `protocol_edit`, с теми же закреплёнными значениями.
++- **Запись `known_corrections.yaml`**: `id`, `category`, `what`, `why`, `approved_by`, `items`. Каждый пункт закрепляет утверждённые значения в том виде, как их печатает `compare`: `- {id: …, core: '…', firestore: '…', protocol: '…'}` (`-` — значения нет, `(none)` — у источника нет такого пункта). Расхождение описано, только если совпадают идентификатор, все три значения и, значит, вердикт; иначе оно неописанное с причиной «described values changed» (код 2). Без шаблонов; пункт — ровно в одной записи. В отчёт идут только `id` и категория, свободный текст — нет.
+ 
+ ## 5. Изменения ядра
+ 
+diff --git a/supabase/migrations/20260929001000_legacy_status_guard.sql b/supabase/migrations/20260929001000_legacy_status_guard.sql
+new file mode 100644
+index 0000000..60dcc0d
+--- /dev/null
++++ b/supabase/migrations/20260929001000_legacy_status_guard.sql
+@@ -0,0 +1,69 @@
++-- nysana:migration expand
++-- Подпроект 5 (ответ 5c, ревью задач 9–10): entry.status_changed от
++-- legacy_import — только статус dns и только на этапе сетки (elimination);
++-- иначе отказ с причиной legacy_status_not_dns / legacy_status_not_elimination.
++-- Функция ingest_content переопределяется целиком (тело из
++-- 20260924000900_ingest_content.sql плюс эта проверка).
++
++create or replace function nysana_private.ingest_content(e public.event_log) returns text
++language plpgsql stable security definer set search_path = '' as $$
++declare s public.event_payload_schema;
++begin
++  select * into s from public.event_payload_schema p where p.type = e.type;
++  if not found then
++    return 'unknown_type';
++  end if;
++  if not s.enabled_in_v1 then
++    return 'not_enabled_in_v1';
++  end if;
++  if not extensions.jsonb_matches_schema(s.schema::json, e.payload) then
++    return 'payload_schema';
++  end if;
++  if s.legacy_only and e.source <> 'legacy_import' then
++    return 'legacy_only';
++  end if;
++  if e.source = 'legacy_import' then
++    if not s.legacy_import_allowed then
++      return 'not_allowed_for_legacy_import';
++    end if;
++    if e.type = 'tie.resolved' and exists (
++        select 1 from jsonb_array_elements(e.payload -> 'groups') g
++        where g ->> 'method' = 'draw') then
++      return 'draw_not_allowed_for_legacy_import';
++    end if;
++  end if;
++  if e.type in ('score.corrected', 'score.voided') then
++    if e.supersedes_event_id is null then
++      return 'supersedes_required';
++    end if;
++  elsif e.supersedes_event_id is not null then
++    return 'supersedes_not_allowed';
++  end if;
++  if e.source = 'paper' and e.on_behalf_of_person_id is null then
++    return 'paper_requires_on_behalf_of';
++  end if;
++  if e.source = 'paper' and not (e.payload ? 'reason_code') then
++    return 'paper_requires_reason';
++  end if;
++  if e.on_behalf_of_person_id is not null and e.source <> 'paper' then
++    return 'on_behalf_requires_paper';
++  end if;
++  -- Только БД, не причина ядра: после всех проверок, зеркальных ядру (§3).
++  if e.source = 'legacy_import' and e.client_recorded_at is null then
++    return 'client_recorded_at_required';
++  end if;
++  -- Подпроект 5 (ответ 5c): импорт записывает entry.status_changed только
++  -- для несостоявшегося финала — dns на этапе сетки; квалификацию он не
++  -- трогает. Правило БД, не причина ядра.
++  if e.source = 'legacy_import' and e.type = 'entry.status_changed' then
++    if e.payload ->> 'status' is distinct from 'dns' then
++      return 'legacy_status_not_dns';
++    end if;
++    if not exists (select 1 from public.stage st
++                   where st.id = e.stage_id and st.kind = 'elimination') then
++      return 'legacy_status_not_elimination';
++    end if;
++  end if;
++  return null;
++end $$;
++revoke execute on function nysana_private.ingest_content(public.event_log) from public;
+diff --git a/supabase/tests/import_status_changed.test.sql b/supabase/tests/import_status_changed.test.sql
+index c6168df..43e68f9 100644
+--- a/supabase/tests/import_status_changed.test.sql
++++ b/supabase/tests/import_status_changed.test.sql
+@@ -1,10 +1,11 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(4);
++select plan(6);
+ 
+ -- Подпроект 5 (ответ 5c): роль импорта может записать entry.status_changed
+ -- (несостоявшийся финал — dns обоих финалистов на этапе сетки), но только в
+--- своём турнире в режиме импорта; живой турнир отвечает отказом.
++-- своём турнире в режиме импорта, только dns и только на этапе сетки;
++-- живой турнир отвечает отказом.
+ do $$
+ begin
+   perform tests.world();
+@@ -12,16 +13,27 @@ begin
+   update public.tournament set import_owned = true,
+     settings = settings || '{"import_mode": true}' where id = tests.wid('t', 'b');
+   perform tests.force_start(tests.wid('s1', 'b'));
++  perform tests.force_start(tests.wid('s2', 'b'));
+   perform tests.force_start(tests.wid('s1'));
+   perform tests.login(tests.wid('u_hj', 'b'));
+ end $$;
+ 
++create function pg_temp.legacy_status(p_stage text, p_status text) returns text
++language sql as $$
++  select tests.sub(tests.ev('entry.status_changed', jsonb_build_object(
++    'entry_id', tests.wid('e1', 'b'), 'status', p_status,
++    'reason_code', 'legacy_final_not_played'),
++    jsonb_build_object('stage_id', tests.wid(p_stage, 'b'), 'source', 'legacy_import',
++      'client_recorded_at', '2026-09-11T10:00:00Z'), 'b'))
++$$;
++
+ set local role nysana_import;
+-select is(tests.sub(tests.ev('entry.status_changed', jsonb_build_object(
+-    'entry_id', tests.wid('e1', 'b'), 'status', 'dns', 'reason_code', 'legacy_final_not_played'),
+-    jsonb_build_object('stage_id', tests.wid('s1', 'b'), 'source', 'legacy_import',
+-      'client_recorded_at', '2026-09-11T10:00:00Z'), 'b')),
+-  'accepted', 'legacy import may record entry.status_changed in its import-mode tournament');
++select is(pg_temp.legacy_status('s2', 'dns'), 'accepted',
++  'legacy import may record dns on a bracket stage of its import-mode tournament');
++select is(pg_temp.legacy_status('s2', 'withdrawn'), 'rejected:legacy_status_not_dns',
++  'any other status from legacy import is refused');
++select is(pg_temp.legacy_status('s1', 'dns'), 'rejected:legacy_status_not_elimination',
++  'dns on a qualification stage from legacy import is refused');
+ select is(tests.sub(tests.ev('entry.status_changed', jsonb_build_object(
+     'entry_id', tests.wid('e1'), 'status', 'dns', 'reason_code', 'legacy_final_not_played'),
+     jsonb_build_object('stage_id', tests.wid('s1'), 'source', 'legacy_import',
+diff --git a/tools/atyrau/README.md b/tools/atyrau/README.md
+index 1ba2300..872f14a 100644
+--- a/tools/atyrau/README.md
++++ b/tools/atyrau/README.md
+@@ -56,8 +56,12 @@ be free text. `--reveal-values` prints them in clear to stderr only.
+ entered as end totals; `format_param/bracket_size/<D>/<C>` for a programme
+ whose `bracket_config` size is not the preset's 32 — decided `format_param`,
+ the import gives that programme a bracket of that size, fixed, in its own
+-tournament discipline, and compare checks against it); `fix` = corrected
+-before import. Info findings (stale
++tournament discipline, and compare checks against it; a size that is not a
++power of two is refused with an error; a programme without a
++`bracket_config` document gets `bracket_config_missing/bracket_config/<D>/<C>`
++and the import refuses it until it is decided
++`{decision: format_param, bracket_size: N}`); `fix` = corrected before
++import. Info findings (stale
+ arrows after a reopen, a winner without a score, a bye, a final not played,
+ archives, the unreadable `athletes/*/results`) need nothing.
+ 
+@@ -137,7 +141,7 @@ name):
+ | `bracket/<D>/<C>/size` | bracket size: the core's structure, `bracket_config`, the protocol's first stage |
+ | `bracket/<D>/<C>/<stage>/<n>/slot<k>/athlete` | the pairs, round by round, with positions (`bye` for an empty first-round slot) |
+ | `…/round_1` … `round_3`, `…/shootoff`, `…/total`, `…/winner` | the score and the winner of every match |
+-| `bracket/<D>/<C>/final/1/slot<k>/place`, `…/third/1/…/place` | final places |
++| `bracket/<D>/<C>/final/1/slot<k>/place`, `…/third/1/…/place` | final and third-place match places (5c: an unplayed final gives no 1st, both finalists 2nd, the bronze match 4th and 5th) |
+ | `…/row`, `…/unmatched` | coverage: an entry or match slot without a protocol row; a protocol row that matches nothing imported |
+ | `unreconciled/<file>/<key>` | a row of `<expected>/unreconciled.csv`: the copies disagree |
+ 
+@@ -148,30 +152,43 @@ protocol ≠ Firestore: an error of the old data), `manual` (all differ, or
+ core ≠ Firestore without a protocol row), `coverage`, `unreconciled`.
+ 
+ A discrepancy is described only by a `known_corrections.yaml` entry that
+-names its item id exactly:
++names its item id **and pins the approved values** exactly as compare prints
++them (`-` = no value, `(none)` = no such item):
+ 
+ ```yaml
+ corrections:
+   - id: countback-below-the-cut
+-    category: legacy_rule   # tie_order_protocol | boundary_order_firestore |
+-                            # legacy_rule | protocol_edit | data_error
++    category: legacy_rule
+     what: Equal totals below the cut have distinct places in the old app.
+     why: The old app orders them by countback, then by name.
+     approved_by: <who approved, and when>
+     items:
+-      - qualification/Jamby/Mens/7C/place
++      - {id: qualification/Jamby/Mens/7C/place, core: '33', firestore: '34', protocol: '34'}
+ ```
+ 
+-Every field is required; an item belongs to one entry. The first three
+-categories are those of core spec §7.6; `protocol_edit` (the §7.6 verdict
+-"ручная правка протокола или ошибка переноса", confirmed against the PDF),
+-`data_error` (an old-data error decided in precheck) and the verdict
+-`firestore_error` are the accepted addition to §7.6 (subproject 5 spec §4.1). Unreconciled rows
+-cannot be described: check the PDF and reconcile again. Exit 2 while any
++Every field is required; an item belongs to one entry. When any of the three
++values (and so the verdict) differs from the approved ones — a retyped
++protocol cell, a changed core result — the item is undescribed again, with
++the reason "described values changed" (exit 2).
++
++The category must fit the verdict of the pinned values, else the file is
++refused (exit 1):
++
++| category | describes |
++|---|---|
++| `legacy_rule` (§7.6) | `core_bug` (the core applies the regulation, the old app its own rule, e.g. countback), `manual` |
++| `tie_order_protocol` (§7.6) | `firestore_error` (the core took the protocol's order), `manual` |
++| `boundary_order_firestore` (§7.6) | `protocol_edit` (the core took Firestore's order, the protocol shows none or another), `manual` |
++| `protocol_edit` | `protocol_edit` (a hand edit or a transcription error, checked against the PDF), `coverage` (e.g. a lost protocol page) |
++| `data_error` | `firestore_error` (an old-data error decided in precheck) |
++
++`protocol_edit`, `data_error` and the verdict `firestore_error` are the
++accepted addition to §7.6 (subproject 5 spec §4.1). Unreconciled rows cannot
++be described: check the PDF and reconcile again. Exit 2 while any
+ discrepancy is undescribed; `compare_report.md` lists each one (item, the
+-three values, verdict), the described ones with their entry, correction items
+-that match nothing, and the protocol coverage. The report prints the entry id
+-and category only, never its free text.
++three values, verdict, why it is undescribed), the described ones with their
++entry, correction items that match nothing, and the protocol coverage. The
++report prints the entry id and category only, never its free text.
+ 
+ ## Run: the whole acceptance in one command
+ 
+@@ -233,19 +250,29 @@ computer.
+ 
+ ```
+ cd asia_championsip
+-node tools/backup_firestore.mjs --full --out ./atyrau-export
++# The script signs in with BACKUP_EMAIL / BACKUP_PASSWORD (or a
++# tools/backup_credentials.json, git-ignored). Prefer the variables, for this
++# shell only, and write the export OUTSIDE any repository:
++export BACKUP_EMAIL='<admin e-mail>'
++read -rs BACKUP_PASSWORD && export BACKUP_PASSWORD
++node tools/backup_firestore.mjs --full --out ~/atyrau-work/atyrau-export
++unset BACKUP_EMAIL BACKUP_PASSWORD
+ ```
+ 
+-All collections and subcollections with a SHA-256 manifest.
++All collections and subcollections with a SHA-256 manifest. `--out` must not
++be inside this repository or the old one (a stray `git add` would publish
++personal data); a folder such as `~/atyrau-work` is fine.
+ 
+ ### 2. Encrypt at once, delete the plain copy
+ 
+-Put the export folder and the organisers' protocol PDFs into one archive:
++Put the export folder and the organisers' protocol PDFs into one archive,
++then delete both plain copies:
+ 
+ ```
++cd ~/atyrau-work
+ 7z a -p -mhe=on atyrau-2026.7z atyrau-export protocols-pdf   # AES-256; -mhe=on hides the file names too
+ # or: tar czf - atyrau-export protocols-pdf | age -p > atyrau-2026.tar.gz.age
+-rm -rf atyrau-export
++rm -rf atyrau-export protocols-pdf
+ ```
+ 
+ Keep `atyrau-2026.7z` (and its password) only on the owner's disk and its
+@@ -255,7 +282,8 @@ backup.
+ 
+ Two people transcribe the PDFs independently into copies of the templates
+ (keys only, no names; `templates/README.md`, confirm it on one real page
+-first). Then:
++first). They read the PDFs from a temporary decrypted copy (step 4) that is
++deleted afterwards (step 8). Then:
+ 
+ ```
+ dart run bin/atyrau.dart reconcile copy_a copy_b --out ../../acceptance/atyrau/expected
+@@ -368,12 +396,16 @@ Imported people get `consent_status = unknown` and are hidden on public pages
+ 
+ ### 9. After acceptance
+ 
+-- The imported tournament keeps `settings.import_mode = true` while the
+-  acceptance is repeated: a repeat import needs it (with it off, a repeat
+-  answers `legacy_source_mismatch` instead of `duplicate`). **Switch it off
+-  only after the owner has accepted** (run exits 0 and
+-  `known_corrections.yaml` is approved), on the database that keeps the
+-  accepted import:
++The local runbook ends at acceptance: the run exits 0 and the owner has
++approved `known_corrections.yaml`. The local stack is only the acceptance
++bench.
++
++- Loading the accepted import into a target database (production) is out of
++  scope for this subproject; it is decided with plan Task 11 or later.
++- On **that target database**, once the import is loaded there and
++  accepted, switch the tournament's import mode off. Until then keep it on:
++  a repeat import needs it (with it off, a repeat answers
++  `legacy_source_mismatch` instead of `duplicate`).
+ 
+   ```sql
+   update public.tournament
+@@ -381,6 +413,10 @@ Imported people get `consent_status = unknown` and are hidden on public pages
+    where slug = 'altyn-orda-atyrau-2026';
+   ```
+ 
+-  Only an operator can reopen it; the tournament then stays `closed`.
++  The switch is one way for the import role: the database refuses
++  `nysana_import` turning `import_mode` back on (`import_mode_one_way`), so
++  the import can no longer write to the tournament. Only a database
++  operator (a superuser, outside the tool) could turn it on again. The
++  tournament stays `closed`.
+ - Then freeze the ALTYN ORDA presets @1 (`frozen: true`) with the owner's
+   precheck decisions — plan Task 11, the last step.
+diff --git a/tools/atyrau/lib/src/compare.dart b/tools/atyrau/lib/src/compare.dart
+index f6759ce..30394d7 100644
+--- a/tools/atyrau/lib/src/compare.dart
++++ b/tools/atyrau/lib/src/compare.dart
+@@ -7,7 +7,7 @@
+ /// Compared items (§7.6): the place and total of every qualification entry;
+ /// the bracket pairs round by round with their positions (the athlete of
+ /// every slot); the rounds, shoot-off, total and winner of every match; the
+-/// final places (final and third-place rows); the bracket size (with the
++/// final and third-place match places; the bracket size (with the
+ /// protocol and `bracket_config`). Athletes are named by their target and
+ /// position (`12A`), else by document id — never by name; the report holds
+ /// ids, numbers and codes only.
+@@ -31,57 +31,9 @@ import 'import/events.dart' show compareOld;
+ import 'import/session.dart';
+ import 'import/structure.dart';
+ import 'protocols.dart';
++import 'verdict.dart';
+ 
+-/// The §7.6 table (and what a missing source means).
+-enum Verdict {
+-  agree('agree', 'core = Firestore = protocol'),
+-  coreBug('core_bug', 'core bug (core ≠ Firestore = protocol)'),
+-  protocolEdit(
+-    'protocol_edit',
+-    'protocol edited by hand or transcription error (core = Firestore ≠ '
+-        'protocol)',
+-  ),
+-  firestoreError(
+-    'firestore_error',
+-    'error in the old data (core = protocol ≠ Firestore)',
+-  ),
+-  manual(
+-    'manual',
+-    'manual review (all three differ, or core ≠ Firestore without a protocol '
+-        'row)',
+-  ),
+-  coverage(
+-    'coverage',
+-    'protocol coverage: no protocol row for it, or a protocol row that '
+-        'matches nothing imported',
+-  ),
+-  unreconciled(
+-    'unreconciled',
+-    'the two protocol copies disagree (unreconciled.csv): check the PDF and '
+-        'reconcile again; cannot be described',
+-  );
+-
+-  const Verdict(this.code, this.meaning);
+-
+-  final String code;
+-  final String meaning;
+-}
+-
+-/// The §7.6 table. `null` = the source has no such item (no protocol row);
+-/// [noValue] (`-`) = the source has the item without a value.
+-Verdict classify(String? core, String? firestore, String? protocol) {
+-  if (protocol == null) {
+-    return core == firestore ? Verdict.agree : Verdict.manual;
+-  }
+-  final cf = core == firestore;
+-  final fp = firestore == protocol;
+-  final cp = core == protocol;
+-  if (cf && fp) return Verdict.agree;
+-  if (fp) return Verdict.coreBug;
+-  if (cf) return Verdict.protocolEdit;
+-  if (cp) return Verdict.firestoreError;
+-  return Verdict.manual;
+-}
++export 'verdict.dart';
+ 
+ /// One compared value.
+ class CompareItem {
+@@ -293,9 +245,33 @@ class CompareResult {
+       if (!i.agrees) i,
+   ];
+ 
+-  /// The correction describing [i]; never for an unreconciled row.
+-  KnownCorrection? describedBy(CompareItem i) =>
+-      i.verdict == Verdict.unreconciled ? null : corrections.byItem[i.id];
++  /// The correction describing [i]: one that names its id with the same
++  /// three values (so the same verdict) as compare found now; never for an
++  /// unreconciled row.
++  KnownCorrection? describedBy(CompareItem i) {
++    if (i.verdict == Verdict.unreconciled) return null;
++    final entry = corrections.byItem[i.id];
++    if (entry == null) return null;
++    final (c, pinned) = entry;
++    final same =
++        pinned.core == shown(i.core) &&
++        pinned.firestore == shown(i.firestore) &&
++        pinned.protocol == shown(i.protocol) &&
++        pinned.verdict == i.verdict;
++    return same ? c : null;
++  }
++
++  /// Why [i] is undescribed.
++  String undescribedReason(CompareItem i) {
++    if (i.verdict == Verdict.unreconciled) {
++      return 'copies disagree: reconcile again';
++    }
++    final entry = corrections.byItem[i.id];
++    if (entry == null) return 'not described';
++    final (c, pinned) = entry;
++    return 'described values changed: `${c.id}` approved ${pinned.values} '
++        '(${pinned.verdict.code})';
++  }
+ 
+   List<CompareItem> get undescribed => [
+     for (final i in discrepancies)
+@@ -303,12 +279,12 @@ class CompareResult {
+   ];
+ 
+   /// Correction items that name no discrepancy (stale or mistyped).
+-  List<(KnownCorrection, String)> get unusedCorrectionItems {
++  List<(KnownCorrection, PinnedItem)> get unusedCorrectionItems {
+     final open = {for (final i in discrepancies) i.id};
+     return [
+       for (final c in corrections.corrections)
+         for (final i in c.items)
+-          if (!open.contains(i)) (c, i),
++          if (!open.contains(i.id)) (c, i),
+     ];
+   }
+ 
+@@ -317,6 +293,10 @@ class CompareResult {
+ 
+ String _num(int? v) => v == null ? noValue : '$v';
+ 
++/// A value as the report prints it (and as `known_corrections.yaml` pins
++/// it).
++String shown(String? v) => v ?? noItem;
++
+ /// Compares the three sources.
+ CompareResult compareSources({
+   required ImportPlan plan,
+@@ -707,16 +687,16 @@ String renderCompareReport(CompareResult r, {required String slug}) {
+   void table(List<CompareItem> rows, {required bool described}) {
+     b
+       ..writeln(
+-        '| item | core | Firestore | protocol | verdict |'
+-        '${described ? ' correction (category) |' : ''}',
++        '| item | core | Firestore | protocol | verdict | '
++        '${described ? 'correction (category)' : 'why undescribed'} |',
+       )
+-      ..writeln('|---|---|---|---|---|${described ? '---|' : ''}');
++      ..writeln('|---|---|---|---|---|---|');
+     for (final i in rows) {
+       final c = r.describedBy(i);
+       b.writeln(
+         '| `${_cell(i.id)}` | ${_cell(i.core)} | ${_cell(i.firestore)} | '
+-        '${_cell(i.protocol)} | ${i.verdict.code} |'
+-        '${described ? ' `${c!.id}` (${c.category.wire}) |' : ''}',
++        '${_cell(i.protocol)} | ${i.verdict.code} | '
++        '${described ? '`${c!.id}` (${c.category.wire})' : _cell(r.undescribedReason(i))} |',
+       );
+     }
+     b.writeln();
+@@ -757,7 +737,7 @@ String renderCompareReport(CompareResult r, {required String slug}) {
+       )
+       ..writeln();
+     for (final (c, i) in unused) {
+-      b.writeln('- `${_cell(i)}` in `${c.id}`');
++      b.writeln('- `${_cell(i.id)}` in `${c.id}`');
+     }
+     b.writeln();
+   }
+diff --git a/tools/atyrau/lib/src/corrections.dart b/tools/atyrau/lib/src/corrections.dart
+index d3f0d3e..56e9edd 100644
+--- a/tools/atyrau/lib/src/corrections.dart
++++ b/tools/atyrau/lib/src/corrections.dart
+@@ -9,19 +9,26 @@
+ ///     why: The old app orders them by countback, then name; the regulation
+ ///       shares the place.
+ ///     approved_by: owner, 2026-10-01
+-///     items:                               # compare item ids, exactly
+-///       - qualification/Jamby/Mens/7C/place
++///     items:                  # compare item ids with the approved values
++///       - {id: qualification/Jamby/Mens/7C/place, core: '33', firestore: '34', protocol: '34'}
+ /// ```
+ ///
+ /// Every field is required and non-empty; an item belongs to one correction
+-/// only. A correction removes a discrepancy from the undescribed ones only
+-/// for the items it names — nothing is matched by pattern, so a new
+-/// discrepancy is never described by accident. The report prints the
+-/// correction id and category, never the free text (it may name people).
++/// only. Each item pins the three values exactly as `compare` prints them
++/// (`-` for "no value", `(none)` for "no such item"). A discrepancy is
++/// described only when its id, its three values and so its verdict are the
++/// approved ones — nothing is matched by pattern, and a changed value
++/// (a retyped protocol cell, a different core result) makes the item
++/// undescribed again. The category must fit the verdict of the pinned
++/// values ([CorrectionCategory.verdicts]); a mismatch is an error of the
++/// file. The report prints the correction id and category, never the free
++/// text (it may name people).
+ library;
+ 
+ import 'package:yaml/yaml.dart';
+ 
++import 'verdict.dart';
++
+ /// Why a discrepancy is accepted.
+ enum CorrectionCategory {
+   /// §7.6: the order of equal totals inside the top N is taken from the
+@@ -48,6 +55,50 @@ enum CorrectionCategory {
+   const CorrectionCategory(this.wire);
+ 
+   final String wire;
++
++  /// The verdicts this category may describe (subproject 5 spec §4.1):
++  /// - `legacy_rule`: the core applies the regulation, the old app and its
++  ///   protocol its own rule → core ≠ Firestore = protocol (`core_bug`), or
++  ///   `manual`;
++  /// - `tie_order_protocol`: the core took the protocol's order, Firestore
++  ///   has its own → core = protocol ≠ Firestore (`firestore_error`), or
++  ///   `manual`;
++  /// - `boundary_order_firestore`: the core took Firestore's order, the
++  ///   protocol shows none or another → core = Firestore ≠ protocol
++  ///   (`protocol_edit`), or `manual`;
++  /// - `protocol_edit`: the protocol differs from what was recorded →
++  ///   `protocol_edit`, or `coverage` (a lost page, a row with nothing
++  ///   behind it);
++  /// - `data_error`: an old-data error → `firestore_error` only.
++  ///
++  /// Nothing describes `unreconciled`.
++  Set<Verdict> get verdicts => switch (this) {
++    legacyRule => {Verdict.coreBug, Verdict.manual},
++    tieOrderProtocol => {Verdict.firestoreError, Verdict.manual},
++    boundaryOrderFirestore => {Verdict.protocolEdit, Verdict.manual},
++    protocolEdit => {Verdict.protocolEdit, Verdict.coverage},
++    dataError => {Verdict.firestoreError},
++  };
++}
++
++/// One described item: its id and the approved values, as `compare` prints
++/// them.
++class PinnedItem {
++  const PinnedItem(
++    this.id, {
++    required this.core,
++    required this.firestore,
++    required this.protocol,
++  });
++
++  final String id;
++  final String core;
++  final String firestore;
++  final String protocol;
++
++  Verdict get verdict => verdictOf(id, core, firestore, protocol);
++
++  String get values => 'core $core, Firestore $firestore, protocol $protocol';
+ }
+ 
+ /// One described discrepancy (or group of them).
+@@ -67,8 +118,8 @@ class KnownCorrection {
+   final String why;
+   final String approvedBy;
+ 
+-  /// Compare item ids (see `compare.dart`).
+-  final List<String> items;
++  /// The described items with their approved values.
++  final List<PinnedItem> items;
+ }
+ 
+ /// A malformed `known_corrections.yaml`.
+@@ -87,15 +138,15 @@ class KnownCorrections {
+   KnownCorrections(this.corrections)
+     : byItem = {
+         for (final c in corrections)
+-          for (final i in c.items) i: c,
++          for (final i in c.items) i.id: (c, i),
+       };
+ 
+   static final empty = KnownCorrections(const []);
+ 
+   final List<KnownCorrection> corrections;
+ 
+-  /// Item id → the correction that describes it.
+-  final Map<String, KnownCorrection> byItem;
++  /// Item id → the correction that names it and its approved values.
++  final Map<String, (KnownCorrection, PinnedItem)> byItem;
+ 
+   static KnownCorrections parse(String text) {
+     final Object? doc;
+@@ -172,22 +223,51 @@ class KnownCorrections {
+           '$where ($id): items must be a non-empty list of compare item ids',
+         );
+       }
+-      final itemIds = <String>[];
++      final pinned = <PinnedItem>[];
+       for (final i in items) {
+-        if (i is! String || i.trim().isEmpty) {
++        const keys = ['id', 'core', 'firestore', 'protocol'];
++        if (i is! YamlMap ||
++            i.keys.length != keys.length ||
++            !keys.every(i.containsKey)) {
+           throw CorrectionsFormatException(
+-            '$where ($id): every item is a compare item id (text)',
++            '$where ($id): every item is a map {id, core, firestore, '
++            'protocol} with the approved values as compare prints them',
+           );
+         }
+-        final item = i.trim();
+-        final before = owner[item];
++        String value(String k) {
++          final v = i[k];
++          if (v == null || (v is! String && v is! num) || '$v'.trim().isEmpty) {
++            throw CorrectionsFormatException(
++              '$where ($id): item $k must be a value as compare prints it '
++              '("-" for no value, "(none)" for no such item)',
++            );
++          }
++          return '$v'.trim();
++        }
++
++        final item = PinnedItem(
++          value('id'),
++          core: value('core'),
++          firestore: value('firestore'),
++          protocol: value('protocol'),
++        );
++        final before = owner[item.id];
+         if (before != null) {
+           throw CorrectionsFormatException(
+-            '$where ($id): item "$item" is already described by "$before"',
++            '$where ($id): item "${item.id}" is already described by '
++            '"$before"',
+           );
+         }
+-        owner[item] = id;
+-        itemIds.add(item);
++        final verdict = item.verdict;
++        if (!category.verdicts.contains(verdict)) {
++          throw CorrectionsFormatException(
++            '$where ($id): category ${category.wire} does not fit verdict '
++            '${verdict.code} of item "${item.id}" (${item.values}); it '
++            'describes ${category.verdicts.map((v) => v.code).join(', ')}',
++          );
++        }
++        owner[item.id] = id;
++        pinned.add(item);
+       }
+       out.add(
+         KnownCorrection(
+@@ -196,7 +276,7 @@ class KnownCorrections {
+           what: text('what'),
+           why: text('why'),
+           approvedBy: text('approved_by'),
+-          items: List.unmodifiable(itemIds),
++          items: List.unmodifiable(pinned),
+         ),
+       );
+     }
+@@ -219,7 +299,10 @@ String correctionsYaml(List<KnownCorrection> corrections) {
+       ..writeln('    approved_by: ${_quote(c.approvedBy)}')
+       ..writeln('    items:');
+     for (final i in c.items) {
+-      b.writeln('      - ${_quote(i)}');
++      b.writeln(
++        '      - {id: ${_quote(i.id)}, core: ${_quote(i.core)}, '
++        'firestore: ${_quote(i.firestore)}, protocol: ${_quote(i.protocol)}}',
++      );
+     }
+   }
+   return b.toString();
+diff --git a/tools/atyrau/lib/src/import/command.dart b/tools/atyrau/lib/src/import/command.dart
+index 9438e9f..3186d3e 100644
+--- a/tools/atyrau/lib/src/import/command.dart
++++ b/tools/atyrau/lib/src/import/command.dart
+@@ -73,6 +73,18 @@ List<String> refusals(ImportPlan plan, PrecheckDecisions decisions) => [
+         !decisions.protestOutcomes.containsKey(id))
+       'resolved protest without an outcome: protests/$id '
+           '(protest_outcomes.$id)',
++  for (final p in plan.programs)
++    if (!plan.export.bracketConfigs.values.any(
++          (b) => b.discipline == p.discipline && b.category == p.category,
++        ) &&
++        decisions
++                .decisions['bracket_config_missing/bracket_config/'
++                    '${p.discipline.wire}/${p.category.wire}']
++                ?.bracketSize ==
++            null)
++      'no bracket_config for ${p.key}: decide '
++          '"bracket_config_missing/bracket_config/${p.key}": '
++          '{decision: format_param, bracket_size: N}',
+ ];
+ 
+ /// The whole import against [dbUrl]. Throws [ImportException] when refused
+diff --git a/tools/atyrau/lib/src/import/events.dart b/tools/atyrau/lib/src/import/events.dart
+index 4190172..16d17c7 100644
+--- a/tools/atyrau/lib/src/import/events.dart
++++ b/tools/atyrau/lib/src/import/events.dart
+@@ -75,6 +75,12 @@ class _Pending {
+   final Map<String, Object?> envelope;
+ }
+ 
++/// An old match with exactly one athlete and no round scores: a bye. The
++/// import sends nothing for it (the core decides it from the seeds).
++bool isLegacyBye(MatchDoc doc) =>
++    (doc.athlete1Id == null) != (doc.athlete2Id == null) &&
++    doc.roundScores.isEmpty;
++
+ /// The payload of an imported `entry.status_changed`. The import records
+ /// one thing with it only: an unplayed final (owner answer 5c), both
+ /// finalists `dns` on the bracket stage. Any other status throws — it would
+@@ -861,8 +867,7 @@ class _Bracket {
+       final path = 'matches/${m.id}';
+       String? entryOf(String? athleteId) =>
+           athleteId == null ? null : x.st.entry(d, athleteId);
+-      if ((doc.athlete1Id == null) != (doc.athlete2Id == null) &&
+-          doc.roundScores.isEmpty) {
++      if (isLegacyBye(doc)) {
+         // A bye: the core decides it from the seeds (its match has one side
+         // only); there is nothing to send. compare checks the pair and the
+         // winner.
+diff --git a/tools/atyrau/lib/src/import/structure.dart b/tools/atyrau/lib/src/import/structure.dart
+index 78de08e..bc03cf7 100644
+--- a/tools/atyrau/lib/src/import/structure.dart
++++ b/tools/atyrau/lib/src/import/structure.dart
+@@ -300,6 +300,7 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
+         if (byProgram.containsKey((d, c)))
+           ProgramPlan(d, c, byProgram[(d, c)]!),
+   ];
++  bool powerOfTwo(int n) => n >= 2 && (n & (n - 1)) == 0;
+   final bracketSizes = <(Discipline, Category), int>{};
+   for (final id in ex.bracketConfigs.keys.toList()..sort()) {
+     final b = ex.bracketConfigs[id]!;
+@@ -312,9 +313,14 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
+         decisions
+                 ?.decisions['format_param/bracket_size/${d.wire}/${c.wire}']
+                 ?.resolution ==
+-            Resolution.formatParam &&
+-        b.size >= 2 &&
+-        (b.size & (b.size - 1)) == 0;
++            Resolution.formatParam;
++    if (decided && !powerOfTwo(b.size)) {
++      throw ImportException(
++        'bracket_config/$id: size ${b.size} is decided format_param, but a '
++        'bracket size must be a power of two (2, 4, 8, 16, 32…); decide it '
++        'otherwise in precheck_decisions.yaml',
++      );
++    }
+     if (decided) bracketSizes[(d, c)] = b.size;
+     notes.add(
+       ImportNote(
+@@ -329,6 +335,35 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
+       ),
+     );
+   }
++  // A programme without bracket_config: the size the owner decided
++  // (bracket_config_missing; the import refuses it until decided).
++  for (final p in programs) {
++    final d = p.discipline;
++    final c = p.category;
++    if (ex.bracketConfigs.values.any(
++      (b) => b.discipline == d && b.category == c,
++    )) {
++      continue;
++    }
++    final size = decisions
++        ?.decisions['bracket_config_missing/bracket_config/${d.wire}/${c.wire}']
++        ?.bracketSize;
++    if (size == null) continue;
++    if (!powerOfTwo(size)) {
++      throw ImportException(
++        '${p.key}: the decided bracket_size $size is not a power of two',
++      );
++    }
++    if (size != presetBracketSize) bracketSizes[(d, c)] = size;
++    notes.add(
++      ImportNote(
++        'bracket',
++        'bracket_config (${p.key})',
++        'no bracket_config document: bracket_size $size as decided in '
++            'precheck',
++      ),
++    );
++  }
+ 
+   // Dates: the qualification audit times of the imported athletes and the
+   // matches of the imported programmes only (not Orta Azia, not programmes
+diff --git a/tools/atyrau/lib/src/precheck.dart b/tools/atyrau/lib/src/precheck.dart
+index 320b0ac..44417b5 100644
+--- a/tools/atyrau/lib/src/precheck.dart
++++ b/tools/atyrau/lib/src/precheck.dart
+@@ -98,12 +98,16 @@ class PrecheckItem {
+ }
+ 
+ class Decision {
+-  const Decision(this.resolution, {this.note});
++  const Decision(this.resolution, {this.note, this.bracketSize});
+ 
+   final Resolution resolution;
+ 
+   /// The owner's remark; not printed (it may contain anything).
+   final String? note;
++
++  /// For `bracket_config_missing/…`: the bracket size the programme is
++  /// imported with.
++  final int? bracketSize;
+ }
+ 
+ /// A malformed `precheck_decisions.yaml`.
+@@ -122,6 +126,7 @@ class DecisionsFormatException implements Exception {
+ /// decisions:
+ ///   "<item id>": data_error | format_param | fix
+ ///   "<item id>": {decision: fix, note: "..."}
++///   "bracket_config_missing/bracket_config/Jamby/Womens": {decision: format_param, bracket_size: 16}
+ /// protest_outcomes:
+ ///   <protest id>: upheld | rejected
+ /// ```
+@@ -180,9 +185,10 @@ class PrecheckDecisions {
+     section('decisions').forEach((id, raw) {
+       if (raw is YamlMap) {
+         for (final k in raw.keys) {
+-          if (k != 'decision' && k != 'note') {
++          if (k != 'decision' && k != 'note' && k != 'bracket_size') {
+             throw DecisionsFormatException(
+-              'decisions.$id: unknown key "$k" (expected decision, note)',
++              'decisions.$id: unknown key "$k" (expected decision, note, '
++              'bracket_size)',
+             );
+           }
+         }
+@@ -190,9 +196,16 @@ class PrecheckDecisions {
+         if (note != null && note is! String) {
+           throw DecisionsFormatException('decisions.$id: note must be text');
+         }
++        final size = raw['bracket_size'];
++        if (size != null && size is! int) {
++          throw DecisionsFormatException(
++            'decisions.$id: bracket_size must be a number',
++          );
++        }
+         decisions[id] = Decision(
+           wireOf(Resolution.values, (r) => r.wire, raw['decision'], id),
+           note: note as String?,
++          bracketSize: size as int?,
+         );
+       } else {
+         decisions[id] = Decision(
+@@ -713,6 +726,40 @@ List<PrecheckItem> bracketSizeItems(FirestoreExport ex) => [
+       ),
+ ];
+ 
++/// A decision item `bracket_config_missing/bracket_config/<D>/<C>` for every
++/// imported programme (athletes with results in a discipline and category)
++/// without a `bracket_config` document. The import refuses it until it is
++/// decided `{decision: format_param, bracket_size: N}` (N a power of two).
++List<PrecheckItem> bracketConfigMissingItems(FirestoreExport ex) {
++  final programmes = <(Discipline, Category)>{
++    for (final a in ex.athletes.values)
++      if (a.isTestData != true && a.category != null)
++        for (final d in _imported)
++          if (a.disciplines.contains(d) && _rounds(a, d).isNotEmpty)
++            (d, a.category!),
++  };
++  final configured = {
++    for (final b in ex.bracketConfigs.values)
++      if (b.discipline != null && b.category != null)
++        (b.discipline!, b.category!),
++  };
++  return [
++    for (final d in _imported)
++      for (final c in Category.values)
++        if (programmes.contains((d, c)) && !configured.contains((d, c)))
++          PrecheckItem(
++            kind: 'bracket_config_missing',
++            path: 'bracket_config',
++            detail: '${d.wire}/${c.wire}',
++            level: ItemLevel.decision,
++            message:
++                '${d.wire} ${c.wire}: no bracket_config document; decide the '
++                'bracket size: {decision: format_param, bracket_size: N} '
++                '(N a power of two; the preset has $presetBracketSizeForPrecheck)',
++          ),
++  ];
++}
++
+ /// All findings for an export, in a stable order.
+ List<PrecheckItem> precheckItems(FirestoreExport ex) {
+   final items = <PrecheckItem>[];
+@@ -738,6 +785,7 @@ List<PrecheckItem> precheckItems(FirestoreExport ex) {
+   }
+ 
+   items.addAll(bracketSizeItems(ex));
++  items.addAll(bracketConfigMissingItems(ex));
+   items.addAll(qualificationItems(ex.athletes));
+   items.addAll(
+     cutItems(
+diff --git a/tools/atyrau/lib/src/synth.dart b/tools/atyrau/lib/src/synth.dart
+index 1cce27b..ea006db 100644
+--- a/tools/atyrau/lib/src/synth.dart
++++ b/tools/atyrau/lib/src/synth.dart
+@@ -1407,6 +1407,8 @@ class _Builder {
+       'column': ProtocolKind.bracket.columns[teRound],
+       'firestore': teBefore,
+       'protocol': teRow[teRound],
++      'total_firestore': '${int.parse(teRow[11]) - 1}',
++      'total_protocol': teRow[11],
+     });
+ 
+     final qualA = _csv(ProtocolKind.qualification.columns, qual);
+@@ -1497,7 +1499,7 @@ class _Builder {
+     // Equal totals below the cut: the core shares the place (the
+     // regulation), the old app and its protocol order them by countback,
+     // then name — every member after the first differs.
+-    final countback = <String>[];
++    final countback = <PinnedItem>[];
+     for (final ds in _discs) {
+       for (final c in _cats) {
+         final d = ds.discipline;
+@@ -1508,9 +1510,15 @@ class _Builder {
+               ranked[j].endsSum(d) == ranked[i].endsSum(d)) {
+             j++;
+           }
++          // The core shares place i + 1; the old app counts on.
+           for (var k = i + 1; k < j; k++) {
+             countback.add(
+-              'qualification/${ds.wire}/${c.wire}/${tp(ranked[k], d)}/place',
++              PinnedItem(
++                'qualification/${ds.wire}/${c.wire}/${tp(ranked[k], d)}/place',
++                core: '${i + 1}',
++                firestore: '${k + 1}',
++                protocol: '${k + 1}',
++              ),
+             );
+           }
+           i = j;
+@@ -1548,7 +1556,12 @@ class _Builder {
+             'core and the protocol use the sum of the ends.',
+         approvedBy: approved,
+         items: [
+-          'qualification/Jamby/Mens/${tp(totalMismatch, Discipline.jamby)}/total',
++          PinnedItem(
++            'qualification/Jamby/Mens/${tp(totalMismatch, Discipline.jamby)}/total',
++            core: '${totalMismatch.endsSum(Discipline.jamby)}',
++            firestore: '${totalMismatch.storedTotal[Discipline.jamby]}',
++            protocol: '${totalMismatch.endsSum(Discipline.jamby)}',
++          ),
+         ],
+       ),
+       KnownCorrection(
+@@ -1561,7 +1574,20 @@ class _Builder {
+             'Both copies carry it (planted protocol_transcription_error): '
+             'the printed protocol differs from what was recorded.',
+         approvedBy: approved,
+-        items: ['$teBase/${te['column']}', '$teBase/total'],
++        items: [
++          PinnedItem(
++            '$teBase/${te['column']}',
++            core: '${te['firestore']}',
++            firestore: '${te['firestore']}',
++            protocol: '${te['protocol']}',
++          ),
++          PinnedItem(
++            '$teBase/total',
++            core: '${te['total_firestore']}',
++            firestore: '${te['total_firestore']}',
++            protocol: '${te['total_protocol']}',
++          ),
++        ],
+       ),
+     ];
+   }
+diff --git a/tools/atyrau/lib/src/verdict.dart b/tools/atyrau/lib/src/verdict.dart
+new file mode 100644
+index 0000000..fc68328
+--- /dev/null
++++ b/tools/atyrau/lib/src/verdict.dart
+@@ -0,0 +1,69 @@
++/// The verdicts of a compared item (core spec §7.6 and its addition in the
++/// subproject 5 spec §4.1), shared by `compare` and `known_corrections.yaml`.
++library;
++
++import 'protocols.dart' show noValue;
++
++/// How a source without such an item is printed (and pinned).
++const noItem = '(none)';
++
++/// The §7.6 table (and what a missing source means).
++enum Verdict {
++  agree('agree', 'core = Firestore = protocol'),
++  coreBug('core_bug', 'core bug (core ≠ Firestore = protocol)'),
++  protocolEdit(
++    'protocol_edit',
++    'protocol edited by hand or transcription error (core = Firestore ≠ '
++        'protocol)',
++  ),
++  firestoreError(
++    'firestore_error',
++    'error in the old data (core = protocol ≠ Firestore)',
++  ),
++  manual(
++    'manual',
++    'manual review (all three differ, or core ≠ Firestore without a protocol '
++        'row)',
++  ),
++  coverage(
++    'coverage',
++    'protocol coverage: no protocol row for it, or a protocol row that '
++        'matches nothing imported',
++  ),
++  unreconciled(
++    'unreconciled',
++    'the two protocol copies disagree (unreconciled.csv): check the PDF and '
++        'reconcile again; cannot be described',
++  );
++
++  const Verdict(this.code, this.meaning);
++
++  final String code;
++  final String meaning;
++}
++
++/// The §7.6 table. `null` = the source has no such item (no protocol row);
++/// [noValue] (`-`) = the source has the item without a value.
++Verdict classify(String? core, String? firestore, String? protocol) {
++  if (protocol == null) {
++    return core == firestore ? Verdict.agree : Verdict.manual;
++  }
++  final cf = core == firestore;
++  final fp = firestore == protocol;
++  final cp = core == protocol;
++  if (cf && fp) return Verdict.agree;
++  if (fp) return Verdict.coreBug;
++  if (cf) return Verdict.protocolEdit;
++  if (cp) return Verdict.firestoreError;
++  return Verdict.manual;
++}
++
++/// The verdict of item [id] with the values as printed ([noItem] for a
++/// source without the item): coverage and unreconciled items by their id,
++/// every other item by the §7.6 table.
++Verdict verdictOf(String id, String core, String firestore, String protocol) {
++  if (id.startsWith('unreconciled/')) return Verdict.unreconciled;
++  if (id.endsWith('/row') || id.endsWith('/unmatched')) return Verdict.coverage;
++  String? v(String s) => s == noItem ? null : s;
++  return classify(v(core), v(firestore), v(protocol));
++}
+diff --git a/tools/atyrau/test/compare_test.dart b/tools/atyrau/test/compare_test.dart
+index 50ca940..e875131 100644
+--- a/tools/atyrau/test/compare_test.dart
++++ b/tools/atyrau/test/compare_test.dart
+@@ -235,6 +235,176 @@ void main() {
+       expect(corrections.byItem.keys.where((k) => k.startsWith(jw)), isEmpty);
+     });
+ 
++    test('review probe: a described protocol cell changed (8 -> 14) is '
++        'undescribed, "described values changed", exit 2', () {
++      final te = caseOf('protocol_transcription_error');
++      final key = te['key']! as Map<String, Object?>;
++      final col = te['column']! as String;
++      final b = expected[ProtocolKind.bracket]!;
++      final changed = [
++        for (final r in b.rows)
++          r.values['discipline'] == 'Puta' &&
++                  r.values['category'] == 'Womens' &&
++                  r.values['stage'] == '1_8' &&
++                  r.values['match'] == key['match'] &&
++                  r.values['slot'] == key['slot']
++              ? ProtocolRow(r.line, {...r.values, col: '14'}, r.key)
++              : r,
++      ];
++      final r = run(
++        protocols: {
++          ...expected,
++          ProtocolKind.bracket: ProtocolFile(
++            ProtocolKind.bracket,
++            b.source,
++            changed,
++          ),
++        },
++      );
++      expect(r.exitCode, ExitCodes.unresolved);
++      final id =
++          'bracket/Puta/Womens/1_8/${key['match']}/slot${key['slot']}/$col';
++      final u = r.undescribed.singleWhere((i) => i.id == id);
++      expect(u.protocol, '14');
++      expect(r.undescribedReason(u), contains('described values changed'));
++      final report = renderCompareReport(r, slug: 'compare-unit');
++      expect(report, contains('described values changed'));
++    });
++
++    test('a core value changed under a described item is undescribed', () {
++      final m40 = caseOf('qualification_total_mismatch');
++      final item = corrections.corrections
++          .singleWhere((c) => c.id == 'jamby-mens-stored-total')
++          .items
++          .single;
++      // The core total of that entry one higher than approved.
++      final tp = item.id.split('/')[3];
++      final athlete = plan.targets.entries
++          .singleWhere(
++            (e) =>
++                e.key.$1 == Discipline.jamby &&
++                '${e.value.$1}${e.value.$2}' == tp,
++          )
++          .key
++          .$2;
++      final entry = st.entry(Discipline.jamby, athlete);
++      final stage = st.qualificationStage(Discipline.jamby, Category.mens);
++      final changedCore = CoreData(
++        standings: {
++          ...core.standings,
++          stage: {
++            ...core.standings[stage]!,
++            entry: (
++              rank: core.standings[stage]![entry]!.rank,
++              total: (m40['ends_sum']! as int) + 1,
++            ),
++          },
++        },
++        matches: core.matches,
++        places: core.places,
++      );
++      final r = compareSources(
++        plan: plan,
++        st: st,
++        core: changedCore,
++        protocols: expected,
++        unreconciled: const [],
++        corrections: corrections,
++      );
++      expect(r.exitCode, ExitCodes.unresolved);
++      final u = r.undescribed.singleWhere((i) => i.id == item.id);
++      expect(r.undescribedReason(u), contains('described values changed'));
++    });
++
++    test('a hand-built bye agrees in all three sources: the pair, "-" '
++        'scores and the winner', () {
++      final ex = plan.export;
++      final old = ex.matches['puta_mens_1_16_1']!;
++      final bye = MatchDoc(
++        matchId: old.matchId,
++        discipline: old.discipline,
++        category: old.category,
++        stage: old.stage,
++        status: MatchStatus.finished,
++        athlete1Id: old.athlete1Id,
++        athlete1Name: old.athlete1Name,
++        athlete1Data: old.athlete1Data,
++        winnerId: old.athlete1Id,
++        createdAt: old.createdAt,
++      );
++      final byeEx = FirestoreExport(
++        manifest: ex.manifest,
++        athletes: ex.athletes,
++        athleteSeries: ex.athleteSeries,
++        matches: {...ex.matches, 'puta_mens_1_16_1': bye},
++        judges: ex.judges,
++        bracketConfigs: ex.bracketConfigs,
++        protests: ex.protests,
++        targets: ex.targets,
++        archives: ex.archives,
++        archiveResults: ex.archiveResults,
++        broadcastCount: ex.broadcastCount,
++        judgeFeedbackCount: ex.judgeFeedbackCount,
++        warnings: ex.warnings,
++        issues: ex.issues,
++      );
++      final byePlan = planImport(byeEx);
++      final b = expected[ProtocolKind.bracket]!;
++      bool m1(ProtocolRow r) =>
++          r.values['discipline'] == 'Puta' &&
++          r.values['category'] == 'Mens' &&
++          r.values['stage'] == '1_16' &&
++          r.values['match'] == '1';
++      final rows = [
++        for (final r in b.rows)
++          if (!m1(r))
++            r
++          else
++            ProtocolRow(r.line, {
++              ...r.values,
++              if (r.values['slot'] == '2') ...{
++                'target': byeTarget,
++                'position': noValue,
++              },
++              'round_1': noValue,
++              'round_2': noValue,
++              'round_3': noValue,
++              'shootoff': noValue,
++              'total': noValue,
++              'winner': r.values['slot'] == '1' ? '1' : '0',
++            }, r.key),
++      ];
++      final r = compareSources(
++        plan: byePlan,
++        st: st,
++        core: coreLikeFirestore(byePlan, st),
++        protocols: {
++          ...expected,
++          ProtocolKind.bracket: ProtocolFile(
++            ProtocolKind.bracket,
++            b.source,
++            rows,
++          ),
++        },
++        unreconciled: const [],
++        corrections: corrections,
++      );
++      final ids = {for (final i in r.items) i.id: i};
++      const base = 'bracket/Puta/Mens/1_16/1';
++      final athlete = ids['$base/slot2/athlete']!;
++      expect(
++        [athlete.core, athlete.firestore, athlete.protocol],
++        ['bye', 'bye', 'bye'],
++      );
++      for (final k in ['athlete', 'round_1', 'total', 'shootoff', 'winner']) {
++        for (final slot in [1, 2]) {
++          expect(ids['$base/slot$slot/$k']!.agrees, isTrue, reason: '$slot $k');
++        }
++      }
++      expect(ids['$base/slot1/winner']!.core, '1');
++      expect(ids['$base/slot2/total']!.core, noValue);
++    });
++
+     test('a correction removed: its items are undescribed, exit 2, one '
+         'report line each', () {
+       final kept = [
+@@ -306,7 +476,14 @@ void main() {
+           what: 'x',
+           why: 'x',
+           approvedBy: 'x',
+-          items: ['unreconciled/protocol_qualification.csv/Puta/Womens/19/C'],
++          items: [
++            PinnedItem(
++              'unreconciled/protocol_qualification.csv/Puta/Womens/19/C',
++              core: '(none)',
++              firestore: '(none)',
++              protocol: 'copies disagree',
++            ),
++          ],
+         ),
+       ]);
+       final r = run(unreconciled: [row], with_: named);
+@@ -340,7 +517,8 @@ corrections:
+     what: w
+     why: y
+     approved_by: owner
+-    items: [a/b]
++    items:
++      - {id: a/b, core: '2', firestore: '3', protocol: '3'}
+ ''';
+     test('the synthetic file round-trips', () {
+       final text = File(
+@@ -348,7 +526,8 @@ corrections:
+       ).readAsStringSync();
+       final parsed = KnownCorrections.parse(text);
+       expect(correctionsYaml(parsed.corrections), text);
+-      expect(KnownCorrections.parse(good).byItem['a/b']!.id, 'c-1');
++      expect(KnownCorrections.parse(good).byItem['a/b']!.$1.id, 'c-1');
++      expect(KnownCorrections.parse(good).byItem['a/b']!.$2.core, '2');
+       expect(KnownCorrections.parse('').corrections, isEmpty);
+     });
+ 
+@@ -365,7 +544,14 @@ corrections:
+         good.replaceAll('legacy_rule', 'because'),
+         'category "because" is not one of',
+       ),
+-      ('no items', good.replaceAll('[a/b]', '[]'), 'items must be'),
++      (
++        'no items',
++        good.replaceAll(
++          "\n      - {id: a/b, core: '2', firestore: '3', protocol: '3'}",
++          ' []',
++        ),
++        'items must be',
++      ),
+       (
+         'unknown field',
+         good.replaceAll('items:', 'note: x\n    items:'),
+@@ -373,17 +559,41 @@ corrections:
+       ),
+       (
+         'an item twice',
+-        '$good  - id: c-2\n    category: data_error\n    what: w\n'
+-            '    why: y\n    approved_by: o\n    items: [a/b]\n',
++        '$good  - id: c-2\n    category: legacy_rule\n    what: w\n'
++            '    why: y\n    approved_by: o\n    items:\n'
++            "      - {id: a/b, core: '2', firestore: '3', protocol: '3'}\n",
+         'already described by "c-1"',
+       ),
+       (
+         'an id twice',
+-        '$good  - id: c-1\n    category: data_error\n    what: w\n'
+-            '    why: y\n    approved_by: o\n    items: [c/d]\n',
++        '$good  - id: c-1\n    category: legacy_rule\n    what: w\n'
++            '    why: y\n    approved_by: o\n    items:\n'
++            "      - {id: c/d, core: '2', firestore: '3', protocol: '3'}\n",
+         'used twice',
+       ),
+       ('a bad id', good.replaceAll('id: c-1', 'id: C 1'), 'id must match'),
++      (
++        'category does not fit the verdict (data_error on core_bug)',
++        good.replaceAll('legacy_rule', 'data_error'),
++        'category data_error does not fit verdict core_bug',
++      ),
++      (
++        'an item without pinned values',
++        good.replaceAll(
++          "- {id: a/b, core: '2', firestore: '3', protocol: '3'}",
++          '- a/b',
++        ),
++        'every item is a map',
++      ),
++      (
++        'unreconciled rows cannot be described',
++        good.replaceAll(
++          "{id: a/b, core: '2', firestore: '3', protocol: '3'}",
++          "{id: unreconciled/f/k, core: '(none)', firestore: '(none)', "
++              "protocol: copies disagree}",
++        ),
++        'does not fit verdict unreconciled',
++      ),
+     ]) {
+       test('rejects: $name', () {
+         expect(
+diff --git a/tools/atyrau/test/import_test.dart b/tools/atyrau/test/import_test.dart
+index 9834319..996d0ef 100644
+--- a/tools/atyrau/test/import_test.dart
++++ b/tools/atyrau/test/import_test.dart
+@@ -3,7 +3,8 @@ import 'dart:io';
+ import 'package:atyrau/src/firestore/model.dart';
+ import 'package:atyrau/src/firestore/reader.dart';
+ import 'package:atyrau/src/import/command.dart';
+-import 'package:atyrau/src/import/events.dart' show legacyStatusPayload;
++import 'package:atyrau/src/import/events.dart'
++    show isLegacyBye, legacyStatusPayload;
+ import 'package:atyrau/src/import/registry.dart';
+ import 'package:atyrau/src/import/session.dart';
+ import 'package:atyrau/src/import/structure.dart';
+@@ -80,7 +81,7 @@ void main() {
+       expect(parseTarget('12Z'), isNull);
+       expect(parseTarget('A12'), isNull);
+       expect(parseTarget('0A'), isNull);
+-      // Jamby Womens is under-filled (30 entrants, planted bracket_bye).
++      // Jamby Womens has 30 entrants (a bracket of 16, planted bracket_size).
+       expect(plan.targets.length, 37 + 36 + 37 + 30 + 37 + 37);
+     });
+ 
+@@ -191,6 +192,134 @@ void main() {
+     });
+   });
+ 
++  test('a bye: one athlete and no round scores; the import sends nothing', () {
++    expect(
++      isLegacyBye(
++        const MatchDoc(
++          status: MatchStatus.finished,
++          athlete1Id: 'a',
++          winnerId: 'a',
++        ),
++      ),
++      isTrue,
++    );
++    expect(
++      isLegacyBye(const MatchDoc(status: MatchStatus.pending, athlete2Id: 'b')),
++      isTrue,
++    );
++    expect(
++      isLegacyBye(
++        const MatchDoc(
++          status: MatchStatus.finished,
++          athlete1Id: 'a',
++          athlete2Id: 'b',
++          winnerId: 'a',
++        ),
++      ),
++      isFalse,
++      reason: 'two athletes: a winner without a score, not a bye',
++    );
++    expect(
++      isLegacyBye(
++        const MatchDoc(
++          status: MatchStatus.finished,
++          athlete1Id: 'a',
++          roundScores: {1: DuelRound(5, null)},
++        ),
++      ),
++      isFalse,
++      reason: 'scores are not a bye',
++    );
++    expect(isLegacyBye(const MatchDoc(status: MatchStatus.pending)), isFalse);
++  });
++
++  group('bracket_config', () {
++    FirestoreExport withConfigs(Map<String, BracketConfigDoc> configs) =>
++        FirestoreExport(
++          manifest: ex.manifest,
++          athletes: ex.athletes,
++          athleteSeries: ex.athleteSeries,
++          matches: ex.matches,
++          judges: ex.judges,
++          bracketConfigs: configs,
++          protests: ex.protests,
++          targets: ex.targets,
++          archives: ex.archives,
++          archiveResults: ex.archiveResults,
++          broadcastCount: ex.broadcastCount,
++          judgeFeedbackCount: ex.judgeFeedbackCount,
++          warnings: ex.warnings,
++          issues: ex.issues,
++        );
++    PrecheckDecisions decide(String id, Decision d) =>
++        PrecheckDecisions(decisions: {id: d});
++
++    test('a non-power-of-two size decided format_param is refused (error)', () {
++      final bad = withConfigs({
++        ...ex.bracketConfigs,
++        'jamby_womens': const BracketConfigDoc(
++          discipline: Discipline.jamby,
++          category: Category.womens,
++          startStage: MatchStage.r8,
++          size: 12,
++        ),
++      });
++      expect(
++        () => planImport(
++          bad,
++          decisions: decide(
++            'format_param/bracket_size/Jamby/Womens',
++            const Decision(Resolution.formatParam),
++          ),
++        ),
++        throwsA(
++          isA<ImportException>().having(
++            (e) => e.message,
++            'message',
++            contains('must be a power of two'),
++          ),
++        ),
++      );
++      // Undecided: the core seeds 32 (a note), no error.
++      expect(
++        planImport(bad).bracketSize(Discipline.jamby, Category.womens),
++        32,
++      );
++    });
++
++    test('a missing bracket_config: precheck asks, the import refuses until '
++        'the size is decided', () {
++      final missing = withConfigs({
++        for (final e in ex.bracketConfigs.entries)
++          if (e.key != 'qalqan_mens') e.key: e.value,
++      });
++      expect(
++        [for (final i in bracketConfigMissingItems(missing)) i.id],
++        ['bracket_config_missing/bracket_config/Qalqan/Mens'],
++      );
++      expect(
++        refusals(planImport(missing), PrecheckDecisions.empty),
++        contains(startsWith('no bracket_config for Qalqan/Mens')),
++      );
++      final d = PrecheckDecisions.parse('''
++decisions:
++  "bracket_config_missing/bracket_config/Qalqan/Mens": {decision: format_param, bracket_size: 16}
++''');
++      expect(d.decisions.values.single.bracketSize, 16);
++      final plan2 = planImport(missing, decisions: d);
++      expect(refusals(plan2, d), isNot(contains(contains('bracket_config'))));
++      expect(plan2.bracketSize(Discipline.qalqan, Category.mens), 16);
++      final odd = PrecheckDecisions.parse('''
++decisions:
++  "bracket_config_missing/bracket_config/Qalqan/Mens": {decision: format_param, bracket_size: 10}
++''');
++      expect(
++        () => planImport(missing, decisions: odd),
++        throwsA(isA<ImportException>()),
++      );
++    });
++  });
++
+   test('entry.status_changed only with status dns (an unplayed final)', () {
+     expect(legacyStatusPayload('e', 'dns'), {
+       'entry_id': 'e',
+diff --git a/tools/atyrau/test/it/compare_test.dart b/tools/atyrau/test/it/compare_test.dart
+index de0f45e..c0446ba 100644
+--- a/tools/atyrau/test/it/compare_test.dart
++++ b/tools/atyrau/test/it/compare_test.dart
+@@ -191,7 +191,8 @@ from public.organization limit 1'''),
+     expect(report, contains('**No undescribed discrepancy.**'));
+     expect(report, contains('- unreconciled.csv: 0 row(s)'));
+     expect(report, isNot(contains('## Correction items that match no')));
+-    // Every correction is used; the byes agree in all three sources.
++    // Every correction is used; the Jamby Womens bracket of 16 and its
++    // unplayed final (5c) agree in all three sources: no line for them.
+     for (final id in [
+       'countback-below-the-cut',
+       'jamby-mens-stored-total',
+@@ -199,12 +200,64 @@ from public.organization limit 1'''),
+     ]) {
+       expect(report, contains('`$id`'));
+     }
+-    expect(report, isNot(contains('/1_16/1/slot2/athlete`')));
++    expect(report, isNot(contains('`bracket/Jamby/Womens/')));
+     for (final a in ex.athletes.values) {
+       expect(report, isNot(contains(a.fullName)));
+     }
+   });
+ 
++  test('review probe: a described protocol cell retyped is undescribed '
++      '("described values changed"), exit 2', () async {
++    final te = caseOf('protocol_transcription_error');
++    final key = te['key']! as Map<String, Object?>;
++    final col = te['column']! as String;
++    final set = readProtocolDir('${dir.path}/expected');
++    final b = set[ProtocolKind.bracket]!;
++    final rows = [
++      for (final r in b.rows)
++        r.values['discipline'] == 'Puta' &&
++                r.values['category'] == 'Womens' &&
++                r.values['stage'] == '1_8' &&
++                r.values['match'] == key['match'] &&
++                r.values['slot'] == key['slot']
++            ? ProtocolRow(r.line, {
++                ...r.values,
++                col: '14',
++                // Keep the row valid: its total follows the retyped round.
++                'total':
++                    '${int.parse(r.values['total']!) + 14 - int.parse(r.values[col]!)}',
++                'shootoff': r.values['shootoff'] == noValue
++                    ? noValue
++                    : '${r.values['shootoff']!.split('+').first}+'
++                          '${int.parse(r.values['total']!) + 14 - int.parse(r.values[col]!)}',
++              }, r.key)
++            : r,
++    ];
++    final probe = Directory('${dir.path}/expected_probe')..createSync();
++    for (final k in ProtocolKind.values) {
++      File('${probe.path}/${k.fileName}').writeAsStringSync(
++        protocolCsv(k, k == ProtocolKind.bracket ? rows : set[k]!.rows),
++      );
++    }
++    File('${probe.path}/unreconciled.csv').writeAsStringSync(
++      File('${dir.path}/expected/unreconciled.csv').readAsStringSync(),
++    );
++    final (code, report) = await compare(
++      expected: 'expected_probe',
++      corrections: '${dir.path}/known_corrections.yaml',
++      report: 'compare_probe.md',
++    );
++    expect(code, ExitCodes.unresolved);
++    expect(
++      report,
++      contains(
++        '| `bracket/Puta/Womens/1_8/${key['match']}/slot${key['slot']}/$col` '
++        '| ${te['firestore']} | ${te['firestore']} | 14 | protocol_edit | '
++        'described values changed',
++      ),
++    );
++  });
++
+   test(
+     'one correction removed: exit 2 and a report line for its item',
+     () async {
+diff --git a/tools/atyrau/test/it/import_events_test.dart b/tools/atyrau/test/it/import_events_test.dart
+index 3f4d1c5..4b0184d 100644
+--- a/tools/atyrau/test/it/import_events_test.dart
++++ b/tools/atyrau/test/it/import_events_test.dart
+@@ -102,7 +102,7 @@ FirestoreExport fixtureExport(FirestoreExport ex) {
+     athleteSeries: const {},
+     matches: const {},
+     judges: ex.judges,
+-    bracketConfigs: const {},
++    bracketConfigs: ex.bracketConfigs,
+     protests: const {},
+     targets: ex.targets,
+     archives: const {},
