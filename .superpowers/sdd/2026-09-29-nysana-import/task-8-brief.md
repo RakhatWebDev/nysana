@@ -1,0 +1,9 @@
+### Task 8: `import` — события
+
+**Files:** `lib/src/import/events.dart`, `test/it/import_events_test.dart`.
+
+**Contract:** §7.5 основной спецификации: `source: legacy_import`, роль `nysana_import`, без аренды и устройства, через `submit_events` (тот же триггер). `client_recorded_at` — из полей аудита, иначе ближайшее связанное событие с пометкой `time_inferred`. Квалификация: `score.entered` по подходам (стрелы или `end_total`) → `score.submitted` → подтверждение `legacy`; `tie.resolved(protocol)` для равенств внутри топ-N (порядок из протокола/expected); `tie.resolved(shootoff)` на границе; посев строит ядро (rank из Firestore не копируется); матчи: `roundScores`, `shootOff1/2`; победитель без счёта → `match.legacy_result(... flags: [legacy_no_score])`; протесты → `protest.filed` + `protest.legacy_decided`; этапы → `stage.legacy_certified`. Порядок: квалификация → воркер строит проекции → `stage.started` сетки (сверка посева, §13 подпроекта 2) → сетка. `event_id` — UUID v5 от ключа источника; повтор → `duplicate`. Каждый статус, кроме `accepted`/`duplicate`, — в `import_report.md`.
+
+**Tests (it):** на синтетике все события приняты; заложенный победитель без счёта и `time_inferred` — в отчёте; повторный импорт — только `duplicate`; окна протеста импортированных единиц уже истекли.
+
+- [ ] Commit `feat(atyrau): import events through the ingest trigger`.

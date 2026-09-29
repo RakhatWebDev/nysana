@@ -1,0 +1,9 @@
+### Task 7: `import` — структура и реестр
+
+**Files:** `lib/src/import/structure.dart`, `lib/src/import/registry.dart`, `test/it/import_structure_test.dart`.
+
+**Contract:** §7.3–7.4 основной спецификации: организация ALTYN ORDA, `tournament` (`closed` в конце импорта), категории, 3 дисциплины × 2 категории на пресетах Task 1, этапы, делегации, `entry`/`entry_member`, `target_assignment` (`target_puta/_jamby/_qalqan`, иначе `targetAssignment`). Люди — через `person_claim` → `resolve_person_claim`; решения (`link`/`create`) сохраняются в `registry_decisions.yaml` и переиспользуются. Идентификаторы детерминированы: UUID v5 от ключей источника. Все записи — ролью, которой разрешено по подпроекту 2 (`nysana_import` / операции оператора организации); где прав не хватает — не обходить, а описать в отчёте исполнителя.
+
+**Tests (it, локальный Supabase):** на синтетике структура создана; повторный запуск ничего не дублирует; сохранённые решения реестра применяются; `consent_status = unknown` у импортированных.
+
+- [ ] Commit `feat(atyrau): import structure and registry`.
