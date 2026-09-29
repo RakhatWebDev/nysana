@@ -122,6 +122,18 @@ await engine.start();
 await engine.record(stageId: sid, type: 'score.entered', payload: {...});
 ```
 
+Смена пользователя на общем планшете (один `SupabaseClient` на всех) — строго в таком порядке:
+
+```dart
+final previous = SupabaseTransport.secretOf(client);  // 1. сессия A — ДО входа B
+await client.auth.signInWithPassword(email: eB, password: pB); // 2. B входит в тот же клиент
+transport.attach(userB, client);                        // 3. клиент теперь B
+await engine.signIn(userB, scope: {...}, deviceLabel: 'Tablet 3', platform: 'android',
+    previousSecret: previous);                          // 4. очередь A досылается под его сессией
+```
+
+Секрет, снятый после входа B, был бы уже сессией B. Транспорт сам не отправит очередь A под чужой сессией: клиент, в котором сейчас другой пользователь, для A не используется (поднимается сессия A из `SessionVault`), а ответ на пачку, во время отправки которой в клиент вошёл другой, отбрасывается — пачка остаётся в очереди и уходит повторно.
+
 Проверки:
 
 ```bash

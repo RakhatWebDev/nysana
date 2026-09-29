@@ -180,6 +180,20 @@ final class SupabaseTransport implements SyncTransport {
       () =>
           c.rpc<List<dynamic>>('submit_events', params: {'p_batch': envelopes}),
     );
+    // Проверка в `_client` — только в момент выбора клиента: supabase-dart
+    // читает токен при отправке (и может его обновить), так что вход
+    // другого автора в тот же клиент между ними отправил бы пачку под его
+    // личностью, и `rejected: not_authorized` записался бы навсегда (C1).
+    // Если сессия клиента после ответа уже не автора пачки — ответу не
+    // доверяем: пачка остаётся в очереди, следующий заход пойдёт через
+    // собственную сессию автора. Повтор безопасен: принятое вернётся как
+    // `duplicate` с исходным статусом.
+    if (_sessionUserId(c) != authorUserId) {
+      throw TransportUnavailable(
+        'the shared client changed session while sending the batch of '
+        '$authorUserId',
+      );
+    }
     return [
       for (final r in rows) SubmitResult((r as Map).cast<String, Object?>()),
     ];
