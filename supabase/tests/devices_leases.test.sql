@@ -26,7 +26,8 @@ select is(nysana_private.lease_expiry(tests.wid('t'), '2027-03-28T09:00:00Z'),
 update public.tournament set timezone = 'Asia/Almaty', starts_on = current_date, ends_on = current_date + 2
   where id = tests.wid('t');
 
--- устройство и начало работы
+-- устройство и начало работы (сессия токена существует: I4)
+insert into auth.sessions (id, user_id) values ('11111111-1111-4111-8111-111111111111', tests.wid('u_j1'));
 do $$ begin perform tests.login(tests.wid('u_j1'), '11111111-1111-4111-8111-111111111111'); end $$;
 set local role authenticated;
 do $$
@@ -91,8 +92,7 @@ select throws_ok(format($f$select public.revoke_device(%L)$f$, tests.val('d5')),
   '42501', null, 'device revoke authority ignores an already-expired lease');
 reset role;
 
--- отзыв устройства директором: аренды и сессия
-insert into auth.sessions (id, user_id) values ('11111111-1111-4111-8111-111111111111', tests.wid('u_j1'));
+-- отзыв устройства директором: аренды и сессия (строка сессии создана выше)
 do $$ begin perform tests.login(tests.wid('u_director')); end $$;
 set local role authenticated;
 do $$ begin perform public.revoke_device(tests.val('dev')::uuid); end $$;

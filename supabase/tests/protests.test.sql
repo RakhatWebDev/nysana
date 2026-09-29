@@ -396,7 +396,7 @@ begin
   perform pg_temp.as_user('u_tm1');
 end $$;
 set local role authenticated;
-select is(tests.submit(pg_temp.protest('p7', 'e1', 2)) - 'event_id',
+select is(tests.submit(pg_temp.protest('p7', 'e1', 2)) - 'event_id' - 'server_now',
   '{"status": "retry", "reason": "concurrent_duplicate", "retry_after_ms": 100}'::jsonb,
   'a protest_case_pkey race is a retry');
 reset role;

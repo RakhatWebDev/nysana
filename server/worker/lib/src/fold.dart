@@ -117,7 +117,7 @@ ProjectionSet _foldQualification(
         ),
       ],
       'proj_unit_score': _unitScoreRows(
-        subjects: state.ledger.subjects,
+        ledger: state.ledger,
         flags: state.flags,
         unitIds: _unitIdsBySubject(own),
         computedAtSeq: computedAtSeq,
@@ -156,7 +156,7 @@ ProjectionSet _foldElimination(
       ),
     ],
     'proj_unit_score': _unitScoreRows(
-      subjects: state.ledger.subjects,
+      ledger: state.ledger,
       flags: state.flags,
       unitIds: _unitIdsBySubject(own),
       computedAtSeq: computedAtSeq,
@@ -306,22 +306,6 @@ Map<String, Object?> _stageStatusRow({
   'core_version': coreVersion,
 };
 
-/// Ключ единицы (§13 доп. подпроекта 2: `result_unit`), без стороны —
-/// одна и та же единица (`unit_id`) обслуживает обе стороны дуэльного
-/// раунда/перестрелки, а не только одну. Совпадает с [SubjectKey.key] для
-/// квалификации (там сторон нет).
-String _unitGroupKey(SubjectKey s) => switch (s) {
-  EndSubject(:final entryId, :final end) => 'end:$entryId:$end',
-  RoundSubject(:final matchId, :final round) => 'round:$matchId:$round',
-  ShootoffSubject(:final matchId, :final phase) => 'so:$matchId:$phase',
-};
-
-int _sideOf(SubjectKey s) => switch (s) {
-  EndSubject() => 1,
-  RoundSubject(:final side) => side,
-  ShootoffSubject(:final side) => side,
-};
-
 /// Единица (`result_unit.id`, `StoredEvent.unitId`) по субъекту ядра: берём
 /// её с любого `score.entered`/`score.submitted`, несущего `subject` в
 /// payload — БД ставит один и тот же `unit_id` на все события одной единицы
@@ -335,34 +319,32 @@ Map<String, String> _unitIdsBySubject(List<StoredEvent> events) {
     if (e.type != 'score.entered' && e.type != 'score.submitted') continue;
     final subjectJson = e.payload['subject'];
     if (subjectJson is! Map<String, Object?>) continue;
-    out[_unitGroupKey(parseSubject(subjectJson))] = unitId;
+    out[unitKeyOf(parseSubject(subjectJson))] = unitId;
   }
   return out;
 }
 
 List<Map<String, Object?>> _unitScoreRows({
-  required Iterable<SubjectEntry> subjects,
+  required SubjectLedger ledger,
   required List<StageFlag> flags,
   required Map<String, String> unitIds,
   required int computedAtSeq,
   required String coreVersion,
 }) {
   final rows = <Map<String, Object?>>[];
-  for (final s in subjects) {
+  // Счёт единицы считает ядро (общий с клиентом `unitScores`); здесь —
+  // только привязка к `result_unit.id`.
+  for (final u in unitScores(ledger, flags)) {
     // Нет ставившего события с payload.subject (только corrected/voided на
     // ещё не виденный ядром субъект) — сирота ядра, единицы для неё нет.
-    final unitId = unitIds[_unitGroupKey(s.subject)];
+    final unitId = unitIds[u.unitKey];
     if (unitId == null) continue;
-    final value = s.value;
     rows.add({
       'unit_id': unitId,
-      'side': _sideOf(s.subject),
-      'arrows': value is ArrowsValue ? value.arrows : null,
-      'total': value?.total,
-      'flags': [
-        for (final f in flags)
-          if (f.ref == s.subject.key) f.toJson(),
-      ],
+      'side': u.side,
+      'arrows': u.arrows,
+      'total': u.total,
+      'flags': u.flags,
       'computed_at_seq': computedAtSeq,
       'core_version': coreVersion,
     });

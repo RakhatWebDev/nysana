@@ -1,0 +1,22 @@
+/// Движок синхронизации NysanaLive (подпроект 4): очередь отправки,
+/// получение, локальное состояние. Чистый Dart, без Flutter.
+library;
+
+export 'src/model.dart';
+export 'src/store.dart';
+export 'src/store_memory.dart';
+export 'src/store_drift.dart';
+export 'src/clock.dart';
+export 'src/outbox.dart';
+export 'src/sender.dart';
+export 'src/transport.dart';
+export 'src/receiver.dart';
+export 'src/local_state.dart';
+export 'src/screen_status.dart';
+export 'src/lease.dart';
+export 'src/session.dart';
+export 'src/revocation.dart';
+export 'src/export.dart';
+export 'src/signing.dart';
+export 'src/engine.dart';
+export 'src/transport_supabase.dart';

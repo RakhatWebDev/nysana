@@ -86,3 +86,63 @@ dart test                  # unit + it (it — на локальном Supabase,
 ```
 
 Интеграционные тесты делят `worker_lease` и мир `tests.world` локальной БД и идут последовательно (`dart_test.yaml`: `concurrency: 1`). Сквозная сверка — `test/it/parity_test.dart`, проверка актуальности — `test/it/freshness_test.dart`.
+
+## Синхронизация (подпроект 4)
+
+`packages/sync` — движок синхронизации клиента судьи: очередь отправки, получение журнала, локальная свёртка ядром и статусы экрана (спецификация: `docs/superpowers/specs/2026-09-27-nysana-sync-design.md`). Чистый Dart, без Flutter: хранилище, секреты сессий, часы и транспорт — интерфейсы, их даёт приложение.
+
+| Модуль | Что делает |
+|---|---|
+| `SyncStore` (`MemoryStore`, `DriftStore`) | очередь, полученные события, курсор, снимок области, метаданные, сессии; атомарно |
+| `Outbox` / `Sender` | запись события с `client_seq` в одной транзакции; пачки до 100, статус каждого события ровно один раз, задержка 0,5–30 с |
+| `Receiver` | `events_since` по курсору `(eff_tx, eff_seq, own_seq)`, страницы до 1000, маркер |
+| `LocalState` / `screen_status` | свёртка «полученное + своя очередь» ядром, сверка с `proj_unit_score` |
+| `LeaseManager` / `Sessions` | устройство, «Начать работу», автопродление за 30 мин; общий планшет — до 4 сохранённых сессий |
+| `Revocation` | смена прав, отзыв аренды и устройства, `device_revoke_grace` |
+| `export` / `signing` | ручная выгрузка очереди, запечатанная на ключ федерации (X25519 + HKDF + AES-256-GCM); события подписаны ключом устройства (Ed25519), `openExport` проверяет подписи по ключам с сервера (`SupabaseDeviceKeys`) |
+| `SyncEngine` | цикл «отправить → права → получить → продлить → стереть досланное»; пробуждение по записи, каналу, таймеру 15 с |
+| `SupabaseTransport` | Auth, RPC, PostgREST под RLS, служебный канал `t:{tid}:staff` |
+
+Сборка в приложении:
+
+```dart
+final vault = KeychainVault();                       // SessionVault приложения
+final client = SupabaseClient(url, anonKey);
+await client.auth.signInWithPassword(email: e, password: p);
+final transport = SupabaseTransport(url: url, anonKey: anonKey, vault: vault)
+  ..attach(client.auth.currentUser!.id, client);
+final engine = SyncEngine(
+  tournamentId: tid,
+  store: await DriftStore.open(NativeDatabase(file)), // или соединение sqlcipher
+  transport: transport,
+  vault: vault,
+);
+await engine.signIn(userId, scope: {'targets': [1]}, deviceLabel: 'Tablet 3', platform: 'android');
+await engine.start();
+await engine.record(stageId: sid, type: 'score.entered', payload: {...});
+```
+
+Смена пользователя на общем планшете (один `SupabaseClient` на всех) — строго в таком порядке:
+
+```dart
+final previous = SupabaseTransport.secretOf(client);  // 1. сессия A — ДО входа B
+await client.auth.signInWithPassword(email: eB, password: pB); // 2. B входит в тот же клиент
+transport.attach(userB, client);                        // 3. клиент теперь B
+await engine.signIn(userB, scope: {...}, deviceLabel: 'Tablet 3', platform: 'android',
+    previousSecret: previous);                          // 4. очередь A досылается под его сессией
+```
+
+Секрет, снятый после входа B, был бы уже сессией B. Транспорт сам не отправит очередь A под чужой сессией: клиент, в котором сейчас другой пользователь, для A не используется (поднимается сессия A из `SessionVault`), а ответ на пачку, во время отправки которой в клиент вошёл другой, отбрасывается — пачка остаётся в очереди и уходит повторно.
+
+Проверки:
+
+```bash
+cd packages/sync
+dart analyze --fatal-infos
+dart format --output=none --set-exit-if-changed .
+dart test test/unit                 # без сети; хаос-тест — 400 прогонов
+CHAOS_RUNS=3000 dart test test/unit/chaos_test.dart
+dart test test/it                   # локальный Supabase: настоящие пользователи Auth, канал, воркер
+```
+
+Интеграционные тесты берут адрес и ключи из `NYSANA_API_URL`/`NYSANA_ANON_KEY`/`NYSANA_SERVICE_ROLE_KEY` или из `npx supabase status -o env`. Тест `server_confirmed` запускает воркер (`dart run bin/worker.dart` в `server/worker`). pgTAP ожидает свежую БД (`npx supabase db reset`): IT воркера двигают эпоху его аренды.
