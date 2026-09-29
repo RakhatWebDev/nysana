@@ -181,6 +181,17 @@ List<ConformanceCase> conformanceCases() {
     )
     ..add(
       _case(
+        'entry.status_changed from legacy import',
+        'import',
+        _envelope(
+          'entry.status_changed',
+          samplePayloads['entry.status_changed']!,
+          source: 'legacy_import',
+        ),
+      ),
+    )
+    ..add(
+      _case(
         'stage.validated from legacy import',
         'import',
         _envelope('stage.validated', const {}, source: 'legacy_import'),
