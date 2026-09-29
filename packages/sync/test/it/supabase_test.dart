@@ -2,12 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:nysana_core/nysana_core.dart' as core;
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'support/local.dart';
+
+/// Полный препарат дисциплины (квалификация + сетка на выбывание) для
+/// сценариев, которым нужен реальный `bracket.single_elimination@1`, не
+/// только квалификация (I3).
+final _puta = core.altynOrdaPresetDrafts
+    .firstWhere((d) => d.key == 'puta')
+    .params;
 
 void main() {
   late LocalSupabase sb;
@@ -180,6 +188,131 @@ void main() {
     }
     await da0.close();
     await db0.close();
+  });
+
+  test('stage data reloads once stage.started arrives, not only at sign-in '
+      '(I3)', () async {
+    // Дисциплина с реальной сеткой (не голая квалификация): нужен именно
+    // случай "снимок дисциплины есть, но матчей раунда 1 ещё нет", а не
+    // "у дисциплины вовсе нет сетки".
+    await sb.admin.execute(
+      Sql.named(
+        'update public.tournament_discipline set params = @p::jsonb '
+        'where id = @id::uuid',
+      ),
+      parameters: {'p': jsonEncode(_puta), 'id': w.id('td')},
+    );
+    // Продлевать аренду в этом тесте не должно быть повода: иначе
+    // renewIfDue сам вызовет loadScope и замаскирует I3. lease_day_end_local
+    // + lease_grace иначе могли бы подвести черту уже совсем скоро — время
+    // прогона теста не должно на это влиять.
+    await sb.admin.execute(
+      Sql.named(
+        "update public.tournament set settings = settings || "
+        "'{\"lease_grace\": \"720 hours\"}'::jsonb where id = @t::uuid",
+      ),
+      parameters: {'t': w.tournamentId},
+    );
+    // Сертифицированная квалификация и её посев (как записал бы воркер) —
+    // stage.started сетки требует их (previous_stage_not_certified,
+    // seeds_mismatch).
+    await sb.admin.execute(
+      Sql.named(
+        "update public.stage set lifecycle = 'certified' "
+        'where id = @s::uuid',
+      ),
+      parameters: {'s': w.id('s1')},
+    );
+    await sb.admin.execute(
+      Sql.named('''
+insert into public.proj_standing
+  (stage_id, entry_id, tournament_id, rank, qualified, seed, computed_at_seq, core_version)
+values
+  (@s::uuid, @e1::uuid, @t::uuid, 1, true, 1, 0, 'test'),
+  (@s::uuid, @e2::uuid, @t::uuid, 2, true, 2, 0, 'test'),
+  (@s::uuid, @e3::uuid, @t::uuid, 3, true, 3, 0, 'test'),
+  (@s::uuid, @e4::uuid, @t::uuid, 4, true, 4, 0, 'test')'''),
+      parameters: {
+        's': w.id('s1'),
+        't': w.tournamentId,
+        'e1': w.id('e1'),
+        'e2': w.id('e2'),
+        'e3': w.id('e3'),
+        'e4': w.id('e4'),
+      },
+    );
+
+    // Судья входит и получает снимок области ДО того, как этап сетки
+    // фактически начат.
+    final d = await deviceFor(
+      sb,
+      w,
+      w.judge,
+      scope: const {
+        'targets': [1, 2],
+      },
+    );
+    final engine = d.engine;
+    final before = await engine.stage(w.id('s2'));
+    expect(before, isNotNull);
+    expect(
+      before!.error,
+      isNotNull,
+      reason:
+          'sanity: an elimination stage cannot fold before it started '
+          '(no round-1 matches yet) — this is the pre-existing, correct '
+          'state the bug then never recovers from',
+    );
+
+    final hj = await sb.signIn(w.headJudge);
+    final matches = [
+      {'match_id': _uuid(), 'kind': 'main', 'round': 1, 'position': 1},
+      {'match_id': _uuid(), 'kind': 'main', 'round': 1, 'position': 2},
+      {'match_id': _uuid(), 'kind': 'main', 'round': 2, 'position': 1},
+      {'match_id': _uuid(), 'kind': 'third', 'round': 2, 'position': 1},
+    ];
+    final started = await hj.rpc<List<dynamic>>(
+      'submit_events',
+      params: {
+        'p_batch': [
+          {
+            'event_id': _uuid(),
+            'tournament_id': w.tournamentId,
+            'stage_id': w.id('s2'),
+            'type': 'stage.started',
+            'source': 'device',
+            'payload': {
+              'entries': [
+                {'entry_id': w.id('e1'), 'target_no': 1, 'position': 'A'},
+                {'entry_id': w.id('e4'), 'target_no': 1, 'position': 'B'},
+                {'entry_id': w.id('e2'), 'target_no': 2, 'position': 'A'},
+                {'entry_id': w.id('e3'), 'target_no': 2, 'position': 'B'},
+              ],
+              'seeds': [w.id('e1'), w.id('e2'), w.id('e3'), w.id('e4')],
+              'matches': matches,
+            },
+          },
+        ],
+      },
+    );
+    expect((started.single as Map)['status'], 'accepted', reason: '$started');
+
+    // Один обычный цикл движка — не новая аренда и не её продление:
+    // локальные данные этапа должны обновиться сразу же, как только
+    // пришёл stage.started.
+    final r = await engine.runOnce();
+    expect(r.offline, isFalse);
+    final after = await engine.stage(w.id('s2'));
+    expect(
+      after!.error,
+      isNull,
+      reason:
+          'stage data must reload once stage.started arrives, without '
+          'waiting for a new lease: ${after.error}',
+    );
+
+    await hj.dispose();
+    await d.close();
   });
 
   test('the worker catches up and the unit becomes server_confirmed', () async {

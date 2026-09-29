@@ -273,6 +273,13 @@ final class SyncEngine {
       report.stages.addAll(pull.stages);
       if (pull.needsLogin) report.needsLogin.add(user);
       report.offline = report.offline || pull.failed;
+      // Снимок области (§4) перечитывается при новом stage.started, а не
+      // только на «Начать работу»: судья, получивший аренду до фактического
+      // старта этапа, иначе остаётся с пустым локальным полем/сеткой до
+      // следующего продления аренды, часами позже (I3).
+      if (!pull.failed && pull.events.any((e) => e.type == 'stage.started')) {
+        await _reloadScope(user, report);
+      }
       final at = _accessAt;
       if (!pull.failed &&
           report.access == null &&
@@ -301,6 +308,18 @@ final class SyncEngine {
     }
     await sessions.dropDrained();
     return report;
+  }
+
+  /// Перечитывает снимок области (§4) для нового `stage.started`.
+  Future<void> _reloadScope(String user, CycleReport report) async {
+    try {
+      final snapshot = await _transport.loadScope(user, tournamentId);
+      await _store.putScope(tournamentId, snapshot);
+    } on TransportUnavailable {
+      report.offline = true;
+    } on SessionExpired {
+      report.needsLogin.add(user);
+    }
   }
 
   Future<void> _refreshAccess(String user, CycleReport report) async {
