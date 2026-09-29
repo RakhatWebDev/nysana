@@ -131,9 +131,30 @@ final class SupabaseTransport implements SyncTransport {
     _ => null,
   };
 
-  /// Ошибки вызова от имени [userId]: сеть и 5xx — [TransportUnavailable],
-  /// истёкший JWT — [SessionExpired], остальное — как есть.
-  Future<T> _guard<T>(String userId, Future<T> Function() call) async {
+  /// Временные ошибки: вызов безопасно повторить позже.
+  /// PostgREST: `PGRST000` (нет соединения с базой), `PGRST001` (внутренняя
+  /// ошибка соединения), `PGRST002` (кэш схемы не загружен), `PGRST003`
+  /// (таймаут пула). Postgres: отмена по таймауту, блокировка,
+  /// взаимоблокировка, остановка сервера (`57P01`–`57P03`); классы `08`
+  /// (соединение) и `53` (нехватка ресурсов) — [_transientClasses].
+  static const _transientCodes = {
+    'PGRST000',
+    'PGRST001',
+    'PGRST002',
+    'PGRST003',
+    '57014',
+    '55P03',
+    '40P01',
+    '57P01',
+    '57P02',
+    '57P03',
+  };
+  static const _transientClasses = {'08', '53'};
+
+  /// Ошибки вызова от имени [userId]: сеть, 5xx и временные коды сервера —
+  /// [TransportUnavailable], истёкший JWT — [SessionExpired], остальное —
+  /// как есть.
+  static Future<T> guard<T>(String userId, Future<T> Function() call) async {
     try {
       return await call();
     } on PostgrestException catch (e) {
@@ -149,16 +170,17 @@ final class SupabaseTransport implements SyncTransport {
       // not produce that structured body does the client library fall back
       // to the raw HTTP status as `code`, always a bare 3-digit number — that
       // is the one numeric case that really means "server/network trouble".
-      // Contention codes that make the whole call safe to retry are named
-      // explicitly, not guessed by parsing digits.
+      // Transient codes that make the whole call safe to retry are named
+      // explicitly (or by SQLSTATE class), not guessed by parsing digits.
       final code = e.code;
       final httpStatus = code != null && code.length == 3
           ? int.tryParse(code)
           : null;
       if ((httpStatus != null && httpStatus >= 500) ||
-          code == '57014' ||
-          code == '55P03' ||
-          code == '40P01') {
+          _transientCodes.contains(code) ||
+          (code != null &&
+              code.length == 5 &&
+              _transientClasses.contains(code.substring(0, 2)))) {
         throw TransportUnavailable('$code: ${e.message}');
       }
       rethrow;
@@ -175,7 +197,7 @@ final class SupabaseTransport implements SyncTransport {
     List<Map<String, Object?>> envelopes,
   ) async {
     final c = await _client(authorUserId);
-    final rows = await _guard(
+    final rows = await guard(
       authorUserId,
       () =>
           c.rpc<List<dynamic>>('submit_events', params: {'p_batch': envelopes}),
@@ -226,7 +248,7 @@ final class SupabaseTransport implements SyncTransport {
     int limit = 1000,
   }) async {
     final c = await _client(userId);
-    final rows = await _guard(
+    final rows = await guard(
       userId,
       () => c.rpc<List<dynamic>>(
         'events_since',
@@ -283,7 +305,7 @@ final class SupabaseTransport implements SyncTransport {
     String platform,
   ) async {
     final c = await _client(userId);
-    return _guard(
+    return guard(
       userId,
       () => c.rpc<String>(
         'register_device',
@@ -311,7 +333,7 @@ final class SupabaseTransport implements SyncTransport {
     final c = await _client(userId);
     final Map<String, Object?> r;
     try {
-      r = (await _guard(
+      r = (await guard(
         userId,
         () => c.rpc<Map<String, dynamic>>(
           'start_work',
@@ -327,7 +349,7 @@ final class SupabaseTransport implements SyncTransport {
       if (_refusals.contains(e.message)) throw StartWorkRefused(e.message);
       rethrow;
     }
-    final me = await _guard(
+    final me = await guard(
       userId,
       () => c.from('app_user').select('person_id').eq('id', userId).single(),
     );
@@ -351,7 +373,7 @@ final class SupabaseTransport implements SyncTransport {
     const page = 1000;
     final out = <Map<String, dynamic>>[];
     for (var from = 0; ; from += page) {
-      final rows = await _guard(userId, () => query(from));
+      final rows = await guard(userId, () => query(from));
       out.addAll(rows);
       if (rows.length < page) return out;
     }
@@ -403,7 +425,7 @@ final class SupabaseTransport implements SyncTransport {
         'id, stage_id, kind, round, position',
       ).order('id').range(f, f + 999),
     );
-    final tournament = await _guard(
+    final tournament = await guard(
       userId,
       () => c
           .from('tournament')
@@ -411,7 +433,7 @@ final class SupabaseTransport implements SyncTransport {
           .eq('id', tournamentId)
           .single(),
     );
-    final org = await _guard(
+    final org = await guard(
       userId,
       () => c
           .from('organization')
@@ -486,13 +508,13 @@ final class SupabaseTransport implements SyncTransport {
     String deviceId,
   ) async {
     final c = await _client(userId);
-    final me = await _guard(
+    final me = await guard(
       userId,
       () => c.from('app_user').select('person_id').eq('id', userId).single(),
     );
     final person = me['person_id'] as String;
     final now = DateTime.now().toUtc().toIso8601String();
-    final assignments = await _guard(
+    final assignments = await guard(
       userId,
       () => c
           .from('staff_assignment')
@@ -502,7 +524,7 @@ final class SupabaseTransport implements SyncTransport {
           .lte('valid_from', now)
           .order('id'),
     );
-    final device = await _guard(
+    final device = await guard(
       userId,
       () => c
           .from('device')
@@ -510,7 +532,7 @@ final class SupabaseTransport implements SyncTransport {
           .eq('id', deviceId)
           .maybeSingle(),
     );
-    final lease = await _guard(
+    final lease = await guard(
       userId,
       () => c
           .from('scoring_lease')
