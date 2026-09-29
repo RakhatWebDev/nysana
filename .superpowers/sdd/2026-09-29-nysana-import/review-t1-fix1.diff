@@ -1,0 +1,396 @@
+diff --git a/packages/core/lib/src/ranking/team_standing.dart b/packages/core/lib/src/ranking/team_standing.dart
+index 2cf263a..668aa9f 100644
+--- a/packages/core/lib/src/ranking/team_standing.dart
++++ b/packages/core/lib/src/ranking/team_standing.dart
+@@ -50,12 +50,13 @@ Map<String, int> qualificationTotals({
+ 
+ /// Командный зачёт (aggregate.team_standing@1). [competitions] — итоговые
+ /// места программ (режимы `medals`, `points_by_place`);
+-/// [qualificationTotals] — очки участников по программам (режим
+-/// `qualification_total`, см. [qualificationTotals]).
++/// [programTotals] — очки участников по программам для режима
++/// `qualification_total`, по одной карте на программу (строит функция
++/// `qualificationTotals` выше).
+ List<TeamRow> teamStanding({
+   required TeamStandingParams params,
+   required List<List<FinalPlace>> competitions,
+-  List<Map<String, int>> qualificationTotals = const [],
++  List<Map<String, int>> programTotals = const [],
+   required Map<String, String> groupOfEntry,
+ }) {
+   final medals = <String, List<int>>{};
+@@ -86,7 +87,7 @@ List<TeamRow> teamStanding({
+   }
+ 
+   if (isQualification) {
+-    for (final program in qualificationTotals) {
++    for (final program in programTotals) {
+       final perGroup = <String, List<int>>{};
+       for (final MapEntry(key: entryId, value: total) in program.entries) {
+         final g = groupOfEntry[entryId];
+diff --git a/packages/core/lib/src/stage/qualification.dart b/packages/core/lib/src/stage/qualification.dart
+index 41226f3..be57d4e 100644
+--- a/packages/core/lib/src/stage/qualification.dart
++++ b/packages/core/lib/src/stage/qualification.dart
+@@ -394,39 +394,86 @@ QualificationState foldQualification(
+   );
+ }
+ 
+-/// Почему счёт перестрелки на границе отбора (элемент
+-/// `tie.resolved.shootoff_scores`) не укладывается в фазы [phases]
+-/// (`QualificationParams.shootoff`); `null` — укладывается. Счёт — сумма по
+-/// пройденным фазам подряд, `arrows` — стрелы в порядке фаз. Как в дуэли:
+-/// значение стрелы проверяется по её фазе, у решающей фазы
+-/// (closest_to_center) числового счёта нет.
+-/// - `shootoff_total_exceeds_phases` — больше суммы максимумов стрелковых фаз;
+-/// - `shootoff_arrows_exceed_phases` — стрел больше, чем во всех стрелковых
+-///   фазах (лишние пришлись бы на решающую фазу или за конец цепочки);
+-/// - `shootoff_arrow_value_not_allowed` — значение не из `arrow_values` фазы.
++/// Диагностика флага `invalid_value` на `tie.resolved`: почему счёт
++/// перестрелки на границе отбора (элемент `shootoff_scores`) не укладывается
++/// в фазы [phases] (`QualificationParams.shootoff`); `null` — укладывается.
++/// Свёртка ставит только флаг; причину по этой функции показывают люди и
++/// импорт (отчёт). Счёт — сумма стрел перестрелки, `arrows` — они же по
++/// порядку.
++///
++/// Принимаемые формы `arrows` (значение каждой стрелы — по её фазе, как в
++/// дуэли):
++/// - с первой стрелы фазы 1 подряд по фазам;
++/// - с первой стрелы любой более поздней стрелковой фазы (записан только
++///   поздний этап перестрелки).
++/// Если цепочка кончается стрелковой фазой (Жамбы, ответ владельца 2: при
++/// новом равенстве — ещё окно), стрелы за концом цепочки — повторы
++/// последней фазы: их число и итог не ограничены. Если цепочка кончается
++/// решающей фазой (closest_to_center: замер или судья) или пуста, после неё
++/// никто не стреляет: итог не больше суммы максимумов стрелковых фаз, стрел
++/// не больше, чем в них.
++///
++/// Причины:
++/// - `shootoff_total_exceeds_phases` — итог больше предела (только у цепочки
++///   без повторов);
++/// - `shootoff_total_mismatch` — `arrows` есть, но их сумма не равна итогу;
++/// - `shootoff_arrows_exceed_phases` — стрел больше, чем помещается в
++///   цепочку без повторов при любом начале;
++/// - `shootoff_arrow_value_not_allowed` — ни при одном начале значения не
++///   подходят своим фазам.
+ String? boundaryShootoffScoreError(
+   List<ShootoffPhase> phases, {
+   required int total,
+   List<int>? arrows,
+ }) {
+-  final allowed = <List<int>>[]; // допустимые значения по каждой стреле
+-  var maxTotal = 0;
+-  for (final phase in phases) {
+-    if (phase is! ArrowsPhase) break;
+-    maxTotal += phase.maxTotal;
+-    for (var i = 0; i < phase.arrows; i++) {
+-      allowed.add(phase.arrowValues);
++  final arrowPhases = [
++    for (final p in phases)
++      if (p is ArrowsPhase) p,
++  ];
++  final repeats = phases.isNotEmpty && phases.last is ArrowsPhase;
++  if (!repeats) {
++    var maxTotal = 0;
++    for (final p in arrowPhases) {
++      maxTotal += p.maxTotal;
+     }
++    if (total > maxTotal) return 'shootoff_total_exceeds_phases';
+   }
+-  if (total > maxTotal) return 'shootoff_total_exceeds_phases';
+   if (arrows == null) return null;
+-  if (arrows.length > allowed.length) return 'shootoff_arrows_exceed_phases';
+-  for (var i = 0; i < arrows.length; i++) {
+-    if (!allowed[i].contains(arrows[i])) {
+-      return 'shootoff_arrow_value_not_allowed';
++  var sum = 0;
++  for (final a in arrows) {
++    sum += a;
++  }
++  if (sum != total) return 'shootoff_total_mismatch';
++
++  // Прочтение с начала фазы [start]: null — подходит, иначе причина.
++  String? readFrom(int start) {
++    final allowed = <List<int>>[
++      for (final p in arrowPhases.skip(start))
++        for (var i = 0; i < p.arrows; i++) p.arrowValues,
++    ];
++    if (arrows.length > allowed.length && !repeats) {
++      return 'shootoff_arrows_exceed_phases';
+     }
++    for (var i = 0; i < arrows.length; i++) {
++      final values = i < allowed.length
++          ? allowed[i]
++          : arrowPhases.last.arrowValues;
++      if (!values.contains(arrows[i])) {
++        return 'shootoff_arrow_value_not_allowed';
++      }
++    }
++    return null;
++  }
++
++  if (arrowPhases.isEmpty) {
++    return arrows.isEmpty ? null : 'shootoff_arrows_exceed_phases';
++  }
++  final first = readFrom(0);
++  if (first == null) return null;
++  for (var start = 1; start < arrowPhases.length; start++) {
++    if (readFrom(start) == null) return null;
+   }
+-  return null;
++  return first;
+ }
+ 
+ final class _Resolution {
+diff --git a/packages/core/test/ranking/team_standing_test.dart b/packages/core/test/ranking/team_standing_test.dart
+index f0def39..0d86665 100644
+--- a/packages/core/test/ranking/team_standing_test.dart
++++ b/packages/core/test/ranking/team_standing_test.dart
+@@ -286,7 +286,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual({'a1': 50, 'a2': 40, 'a3': 30, 'a4': 20, 'b1': 45, 'b2': 45}),
+         ],
+         groupOfEntry: const {
+@@ -312,7 +312,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual({
+             'b1': 45, 'b2': 45, 'b3': 30, // 120, лучший 45
+             'c1': 50, 'c2': 35, 'c3': 35, // 120, лучший 50, второй 35
+@@ -345,7 +345,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual({'x1': 40, 'x2': 30, 'y1': 30, 'y2': 40, 'z1': 10}),
+         ],
+         groupOfEntry: const {
+@@ -374,7 +374,7 @@ void main() {
+           bestN: 3,
+         ),
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual({'a1': 50, 'a2': 10, 'b1': 30, 'b2': 30}),
+         ],
+         groupOfEntry: const {'a1': 'A', 'a2': 'A', 'b1': 'B', 'b2': 'B'},
+@@ -392,7 +392,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual(
+             {
+               'a1': 60,
+@@ -433,7 +433,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual({'a1': 40, 'a2': 35, 'b1': 30, 'b2': 25, 'b3': 15}),
+         ],
+         groupOfEntry: const {
+@@ -461,7 +461,7 @@ void main() {
+           bestN: 1,
+         ),
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual({'a1': 50, 'a2': 49, 'b1': 45}, stageId: 'q1'),
+           qual({'a5': 10, 'b5': 30, 'b6': 29}, stageId: 'q2'),
+         ],
+@@ -487,7 +487,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [
++        programTotals: [
+           qual({'a1': 3, 'b1': 0}),
+         ],
+         groupOfEntry: const {'a1': 'A', 'b1': 'B'},
+@@ -581,7 +581,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [totals],
++        programTotals: [totals],
+         groupOfEntry: bracketGroups,
+       );
+       expect(rankPoints(rows), [
+@@ -603,7 +603,7 @@ void main() {
+       final rows = teamStanding(
+         params: qt3,
+         competitions: const [],
+-        qualificationTotals: [totals],
++        programTotals: [totals],
+         groupOfEntry: bracketGroups,
+       );
+       expect(rankPoints(rows), [
+diff --git a/packages/core/test/stage/qualification_test.dart b/packages/core/test/stage/qualification_test.dart
+index 1541d5c..d7b04b2 100644
+--- a/packages/core/test/stage/qualification_test.dart
++++ b/packages/core/test/stage/qualification_test.dart
+@@ -506,27 +506,111 @@ void main() {
+       // Пятая стрела пришлась бы на решение судьи — там счёта нет.
+       expect(check(4, [1, 1, 1, 1, 0]), 'shootoff_arrows_exceed_phases');
+       expect(check(2, [2, 0, 0]), 'shootoff_arrow_value_not_allowed');
+-      // Значение по своей фазе: 2 допустимо в фазе 2, а не в фазе 1.
++      // Решающая фаза — последняя: после неё никто не стреляет, итог не
++      // больше суммы стрелковых фаз.
++      expect(check(1, [0, 0, 0, 1]), isNull, reason: 'phase 1 then 2');
++      expect(check(1, [1]), isNull, reason: 'phase 2 only');
++      // total обязан совпадать с суммой стрел.
++      expect(check(3, [1, 1]), 'shootoff_total_mismatch');
++      expect(check(4, [1, 1, 1, 1]), isNull);
++
++      // Цепочка кончается стрелковой фазой (Жамбы, ответ 2): после неё —
++      // ещё окна той же фазы, итог и число стрел не ограничены, значения —
++      // по фазе.
+       final jamby = [
+         const ArrowsPhase(arrows: 2, arrowValues: [0, 1]),
+         const ArrowsPhase(arrows: 1, arrowValues: [0, 1, 2, 3, 4, 5]),
+       ];
++      String? j(int total, [List<int>? arrows]) =>
++          boundaryShootoffScoreError(jamby, total: total, arrows: arrows);
++      expect(j(6, [1, 0, 5]), isNull);
++      expect(j(15, [1, 1, 5, 4, 4]), isNull, reason: 'two extra windows');
++      expect(j(40), isNull, reason: 'no cap after an arrow phase');
++      // Записано только с фазы 2 (и её повторов).
++      expect(j(4, [4]), isNull);
++      expect(j(9, [5, 0, 4]), isNull);
++      // 6 не допускается ни одной фазой ни при одном прочтении.
++      expect(j(6, [6]), 'shootoff_arrow_value_not_allowed');
++      expect(j(8, [1, 1, 6]), 'shootoff_arrow_value_not_allowed');
++      expect(j(5, [1, 4]), isNull, reason: 'phase 2 and one repeat');
++
+       expect(
+-        boundaryShootoffScoreError(jamby, total: 6, arrows: [1, 0, 5]),
+-        isNull,
+-      );
+-      expect(
+-        boundaryShootoffScoreError(jamby, total: 6, arrows: [5, 0, 1]),
+-        'shootoff_arrow_value_not_allowed',
++        boundaryShootoffScoreError(const [], total: 1),
++        'shootoff_total_exceeds_phases',
+       );
++    });
++
++    test('ALTYN ORDA boundary chains: Jamby repeats its last phase; Puta and '
++        'Qalqan end with the judge and keep the cap', () {
++      List<ShootoffPhase> chain(String key) =>
++          (parseDisciplineParams(
++                    altynOrdaPresetDrafts
++                        .firstWhere((d) => d.key == key)
++                        .params,
++                  )
++                  as ParamsOk<DisciplineParams>)
++              .value
++              .qualification
++              .shootoff!;
++      final jamby = chain('jamby');
++      // 5 стрел фазы 1 (по 1) + фаза 2 + ещё одно окно: 5 + 4 + 3 = 12.
+       expect(
+-        boundaryShootoffScoreError(jamby, total: 8),
+-        'shootoff_total_exceeds_phases',
++        boundaryShootoffScoreError(
++          jamby,
++          total: 12,
++          arrows: [1, 1, 1, 1, 1, 4, 3],
++        ),
++        isNull,
+       );
+       expect(
+-        boundaryShootoffScoreError(const [], total: 1),
+-        'shootoff_total_exceeds_phases',
++        boundaryShootoffScoreError(jamby, total: 4, arrows: [4]),
++        isNull,
++        reason: 'phase-2 window recorded alone',
+       );
++      for (final key in ['puta', 'qalqan']) {
++        // 9 + 1 = 10 — наибольший счёт до решения судьи/замера.
++        expect(boundaryShootoffScoreError(chain(key), total: 10), isNull);
++        expect(
++          boundaryShootoffScoreError(chain(key), total: 11),
++          'shootoff_total_exceeds_phases',
++          reason: key,
++        );
++        expect(
++          boundaryShootoffScoreError(
++            chain(key),
++            total: 10,
++            arrows: [for (var i = 0; i < 11; i++) i == 0 ? 0 : 1],
++          ),
++          'shootoff_arrows_exceed_phases',
++          reason: key,
++        );
++      }
++    });
++
++    test('a total that is not the sum of its arrows is invalid_value', () {
++      final b = EventBuilder();
++      final mismatch = b.tieResolved([
++        {
++          ...tieGroup('tb:2', ['b', 'c'], ['c', 'b']),
++          'shootoff_scores': [
++            {
++              'entry_id': 'b',
++              'total': 1,
++              'arrows': [1, 0, 1],
++            },
++            {
++              'entry_id': 'c',
++              'total': 3,
++              'arrows': [1, 1, 1],
++            },
++          ],
++        },
++      ]);
++      final s = fold(['a', 'b', 'c'], p: phased, [...boundary(b), mismatch]);
++      expect(codes(s), [
++        'invalid_value:${mismatch.eventId}',
++        'tie_unresolved:tb:2',
++      ]);
+     });
+ 
+     test('scores with a non-shootoff method or wrong people are invalid', () {
+diff --git a/server/worker/lib/src/fold.dart b/server/worker/lib/src/fold.dart
+index 3ea17c8..622db65 100644
+--- a/server/worker/lib/src/fold.dart
++++ b/server/worker/lib/src/fold.dart
+@@ -215,7 +215,7 @@ ProjectionSet _foldAggregate(
+   // квалификации): из свёртки ядра, не из проекций, и независимо от того,
+   // досчитана ли сетка программы; `dsq` сетки при annul_all исключает
+   // участника (qualificationTotals).
+-  final qualificationTotalsByProgram = <Map<String, int>>[];
++  final programTotals = <Map<String, int>>[];
+   final groupOfEntry = <String, String>{};
+   for (final source in snap.sources) {
+     final qualification = foldQualification(source.qualification.snapshot, [
+@@ -226,7 +226,7 @@ ProjectionSet _foldAggregate(
+         : foldElimination(source.elimination!, [
+             for (final e in source.eliminationEvents) e.toCoreEvent(),
+           ]);
+-    qualificationTotalsByProgram.add(
++    programTotals.add(
+       qualificationTotals(
+         qualification: qualification,
+         elimination: elimination,
+@@ -244,7 +244,7 @@ ProjectionSet _foldAggregate(
+   final rows = teamStanding(
+     params: snap.params,
+     competitions: competitions,
+-    qualificationTotals: qualificationTotalsByProgram,
++    programTotals: programTotals,
+     groupOfEntry: groupOfEntry,
+   );
+ 

@@ -172,3 +172,57 @@ New tests:
 
 ### Notes
 - `task-7-brief.md` shows as modified in the worktree; that is the coordinator's quorum note. I left it out of my commits.
+
+---
+
+## Fix round 1 (review "Needs fixes")
+
+**Status: DONE.** Commit `78242f9` fix(core): boundary shoot-off accepts extra windows and late-phase records. Not pushed.
+
+### I1: extra windows and late-phase records (`boundaryShootoffScoreError`, `stage/qualification.dart`)
+- **Chain ending in an `ArrowsPhase`** (Jamby, owner answer 2: after the last phase comes another window and the judge decides): arrows beyond the chain are repeats of the last phase. Each repeat is checked against the last phase's `arrow_values`, and neither the total nor the arrow count is capped.
+- **Chain ending in `closest_to_center`** (measured or judged): the cumulative cap stays, on both the total and the arrow count, because nobody shoots after that phase. An empty chain is treated the same way, since there are no arrow phases: any numeric score is rejected.
+- **Accepted `arrows` forms**, documented in the doc comment. Each arrow is checked against its own phase, as in the duel.
+  - (a) From the first arrow of phase 1, phase by phase.
+  - (b) From the first arrow of any later arrow phase, i.e. only a later stage of the shoot-off was recorded.
+  - Repeats follow the chain end in both forms, when the chain ends in an arrow phase.
+  - A score is accepted if any starting phase fits. When none fits, the reason from reading (a) is returned.
+  - This covers "aligned to end at the last phase" without ambiguity: `[4]` alone on Jamby is read as starting at phase 2.
+- Consequence: on a chain that ends in an arrow phase, a sequence such as `[5, 0, 1]` is now accepted as a phase-2 window plus repeats. An earlier test expected it to be rejected; I replaced it with the new semantics and a value no phase allows (`6`).
+
+### Minor 3: sum of arrows
+- When `arrows` is present, `total` must equal `sum(arrows)`. Otherwise the reason is `shootoff_total_mismatch`, and the fold takes the same `invalid_value:<event_id>` path, leaving the group unresolved.
+
+### Minor 4: rename
+- The `teamStanding` parameter is renamed from `qualificationTotals` to `programTotals`. The doc now points to the `qualificationTotals` function that builds it. Tests and the worker call site are updated.
+
+### Minor 5: diagnostic function
+- `boundaryShootoffScoreError` stays public. Its doc comment now says it is the diagnostic for the `invalid_value` flag on `tie.resolved`, meant for people and the import report; the fold itself only sets the flag.
+
+### Tests
+New or changed tests in `test/stage/qualification_test.dart`:
+- **Presets:**
+  - Jamby total 12 with 7 arrows `[1,1,1,1,1,4,3]` is accepted.
+  - Jamby `[4]` alone is accepted as a phase-2 window.
+  - Puta and Qalqan: total 10 is accepted, 11 gives `shootoff_total_exceeds_phases`, and 11 arrows give `shootoff_arrows_exceed_phases`.
+- **Reason codes on a Jamby-like chain:** extra windows, no cap, late-phase starts, and a value no phase allows.
+- **Chain ending with the judge:** phase 2 alone, and the mismatch reason.
+- **Fold:** a mismatching total becomes `invalid_value` plus `tie_unresolved`.
+
+### TDD evidence
+- **RED:** `dart test -p vm test/stage/qualification_test.dart` gave `+25 -3`:
+  - `reasons follow the phases`: `Expected: 'shootoff_total_mismatch' Actual: <null>`
+  - `ALTYN ORDA boundary chains`: `Expected: null Actual: 'shootoff_total_exceeds_phases'` (Jamby total 12)
+  - `a total that is not the sum of its arrows is invalid_value`: `Expected: ['invalid_value:ev-00001', 'tie_unresolved:tb:2'] Actual: []`
+- **GREEN:** after the implementation, the full core VM suite gave `+252: All tests passed!`. On the way I fixed my own wrong test data: `[0,0,0,1]` with total 4 became total 1.
+
+### Test runs
+- core, VM plus Chrome: **+494, all passed**
+- worker, unit plus integration: **+144, all passed**
+- sync unit: **+140, all passed**
+- tools/atyrau: **+154, all passed**
+- pgTAP after `npx supabase db reset`: **Files=29, Tests=917, Result: PASS**. A second `test db` run without a reset reports `Tests=905`, still PASS; some files plan fewer tests on an already-used DB, which is pre-existing behaviour. Right after a reset it is 917.
+- `dart format` shows 0 changed and `dart analyze --fatal-infos` is clean in core, worker, sync and atyrau.
+
+### I2
+- No code change, per the ruling (task-8-brief).
