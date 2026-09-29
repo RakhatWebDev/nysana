@@ -316,6 +316,95 @@ void main() {
       expect(r.undescribedReason(u), contains('described values changed'));
     });
 
+    test('a hand-built bye agrees in all three sources: the pair, "-" '
+        'scores and the winner', () {
+      final ex = plan.export;
+      final old = ex.matches['puta_mens_1_16_1']!;
+      final bye = MatchDoc(
+        matchId: old.matchId,
+        discipline: old.discipline,
+        category: old.category,
+        stage: old.stage,
+        status: MatchStatus.finished,
+        athlete1Id: old.athlete1Id,
+        athlete1Name: old.athlete1Name,
+        athlete1Data: old.athlete1Data,
+        winnerId: old.athlete1Id,
+        createdAt: old.createdAt,
+      );
+      final byeEx = FirestoreExport(
+        manifest: ex.manifest,
+        athletes: ex.athletes,
+        athleteSeries: ex.athleteSeries,
+        matches: {...ex.matches, 'puta_mens_1_16_1': bye},
+        judges: ex.judges,
+        bracketConfigs: ex.bracketConfigs,
+        protests: ex.protests,
+        targets: ex.targets,
+        archives: ex.archives,
+        archiveResults: ex.archiveResults,
+        broadcastCount: ex.broadcastCount,
+        judgeFeedbackCount: ex.judgeFeedbackCount,
+        warnings: ex.warnings,
+        issues: ex.issues,
+      );
+      final byePlan = planImport(byeEx);
+      final b = expected[ProtocolKind.bracket]!;
+      bool m1(ProtocolRow r) =>
+          r.values['discipline'] == 'Puta' &&
+          r.values['category'] == 'Mens' &&
+          r.values['stage'] == '1_16' &&
+          r.values['match'] == '1';
+      final rows = [
+        for (final r in b.rows)
+          if (!m1(r))
+            r
+          else
+            ProtocolRow(r.line, {
+              ...r.values,
+              if (r.values['slot'] == '2') ...{
+                'target': byeTarget,
+                'position': noValue,
+              },
+              'round_1': noValue,
+              'round_2': noValue,
+              'round_3': noValue,
+              'shootoff': noValue,
+              'total': noValue,
+              'winner': r.values['slot'] == '1' ? '1' : '0',
+            }, r.key),
+      ];
+      final r = compareSources(
+        plan: byePlan,
+        st: st,
+        core: coreLikeFirestore(byePlan, st),
+        protocols: {
+          ...expected,
+          ProtocolKind.bracket: ProtocolFile(
+            ProtocolKind.bracket,
+            b.source,
+            rows,
+          ),
+        },
+        unreconciled: const [],
+        corrections: corrections,
+      );
+      final ids = {for (final i in r.items) i.id: i};
+      const base = 'bracket/Puta/Mens/1_16/1';
+      final athlete = ids['$base/slot2/athlete']!;
+      expect(
+        [athlete.core, athlete.firestore, athlete.protocol],
+        ['bye', 'bye', 'bye'],
+      );
+      for (final k in ['athlete', 'round_1', 'total', 'shootoff', 'winner']) {
+        for (final slot in [1, 2]) {
+          expect(ids['$base/slot$slot/$k']!.agrees, isTrue, reason: '$slot $k');
+        }
+      }
+      expect(ids['$base/slot1/winner']!.core, '1');
+      expect(ids['$base/slot2/total']!.core, noValue);
+    });
+
     test('a correction removed: its items are undescribed, exit 2, one '
         'report line each', () {
       final kept = [

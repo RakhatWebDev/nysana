@@ -75,6 +75,12 @@ class _Pending {
   final Map<String, Object?> envelope;
 }
 
+/// An old match with exactly one athlete and no round scores: a bye. The
+/// import sends nothing for it (the core decides it from the seeds).
+bool isLegacyBye(MatchDoc doc) =>
+    (doc.athlete1Id == null) != (doc.athlete2Id == null) &&
+    doc.roundScores.isEmpty;
+
 /// The payload of an imported `entry.status_changed`. The import records
 /// one thing with it only: an unplayed final (owner answer 5c), both
 /// finalists `dns` on the bracket stage. Any other status throws — it would
@@ -861,8 +867,7 @@ class _Bracket {
       final path = 'matches/${m.id}';
       String? entryOf(String? athleteId) =>
           athleteId == null ? null : x.st.entry(d, athleteId);
-      if ((doc.athlete1Id == null) != (doc.athlete2Id == null) &&
-          doc.roundScores.isEmpty) {
+      if (isLegacyBye(doc)) {
         // A bye: the core decides it from the seeds (its match has one side
         // only); there is nothing to send. compare checks the pair and the
         // winner.

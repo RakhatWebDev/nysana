@@ -73,6 +73,18 @@ List<String> refusals(ImportPlan plan, PrecheckDecisions decisions) => [
         !decisions.protestOutcomes.containsKey(id))
       'resolved protest without an outcome: protests/$id '
           '(protest_outcomes.$id)',
+  for (final p in plan.programs)
+    if (!plan.export.bracketConfigs.values.any(
+          (b) => b.discipline == p.discipline && b.category == p.category,
+        ) &&
+        decisions
+                .decisions['bracket_config_missing/bracket_config/'
+                    '${p.discipline.wire}/${p.category.wire}']
+                ?.bracketSize ==
+            null)
+      'no bracket_config for ${p.key}: decide '
+          '"bracket_config_missing/bracket_config/${p.key}": '
+          '{decision: format_param, bracket_size: N}',
 ];
 
 /// The whole import against [dbUrl]. Throws [ImportException] when refused

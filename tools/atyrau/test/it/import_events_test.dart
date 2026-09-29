@@ -102,7 +102,7 @@ FirestoreExport fixtureExport(FirestoreExport ex) {
     athleteSeries: const {},
     matches: const {},
     judges: ex.judges,
-    bracketConfigs: const {},
+    bracketConfigs: ex.bracketConfigs,
     protests: const {},
     targets: ex.targets,
     archives: const {},

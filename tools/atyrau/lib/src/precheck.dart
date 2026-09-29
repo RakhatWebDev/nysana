@@ -98,12 +98,16 @@ class PrecheckItem {
 }
 
 class Decision {
-  const Decision(this.resolution, {this.note});
+  const Decision(this.resolution, {this.note, this.bracketSize});
 
   final Resolution resolution;
 
   /// The owner's remark; not printed (it may contain anything).
   final String? note;
+
+  /// For `bracket_config_missing/…`: the bracket size the programme is
+  /// imported with.
+  final int? bracketSize;
 }
 
 /// A malformed `precheck_decisions.yaml`.
@@ -122,6 +126,7 @@ class DecisionsFormatException implements Exception {
 /// decisions:
 ///   "<item id>": data_error | format_param | fix
 ///   "<item id>": {decision: fix, note: "..."}
+///   "bracket_config_missing/bracket_config/Jamby/Womens": {decision: format_param, bracket_size: 16}
 /// protest_outcomes:
 ///   <protest id>: upheld | rejected
 /// ```
@@ -180,9 +185,10 @@ class PrecheckDecisions {
     section('decisions').forEach((id, raw) {
       if (raw is YamlMap) {
         for (final k in raw.keys) {
-          if (k != 'decision' && k != 'note') {
+          if (k != 'decision' && k != 'note' && k != 'bracket_size') {
             throw DecisionsFormatException(
-              'decisions.$id: unknown key "$k" (expected decision, note)',
+              'decisions.$id: unknown key "$k" (expected decision, note, '
+              'bracket_size)',
             );
           }
         }
@@ -190,9 +196,16 @@ class PrecheckDecisions {
         if (note != null && note is! String) {
           throw DecisionsFormatException('decisions.$id: note must be text');
         }
+        final size = raw['bracket_size'];
+        if (size != null && size is! int) {
+          throw DecisionsFormatException(
+            'decisions.$id: bracket_size must be a number',
+          );
+        }
         decisions[id] = Decision(
           wireOf(Resolution.values, (r) => r.wire, raw['decision'], id),
           note: note as String?,
+          bracketSize: size as int?,
         );
       } else {
         decisions[id] = Decision(
@@ -713,6 +726,40 @@ List<PrecheckItem> bracketSizeItems(FirestoreExport ex) => [
       ),
 ];
 
+/// A decision item `bracket_config_missing/bracket_config/<D>/<C>` for every
+/// imported programme (athletes with results in a discipline and category)
+/// without a `bracket_config` document. The import refuses it until it is
+/// decided `{decision: format_param, bracket_size: N}` (N a power of two).
+List<PrecheckItem> bracketConfigMissingItems(FirestoreExport ex) {
+  final programmes = <(Discipline, Category)>{
+    for (final a in ex.athletes.values)
+      if (a.isTestData != true && a.category != null)
+        for (final d in _imported)
+          if (a.disciplines.contains(d) && _rounds(a, d).isNotEmpty)
+            (d, a.category!),
+  };
+  final configured = {
+    for (final b in ex.bracketConfigs.values)
+      if (b.discipline != null && b.category != null)
+        (b.discipline!, b.category!),
+  };
+  return [
+    for (final d in _imported)
+      for (final c in Category.values)
+        if (programmes.contains((d, c)) && !configured.contains((d, c)))
+          PrecheckItem(
+            kind: 'bracket_config_missing',
+            path: 'bracket_config',
+            detail: '${d.wire}/${c.wire}',
+            level: ItemLevel.decision,
+            message:
+                '${d.wire} ${c.wire}: no bracket_config document; decide the '
+                'bracket size: {decision: format_param, bracket_size: N} '
+                '(N a power of two; the preset has $presetBracketSizeForPrecheck)',
+          ),
+  ];
+}
+
 /// All findings for an export, in a stable order.
 List<PrecheckItem> precheckItems(FirestoreExport ex) {
   final items = <PrecheckItem>[];
@@ -738,6 +785,7 @@ List<PrecheckItem> precheckItems(FirestoreExport ex) {
   }
 
   items.addAll(bracketSizeItems(ex));
+  items.addAll(bracketConfigMissingItems(ex));
   items.addAll(qualificationItems(ex.athletes));
   items.addAll(
     cutItems(

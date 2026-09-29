@@ -300,6 +300,7 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
         if (byProgram.containsKey((d, c)))
           ProgramPlan(d, c, byProgram[(d, c)]!),
   ];
+  bool powerOfTwo(int n) => n >= 2 && (n & (n - 1)) == 0;
   final bracketSizes = <(Discipline, Category), int>{};
   for (final id in ex.bracketConfigs.keys.toList()..sort()) {
     final b = ex.bracketConfigs[id]!;
@@ -312,9 +313,14 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
         decisions
                 ?.decisions['format_param/bracket_size/${d.wire}/${c.wire}']
                 ?.resolution ==
-            Resolution.formatParam &&
-        b.size >= 2 &&
-        (b.size & (b.size - 1)) == 0;
+            Resolution.formatParam;
+    if (decided && !powerOfTwo(b.size)) {
+      throw ImportException(
+        'bracket_config/$id: size ${b.size} is decided format_param, but a '
+        'bracket size must be a power of two (2, 4, 8, 16, 32…); decide it '
+        'otherwise in precheck_decisions.yaml',
+      );
+    }
     if (decided) bracketSizes[(d, c)] = b.size;
     notes.add(
       ImportNote(
@@ -326,6 +332,35 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
             : 'size ${b.size} differs from the preset bracket of '
                   '$presetBracketSize and is not decided format_param: the '
                   'core seeds $presetBracketSize',
+      ),
+    );
+  }
+  // A programme without bracket_config: the size the owner decided
+  // (bracket_config_missing; the import refuses it until decided).
+  for (final p in programs) {
+    final d = p.discipline;
+    final c = p.category;
+    if (ex.bracketConfigs.values.any(
+      (b) => b.discipline == d && b.category == c,
+    )) {
+      continue;
+    }
+    final size = decisions
+        ?.decisions['bracket_config_missing/bracket_config/${d.wire}/${c.wire}']
+        ?.bracketSize;
+    if (size == null) continue;
+    if (!powerOfTwo(size)) {
+      throw ImportException(
+        '${p.key}: the decided bracket_size $size is not a power of two',
+      );
+    }
+    if (size != presetBracketSize) bracketSizes[(d, c)] = size;
+    notes.add(
+      ImportNote(
+        'bracket',
+        'bracket_config (${p.key})',
+        'no bracket_config document: bracket_size $size as decided in '
+            'precheck',
       ),
     );
   }

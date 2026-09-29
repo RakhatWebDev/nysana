@@ -191,7 +191,8 @@ from public.organization limit 1'''),
     expect(report, contains('**No undescribed discrepancy.**'));
     expect(report, contains('- unreconciled.csv: 0 row(s)'));
     expect(report, isNot(contains('## Correction items that match no')));
-    // Every correction is used; the byes agree in all three sources.
+    // Every correction is used; the Jamby Womens bracket of 16 and its
+    // unplayed final (5c) agree in all three sources: no line for them.
     for (final id in [
       'countback-below-the-cut',
       'jamby-mens-stored-total',
@@ -199,10 +200,62 @@ from public.organization limit 1'''),
     ]) {
       expect(report, contains('`$id`'));
     }
-    expect(report, isNot(contains('/1_16/1/slot2/athlete`')));
+    expect(report, isNot(contains('`bracket/Jamby/Womens/')));
     for (final a in ex.athletes.values) {
       expect(report, isNot(contains(a.fullName)));
     }
+  });
+
+  test('review probe: a described protocol cell retyped is undescribed '
+      '("described values changed"), exit 2', () async {
+    final te = caseOf('protocol_transcription_error');
+    final key = te['key']! as Map<String, Object?>;
+    final col = te['column']! as String;
+    final set = readProtocolDir('${dir.path}/expected');
+    final b = set[ProtocolKind.bracket]!;
+    final rows = [
+      for (final r in b.rows)
+        r.values['discipline'] == 'Puta' &&
+                r.values['category'] == 'Womens' &&
+                r.values['stage'] == '1_8' &&
+                r.values['match'] == key['match'] &&
+                r.values['slot'] == key['slot']
+            ? ProtocolRow(r.line, {
+                ...r.values,
+                col: '14',
+                // Keep the row valid: its total follows the retyped round.
+                'total':
+                    '${int.parse(r.values['total']!) + 14 - int.parse(r.values[col]!)}',
+                'shootoff': r.values['shootoff'] == noValue
+                    ? noValue
+                    : '${r.values['shootoff']!.split('+').first}+'
+                          '${int.parse(r.values['total']!) + 14 - int.parse(r.values[col]!)}',
+              }, r.key)
+            : r,
+    ];
+    final probe = Directory('${dir.path}/expected_probe')..createSync();
+    for (final k in ProtocolKind.values) {
+      File('${probe.path}/${k.fileName}').writeAsStringSync(
+        protocolCsv(k, k == ProtocolKind.bracket ? rows : set[k]!.rows),
+      );
+    }
+    File('${probe.path}/unreconciled.csv').writeAsStringSync(
+      File('${dir.path}/expected/unreconciled.csv').readAsStringSync(),
+    );
+    final (code, report) = await compare(
+      expected: 'expected_probe',
+      corrections: '${dir.path}/known_corrections.yaml',
+      report: 'compare_probe.md',
+    );
+    expect(code, ExitCodes.unresolved);
+    expect(
+      report,
+      contains(
+        '| `bracket/Puta/Womens/1_8/${key['match']}/slot${key['slot']}/$col` '
+        '| ${te['firestore']} | ${te['firestore']} | 14 | protocol_edit | '
+        'described values changed',
+      ),
+    );
   });
 
   test(

@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:atyrau/src/firestore/model.dart';
 import 'package:atyrau/src/firestore/reader.dart';
 import 'package:atyrau/src/import/command.dart';
-import 'package:atyrau/src/import/events.dart' show legacyStatusPayload;
+import 'package:atyrau/src/import/events.dart'
+    show isLegacyBye, legacyStatusPayload;
 import 'package:atyrau/src/import/registry.dart';
 import 'package:atyrau/src/import/session.dart';
 import 'package:atyrau/src/import/structure.dart';
@@ -80,7 +81,7 @@ void main() {
       expect(parseTarget('12Z'), isNull);
       expect(parseTarget('A12'), isNull);
       expect(parseTarget('0A'), isNull);
-      // Jamby Womens is under-filled (30 entrants, planted bracket_bye).
+      // Jamby Womens has 30 entrants (a bracket of 16, planted bracket_size).
       expect(plan.targets.length, 37 + 36 + 37 + 30 + 37 + 37);
     });
 
@@ -188,6 +189,134 @@ void main() {
       expect(parseMatchId('puta_mens_1_16_x'), isNull);
       expect(parseMatchId('puta_juniors_final_1'), isNull);
       expect(parseMatchId('archery_mens_final_1'), isNull);
+    });
+  });
+
+  test('a bye: one athlete and no round scores; the import sends nothing', () {
+    expect(
+      isLegacyBye(
+        const MatchDoc(
+          status: MatchStatus.finished,
+          athlete1Id: 'a',
+          winnerId: 'a',
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      isLegacyBye(const MatchDoc(status: MatchStatus.pending, athlete2Id: 'b')),
+      isTrue,
+    );
+    expect(
+      isLegacyBye(
+        const MatchDoc(
+          status: MatchStatus.finished,
+          athlete1Id: 'a',
+          athlete2Id: 'b',
+          winnerId: 'a',
+        ),
+      ),
+      isFalse,
+      reason: 'two athletes: a winner without a score, not a bye',
+    );
+    expect(
+      isLegacyBye(
+        const MatchDoc(
+          status: MatchStatus.finished,
+          athlete1Id: 'a',
+          roundScores: {1: DuelRound(5, null)},
+        ),
+      ),
+      isFalse,
+      reason: 'scores are not a bye',
+    );
+    expect(isLegacyBye(const MatchDoc(status: MatchStatus.pending)), isFalse);
+  });
+
+  group('bracket_config', () {
+    FirestoreExport withConfigs(Map<String, BracketConfigDoc> configs) =>
+        FirestoreExport(
+          manifest: ex.manifest,
+          athletes: ex.athletes,
+          athleteSeries: ex.athleteSeries,
+          matches: ex.matches,
+          judges: ex.judges,
+          bracketConfigs: configs,
+          protests: ex.protests,
+          targets: ex.targets,
+          archives: ex.archives,
+          archiveResults: ex.archiveResults,
+          broadcastCount: ex.broadcastCount,
+          judgeFeedbackCount: ex.judgeFeedbackCount,
+          warnings: ex.warnings,
+          issues: ex.issues,
+        );
+    PrecheckDecisions decide(String id, Decision d) =>
+        PrecheckDecisions(decisions: {id: d});
+
+    test('a non-power-of-two size decided format_param is refused (error)', () {
+      final bad = withConfigs({
+        ...ex.bracketConfigs,
+        'jamby_womens': const BracketConfigDoc(
+          discipline: Discipline.jamby,
+          category: Category.womens,
+          startStage: MatchStage.r8,
+          size: 12,
+        ),
+      });
+      expect(
+        () => planImport(
+          bad,
+          decisions: decide(
+            'format_param/bracket_size/Jamby/Womens',
+            const Decision(Resolution.formatParam),
+          ),
+        ),
+        throwsA(
+          isA<ImportException>().having(
+            (e) => e.message,
+            'message',
+            contains('must be a power of two'),
+          ),
+        ),
+      );
+      // Undecided: the core seeds 32 (a note), no error.
+      expect(
+        planImport(bad).bracketSize(Discipline.jamby, Category.womens),
+        32,
+      );
+    });
+
+    test('a missing bracket_config: precheck asks, the import refuses until '
+        'the size is decided', () {
+      final missing = withConfigs({
+        for (final e in ex.bracketConfigs.entries)
+          if (e.key != 'qalqan_mens') e.key: e.value,
+      });
+      expect(
+        [for (final i in bracketConfigMissingItems(missing)) i.id],
+        ['bracket_config_missing/bracket_config/Qalqan/Mens'],
+      );
+      expect(
+        refusals(planImport(missing), PrecheckDecisions.empty),
+        contains(startsWith('no bracket_config for Qalqan/Mens')),
+      );
+      final d = PrecheckDecisions.parse('''
+decisions:
+  "bracket_config_missing/bracket_config/Qalqan/Mens": {decision: format_param, bracket_size: 16}
+''');
+      expect(d.decisions.values.single.bracketSize, 16);
+      final plan2 = planImport(missing, decisions: d);
+      expect(refusals(plan2, d), isNot(contains(contains('bracket_config'))));
+      expect(plan2.bracketSize(Discipline.qalqan, Category.mens), 16);
+      final odd = PrecheckDecisions.parse('''
+decisions:
+  "bracket_config_missing/bracket_config/Qalqan/Mens": {decision: format_param, bracket_size: 10}
+''');
+      expect(
+        () => planImport(missing, decisions: odd),
+        throwsA(isA<ImportException>()),
+      );
     });
   });
 
