@@ -36,7 +36,7 @@ final class Receiver {
     final report = PullReport();
     var refreshed = false;
     while (true) {
-      final after = await _store.cursor(tournamentId);
+      final after = await _store.cursor(tournamentId, userId);
       final EventsPage page;
       try {
         page = await _transport.eventsSince(
@@ -63,7 +63,7 @@ final class Receiver {
       if (!(last > after)) {
         throw StateError('events_since did not advance: $after → $last');
       }
-      await _store.putEvents(tournamentId, page.events, last);
+      await _store.putEvents(tournamentId, userId, page.events, last);
       report.events.addAll(page.events);
       report.stages.addAll(page.events.map((e) => e.stageId));
     }

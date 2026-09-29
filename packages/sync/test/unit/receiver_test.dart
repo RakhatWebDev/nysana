@@ -35,7 +35,7 @@ void main() {
     expect(r.events, hasLength(7));
     expect(r.stages, {'s', 's2'});
     expect(server.pulls, hasLength(4));
-    expect(await store.cursor('t'), server.feed.last.$1);
+    expect(await store.cursor('t', 'u1'), server.feed.last.$1);
     expect(await store.eventsOfStage('t', 's'), hasLength(4));
     // догнал — следующий pull ничего не приносит
     expect((await receiver.pull('u1', 't')).events, isEmpty);
@@ -47,7 +47,7 @@ void main() {
     server.publishHidden();
     final r = await receiver.pull('u1', 't');
     expect(r.events, hasLength(1));
-    expect(await store.cursor('t'), server.feed.last.$1);
+    expect(await store.cursor('t', 'u1'), server.feed.last.$1);
     server.publish(ev);
     expect((await receiver.pull('u1', 't')).events, hasLength(1));
     expect(server.pulls.last, server.feed.last.$1);
@@ -60,7 +60,7 @@ void main() {
     store.faults = (op) => op == 'putEvents' && server.pulls.length == 2;
     await expectLater(receiver.pull('u1', 't'), throwsA(isA<SimulatedCrash>()));
     store.faults = null;
-    expect(await store.cursor('t'), server.feed[2].$1);
+    expect(await store.cursor('t', 'u1'), server.feed[2].$1);
     final r = await receiver.pull('u1', 't');
     expect(
       [for (final e in r.events) e.eventId],
@@ -93,6 +93,33 @@ void main() {
       expect((await store.event('mine'))!.eventId, 'mine');
     },
   );
+
+  test('C2: one user pulling first does not hide an earlier event from '
+      'another user with a different area, on the same local store', () async {
+    // Событие B — видно только B, раньше в журнале сервера.
+    final bEvent = server.publish((c) => ev(c, id: 'b1'), visibleTo: {'userB'});
+    // Событие A — видно только A, позже в журнале сервера.
+    server.publish((c) => ev(c, id: 'a1'), visibleTo: {'userA'});
+
+    // A входит первым и пробегает журнал до конца своей области — курсор
+    // на общем локальном хранилище устройства продвигается мимо позиции
+    // b1, хотя A её никогда не видел.
+    final ra = await receiver.pull('userA', 't');
+    expect(ra.events.map((e) => e.eventId), ['a1']);
+
+    // B входит на этом же устройстве и тянет журнал впервые от своего
+    // имени: его собственное, более раннее событие должно прийти, а не
+    // оказаться позади уже продвинутого курсора A (C2).
+    final rb = await receiver.pull('userB', 't');
+    expect(
+      rb.events.map((e) => e.eventId),
+      ['b1'],
+      reason:
+          'B must still receive their own earlier event even though '
+          'A already pulled past its position in the journal',
+    );
+    expect((await store.event('b1'))!.eventId, bEvent.eventId);
+  });
 
   test('the channel wakes on events, leases and assignments', () {
     expect(Receiver.wakesUp(const StaffSignal('event', {})), isTrue);

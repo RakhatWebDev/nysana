@@ -124,7 +124,7 @@ Future<void> _run(int seed) async {
     await engine.runOnce();
     await checkStatuses();
     if ((await store.outbox()).every((e) => e.sendState == SendState.acked) &&
-        (await store.cursor('t')) ==
+        (await store.cursor('t', current)) ==
             (server.feed.lastOrNull?.$1 ?? SyncCursor.start)) {
       break;
     }

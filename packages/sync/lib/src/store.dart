@@ -15,7 +15,11 @@ abstract interface class SyncReader {
   /// Номер, который получит следующая запись очереди (с 1).
   Future<int> nextClientSeq();
 
-  Future<SyncCursor> cursor(String tournamentId);
+  /// Курсор `events_since` этого пользователя (§4): видимость сервера
+  /// зависит от области автора запроса, поэтому курсор ведётся по
+  /// (турнир, пользователь) — общий на турнир курсор скрыл бы от одного
+  /// автора события, мимо которых уже пробежал курсор другого (C2).
+  Future<SyncCursor> cursor(String tournamentId, String userId);
 
   /// События этапа из `local_events` в порядке курсора.
   Future<List<ServerEvent>> eventsOfStage(String tournamentId, String stageId);
@@ -56,10 +60,14 @@ abstract interface class SyncWriter implements SyncReader {
   /// падения процесса, §3 п. 2). Возвращает число сброшенных.
   Future<int> resetSent([Iterable<String>? eventIds]);
 
-  /// Кладёт страницу `events_since` в `local_events` и двигает курсор — одной
-  /// транзакцией. Курсор назад не двигается ([StateError]).
+  /// Кладёт страницу `events_since` в `local_events` и двигает курсор
+  /// [userId] — одной транзакцией. Курсор назад не двигается ([StateError]).
+  /// События — в общую для устройства `local_events` (видимые другому
+  /// автору того же устройства события пока также остаются видимы ему —
+  /// известный минус, не в этом раунде правок).
   Future<void> putEvents(
     String tournamentId,
+    String userId,
     List<ServerEvent> events,
     SyncCursor cursor,
   );

@@ -135,17 +135,17 @@ void storeContract(
   });
 
   test('events and the cursor move together, forward only', () async {
-    expect(await store.cursor('t'), SyncCursor.start);
-    await store.putEvents('t', [
+    expect(await store.cursor('t', 'u1'), SyncCursor.start);
+    await store.putEvents('t', 'u1', [
       event('e2', const SyncCursor('10', 2, 2)),
       event('e1', const SyncCursor('10', 1, 1)),
       event('x', const SyncCursor('10', 3, 3), stage: 's2'),
     ], const SyncCursor('10', 3, 3));
-    await store.putEvents('t2', [
+    await store.putEvents('t2', 'u1', [
       event('y', const SyncCursor('5', 1, 1)),
     ], const SyncCursor('5', 1, 1));
-    expect(await store.cursor('t'), const SyncCursor('10', 3, 3));
-    expect(await store.cursor('t2'), const SyncCursor('5', 1, 1));
+    expect(await store.cursor('t', 'u1'), const SyncCursor('10', 3, 3));
+    expect(await store.cursor('t2', 'u1'), const SyncCursor('5', 1, 1));
     expect(
       [for (final e in await store.eventsOfStage('t', 's')) e.eventId],
       ['e1', 'e2'],
@@ -153,22 +153,48 @@ void storeContract(
     expect(await store.eventsOfStage('t2', 's2'), isEmpty);
     // курсор назад — отказ, ничего не записано
     await expectLater(
-      store.putEvents('t', [
+      store.putEvents('t', 'u1', [
         event('z', const SyncCursor('9', 1, 1)),
       ], const SyncCursor('9', 1, 1)),
       throwsStateError,
     );
     expect(await store.event('z'), isNull);
     // пустая страница (маркер) двигает только курсор
-    await store.putEvents('t', const [], const SyncCursor('11', 1, 1));
-    expect(await store.cursor('t'), const SyncCursor('11', 1, 1));
+    await store.putEvents('t', 'u1', const [], const SyncCursor('11', 1, 1));
+    expect(await store.cursor('t', 'u1'), const SyncCursor('11', 1, 1));
     // событие, пришедшее снова (карантин принят), заменяется
     final again = event('e1', const SyncCursor('12', 1, 1));
-    await store.putEvents('t', [again], const SyncCursor('12', 1, 1));
+    await store.putEvents('t', 'u1', [again], const SyncCursor('12', 1, 1));
     expect(await store.event('e1'), again);
     expect(
       [for (final e in await store.eventsOfStage('t', 's')) e.eventId],
       ['e2', 'e1'],
+    );
+  });
+
+  test('the cursor is kept per (tournament, user), not shared (C2)', () async {
+    // Разная область видимости разных пользователей (§4, C2): один
+    // курсор на турнир скрыл бы от одного автора события, мимо которых
+    // уже прошёл курсор другого. Курсор — сам по себе, независимо от
+    // набора событий (общий для устройства local_events — не в этом
+    // раунде правок).
+    await store.putEvents('t', 'u1', [
+      event('e1', const SyncCursor('10', 1, 1)),
+    ], const SyncCursor('10', 1, 1));
+    expect(await store.cursor('t', 'u1'), const SyncCursor('10', 1, 1));
+    expect(
+      await store.cursor('t', 'u2'),
+      SyncCursor.start,
+      reason: 'u1 pulling first must not move u2\'s own cursor',
+    );
+    await store.putEvents('t', 'u2', [
+      event('e2', const SyncCursor('5', 1, 1)),
+    ], const SyncCursor('5', 1, 1));
+    expect(await store.cursor('t', 'u2'), const SyncCursor('5', 1, 1));
+    expect(
+      await store.cursor('t', 'u1'),
+      const SyncCursor('10', 1, 1),
+      reason: 'u2 pulling afterwards must not move u1\'s own cursor',
     );
   });
 
@@ -236,7 +262,7 @@ void storeContract(
 
   test('wipe erases everything', () async {
     await store.appendOutbox(envelope('a'));
-    await store.putEvents('t', [
+    await store.putEvents('t', 'u1', [
       event('e', const SyncCursor('1', 1, 1)),
     ], const SyncCursor('1', 1, 1));
     await store.putScope('t', const {});
@@ -248,7 +274,7 @@ void storeContract(
     expect(await store.outbox(), isEmpty);
     expect(await store.nextClientSeq(), 1);
     expect(await store.event('e'), isNull);
-    expect(await store.cursor('t'), SyncCursor.start);
+    expect(await store.cursor('t', 'u1'), SyncCursor.start);
     expect(await store.scope('t'), isNull);
     expect(await store.meta('k'), isNull);
     expect(await store.sessions(), isEmpty);
@@ -268,7 +294,7 @@ void storeContract(
         ),
       );
       final e = event('e', const SyncCursor('7', 1, 2));
-      await store.putEvents('t', [e], const SyncCursor('7', 1, 2));
+      await store.putEvents('t', 'u1', [e], const SyncCursor('7', 1, 2));
       await store.putScope('t', const {'a': 1});
       await store.putMeta('k', 'v');
       final session = SavedSession(userId: 'u', savedAt: DateTime.utc(2026));
@@ -280,7 +306,7 @@ void storeContract(
       expect((await store.outboxEntry('a'))!.sendState, SendState.sent);
       expect(await store.nextClientSeq(), 3);
       expect(await store.event('e'), e);
-      expect(await store.cursor('t'), const SyncCursor('7', 1, 2));
+      expect(await store.cursor('t', 'u1'), const SyncCursor('7', 1, 2));
       expect(await store.scope('t'), const {'a': 1});
       expect(await store.meta('k'), 'v');
       expect(await store.sessions(), [session]);

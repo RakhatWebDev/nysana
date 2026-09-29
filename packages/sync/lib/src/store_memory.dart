@@ -62,8 +62,8 @@ final class MemoryStore implements SyncStore {
   Future<int> nextClientSeq() => _read((s) => s.nextClientSeq);
 
   @override
-  Future<SyncCursor> cursor(String tournamentId) =>
-      _read((s) => s.cursors[tournamentId] ?? SyncCursor.start);
+  Future<SyncCursor> cursor(String tournamentId, String userId) =>
+      _read((s) => s.cursors[(tournamentId, userId)] ?? SyncCursor.start);
 
   @override
   Future<List<ServerEvent>> eventsOfStage(
@@ -108,9 +108,10 @@ final class MemoryStore implements SyncStore {
   @override
   Future<void> putEvents(
     String tournamentId,
+    String userId,
     List<ServerEvent> events,
     SyncCursor cursor,
-  ) => transaction((tx) => tx.putEvents(tournamentId, events, cursor));
+  ) => transaction((tx) => tx.putEvents(tournamentId, userId, events, cursor));
 
   @override
   Future<void> putScope(String tournamentId, Map<String, Object?> scope) =>
@@ -146,7 +147,9 @@ final class _State {
   int nextClientSeq = 1;
   Map<String, OutboxEntry> outbox = {};
   Map<String, _StoredEvent> events = {};
-  Map<String, SyncCursor> cursors = {};
+  // Ключ — (турнир, пользователь): курсор per user, не только per
+  // tournament (C2) — видимость events_since зависит от области автора.
+  Map<(String, String), SyncCursor> cursors = {};
   Map<String, Map<String, Object?>> scopes = {};
   Map<String, Object?> meta = {};
   Map<String, SavedSession> sessions = {};
@@ -227,8 +230,8 @@ final class _Tx implements SyncWriter {
   Future<int> nextClientSeq() async => state.nextClientSeq;
 
   @override
-  Future<SyncCursor> cursor(String tournamentId) async =>
-      state.cursors[tournamentId] ?? SyncCursor.start;
+  Future<SyncCursor> cursor(String tournamentId, String userId) async =>
+      state.cursors[(tournamentId, userId)] ?? SyncCursor.start;
 
   @override
   Future<List<ServerEvent>> eventsOfStage(
@@ -311,11 +314,13 @@ final class _Tx implements SyncWriter {
   @override
   Future<void> putEvents(
     String tournamentId,
+    String userId,
     List<ServerEvent> events,
     SyncCursor cursor,
   ) async {
     _write('putEvents');
-    final current = state.cursors[tournamentId] ?? SyncCursor.start;
+    final key = (tournamentId, userId);
+    final current = state.cursors[key] ?? SyncCursor.start;
     if (current > cursor) {
       throw StateError('cursor moves back: $current → $cursor');
     }
@@ -323,7 +328,7 @@ final class _Tx implements SyncWriter {
       state.events[e.eventId] = _StoredEvent(tournamentId, e);
     }
     _write('putEvents.cursor');
-    state.cursors[tournamentId] = cursor;
+    state.cursors[key] = cursor;
   }
 
   @override

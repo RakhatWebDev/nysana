@@ -24,12 +24,12 @@ void main() {
   test('a crash before the cursor moves keeps the page out', () async {
     final store = MemoryStore()..faults = (op) => op == 'putEvents.cursor';
     await expectLater(
-      store.putEvents('t', [
+      store.putEvents('t', 'u1', [
         event('e', const SyncCursor('1', 1, 1)),
       ], const SyncCursor('1', 1, 1)),
       throwsA(isA<SimulatedCrash>()),
     );
     expect(await store.event('e'), isNull);
-    expect(await store.cursor('t'), SyncCursor.start);
+    expect(await store.cursor('t', 'u1'), SyncCursor.start);
   });
 }

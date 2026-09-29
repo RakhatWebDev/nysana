@@ -77,8 +77,8 @@ final class DriftStore implements SyncStore {
   Future<int> nextClientSeq() => transaction((tx) => tx.nextClientSeq());
 
   @override
-  Future<SyncCursor> cursor(String tournamentId) =>
-      transaction((tx) => tx.cursor(tournamentId));
+  Future<SyncCursor> cursor(String tournamentId, String userId) =>
+      transaction((tx) => tx.cursor(tournamentId, userId));
 
   @override
   Future<List<ServerEvent>> eventsOfStage(
@@ -123,9 +123,10 @@ final class DriftStore implements SyncStore {
   @override
   Future<void> putEvents(
     String tournamentId,
+    String userId,
     List<ServerEvent> events,
     SyncCursor cursor,
-  ) => transaction((tx) => tx.putEvents(tournamentId, events, cursor));
+  ) => transaction((tx) => tx.putEvents(tournamentId, userId, events, cursor));
 
   @override
   Future<void> putScope(String tournamentId, Map<String, Object?> scope) =>
@@ -177,7 +178,16 @@ const _tables = [
     body text not null
   )''',
   'create index if not exists local_events_stage on local_events (tournament_id, stage_id)',
-  'create table if not exists sync_cursor (tournament_id text primary key, body text not null)',
+  // Курсор — по (турнир, пользователь), не по турниру одному (C2):
+  // видимость events_since зависит от области автора запроса, общий курсор
+  // скрыл бы от одного автора события, мимо которых уже пробежал курсор
+  // другого.
+  '''create table if not exists sync_cursor (
+    tournament_id text not null,
+    user_id text not null,
+    body text not null,
+    primary key (tournament_id, user_id)
+  )''',
   'create table if not exists local_scope (tournament_id text primary key, body text not null)',
   'create table if not exists local_meta (key text primary key, value text not null)',
   '''create table if not exists saved_session (
@@ -290,10 +300,10 @@ final class _SqlWriter implements SyncWriter {
           as int;
 
   @override
-  Future<SyncCursor> cursor(String tournamentId) async {
+  Future<SyncCursor> cursor(String tournamentId, String userId) async {
     final rows = await e.runSelect(
-      'select body from sync_cursor where tournament_id = ?',
-      [tournamentId],
+      'select body from sync_cursor where tournament_id = ? and user_id = ?',
+      [tournamentId, userId],
     );
     return rows.isEmpty
         ? SyncCursor.start
@@ -424,10 +434,11 @@ final class _SqlWriter implements SyncWriter {
   @override
   Future<void> putEvents(
     String tournamentId,
+    String userId,
     List<ServerEvent> events,
     SyncCursor cursor,
   ) async {
-    final current = await this.cursor(tournamentId);
+    final current = await this.cursor(tournamentId, userId);
     if (current > cursor) {
       throw StateError('cursor moves back: $current → $cursor');
     }
@@ -447,8 +458,9 @@ final class _SqlWriter implements SyncWriter {
       );
     }
     await e.runInsert(
-      'insert or replace into sync_cursor (tournament_id, body) values (?, ?)',
-      [tournamentId, _json(cursor.toJson())],
+      'insert or replace into sync_cursor (tournament_id, user_id, body)'
+      ' values (?, ?, ?)',
+      [tournamentId, userId, _json(cursor.toJson())],
     );
   }
 

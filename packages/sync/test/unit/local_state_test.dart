@@ -315,7 +315,7 @@ void main() {
     await store.putScope('t', {
       'stages': [scope.toJson()],
     });
-    await store.putEvents('t', [
+    await store.putEvents('t', 'u1', [
       received('r1', 1, scorePayload('a', 1, 9)),
     ], const SyncCursor('1', 1, 1));
     await store.appendOutbox({
