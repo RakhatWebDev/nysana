@@ -160,6 +160,39 @@ void main() {
     });
   });
 
+  group('reconcile', () {
+    test('two copies and the defaults', () async {
+      final r = await run(['reconcile', 'a', 'b']);
+      expect(r.code, ExitCodes.ok);
+      final a = r.seen.single as ReconcileArgs;
+      expect(a.copyA, 'a');
+      expect(a.copyB, 'b');
+      expect(a.outDir, 'acceptance/atyrau/expected');
+      expect(a.report, 'reconcile_report.md');
+    });
+
+    test('options', () async {
+      final r = await run([
+        'reconcile',
+        'a',
+        'b',
+        '--out',
+        'o',
+        '--report',
+        'r.md',
+      ]);
+      final a = r.seen.single as ReconcileArgs;
+      expect(a.outDir, 'o');
+      expect(a.report, 'r.md');
+    });
+
+    test('a missing copy is an error', () async {
+      final r = await run(['reconcile', 'a']);
+      expect(r.code, ExitCodes.error);
+      expect(r.err, contains('missing argument <copyB>'));
+    });
+  });
+
   group('synth', () {
     test('parses an integer seed', () async {
       final r = await run(['synth', '--seed', '42', '--out', 'o']);

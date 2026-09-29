@@ -3,7 +3,7 @@
 Import and acceptance tool for ALTYN ORDA Atyrau (subproject 5).
 Design: `docs/superpowers/specs/2026-09-29-nysana-import-design.md`.
 
-Implemented so far: `synth`, `precheck` (commands without an implementation say so and
+Implemented so far: `synth`, `precheck`, `reconcile` (commands without an implementation say so and
 exit 1). Exit codes: 0 success, 1 error, 2 undescribed
 discrepancies or unresolved precheck items.
 
@@ -47,3 +47,20 @@ protest_outcomes:
 entered as end totals); `fix` = corrected before import. Info findings (stale
 arrows after a reopen, a winner without a score, a final not played,
 archives, the unreadable `athletes/*/results`) need nothing.
+
+## Protocols: template and two-copy reconciliation
+
+Two people transfer the protocols independently into copies of
+`templates/protocol_qualification.csv` and `templates/protocol_bracket.csv`
+(keys only: discipline, category, target, position, stage/match/slot, sums,
+place; no names). Then:
+
+```
+dart run bin/atyrau.dart reconcile <copy_a dir> <copy_b dir> \
+    [--out acceptance/atyrau/expected] [--report reconcile_report.md]
+```
+
+Rows both copies agree on (in any row order) go to `--out`; every other row
+is listed in the report with its line in each copy. Exit 2 while the copies
+disagree. Parsing is strict: an unknown, missing or duplicate column, an empty
+key, a non-numeric sum or a key seen twice stops with the file and line.

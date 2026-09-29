@@ -23,6 +23,7 @@ import 'package:crypto/crypto.dart';
 
 import 'cli.dart';
 import 'firestore/model.dart' show Category, Discipline;
+import 'protocols.dart' show ProtocolKind;
 
 // ---------------------------------------------------------------------------
 // Randomness
@@ -120,41 +121,6 @@ Object? _fsOrder(Object? v) {
 
 // ---------------------------------------------------------------------------
 // Protocol CSV (keys only)
-
-/// Columns of `protocol_qualification.csv`.
-const qualificationColumns = [
-  'discipline',
-  'category',
-  'target',
-  'position',
-  'end_1',
-  'end_2',
-  'end_3',
-  'end_4',
-  'end_5',
-  'end_6',
-  'end_7',
-  'total',
-  'place',
-];
-
-/// Columns of `protocol_bracket.csv`.
-const bracketColumns = [
-  'discipline',
-  'category',
-  'stage',
-  'match',
-  'slot',
-  'target',
-  'position',
-  'round_1',
-  'round_2',
-  'round_3',
-  'shoot_off',
-  'total',
-  'winner',
-  'place',
-];
 
 String _csv(List<String> header, List<List<String>> rows) {
   final b = StringBuffer()..writeln(header.join(','));
@@ -1329,13 +1295,13 @@ class _Builder {
         'match': '3',
         'slot': teRow[4],
       },
-      'column': bracketColumns[teRound],
+      'column': ProtocolKind.bracket.columns[teRound],
       'firestore': teBefore,
       'protocol': teRow[teRound],
     });
 
-    final qualA = _csv(qualificationColumns, qual);
-    final bracketA = _csv(bracketColumns, bracketRows);
+    final qualA = _csv(ProtocolKind.qualification.columns, qual);
+    final bracketA = _csv(ProtocolKind.bracket.columns, bracketRows);
 
     // Copy B: the rows in another order, and one cell mistyped.
     final qualB = [
@@ -1364,7 +1330,7 @@ class _Builder {
         'target': tt,
         'position': tp,
       },
-      'column': qualificationColumns[col],
+      'column': ProtocolKind.qualification.columns[col],
       'value_a': before,
       'value_b': row[col],
     });
@@ -1372,8 +1338,11 @@ class _Builder {
     return (
       {'protocol_qualification.csv': qualA, 'protocol_bracket.csv': bracketA},
       {
-        'protocol_qualification.csv': _csv(qualificationColumns, qualB),
-        'protocol_bracket.csv': _csv(bracketColumns, bracketB),
+        'protocol_qualification.csv': _csv(
+          ProtocolKind.qualification.columns,
+          qualB,
+        ),
+        'protocol_bracket.csv': _csv(ProtocolKind.bracket.columns, bracketB),
       },
     );
   }

@@ -8,7 +8,8 @@ abstract final class ExitCodes {
   /// Error: bad usage, unreadable input, failed step.
   static const error = 1;
 
-  /// Undescribed discrepancies (compare) or unresolved precheck items.
+  /// Undescribed discrepancies (compare), unresolved precheck items or
+  /// disagreeing protocol copies (reconcile).
   static const unresolved = 2;
 }
 
@@ -86,6 +87,23 @@ class RunArgs extends CommandArgs {
 
   /// Directory that receives the four reports.
   final String outDir;
+}
+
+class ReconcileArgs extends CommandArgs {
+  const ReconcileArgs({
+    required this.copyA,
+    required this.copyB,
+    required this.outDir,
+    required this.report,
+  });
+
+  /// Directories with protocol_qualification.csv and protocol_bracket.csv.
+  final String copyA;
+  final String copyB;
+
+  /// Receives the rows both copies agree on.
+  final String outDir;
+  final String report;
 }
 
 class SynthArgs extends CommandArgs {
@@ -250,6 +268,30 @@ List<CommandSpec> buildCommands() => [
       corrections: r.option('corrections'),
       dbUrl: r.option('db')!,
       outDir: r.option('out')!,
+    ),
+  ),
+  CommandSpec(
+    name: 'reconcile',
+    summary:
+        'Reconcile two protocol copies; matching rows go to expected, exit 2 '
+        'on discrepancies.',
+    positionals: ['copyA', 'copyB'],
+    parser: ArgParser()
+      ..addOption(
+        'out',
+        defaultsTo: 'acceptance/atyrau/expected',
+        help: 'Directory for the matching rows.',
+      )
+      ..addOption(
+        'report',
+        defaultsTo: 'reconcile_report.md',
+        help: 'Report file.',
+      ),
+    build: (r) => ReconcileArgs(
+      copyA: r.rest[0],
+      copyB: r.rest[1],
+      outDir: r.option('out')!,
+      report: r.option('report')!,
     ),
   ),
   CommandSpec(
