@@ -225,6 +225,40 @@ void main() {
       expect(a.expectedDir, 'x');
       expect(a.corrections, isNull);
       expect(a.outDir, '.');
+      expect(a.decisions, 'precheck_decisions.yaml');
+      expect(a.registry, isNull);
+      expect(a.operator, isNull);
+      expect(a.reset, isFalse);
+      expect(a.slug, 'altyn-orda-atyrau-2026');
+    });
+
+    test('--reset, --operator (a uuid), --supabase-dir', () async {
+      final r = await run([
+        'run',
+        '--export',
+        'e',
+        '--expected',
+        'x',
+        '--reset',
+        '--operator',
+        '0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee',
+        '--supabase-dir',
+        '/repo',
+      ]);
+      final a = r.seen.single as RunArgs;
+      expect(a.reset, isTrue);
+      expect(a.operator, '0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee');
+      expect(a.supabaseDir, '/repo');
+      final bad = await run([
+        'run',
+        '--export',
+        'e',
+        '--expected',
+        'x',
+        '--operator',
+        'me',
+      ]);
+      expect(bad.code, ExitCodes.error);
     });
 
     test('--export and --expected are required', () async {

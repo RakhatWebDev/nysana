@@ -110,6 +110,12 @@ class RunArgs extends CommandArgs {
     required this.corrections,
     required this.dbUrl,
     required this.outDir,
+    this.decisions = 'precheck_decisions.yaml',
+    this.registry,
+    this.operator,
+    this.slug = 'altyn-orda-atyrau-2026',
+    this.reset = false,
+    this.supabaseDir,
   });
 
   final String exportDir;
@@ -117,8 +123,27 @@ class RunArgs extends CommandArgs {
   final String? corrections;
   final String dbUrl;
 
-  /// Directory that receives the four reports.
+  /// Directory that receives the four reports (and, by default, the
+  /// registry decisions).
   final String outDir;
+
+  /// `precheck_decisions.yaml` (precheck and import).
+  final String decisions;
+
+  /// `registry_decisions.yaml`; null: `<out>/registry_decisions.yaml`.
+  final String? registry;
+
+  /// `app_user` id of the operator; null: the local run operator (created
+  /// when missing).
+  final String? operator;
+  final String slug;
+
+  /// Run `npx supabase db reset` first (a clean local stack).
+  final bool reset;
+
+  /// The project directory with `supabase/config.toml`; null: the nearest
+  /// one above the current directory.
+  final String? supabaseDir;
 }
 
 class ReconcileArgs extends CommandArgs {
@@ -356,14 +381,59 @@ List<CommandSpec> buildCommands() => [
       ..addOption('export', help: 'Export directory (required).')
       ..addOption('expected', help: 'Expected protocols directory (required).')
       ..addOption('corrections', help: 'known_corrections.yaml.')
-      ..addOption('db', defaultsTo: defaultDbUrl, help: 'Database URL.')
-      ..addOption('out', defaultsTo: '.', help: 'Directory for the reports.'),
+      ..addOption(
+        'decisions',
+        defaultsTo: 'precheck_decisions.yaml',
+        help: "The owner's precheck decisions and protest outcomes.",
+      )
+      ..addOption(
+        'registry',
+        help:
+            'Registry decisions, read and written back '
+            '(default: <out>/registry_decisions.yaml).',
+      )
+      ..addOption(
+        'operator',
+        help:
+            'app_user id of the operator (default: the local run operator, '
+            'created when missing).',
+      )
+      ..addOption(
+        'slug',
+        defaultsTo: 'altyn-orda-atyrau-2026',
+        help: 'Slug of the imported tournament.',
+      )
+      ..addOption(
+        'db',
+        defaultsTo: defaultDbUrl,
+        help: 'Database URL (a local stack only).',
+      )
+      ..addOption('out', defaultsTo: '.', help: 'Directory for the reports.')
+      ..addFlag(
+        'reset',
+        negatable: false,
+        help: 'Run npx supabase db reset first (a clean local stack).',
+      )
+      ..addOption(
+        'supabase-dir',
+        help:
+            'Project directory with supabase/config.toml (default: the '
+            'nearest above the current directory).',
+      ),
     build: (r) => RunArgs(
       exportDir: _required(r, 'export'),
       expectedDir: _required(r, 'expected'),
       corrections: r.option('corrections'),
       dbUrl: r.option('db')!,
       outDir: r.option('out')!,
+      decisions: r.option('decisions')!,
+      registry: r.option('registry'),
+      operator: r.option('operator') == null
+          ? null
+          : _uuidOption(r, 'operator'),
+      slug: _slugOption(r),
+      reset: r.flag('reset'),
+      supabaseDir: r.option('supabase-dir'),
     ),
   ),
   CommandSpec(

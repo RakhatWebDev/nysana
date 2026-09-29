@@ -17,3 +17,64 @@ jobs:
       - run: dart analyze --fatal-infos
       # Integration tests (tag it) need Supabase: they run in db.yml.
       - run: dart test -x it
+
+  # The whole acceptance run (precheck → import → recompute → compare) on the
+  # synthetic export, on a fresh local Supabase stack (as in db.yml). It must
+  # exit 0: every planted discrepancy is described in the synthetic
+  # known_corrections.yaml.
+  run_synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.10.7
+      - name: Restore Docker image cache
+        id: images
+        uses: actions/cache@v4
+        with:
+          path: ~/docker-images
+          key: supabase-images-${{ runner.os }}-${{ hashFiles('package-lock.json', 'supabase/config.toml') }}
+      - name: Load cached images
+        if: steps.images.outputs.cache-hit == 'true'
+        run: for f in ~/docker-images/*.tar; do docker load -i "$f"; done
+      - name: Start Supabase
+        run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta
+      - name: Synthetic export and reconciled protocols
+        working-directory: tools/atyrau
+        run: |
+          dart pub get
+          dart run bin/atyrau.dart synth --seed 1 --out "$RUNNER_TEMP/synth"
+          dart run bin/atyrau.dart reconcile \
+            "$RUNNER_TEMP/synth/protocols/copy_a" \
+            "$RUNNER_TEMP/synth/protocols/copy_b_checked" \
+            --out "$RUNNER_TEMP/synth/expected" \
+            --report "$RUNNER_TEMP/synth/reconcile_report.md"
+      - name: atyrau run (exit 0 expected)
+        working-directory: tools/atyrau
+        run: |
+          dart run bin/atyrau.dart run --reset \
+            --export "$RUNNER_TEMP/synth/export" \
+            --expected "$RUNNER_TEMP/synth/expected" \
+            --decisions "$RUNNER_TEMP/synth/precheck_decisions.yaml" \
+            --corrections "$RUNNER_TEMP/synth/known_corrections.yaml" \
+            --out "$RUNNER_TEMP/synth/reports"
+      - name: Reports (synthetic data only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atyrau-synthetic-reports
+          path: ${{ runner.temp }}/synth/reports
+          if-no-files-found: ignore
+      - name: Save Docker images for the cache
+        if: steps.images.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/docker-images
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep supabase | while read -r img; do
+            docker save "$img" -o ~/docker-images/"$(echo "$img" | tr '/:' '__')".tar
+          done
