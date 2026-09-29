@@ -99,14 +99,16 @@ flags (all listed in `import_report.md`).
 ## Recompute
 
 ```
-dart run bin/atyrau.dart recompute --db <url>
+dart run bin/atyrau.dart recompute --db <url> [--force]
 ```
 
 Runs the real worker (`nysana_worker`: `WorkerLoop` and `RecomputeQueue`) in
 the process, like its main loop, until the recompute queue is empty and every
 tournament's cursor is at the horizon. It folds **every** tournament with
-pending work in the database, not only the imported one: use it on a clean
-local stack. Exit 1 when a recompute job failed.
+pending work in the database, not only the imported one, so it has the same
+guard as `run`: a local database URL only (always), and it refuses a database
+holding a tournament that is not an import one (`import_owned = false`)
+unless `--force`. Exit 1 when refused or when a recompute job failed.
 
 ## Compare
 

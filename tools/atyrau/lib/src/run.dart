@@ -26,9 +26,6 @@ import 'recompute.dart';
 final localOperatorId = ImportIds.global('operator/local-run');
 final _localOperatorPerson = ImportIds.global('operator/local-run/person');
 
-/// Hosts a run may write to.
-const _localHosts = {'127.0.0.1', 'localhost', '::1', '[::1]'};
-
 /// The steps of a run; tests replace them.
 class RunSteps {
   const RunSteps({
@@ -141,7 +138,7 @@ Future<int> runPipeline(
   RunSteps steps = const RunSteps(),
 }) async {
   final host = Uri.parse(a.dbUrl).host;
-  if (!_localHosts.contains(host)) {
+  if (!isLocalDb(a.dbUrl)) {
     err.writeln(
       'atyrau run: $host is not a local database. run is for a clean local '
       'Supabase stack only: its worker folds every tournament in the '

@@ -19,7 +19,9 @@ import 'support.dart';
 
 /// The whole chain on the synthetic export: import → recompute (the real
 /// worker in process) → compare against Firestore and the reconciled
-/// protocols, with the synthetic known_corrections.yaml.
+/// protocols, with the synthetic known_corrections.yaml. The IT database is
+/// shared with other suites (their tournaments are not import ones), so
+/// recompute runs with --force here.
 void main() {
   late Connection admin;
   late SynthBundle bundle;
@@ -109,14 +111,24 @@ void main() {
       slug: slug,
     );
     expect(result.clean, isTrue, reason: renderImportReport(result));
-    final (code, out, err) = await cli(['recompute', '--db', itDbUrl]);
+    final (code, out, err) = await cli([
+      'recompute',
+      '--db',
+      itDbUrl,
+      '--force',
+    ]);
     expect(code, ExitCodes.ok, reason: '$out\n$err');
     expect(out, contains('queue empty, every cursor at the horizon'));
   });
 
   test('recompute leaves no work: the queue is empty and every cursor is at '
       'its last admitted event', () async {
-    final (code, out, err) = await cli(['recompute', '--db', itDbUrl]);
+    final (code, out, err) = await cli([
+      'recompute',
+      '--db',
+      itDbUrl,
+      '--force',
+    ]);
     expect(code, ExitCodes.ok, reason: '$out\n$err');
     expect(
       await count(
@@ -139,6 +151,35 @@ where exists (
       ),
       0,
     );
+  });
+
+  test('recompute refuses a database with a tournament that is not an '
+      'import one, unless --force', () async {
+    final slugOther = uniqueSlug('not-import');
+    await admin.execute(
+      Sql.named('''
+insert into public.tournament (org_id, slug, name, starts_on, ends_on, timezone)
+select id, @s, '{"en": "x"}'::jsonb, '2026-01-01', '2026-01-01', 'UTC'
+from public.organization limit 1'''),
+      parameters: {'s': slugOther},
+    );
+    addTearDown(
+      () => admin.execute(
+        Sql.named('delete from public.tournament where slug = @s'),
+        parameters: {'s': slugOther},
+      ),
+    );
+    final (code, _, err) = await cli(['recompute', '--db', itDbUrl]);
+    expect(code, ExitCodes.error);
+    expect(err, contains('not import ones'));
+    expect(err, contains('--force'));
+    final (forced, out, err2) = await cli([
+      'recompute',
+      '--db',
+      itDbUrl,
+      '--force',
+    ]);
+    expect(forced, ExitCodes.ok, reason: '$out\n$err2');
   });
 
   test('the synthetic export with the synthetic known_corrections.yaml: '

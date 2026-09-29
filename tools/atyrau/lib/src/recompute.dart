@@ -242,15 +242,66 @@ class DrainResult {
   final bool waitedForAnotherWorker;
 }
 
-/// `atyrau recompute --db <url>`: the real worker in process until the
-/// recompute queue is empty and every cursor is at the horizon. Exit 1 when a
-/// recompute job failed.
+/// Hosts the tool may fold or reset: a local stack only.
+const localDbHosts = {'127.0.0.1', 'localhost', '::1', '[::1]'};
+
+bool isLocalDb(String dbUrl) => localDbHosts.contains(Uri.parse(dbUrl).host);
+
+/// Slugs of the tournaments not created by the import role
+/// (`import_owned = false`).
+Future<List<String>> nonImportTournaments(String dbUrl) async {
+  final c = await openDb(dbUrl);
+  try {
+    return [
+      for (final r in await c.execute(
+        'select slug from public.tournament where not import_owned '
+        'order by slug',
+      ))
+        r.first! as String,
+    ];
+  } finally {
+    await c.close();
+  }
+}
+
+/// `atyrau recompute --db <url> [--force]`: the real worker in process until
+/// the recompute queue is empty and every cursor is at the horizon. The same
+/// guard as `run`: a local database only, and no tournament other than
+/// import ones unless `--force`. Exit 1 when refused or when a recompute job
+/// failed.
 Future<int> recomputeCommand(
   CommandArgs args,
   StringSink out,
   StringSink err,
-) async {
-  final a = args as RecomputeArgs;
+) => recomputeGuarded(args as RecomputeArgs, out, err);
+
+/// [recomputeCommand] with a replaceable lookup of the other tournaments.
+Future<int> recomputeGuarded(
+  RecomputeArgs a,
+  StringSink out,
+  StringSink err, {
+  Future<List<String>> Function(String dbUrl) others = nonImportTournaments,
+}) async {
+  if (!isLocalDb(a.dbUrl)) {
+    err.writeln(
+      'atyrau recompute: ${Uri.parse(a.dbUrl).host} is not a local database. '
+      'The in-process worker folds every tournament in the database: a clean '
+      'local stack only, never a shared or production database.',
+    );
+    return ExitCodes.error;
+  }
+  if (!a.force) {
+    final o = await others(a.dbUrl);
+    if (o.isNotEmpty) {
+      err.writeln(
+        'atyrau recompute: the database holds ${o.length} tournament(s) that '
+        'are not import ones (${o.take(3).join(', ')}'
+        '${o.length > 3 ? ', …' : ''}); the worker would fold them too. Use a '
+        'clean local stack, or --force.',
+      );
+      return ExitCodes.error;
+    }
+  }
   final worker = await InProcessWorker.open(
     a.dbUrl,
     holder: 'atyrau-recompute',

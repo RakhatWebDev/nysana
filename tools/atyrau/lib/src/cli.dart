@@ -74,9 +74,13 @@ class ImportArgs extends CommandArgs {
 }
 
 class RecomputeArgs extends CommandArgs {
-  const RecomputeArgs({required this.dbUrl});
+  const RecomputeArgs({required this.dbUrl, this.force = false});
 
   final String dbUrl;
+
+  /// Run even when the database holds tournaments that are not import ones
+  /// (the worker folds them too). A local database is required regardless.
+  final bool force;
 }
 
 class CompareArgs extends CommandArgs {
@@ -343,8 +347,17 @@ List<CommandSpec> buildCommands() => [
   CommandSpec(
     name: 'recompute',
     summary: 'Run the real worker until the queue and cursor are empty.',
-    parser: ArgParser()..addOption('db', help: 'Database URL (required).'),
-    build: (r) => RecomputeArgs(dbUrl: _required(r, 'db')),
+    parser: ArgParser()
+      ..addOption('db', help: 'Database URL (required; a local stack only).')
+      ..addFlag(
+        'force',
+        negatable: false,
+        help:
+            'Fold even when the database holds tournaments that are not '
+            'import ones (the worker folds every tournament).',
+      ),
+    build: (r) =>
+        RecomputeArgs(dbUrl: _required(r, 'db'), force: r.flag('force')),
   ),
   CommandSpec(
     name: 'compare',
