@@ -379,6 +379,15 @@ class StructureIds {
   String delegation(String country) => ids.of('delegation/$country');
   String entry(Discipline d, String athleteId) =>
       ids.of('entry/${d.wire}/$athleteId');
+
+  /// A bracket match (`kind` main or third) of the programme.
+  String match(
+    Discipline d,
+    Category c,
+    String kind,
+    int round,
+    int position,
+  ) => ids.of('match/${d.wire}/${c.wire}/$kind/$round/$position');
 }
 
 const _names = {

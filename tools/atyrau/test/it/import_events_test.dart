@@ -18,25 +18,6 @@ import 'package:test/test.dart';
 
 import 'support.dart';
 
-/// Every decision item decided as proposed (else data_error); protest
-/// outcomes alternate upheld / rejected by id order.
-String decisionsYaml(FirestoreExport ex) {
-  final items = precheckItems(ex);
-  final b = StringBuffer('decisions:\n');
-  for (final i in items.where((i) => i.level == ItemLevel.decision)) {
-    b.writeln('  "${i.id}": ${(i.suggested ?? Resolution.dataError).wire}');
-  }
-  b.writeln('protest_outcomes:');
-  final protests = [
-    for (final i in items)
-      if (i.level == ItemLevel.protest) i.protestId!,
-  ]..sort();
-  for (var k = 0; k < protests.length; k++) {
-    b.writeln('  "${protests[k]}": ${k.isEven ? 'upheld' : 'rejected'}');
-  }
-  return b.toString();
-}
-
 List<Map<String, Object?>> casesOf(SynthBundle b, String name) => [
   for (final c in b.manifest['cases']! as List<Object?>)
     if ((c! as Map<String, Object?>)['case'] == name) c as Map<String, Object?>,
@@ -93,6 +74,46 @@ FirestoreExport withSlot1(FirestoreExport ex, String id, String athlete1) {
   );
 }
 
+/// A small export of its own for a fixture tournament: three athletes of
+/// Puta Mens and three of Puta Womens, no matches, protests or archives.
+/// Imported, it has two started qualification stages and their units.
+FirestoreExport fixtureExport(FirestoreExport ex) {
+  final ids = <String>[];
+  for (final c in [Category.mens, Category.womens]) {
+    ids.addAll(
+      (ex.athletes.entries
+              .where(
+                (e) =>
+                    e.value.category == c &&
+                    e.value.isTestData != true &&
+                    e.value.disciplines.contains(Discipline.puta) &&
+                    e.value.putaRounds.isNotEmpty &&
+                    !ex.issues.any((i) => i.path == 'athletes/${e.key}'),
+              )
+              .map((e) => e.key)
+              .toList()
+            ..sort())
+          .take(3),
+    );
+  }
+  return FirestoreExport(
+    manifest: ex.manifest,
+    athletes: {for (final id in ids) id: ex.athletes[id]!},
+    athleteSeries: const {},
+    matches: const {},
+    judges: ex.judges,
+    bracketConfigs: const {},
+    protests: const {},
+    targets: ex.targets,
+    archives: const {},
+    archiveResults: const {},
+    broadcastCount: 0,
+    judgeFeedbackCount: 0,
+    warnings: const [],
+    issues: const [],
+  );
+}
+
 void main() {
   late Connection admin;
   late String operator;
@@ -108,9 +129,6 @@ void main() {
     dir = tempDir('atyrau_it_events_');
     bundle = synth(1)..writeTo(dir.path);
     ex = readExport('${dir.path}/export');
-    File(
-      '${dir.path}/precheck_decisions.yaml',
-    ).writeAsStringSync(decisionsYaml(ex));
     decisions = PrecheckDecisions.parse(
       File('${dir.path}/precheck_decisions.yaml').readAsStringSync(),
     );
@@ -418,20 +436,32 @@ group by 1 order by 1'''),
       'reports no flag on it', () async {
     final slug = uniqueSlug('certify');
     final ids = ImportIds(slug);
-    // Both protest ids of this run already exist in an earlier imported
-    // tournament: their protest.filed is rejected (protest_exists).
-    final earlier = (await admin.execute('''
-select pc.tournament_id::text, pc.stage_id::text, pc.unit_id::text, pc.side
-from public.protest_case pc join public.tournament t on t.id = pc.tournament_id
-where t.slug like 'it-%' limit 1''')).single;
+    // Both protest ids of this run already exist in a fixture tournament of
+    // this test: their protest.filed is rejected (protest_exists).
+    final fixture = await runImport(
+      export: fixtureExport(ex),
+      dbUrl: itDbUrl,
+      operator: operator,
+      decisions: PrecheckDecisions.empty,
+      registry: RegistryDecisions(),
+      slug: uniqueSlug('certify-fixture'),
+    );
+    expect(fixture.notAccepted, isEmpty);
+    final earlier = (await admin.execute(
+      Sql.named('''
+select u.tournament_id::text, u.stage_id::text, u.id::text, 1
+from public.result_unit u where u.tournament_id = @t::uuid
+order by u.id limit 1'''),
+      parameters: {'t': fixture.structure.tournament},
+    )).single;
     final spare = await admin.execute(
       Sql.named('''
 select l.event_id::text from public.event_log l
 where l.tournament_id = @t::uuid and l.type = 'stage.started'
-  and not exists (select 1 from public.protest_case c where c.filed_event_id = l.event_id)
 order by l.event_id limit 2'''),
       parameters: {'t': earlier[0]},
     );
+    expect(spare, hasLength(2));
     String protestOf(ProtestRecordType type) =>
         ex.protests.entries.singleWhere((e) => e.value.recordType == type).key;
     final qualProtest = protestOf(ProtestRecordType.qualification);

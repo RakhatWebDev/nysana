@@ -12,8 +12,16 @@
 /// <out>/export/                 the Firestore export (+ manifest.json)
 /// <out>/protocols/copy_a/       protocol_qualification.csv, protocol_bracket.csv
 /// <out>/protocols/copy_b/       the second, independent copy
+/// <out>/protocols/copy_b_checked/  copy B after the second look at the PDF
+///                               (the planted copy discrepancy corrected)
+/// <out>/precheck_decisions.yaml the synthetic owner's precheck decisions
+/// <out>/known_corrections.yaml  the planted discrepancies of compare,
+///                               described (synthetic approval)
 /// <out>/synth_manifest.json     the planted cases
 /// ```
+///
+/// The synthetic decisions and corrections exist only for the synthetic
+/// run (CI, tests): the real ones are the owner's.
 library;
 
 import 'dart:convert';
@@ -22,7 +30,10 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'cli.dart';
+import 'corrections.dart';
 import 'firestore/model.dart' show Category, Discipline;
+import 'firestore/reader.dart';
+import 'precheck.dart';
 import 'protocols.dart' show ProtocolKind, byeTarget, noValue;
 
 // ---------------------------------------------------------------------------
@@ -379,6 +390,8 @@ class SynthBundle {
     required this.exportFiles,
     required this.protocolsA,
     required this.protocolsB,
+    required this.protocolsBChecked,
+    required this.corrections,
     required this.manifest,
   });
 
@@ -389,6 +402,14 @@ class SynthBundle {
   /// Protocol file name to CSV text: first and second transcription.
   final Map<String, String> protocolsA;
   final Map<String, String> protocolsB;
+
+  /// Copy B after the second look at the PDF: the planted copy discrepancy
+  /// corrected (reconciling A with it leaves nothing unreconciled).
+  final Map<String, String> protocolsBChecked;
+
+  /// The planted discrepancies `compare` finds, described (synthetic
+  /// `known_corrections.yaml`).
+  final List<KnownCorrection> corrections;
 
   /// Contents of `synth_manifest.json`.
   final Map<String, Object?> manifest;
@@ -407,6 +428,12 @@ class SynthBundle {
     exportFiles.forEach((n, t) => put('export/$n', t));
     protocolsA.forEach((n, t) => put('protocols/copy_a/$n', t));
     protocolsB.forEach((n, t) => put('protocols/copy_b/$n', t));
+    protocolsBChecked.forEach((n, t) => put('protocols/copy_b_checked/$n', t));
+    put('known_corrections.yaml', correctionsYaml(corrections));
+    put(
+      'precheck_decisions.yaml',
+      syntheticDecisionsYaml(readExport('$dir/export')),
+    );
     put('synth_manifest.json', '$manifestText\n');
   }
 }
@@ -421,7 +448,9 @@ Future<int> synthCommand(
   synth(a.seed).writeTo(a.outDir);
   out.writeln(
     'Synthetic export (seed ${a.seed}) written to ${a.outDir}: export/, '
-    'protocols/copy_a, protocols/copy_b, synth_manifest.json.',
+    'protocols/copy_a, protocols/copy_b, protocols/copy_b_checked, '
+    'precheck_decisions.yaml, known_corrections.yaml (synthetic), '
+    'synth_manifest.json.',
   );
   return ExitCodes.ok;
 }
@@ -570,7 +599,7 @@ class _Builder {
     final archive = buildArchive();
 
     final files = exportFiles(protests, archive);
-    final (protocolsA, protocolsB) = buildProtocols();
+    final (protocolsA, protocolsB, protocolsBChecked) = buildProtocols();
 
     cases.add({
       'case': 'denied_subcollection',
@@ -583,11 +612,17 @@ class _Builder {
       exportFiles: files,
       protocolsA: protocolsA,
       protocolsB: protocolsB,
+      protocolsBChecked: protocolsBChecked,
+      corrections: buildCorrections(totalMismatch),
       manifest: {
         'seed': seed,
         'layout': {
           'export': 'export',
-          'protocols': ['protocols/copy_a', 'protocols/copy_b'],
+          'protocols': [
+            'protocols/copy_a',
+            'protocols/copy_b',
+            'protocols/copy_b_checked',
+          ],
         },
         'counts': {
           'athletes': athletes.length,
@@ -1232,7 +1267,8 @@ class _Builder {
   String targetOf(_Athlete a, Discipline d) =>
       a.legacyTarget.contains(d) ? a.targetAssignment : a.target[d]!;
 
-  (Map<String, String>, Map<String, String>) buildProtocols() {
+  (Map<String, String>, Map<String, String>, Map<String, String>)
+  buildProtocols() {
     // Qualification: every entrant, in the printed order, the place copied
     // as printed (this synthetic protocol prints 1..n; no shared-place rule
     // is invented). Ends a discipline does not have and absent shoot-offs
@@ -1383,6 +1419,7 @@ class _Builder {
       }
     }
     final before = [row[col1], row[col2]];
+    final checkedB = _csv(ProtocolKind.qualification.columns, qualB);
     row[col1] = before[1];
     row[col2] = before[0];
     cases.add({
@@ -1402,6 +1439,7 @@ class _Builder {
       'values_b': [row[col1], row[col2]],
     });
 
+    final bracketBText = _csv(ProtocolKind.bracket.columns, bracketB);
     return (
       {'protocol_qualification.csv': qualA, 'protocol_bracket.csv': bracketA},
       {
@@ -1409,8 +1447,138 @@ class _Builder {
           ProtocolKind.qualification.columns,
           qualB,
         ),
-        'protocol_bracket.csv': _csv(ProtocolKind.bracket.columns, bracketB),
+        'protocol_bracket.csv': bracketBText,
+      },
+      {
+        'protocol_qualification.csv': checkedB,
+        'protocol_bracket.csv': bracketBText,
       },
     );
   }
+
+  // --- known corrections (synthetic) ---------------------------------------
+
+  /// The compare discrepancies the synthetic data plants, described. Items
+  /// follow `compare.dart` (athletes by target and position).
+  List<KnownCorrection> buildCorrections(_Athlete totalMismatch) {
+    const approved = 'synthetic data (CI), not an owner approval';
+    String tp(_Athlete a, Discipline d) {
+      final (t, p) = splitTarget(targetOf(a, d));
+      return '$t$p';
+    }
+
+    // Equal totals below the cut: the core shares the place (the
+    // regulation), the old app and its protocol order them by countback,
+    // then name — every member after the first differs.
+    final countback = <String>[];
+    for (final ds in _discs) {
+      for (final c in _cats) {
+        final d = ds.discipline;
+        final ranked = order[(d, c)]!;
+        for (var i = 32; i < ranked.length;) {
+          var j = i + 1;
+          while (j < ranked.length &&
+              ranked[j].endsSum(d) == ranked[i].endsSum(d)) {
+            j++;
+          }
+          for (var k = i + 1; k < j; k++) {
+            countback.add(
+              'qualification/${ds.wire}/${c.wire}/${tp(ranked[k], d)}/place',
+            );
+          }
+          i = j;
+        }
+      }
+    }
+    final te = cases.singleWhere(
+      (c) => c['case'] == 'protocol_transcription_error',
+    );
+    final teKey = te['key']! as Map<String, Object?>;
+    final teBase =
+        'bracket/Puta/Womens/1_8/${teKey['match']}/slot${teKey['slot']}';
+    final jw = 'bracket/Jamby/Womens';
+    return [
+      if (countback.isNotEmpty)
+        KnownCorrection(
+          id: 'countback-below-the-cut',
+          category: CorrectionCategory.legacyRule,
+          what:
+              'Equal qualification totals below the cut have distinct places '
+              'in the old app and in its protocol; the core shares the place.',
+          why:
+              'The old app orders equal totals by countback (full ends), then '
+              'by name; the regulation has no such rule.',
+          approvedBy: approved,
+          items: countback,
+        ),
+      KnownCorrection(
+        id: 'jamby-mens-stored-total',
+        category: CorrectionCategory.dataError,
+        what:
+            'A stored Jamby total is one less than the sum of its ends '
+            '(planted qualification_total_mismatch).',
+        why:
+            'An error of the old data, decided data_error in precheck; the '
+            'core and the protocol use the sum of the ends.',
+        approvedBy: approved,
+        items: [
+          'qualification/Jamby/Mens/${tp(totalMismatch, Discipline.jamby)}/total',
+        ],
+      ),
+      KnownCorrection(
+        id: 'puta-womens-1-8-transcription',
+        category: CorrectionCategory.protocolEdit,
+        what:
+            'The protocol shows one hit more in a round of Puta Womens 1/8 '
+            'match ${teKey['match']} than Firestore and the core.',
+        why:
+            'Both copies carry it (planted protocol_transcription_error): '
+            'the printed protocol differs from what was recorded.',
+        approvedBy: approved,
+        items: ['$teBase/${te['column']}', '$teBase/total'],
+      ),
+      KnownCorrection(
+        id: 'jamby-womens-final-not-held',
+        category: CorrectionCategory.protocolEdit,
+        what:
+            'The Jamby Womens final did not take place: the protocol places '
+            'both finalists 2nd and the third-place match 4th and 5th.',
+        why:
+            'Owner answer 5c, placed by hand in the protocol. The old app '
+            'derives no place from an unplayed final; the core leaves the '
+            'final pending (the import has no event for the finalists\' '
+            'absence), so it has no final places for the programme.',
+        approvedBy: approved,
+        items: [
+          '$jw/final/1/slot1/place',
+          '$jw/final/1/slot2/place',
+          '$jw/third/1/slot1/place',
+          '$jw/third/1/slot2/place',
+        ],
+      ),
+    ];
+  }
+}
+
+/// The synthetic owner's precheck decisions for [ex]: every decision item as
+/// proposed (else `data_error`), protest outcomes alternating upheld /
+/// rejected in id order. For the synthetic run only.
+String syntheticDecisionsYaml(FirestoreExport ex) {
+  final items = precheckItems(ex);
+  final b = StringBuffer(
+    '# Synthetic decisions (atyrau synth): not an owner decision.\n'
+    'decisions:\n',
+  );
+  for (final i in items.where((i) => i.level == ItemLevel.decision)) {
+    b.writeln('  "${i.id}": ${(i.suggested ?? Resolution.dataError).wire}');
+  }
+  b.writeln('protest_outcomes:');
+  final protests = [
+    for (final i in items)
+      if (i.level == ItemLevel.protest) i.protestId!,
+  ]..sort();
+  for (var k = 0; k < protests.length; k++) {
+    b.writeln('  "${protests[k]}": ${k.isEven ? 'upheld' : 'rejected'}');
+  }
+  return b.toString();
 }

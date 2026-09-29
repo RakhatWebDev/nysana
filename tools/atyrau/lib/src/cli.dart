@@ -86,15 +86,21 @@ class CompareArgs extends CommandArgs {
     required this.corrections,
     required this.report,
     required this.dbUrl,
+    this.slug = 'altyn-orda-atyrau-2026',
   });
 
   final String exportDir;
+
+  /// Reconciled protocols (and `unreconciled.csv`, as reconcile writes it).
   final String expectedDir;
 
   /// Path of `known_corrections.yaml`, null when not given.
   final String? corrections;
   final String report;
   final String dbUrl;
+
+  /// Slug of the imported tournament (as given to import).
+  final String slug;
 }
 
 class RunArgs extends CommandArgs {
@@ -328,6 +334,11 @@ List<CommandSpec> buildCommands() => [
         'report',
         defaultsTo: 'compare_report.md',
         help: 'Report file.',
+      )
+      ..addOption(
+        'slug',
+        defaultsTo: 'altyn-orda-atyrau-2026',
+        help: 'Slug of the imported tournament.',
       ),
     build: (r) => CompareArgs(
       exportDir: r.rest[0],
@@ -335,6 +346,7 @@ List<CommandSpec> buildCommands() => [
       corrections: r.option('corrections'),
       report: r.option('report')!,
       dbUrl: r.option('db')!,
+      slug: _slugOption(r),
     ),
   ),
   CommandSpec(

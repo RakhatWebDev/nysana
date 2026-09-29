@@ -242,7 +242,8 @@ void main() {
         '--report',
         report,
         '--decisions',
-        '${dir.path}/precheck_decisions.yaml',
+        // Not the synthetic owner's file synth writes: no decisions yet.
+        '${dir.path}/no_decisions_yet.yaml',
       ]);
       expect(r.code, ExitCodes.unresolved, reason: r.err);
       final text = File(report).readAsStringSync();
@@ -282,6 +283,21 @@ void main() {
       expect(r.code, ExitCodes.ok, reason: r.err);
       expect(File(report).readAsStringSync(), contains('all items decided'));
     });
+
+    test(
+      'the synthetic owner decisions synth writes decide everything',
+      () async {
+        final r = await cli([
+          'precheck',
+          '${dir.path}/export',
+          '--report',
+          '${dir.path}/r2.md',
+          '--decisions',
+          '${dir.path}/precheck_decisions.yaml',
+        ]);
+        expect(r.code, ExitCodes.ok, reason: r.err);
+      },
+    );
 
     test('a resolved protest without an outcome still blocks', () async {
       final ex = readExport('${dir.path}/export');

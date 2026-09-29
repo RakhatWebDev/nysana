@@ -1,0 +1,256 @@
+@Tags(['it'])
+library;
+
+import 'dart:io';
+
+import 'package:atyrau/src/cli.dart';
+import 'package:atyrau/src/commands.dart';
+import 'package:atyrau/src/corrections.dart';
+import 'package:atyrau/src/firestore/reader.dart';
+import 'package:atyrau/src/import/command.dart';
+import 'package:atyrau/src/import/registry.dart';
+import 'package:atyrau/src/precheck.dart';
+import 'package:atyrau/src/protocols.dart';
+import 'package:atyrau/src/synth.dart';
+import 'package:postgres/postgres.dart';
+import 'package:test/test.dart';
+
+import 'support.dart';
+
+/// The whole chain on the synthetic export: import → recompute (the real
+/// worker in process) → compare against Firestore and the reconciled
+/// protocols, with the synthetic known_corrections.yaml.
+void main() {
+  late Connection admin;
+  late SynthBundle bundle;
+  late Directory dir;
+  late FirestoreExport ex;
+  late String slug;
+
+  Map<String, Object?> caseOf(String name) => [
+    for (final c in bundle.manifest['cases']! as List<Object?>)
+      if ((c! as Map<String, Object?>)['case'] == name)
+        c as Map<String, Object?>,
+  ].single;
+
+  Future<(int, String, String)> cli(List<String> args) async {
+    final out = StringBuffer();
+    final err = StringBuffer();
+    final code = await runCli(
+      args,
+      out: out,
+      err: err,
+      handlers: commandHandlers,
+    );
+    return (code, '$out', '$err');
+  }
+
+  Future<(int, String)> compare({
+    String expected = 'expected',
+    String? corrections,
+    String report = 'compare_report.md',
+  }) async {
+    final (code, out, err) = await cli([
+      'compare',
+      '${dir.path}/export',
+      '${dir.path}/$expected',
+      '--db',
+      itDbUrl,
+      '--slug',
+      slug,
+      '--report',
+      '${dir.path}/$report',
+      if (corrections != null) ...['--corrections', corrections],
+    ]);
+    expect(code, isNot(ExitCodes.error), reason: '$out\n$err');
+    return (code, File('${dir.path}/$report').readAsStringSync());
+  }
+
+  String without(String correctionId, String name) {
+    final all = KnownCorrections.parse(
+      File('${dir.path}/known_corrections.yaml').readAsStringSync(),
+    );
+    final path = '${dir.path}/$name';
+    File(path).writeAsStringSync(
+      correctionsYaml([
+        for (final c in all.corrections)
+          if (c.id != correctionId) c,
+      ]),
+    );
+    return path;
+  }
+
+  setUpAll(() async {
+    admin = await openAdmin();
+    final operator = await createOperator(admin);
+    dir = tempDir('atyrau_it_compare_');
+    bundle = synth(1)..writeTo(dir.path);
+    ex = readExport('${dir.path}/export');
+    final (rc, rout, rerr) = await cli([
+      'reconcile',
+      '${dir.path}/protocols/copy_a',
+      '${dir.path}/protocols/copy_b_checked',
+      '--out',
+      '${dir.path}/expected',
+      '--report',
+      '${dir.path}/reconcile_report.md',
+    ]);
+    expect(rc, ExitCodes.ok, reason: '$rout\n$rerr');
+    slug = uniqueSlug('compare');
+    final result = await runImport(
+      export: ex,
+      dbUrl: itDbUrl,
+      operator: operator,
+      decisions: PrecheckDecisions.parse(
+        File('${dir.path}/precheck_decisions.yaml').readAsStringSync(),
+      ),
+      registry: RegistryDecisions(),
+      expected: readProtocolDir('${dir.path}/expected'),
+      slug: slug,
+    );
+    expect(result.clean, isTrue, reason: renderImportReport(result));
+    final (code, out, err) = await cli(['recompute', '--db', itDbUrl]);
+    expect(code, ExitCodes.ok, reason: '$out\n$err');
+    expect(out, contains('queue empty, every cursor at the horizon'));
+  });
+
+  test('recompute leaves no work: the queue is empty and every cursor is at '
+      'its last admitted event', () async {
+    final (code, out, err) = await cli(['recompute', '--db', itDbUrl]);
+    expect(code, ExitCodes.ok, reason: '$out\n$err');
+    expect(
+      await count(
+        admin,
+        '''
+select count(*)::int from public.tournament t
+where exists (
+  select 1 from public.event_log l
+  left join public.worker_cursor c on c.tournament_id = t.id
+  where l.tournament_id = t.id and l.ingest_status <> 'rejected'
+    and (c.tournament_id is null or (l.tx_id, l.seq) > (c.cursor_tx, c.cursor_seq)))''',
+      ),
+      0,
+    );
+    expect(
+      await count(
+        admin,
+        "select count(*)::int from public.recompute_job "
+        "where status in ('queued', 'running')",
+      ),
+      0,
+    );
+  });
+
+  test('the synthetic export with the synthetic known_corrections.yaml: '
+      'exit 0', () async {
+    final (code, report) = await compare(
+      corrections: '${dir.path}/known_corrections.yaml',
+    );
+    expect(code, ExitCodes.ok, reason: report);
+    expect(report, contains('**No undescribed discrepancy.**'));
+    expect(report, contains('- unreconciled.csv: 0 row(s)'));
+    expect(report, isNot(contains('## Correction items that match no')));
+    // Every correction is used; the byes agree in all three sources.
+    for (final id in [
+      'countback-below-the-cut',
+      'jamby-mens-stored-total',
+      'puta-womens-1-8-transcription',
+      'jamby-womens-final-not-held',
+    ]) {
+      expect(report, contains('`$id`'));
+    }
+    expect(report, isNot(contains('/1_16/1/slot2/athlete`')));
+    for (final a in ex.athletes.values) {
+      expect(report, isNot(contains(a.fullName)));
+    }
+  });
+
+  test(
+    'one correction removed: exit 2 and a report line for its item',
+    () async {
+      final (code, report) = await compare(
+        corrections: without('jamby-mens-stored-total', 'kc_without_one.yaml'),
+        report: 'compare_without_one.md',
+      );
+      expect(code, ExitCodes.unresolved);
+      expect(report, contains('**1 undescribed discrepancy (exit 2).**'));
+      final m40 = caseOf('qualification_total_mismatch');
+      final undescribed = report
+          .split('## Undescribed discrepancies')[1]
+          .split('## Described')[0];
+      expect(
+        undescribed,
+        matches(
+          RegExp(
+            r'\| `qualification/Jamby/Mens/[0-9]+[A-H]/total` \| '
+            '${m40['ends_sum']} \\| ${m40['stored']} \\| ${m40['ends_sum']} '
+            r'\| firestore_error \|',
+          ),
+        ),
+      );
+    },
+  );
+
+  test('the planted transcription error is classified "protocol edit or '
+      'transcription error"', () async {
+    final (code, report) = await compare(
+      corrections: without('puta-womens-1-8-transcription', 'kc_no_te.yaml'),
+      report: 'compare_no_te.md',
+    );
+    expect(code, ExitCodes.unresolved);
+    final te = caseOf('protocol_transcription_error');
+    final key = te['key']! as Map<String, Object?>;
+    final base = 'bracket/Puta/Womens/1_8/${key['match']}/slot${key['slot']}';
+    expect(
+      report,
+      contains(
+        '| `$base/${te['column']}` | ${te['firestore']} | ${te['firestore']} '
+        '| ${te['protocol']} | protocol_edit |',
+      ),
+    );
+    expect(report, contains('| `$base/total` |'));
+    expect(
+      report,
+      contains(
+        '| protocol_edit | protocol edited by hand or transcription error '
+        '(core = Firestore ≠ protocol) |',
+      ),
+    );
+  });
+
+  test('copies not reconciled: unreconciled.csv rows fail the comparison '
+      '(coverage)', () async {
+    final (rc, _, _) = await cli([
+      'reconcile',
+      '${dir.path}/protocols/copy_a',
+      '${dir.path}/protocols/copy_b',
+      '--out',
+      '${dir.path}/expected_b',
+      '--report',
+      '${dir.path}/reconcile_b.md',
+    ]);
+    expect(rc, ExitCodes.unresolved);
+    final (code, report) = await compare(
+      expected: 'expected_b',
+      corrections: '${dir.path}/known_corrections.yaml',
+      report: 'compare_b.md',
+    );
+    expect(code, ExitCodes.unresolved);
+    final d = caseOf('protocol_copy_discrepancy');
+    final k = d['key']! as Map<String, Object?>;
+    expect(report, contains('- unreconciled.csv: 1 row(s)'));
+    expect(
+      report,
+      contains(
+        '| `unreconciled/protocol_qualification.csv/Puta/Womens/'
+        '${k['target']}/${k['position']}` |',
+      ),
+    );
+    expect(
+      report,
+      contains(
+        '| `qualification/Puta/Womens/${k['target']}${k['position']}/row` |',
+      ),
+    );
+  });
+}

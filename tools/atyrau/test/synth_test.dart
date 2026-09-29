@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:atyrau/src/cli.dart';
 import 'package:atyrau/src/commands.dart';
+import 'package:atyrau/src/corrections.dart';
 import 'package:atyrau/src/firestore/model.dart';
 import 'package:atyrau/src/firestore/reader.dart';
+import 'package:atyrau/src/protocols.dart';
 import 'package:atyrau/src/synth.dart';
 import 'package:test/test.dart';
 
@@ -78,6 +80,9 @@ void main() {
           'export/archives__results.json',
           'protocols/copy_a/protocol_qualification.csv',
           'protocols/copy_b/protocol_bracket.csv',
+          'protocols/copy_b_checked/protocol_qualification.csv',
+          'precheck_decisions.yaml',
+          'known_corrections.yaml',
           'synth_manifest.json',
         ]),
       );
@@ -518,6 +523,34 @@ void main() {
       expect(d['columns'], hasLength(2));
       final t = caseOf(b, 'protocol_transcription_error');
       expect(t['file'], 'protocol_bracket.csv');
+    });
+
+    test('copy B after the second look at the PDF agrees with copy A; the '
+        'synthetic corrections parse, for every seed', () {
+      for (var seed = 0; seed < 6; seed++) {
+        final dir = tempDir();
+        synth(seed).writeTo(dir.path);
+        final r = reconcile(
+          readProtocolDir('${dir.path}/protocols/copy_a'),
+          readProtocolDir('${dir.path}/protocols/copy_b_checked'),
+        );
+        expect(r.discrepancies, isEmpty, reason: 'seed $seed');
+        final kc = KnownCorrections.parse(
+          File('${dir.path}/known_corrections.yaml').readAsStringSync(),
+        );
+        expect(
+          {for (final c in kc.corrections) c.category},
+          containsAll([
+            CorrectionCategory.dataError,
+            CorrectionCategory.protocolEdit,
+          ]),
+          reason: 'seed $seed',
+        );
+        expect(
+          File('${dir.path}/known_corrections.yaml').readAsStringSync(),
+          isNot(contains('Synth ')),
+        );
+      }
     });
 
     test('keys only: no names in the protocols', () {

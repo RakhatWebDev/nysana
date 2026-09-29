@@ -428,8 +428,9 @@ List<_Pending> _qualificationEvents(
 
 /// The old app's order (utils/qualification_ranking.dart
 /// compareByQualification): total, shoot-off priority, count of full ends,
-/// name. Used only in memory to order a tie the protocol does not order.
-int _compareOld(AthleteDoc a, AthleteDoc b, Discipline d) {
+/// name. Used only in memory (to order a tie the protocol does not order,
+/// and as the Firestore places in `compare`); the name never leaves it.
+int compareOld(AthleteDoc a, AthleteDoc b, Discipline d) {
   final ta = storedTotalOf(a, d);
   final tb = storedTotalOf(b, d);
   if (ta != tb) return tb - ta;
@@ -477,9 +478,8 @@ where stage_id = @s::uuid and tie_group is not null order by tie_group, entry_id
       );
       continue;
     }
-    final byOld = [
-      ...athletes.cast<String>(),
-    ]..sort((a, b) => _compareOld(x.plan.athletes[a]!, x.plan.athletes[b]!, d));
+    final byOld = [...athletes.cast<String>()]
+      ..sort((a, b) => compareOld(x.plan.athletes[a]!, x.plan.athletes[b]!, d));
     final Map<String, Object?> group;
     if (boundary) {
       group = {
@@ -662,7 +662,7 @@ class _Bracket {
   String get startKey => 'stage/${p.key}/bracket/started';
 
   String matchId(String kind, int round, int position) =>
-      x.st.ids.of('match/${p.key}/$kind/$round/$position');
+      x.st.match(p.discipline, p.category, kind, round, position);
 
   static Future<_Bracket?> of(_Ctx x, ProgramPlan p) async {
     final d = p.discipline;

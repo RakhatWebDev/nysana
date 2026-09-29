@@ -198,6 +198,16 @@ void main() {
       expect(a.corrections, 'kc.yaml');
       expect(a.report, 'compare_report.md');
       expect(a.dbUrl, defaultDbUrl);
+      expect(a.slug, 'altyn-orda-atyrau-2026');
+    });
+
+    test('--slug is validated', () async {
+      final r = await run(['compare', 'e', 'x', '--slug', 'it-a1']);
+      expect((r.seen.single as CompareArgs).slug, 'it-a1');
+      expect(
+        (await run(['compare', 'e', 'x', '--slug', 'Bad Slug'])).code,
+        ExitCodes.error,
+      );
     });
 
     test('needs both positionals', () async {
