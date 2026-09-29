@@ -683,6 +683,36 @@ List<PrecheckItem> duelItems(String id, MatchDoc m) {
   return items;
 }
 
+/// The preset bracket size of the imported disciplines (fixed 32).
+const presetBracketSizeForPrecheck = 32;
+
+bool _powerOfTwo(int n) => n >= 2 && (n & (n - 1)) == 0;
+
+/// A `format_param` item `bracket_size/<Discipline>/<Category>` for every
+/// programme whose `bracket_config` size is not the preset's 32 (the old app
+/// offers 4, 8, 16 and 32). Decided `format_param`, the import gives that
+/// programme a bracket of that size (fixed, in the tournament's params).
+List<PrecheckItem> bracketSizeItems(FirestoreExport ex) => [
+  for (final id in _sortedKeys(ex.bracketConfigs))
+    if (ex.bracketConfigs[id]! case final b
+        when b.discipline != null &&
+            _imported.contains(b.discipline) &&
+            b.category != null &&
+            b.size != presetBracketSizeForPrecheck)
+      PrecheckItem(
+        kind: 'format_param',
+        path: 'bracket_size',
+        detail: '${b.discipline!.wire}/${b.category!.wire}',
+        level: ItemLevel.decision,
+        message:
+            '${b.discipline!.wire} ${b.category!.wire}: bracket_config/$id has '
+            'size ${b.size} (start stage ${b.startStage?.wire ?? '?'}), the '
+            'preset has a fixed $presetBracketSizeForPrecheck. '
+            '${_powerOfTwo(b.size) ? 'Proposed: import this programme with bracket_size fixed ${b.size}' : 'The core needs a power of two: no proposal'}',
+        suggested: _powerOfTwo(b.size) ? Resolution.formatParam : null,
+      ),
+];
+
 /// All findings for an export, in a stable order.
 List<PrecheckItem> precheckItems(FirestoreExport ex) {
   final items = <PrecheckItem>[];
@@ -707,6 +737,7 @@ List<PrecheckItem> precheckItems(FirestoreExport ex) {
     }
   }
 
+  items.addAll(bracketSizeItems(ex));
   items.addAll(qualificationItems(ex.athletes));
   items.addAll(
     cutItems(

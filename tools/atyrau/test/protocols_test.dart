@@ -486,7 +486,8 @@ void main() {
       );
       expect(code, ExitCodes.unresolved, reason: '$err');
       final expected = readProtocolDir(out);
-      expect(expected[ProtocolKind.bracket]!.rows, hasLength(384));
+      // 5 brackets of 32 (64 rows) and one of 16 (32 rows).
+      expect(expected[ProtocolKind.bracket]!.rows, hasLength(5 * 64 + 32));
       expect(File(report).readAsStringSync(), contains('1 discrepancy'));
       final planted = caseOf(synth(5), 'protocol_copy_discrepancy');
       final key = planted['key']! as Map<String, Object?>;

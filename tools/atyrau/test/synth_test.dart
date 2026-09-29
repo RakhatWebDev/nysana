@@ -195,7 +195,7 @@ void main() {
       expect(notInfo.single.message, isNot(contains('Juniors')));
     });
 
-    test('3 disciplines x 2 categories, a bracket of 32 each', () {
+    test('3 disciplines x 2 categories; brackets of 32, Jamby Womens 16', () {
       expect(ex.bracketConfigs.keys.toSet(), {
         'puta_mens',
         'puta_womens',
@@ -204,14 +204,19 @@ void main() {
         'qalqan_mens',
         'qalqan_womens',
       });
-      for (final c in ex.bracketConfigs.values) {
-        expect(c.size, 32);
-        expect(c.startStage, MatchStage.r16);
+      for (final e in ex.bracketConfigs.entries) {
+        final small = e.key == 'jamby_womens';
+        expect(e.value.size, small ? 16 : 32, reason: e.key);
+        expect(
+          e.value.startStage,
+          small ? MatchStage.r8 : MatchStage.r16,
+          reason: e.key,
+        );
       }
-      expect(ex.matches, hasLength(6 * (16 + 8 + 4 + 2 + 1 + 1)));
+      expect(ex.matches, hasLength(5 * 32 + 16));
       for (final prefix in ex.bracketConfigs.keys) {
         final ids = ex.matches.keys.where((k) => k.startsWith('${prefix}_'));
-        expect(ids, hasLength(32), reason: prefix);
+        expect(ids, hasLength(prefix == 'jamby_womens' ? 16 : 32));
       }
     });
 
@@ -444,32 +449,24 @@ void main() {
       expect(sum, c['ends_sum']);
     });
 
-    test('planted: an under-filled bracket, seeds 1 and 2 have a bye', () {
-      final byes = casesOf(bundle, 'bracket_bye');
+    test('planted: a bracket of 16 (1_8, pairSeeds16), no bye needed', () {
+      final c = caseOf(bundle, 'bracket_size');
+      expect(c['path'], 'bracket_config/jamby_womens');
+      expect(c['size'], 16);
+      expect(casesOf(bundle, 'bracket_bye'), isEmpty);
+      final first = ex.matches['jamby_womens_1_8_2']!;
+      expect(first.matchId, 'jamby_womens_1_8_2');
+      expect(first.athlete1Data!.rank, 9);
+      expect(first.athlete2Data!.rank, 8);
       expect(
-        [for (final c in byes) c['path']],
-        ['matches/jamby_womens_1_16_1', 'matches/jamby_womens_1_16_16'],
+        ex.matches.keys.where((k) => k.startsWith('jamby_womens_1_16')),
+        isEmpty,
       );
-      expect([for (final c in byes) c['seed']], [1, 2]);
-      final first = ex.matches['jamby_womens_1_16_1']!;
-      expect(first.athlete2Id, isNull);
-      expect(first.athlete2Name, isNull);
-      expect(first.winnerId, first.athlete1Id);
-      expect(first.status, MatchStatus.finished);
-      expect(first.roundScores, isEmpty);
-      final last = ex.matches['jamby_womens_1_16_16']!;
-      expect(last.athlete1Id, isNull);
-      expect(last.winnerId, last.athlete2Id);
-      // The bye winners go on to the next round.
-      expect(ex.matches['jamby_womens_1_8_1']!.athlete1Id, first.winnerId);
-      expect(ex.matches['jamby_womens_1_8_8']!.athlete2Id, last.winnerId);
-      // The protocols print BYE in the empty slot.
       final rows = const LineSplitter()
           .convert(bundle.protocolsA['protocol_bracket.csv']!)
-          .where((l) => l.startsWith('Jamby,Womens,1_16,'))
-          .toList();
-      expect(rows, contains('Jamby,Womens,1_16,1,2,BYE,-,-,-,-,-,-,0,-'));
-      expect(rows, contains('Jamby,Womens,1_16,16,1,BYE,-,-,-,-,-,-,0,-'));
+          .where((l) => l.startsWith('Jamby,Womens,'));
+      expect(rows, hasLength(32));
+      expect(rows.where((l) => l.contains('BYE')), isEmpty);
     });
 
     test('printed shoot-offs follow the rule: shoot-off + total', () {

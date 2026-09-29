@@ -103,6 +103,41 @@ void main() {
         expect(v.qualification.shootoff, isNotEmpty);
       }
     });
+
+    test('bracket size: the bracket_config size only when decided '
+        'format_param; its own tournament discipline', () {
+      expect(plan.bracketSize(Discipline.jamby, Category.womens), 32);
+      expect(
+        plan.notes.map((n) => n.message),
+        contains(contains('is not decided format_param: the core seeds 32')),
+      );
+      final decided = planImport(
+        ex,
+        decisions: PrecheckDecisions(
+          decisions: {
+            'format_param/bracket_size/Jamby/Womens': const Decision(
+              Resolution.formatParam,
+            ),
+          },
+          protestOutcomes: const {},
+        ),
+      );
+      expect(decided.bracketSize(Discipline.jamby, Category.womens), 16);
+      expect(decided.bracketSize(Discipline.jamby, Category.mens), 32);
+      final params = importedParams(Discipline.jamby, bracketSize: 16);
+      final v =
+          (parseDisciplineParams(params) as ParamsOk<DisciplineParams>).value;
+      expect(v.bracket!.size.resolve(30), 16);
+      final st = StructureIds(ImportIds('x'));
+      expect(
+        st.tournamentDisciplineOf(Discipline.jamby, Category.womens, 16),
+        isNot(st.tournamentDiscipline(Discipline.jamby)),
+      );
+      expect(
+        st.tournamentDisciplineOf(Discipline.jamby, Category.mens, 32),
+        st.tournamentDiscipline(Discipline.jamby),
+      );
+    });
   });
 
   group('refusals', () {

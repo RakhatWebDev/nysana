@@ -21,10 +21,17 @@ CoreData coreLikeFirestore(ImportPlan plan, StructureIds st) {
   final standings = <String, Map<String, ({int? rank, int? total})>>{};
   final matches = <String, List<CoreMatch>>{};
   final places = <String, Map<String, int>>{};
-  const rounds = {'1_16': 1, '1_8': 2, '1_4': 3, '1_2': 4, 'final': 5};
   for (final p in plan.programs) {
     final d = p.discipline;
     final c = p.category;
+    // The old bracket as it was (bracket_config size, format_param decided).
+    final size =
+        ex.bracketConfigs['${presetKey(d)}_${c.wire.toLowerCase()}']!.size;
+    final labels = ['1_16', '1_8', '1_4', '1_2', 'final'];
+    final last = size.bitLength - 1; // 32 -> 5 rounds, 16 -> 4
+    final rounds = {
+      for (var r = 1; r <= last; r++) labels[labels.length - 1 - last + r]: r,
+    };
     final order = [...p.athleteIds]
       ..sort((a, b) => compareOld(plan.athletes[a]!, plan.athletes[b]!, d));
     standings[st.qualificationStage(d, c)] = {
@@ -52,7 +59,7 @@ CoreData coreLikeFirestore(ImportPlan plan, StructureIds st) {
       list.add(
         CoreMatch(
           kind: third ? 'third' : 'main',
-          round: third ? 5 : rounds[id.stage.wire]!,
+          round: third ? last : rounds[id.stage.wire]!,
           position: id.number,
           entry1: e(m.athlete1Id),
           entry2: e(m.athlete2Id),
@@ -176,15 +183,20 @@ void main() {
       );
     });
 
-    test('byes and the bracket size agree in all three sources', () {
+    test('the smaller bracket (16, decided format_param) agrees in all '
+        'three sources, from its first stage 1_8', () {
       final r = run();
       final ids = {for (final i in r.items) i.id: i};
-      final bye = ids['bracket/Jamby/Womens/1_16/1/slot2/athlete']!;
-      expect([bye.core, bye.firestore, bye.protocol], ['bye', 'bye', 'bye']);
-      expect(ids['bracket/Jamby/Womens/1_16/1/slot1/winner']!.agrees, isTrue);
-      expect(ids['bracket/Jamby/Womens/1_16/16/slot1/winner']!.core, '0');
       final size = ids['bracket/Jamby/Womens/size']!;
-      expect([size.core, size.firestore, size.protocol], ['32', '32', '32']);
+      expect([size.core, size.firestore, size.protocol], ['16', '16', '16']);
+      expect(ids['bracket/Puta/Mens/size']!.core, '32');
+      final first = ids['bracket/Jamby/Womens/1_8/1/slot1/athlete']!;
+      expect(first.agrees, isTrue);
+      expect(first.core, isNot(noValue));
+      expect(
+        ids.keys.where((k) => k.startsWith('bracket/Jamby/Womens/1_16/')),
+        isEmpty,
+      );
     });
 
     test('a correction removed: its items are undescribed, exit 2, one '

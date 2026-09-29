@@ -86,7 +86,7 @@ Future<ImportResult> runImport({
   ProtocolSet? expected,
   String slug = defaultTournamentSlug,
 }) async {
-  final plan = planImport(export);
+  final plan = planImport(export, decisions: decisions);
   final refused = refusals(plan, decisions);
   if (refused.isNotEmpty) {
     throw ImportException(
@@ -315,7 +315,7 @@ Future<int> importCommand(
   final expected = a.expectedDir == null
       ? null
       : readProtocolDir(a.expectedDir!);
-  final plan = planImport(ex);
+  final plan = planImport(ex, decisions: decisions);
   final refused = refusals(plan, decisions);
   if (refused.isNotEmpty) {
     err.writeln('atyrau import: refused, nothing written:');

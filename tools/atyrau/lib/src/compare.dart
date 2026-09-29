@@ -392,7 +392,14 @@ CompareResult compareSources({
     }
 
     // --- bracket ----------------------------------------------------------
-    final size = presetBracketSize;
+    // The size the core's bracket was built with (its first-round matches;
+    // the preset's 32, or the size decided format_param in precheck).
+    final coreList =
+        core.matches[st.bracketStage(d, cat)] ?? const <CoreMatch>[];
+    final coreRound1 = coreList
+        .where((m) => m.kind == 'main' && m.round == 1)
+        .length;
+    final size = coreRound1 == 0 ? presetBracketSize : coreRound1 * 2;
     var rounds = 0;
     while ((1 << rounds) < size) {
       rounds++;
@@ -404,9 +411,7 @@ CompareResult compareSources({
         : '1_${size >> round}';
     final firstLabel = labelOf('main', 1);
     final coreMatches = {
-      for (final m
-          in core.matches[st.bracketStage(d, cat)] ?? const <CoreMatch>[])
-        (labelOf(m.kind, m.round), m.position): m,
+      for (final m in coreList) (labelOf(m.kind, m.round), m.position): m,
     };
     final fsMatches = <(String, int), MatchDoc>{};
     for (final e in ex.matches.entries) {

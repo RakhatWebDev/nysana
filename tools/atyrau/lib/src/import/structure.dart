@@ -19,6 +19,7 @@ import 'package:postgres/postgres.dart' show Sql;
 
 import '../firestore/model.dart';
 import '../firestore/reader.dart';
+import '../precheck.dart' show PrecheckDecisions, Resolution;
 import 'session.dart';
 
 /// The imported disciplines (Orta Azia is hidden in the old app and has no
@@ -156,7 +157,17 @@ class ImportPlan {
     required this.notes,
     required this.startsOn,
     required this.endsOn,
+    this.bracketSizes = const {},
   });
+
+  /// Programmes whose bracket is not the preset's 32: the `bracket_config`
+  /// size, decided `format_param` in precheck
+  /// (`format_param/bracket_size/<D>/<C>`).
+  final Map<(Discipline, Category), int> bracketSizes;
+
+  /// The bracket size the programme is imported with.
+  int bracketSize(Discipline d, Category c) =>
+      bracketSizes[(d, c)] ?? presetBracketSize;
 
   final FirestoreExport export;
   final List<ProgramPlan> programs;
@@ -214,7 +225,11 @@ String _localDate(FsTimestamp t) => t.utc
 /// Builds the plan. An athlete is in a programme when it is not test data,
 /// its category is known, the discipline is among its registered ones and it
 /// has at least one end in that discipline; everything else is a note.
-ImportPlan planImport(FirestoreExport ex) {
+///
+/// [decisions]: a `bracket_config` size other than 32 decided `format_param`
+/// gives that programme its own bracket size (see [ImportPlan.bracketSizes]);
+/// without the decision the core seeds the preset's 32.
+ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
   final notes = <ImportNote>[];
   final ids = ex.athletes.keys.toList()..sort();
   final byProgram = <(Discipline, Category), List<String>>{};
@@ -285,18 +300,34 @@ ImportPlan planImport(FirestoreExport ex) {
         if (byProgram.containsKey((d, c)))
           ProgramPlan(d, c, byProgram[(d, c)]!),
   ];
+  final bracketSizes = <(Discipline, Category), int>{};
   for (final id in ex.bracketConfigs.keys.toList()..sort()) {
     final b = ex.bracketConfigs[id]!;
-    if (b.size != presetBracketSize) {
-      notes.add(
-        ImportNote(
-          'bracket',
-          'bracket_config/$id',
-          'size ${b.size} differs from the preset bracket of '
-              '$presetBracketSize: the core seeds $presetBracketSize',
-        ),
-      );
-    }
+    if (b.size == presetBracketSize) continue;
+    final d = b.discipline;
+    final c = b.category;
+    final decided =
+        d != null &&
+        c != null &&
+        decisions
+                ?.decisions['format_param/bracket_size/${d.wire}/${c.wire}']
+                ?.resolution ==
+            Resolution.formatParam &&
+        b.size >= 2 &&
+        (b.size & (b.size - 1)) == 0;
+    if (decided) bracketSizes[(d, c)] = b.size;
+    notes.add(
+      ImportNote(
+        'bracket',
+        'bracket_config/$id',
+        decided
+            ? 'size ${b.size} (format_param decided in precheck): the '
+                  'programme is imported with bracket_size fixed ${b.size}'
+            : 'size ${b.size} differs from the preset bracket of '
+                  '$presetBracketSize and is not decided format_param: the '
+                  'core seeds $presetBracketSize',
+      ),
+    );
   }
 
   // Dates: the qualification audit times of the imported athletes and the
@@ -333,6 +364,7 @@ ImportPlan planImport(FirestoreExport ex) {
     notes: notes,
     startsOn: _localDate(times.first),
     endsOn: _localDate(times.last),
+    bracketSizes: bracketSizes,
   );
 }
 
@@ -340,8 +372,13 @@ ImportPlan planImport(FirestoreExport ex) {
 /// qualification and match input `end_total` (the old system stored one
 /// integer per end and per duel round; controller ruling after Tasks 2–3 for
 /// the qualification, and the duel round for the same reason, see the task
-/// 7–8 report). Presets for new tournaments are unchanged.
-Map<String, Object?> importedParams(Discipline d) {
+/// 7–8 report). [bracketSize]: `bracket_size {kind: fixed}` of the bracket
+/// (a programme decided `format_param/bracket_size`). Presets for new
+/// tournaments are unchanged.
+Map<String, Object?> importedParams(
+  Discipline d, {
+  int bracketSize = presetBracketSize,
+}) {
   final preset = altynOrdaPresetDrafts.firstWhere((p) => p.key == presetKey(d));
   final params = jsonDecode(jsonEncode(preset.params)) as Map<String, Object?>;
   for (final stage
@@ -352,6 +389,7 @@ Map<String, Object?> importedParams(Discipline d) {
     } else {
       final match = p['match']! as Map<String, Object?>;
       (match['params']! as Map<String, Object?>)['input'] = 'end_total';
+      p['bracket_size'] = {'kind': 'fixed', 'size': bracketSize};
     }
   }
   return params;
@@ -370,6 +408,14 @@ class StructureIds {
   String category(Category c) => ids.of('category/${c.wire}');
   String tournamentDiscipline(Discipline d) =>
       ids.of('tournament_discipline/${d.wire}');
+
+  /// The tournament discipline of a programme: the shared one of [d], or,
+  /// for a programme with its own bracket size, one of its own (the bracket
+  /// size lives in the discipline params, which both categories share).
+  String tournamentDisciplineOf(Discipline d, Category c, int bracketSize) =>
+      bracketSize == presetBracketSize
+      ? tournamentDiscipline(d)
+      : ids.of('tournament_discipline/${d.wire}/${c.wire}');
   String competition(Discipline d, Category c) =>
       ids.of('competition/${d.wire}/${c.wire}');
   String qualificationStage(Discipline d, Category c) =>
@@ -509,19 +555,28 @@ on conflict (id) do nothing''',
     );
   }
 
-  for (final d in importedDisciplines) {
-    if (!plan.programs.any((p) => p.discipline == d)) continue;
-    final params = importedParams(d);
+  final tds = <String, (Discipline, int)>{
+    for (final p in plan.programs)
+      st.tournamentDisciplineOf(
+        p.discipline,
+        p.category,
+        plan.bracketSize(p.discipline, p.category),
+      ): (
+        p.discipline,
+        plan.bracketSize(p.discipline, p.category),
+      ),
+  };
+  for (final MapEntry(key: id, value: (d, size)) in tds.entries) {
     await s.query(
       '''
 insert into public.tournament_discipline (id, tournament_id, discipline_id, params, format_version)
 values (@id::uuid, @t::uuid, @disc::uuid, @params::jsonb, 1)
 on conflict (id) do nothing''',
       {
-        'id': st.tournamentDiscipline(d),
+        'id': id,
         't': st.tournament,
         'disc': disciplineIds[d],
-        'params': jsonEncode(params),
+        'params': jsonEncode(importedParams(d, bracketSize: size)),
       },
     );
   }
@@ -529,6 +584,7 @@ on conflict (id) do nothing''',
   for (final p in plan.programs) {
     final d = p.discipline;
     final c = p.category;
+    final size = plan.bracketSize(d, c);
     await s.query(
       '''
 insert into public.competition (id, tournament_id, tournament_discipline_id, category_id, kind)
@@ -537,11 +593,11 @@ on conflict (id) do nothing''',
       {
         'id': st.competition(d, c),
         't': st.tournament,
-        'td': st.tournamentDiscipline(d),
+        'td': st.tournamentDisciplineOf(d, c, size),
         'cat': st.category(c),
       },
     );
-    final stages = _stages(importedParams(d));
+    final stages = _stages(importedParams(d, bracketSize: size));
     for (final (seq, kind, id) in [
       (1, 'qualification', st.qualificationStage(d, c)),
       (2, 'elimination', st.bracketStage(d, c)),

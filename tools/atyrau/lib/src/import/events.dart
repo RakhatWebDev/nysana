@@ -467,8 +467,9 @@ where stage_id = @s::uuid and tie_group is not null order by tie_group, entry_id
     final start = groups[key]!
         .map((r) => r['rank']! as int)
         .reduce((a, b) => a < b ? a : b);
-    if (members.length < 2 || start > presetBracketSize) continue;
-    final boundary = start + members.length - 1 > presetBracketSize;
+    final cut = x.plan.bracketSize(d, p.category);
+    if (members.length < 2 || start > cut) continue;
+    final boundary = start + members.length - 1 > cut;
     final athletes = [for (final e in members) athleteOf[e]];
     if (athletes.contains(null)) {
       x.log.note(
@@ -666,7 +667,7 @@ class _Bracket {
 
   static Future<_Bracket?> of(_Ctx x, ProgramPlan p) async {
     final d = p.discipline;
-    final size = presetBracketSize;
+    final size = x.plan.bracketSize(d, p.category);
     final rows = await x.rows(
       'select entry_id::text as entry_id, seed from public.proj_standing '
       'where stage_id = @s::uuid and seed is not null',
@@ -796,7 +797,7 @@ class _Bracket {
     ];
     final matches = [
       for (var r = 1; r <= rounds; r++)
-        for (var pos = 1; pos <= presetBracketSize >> r; pos++)
+        for (var pos = 1; pos <= seeds.length >> r; pos++)
           {
             'match_id': matchId('main', r, pos),
             'kind': 'main',

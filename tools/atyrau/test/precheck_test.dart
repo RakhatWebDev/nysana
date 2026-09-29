@@ -136,6 +136,9 @@ void main() {
         'format_param/qualification_input/Puta',
         'format_param/qualification_input/Jamby',
         'format_param/qualification_input/Qalqan',
+        // The planted bracket_size case (Jamby Womens, 16).
+        if (cases(bundle, 'bracket_size').isNotEmpty)
+          'format_param/bracket_size/Jamby/Womens',
         '${'shots_value/${invalid['path']}'}'
             '/round_${invalid['round']}/athlete_${invalid['athlete']}',
         'shots_sum/${sum['path']}/round_${sum['round']}/athlete_${sum['athlete']}',
@@ -183,15 +186,13 @@ void main() {
           'stale_arrows/${stale['path']}/round_${stale['round']}'
               '/athlete_${stale['athlete']}',
           'archive/${archive['path']}',
-          for (final bye in cases(bundle, 'bracket_bye')) 'bye/${bye['path']}',
         ]),
       );
       expect(
         info.where((i) => i.kind == 'warning').map((i) => i.path).toSet(),
         {'athletes__results.json', archived['path']},
       );
-      // 6 + the two planted byes.
-      expect(info, hasLength(8));
+      expect(info, hasLength(6));
     });
 
     test('the report names no one', () {
@@ -484,6 +485,18 @@ protest_outcomes:
   group('duel checks', () {
     test('a consistent duel has no findings', () {
       expect(duelItems('puta_mens_1_16_1', duel()), isEmpty);
+    });
+
+    test('bracket size: format_param for a bracket_config that is not 32', () {
+      final d = tempDir();
+      synth(1).writeTo(d.path);
+      final items = bracketSizeItems(readExport('${d.path}/export'));
+      expect(
+        [for (final i in items) i.id],
+        ['format_param/bracket_size/Jamby/Womens'],
+      );
+      expect(items.single.suggested, Resolution.formatParam);
+      expect(items.single.message, contains('size 16'));
     });
 
     test('a bye: info when the slot is empty and nothing is scored', () {

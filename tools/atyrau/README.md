@@ -53,7 +53,11 @@ be free text. `--reveal-values` prints them in clear to stderr only.
 
 `data_error` = an error of the old data, imported with a mark;
 `format_param` = a format parameter of the tournament (e.g. qualification
-entered as end totals); `fix` = corrected before import. Info findings (stale
+entered as end totals; `format_param/bracket_size/<D>/<C>` for a programme
+whose `bracket_config` size is not the preset's 32 — decided `format_param`,
+the import gives that programme a bracket of that size, fixed, in its own
+tournament discipline, and compare checks against it); `fix` = corrected
+before import. Info findings (stale
 arrows after a reopen, a winner without a score, a bye, a final not played,
 archives, the unreadable `athletes/*/results`) need nothing.
 

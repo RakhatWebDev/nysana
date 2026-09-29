@@ -224,6 +224,11 @@ const pairSeeds32 = [
   [15, 18], [31, 2],
 ];
 
+/// Seeding of a bracket of 16 (admin_panel_screen.dart pairSeeds16).
+const pairSeeds16 = [
+  [1, 16], [9, 8], [5, 12], [13, 4], [3, 14], [11, 6], [7, 10], [15, 2], //
+];
+
 const _stages = ['1_16', '1_8', '1_4', '1_2', 'final', 'third'];
 const _stageMatches = {
   '1_16': 16,
@@ -267,10 +272,14 @@ const _skip = {
   Discipline.qalqan: {12},
 };
 
-/// Women who also skip Jamby: Jamby Womens has 30 entrants, so its bracket
-/// of 32 is under-filled and seeds 1 and 2 have a bye (planted
-/// `bracket_bye`).
+/// Women who also skip Jamby: Jamby Womens has 30 entrants, too few for
+/// the old app's bracket of 32 (it refuses fewer athletes than the size), so
+/// the admin chose the bracket of 16 (`1_8`, planted `bracket_size`).
 const _underfilledJambyWomens = {1, 5, 11, 19, 27, 33};
+
+/// The bracket size the old app used for a programme (`bracket_config`).
+int _bracketSizeOf(Discipline d, Category c) =>
+    d == Discipline.jamby && c == Category.womens ? 16 : 32;
 
 /// Fixed times (UTC): registration, qualification day, bracket day.
 final _registration =
@@ -370,6 +379,9 @@ class _Match {
   _Athlete? winner;
   bool played = true;
   bool audited = true;
+
+  /// Created by the bracket generator (the first stage of the bracket).
+  bool generated = false;
   SynthTimestamp? reopenedAt;
   String? reopenedBy;
   SynthTimestamp at = const SynthTimestamp(0, 0);
@@ -649,6 +661,7 @@ class _Builder {
     final lo = max * 45 ~/ 100;
     final lo2 = max * 20 ~/ 100;
     final boundary = d == Discipline.qalqan && c == Category.womens;
+    final cut = _bracketSizeOf(d, c);
     final plantedTie = d == Discipline.puta && c == Category.mens;
 
     /// [count] totals in [from..max], descending; distinct when the range
@@ -671,9 +684,10 @@ class _Builder {
         ..sort((a, b) => b - a);
       totals = [...top, lo + 1, lo + 1, ...rest];
     } else {
-      final top = draw(32, lo);
-      final rest = [for (var i = 32; i < n; i++) rng.range(lo2, top[31] - 1)]
-        ..sort((a, b) => b - a);
+      final top = draw(cut, lo);
+      final rest = [
+        for (var i = cut; i < n; i++) rng.range(lo2, top[cut - 1] - 1),
+      ]..sort((a, b) => b - a);
       totals = [...top, ...rest];
     }
     if (plantedTie) totals[5] = totals[4];
@@ -706,14 +720,14 @@ class _Builder {
     final ranked = [...entrants]..sort((a, b) => compareOld(a, b, ds));
     order[(d, c)] = ranked;
 
-    // Tie groups entirely within the top 32.
-    for (var i = 0; i < 32;) {
+    // Tie groups entirely within the top of the bracket size.
+    for (var i = 0; i < cut;) {
       var j = i;
       while (j + 1 < n &&
           ranked[j + 1].storedTotal[d] == ranked[i].storedTotal[d]) {
         j++;
       }
-      if (j > i && j < 32) {
+      if (j > i && j < cut) {
         cases.add({
           'case': 'tie_within_top_n',
           'planted': plantedTie && i <= 4 && j >= 5,
@@ -778,15 +792,18 @@ class _Builder {
 
   void bracket(_Disc ds, Category c) {
     final d = ds.discipline;
-    final seeds = order[(d, c)]!.take(32).toList();
+    final size = _bracketSizeOf(d, c);
+    final seeds = order[(d, c)]!.take(size).toList();
+    final stages = size == 32 ? _stages : _stages.sublist(1);
+    final pairs = size == 32 ? pairSeeds32 : pairSeeds16;
     final matches = <String, List<_Match>>{
-      for (final s in _stages)
+      for (final s in stages)
         s: [for (var i = 1; i <= _stageMatches[s]!; i++) _Match(ds, c, s, i)],
     };
-    for (var i = 0; i < 16; i++) {
-      final m = matches['1_16']![i];
+    for (var i = 0; i < pairs.length; i++) {
+      final m = matches[stages.first]![i]..generated = true;
       // A seed beyond the entrants is an empty slot: a bye.
-      final (r1, r2) = (pairSeeds32[i][0], pairSeeds32[i][1]);
+      final (r1, r2) = (pairs[i][0], pairs[i][1]);
       if (r1 <= seeds.length) {
         m.rank1 = r1;
         m.a1 = seeds[r1 - 1];
@@ -799,7 +816,7 @@ class _Builder {
     final key = '${ds.key}_${c.wire.toLowerCase()}';
     var clock =
         _bracketDay + _discs.indexOf(ds) * 3600 + _cats.indexOf(c) * 900;
-    for (final s in _stages) {
+    for (final s in stages) {
       for (final m in matches[s]!) {
         clock += 600;
         m.at = ts(clock);
@@ -841,7 +858,15 @@ class _Builder {
         promote(m, matches);
       }
     }
-    brackets[(d, c)] = [for (final s in _stages) ...matches[s]!];
+    brackets[(d, c)] = [for (final s in stages) ...matches[s]!];
+    if (size != 32) {
+      cases.add({
+        'case': 'bracket_size',
+        'path': 'bracket_config/$key',
+        'size': size,
+        'start_stage': stages.first,
+      });
+    }
   }
 
   List<int> arrowsFor(int n) => [
@@ -1087,7 +1112,7 @@ class _Builder {
       'rank': rank,
     };
     final doc = <String, Object?>{
-      if (m.stage == '1_16') ...{
+      if (m.generated) ...{
         'matchId': m.id,
         'discipline': m.ds.wire,
         'category': m.category.wire,
@@ -1174,8 +1199,10 @@ class _Builder {
             '${ds.key}_${c.wire.toLowerCase()}': {
               'discipline': ds.wire,
               'category': c.wire,
-              'startStage': '1_16',
-              'size': 32,
+              'startStage': _bracketSizeOf(ds.discipline, c) == 32
+                  ? '1_16'
+                  : '1_8',
+              'size': _bracketSizeOf(ds.discipline, c),
               'updatedAt': ts(_bracketDay - 3600),
             },
       }),
@@ -1475,7 +1502,7 @@ class _Builder {
       for (final c in _cats) {
         final d = ds.discipline;
         final ranked = order[(d, c)]!;
-        for (var i = 32; i < ranked.length;) {
+        for (var i = _bracketSizeOf(d, c); i < ranked.length;) {
           var j = i + 1;
           while (j < ranked.length &&
               ranked[j].endsSum(d) == ranked[i].endsSum(d)) {
