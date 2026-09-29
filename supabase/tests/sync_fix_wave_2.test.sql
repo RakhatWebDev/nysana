@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(7);
+select plan(17);
 
 -- I4 (rulings-i4-i5.md): отзыв устройства удаляет его сессию Auth, но JWT
 -- без состояния живёт до `exp`. Этим же токеном нельзя ни
@@ -63,6 +63,63 @@ do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
 set local role authenticated;
 select lives_ok($$select public.register_device('tablet-4', 'android')$$,
   'a token without a session_id claim is not checked');
+reset role;
+
+-- I5 (rulings-i4-i5.md): у устройства — открытый ключ подписи Ed25519;
+-- проверяющий файл выгрузки получает его и владельца устройства только с
+-- правом разбора карантина в турнире (или как оператор платформы).
+do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
+set local role authenticated;
+select lives_ok($$select tests.put('sdev', public.register_device('tablet-5', 'android',
+    'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=')::text)$$,
+  'a device registers with its signing key');
+select throws_ok($$select public.register_device('tablet-6', 'android', 'not-a-key')$$,
+  '23514', null, 'a signing key must be base64 of 32 bytes');
+select throws_ok($$select public.register_device('tablet-7', 'android',
+    'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8fHw==')$$,
+  '23514', null, 'a signing key of another length is refused');
+select throws_ok($$select public.register_device('tablet-8', 'android', null)$$,
+  '22023', 'signing_key_required', 'the signing key overload needs a key');
+do $$ begin perform public.start_work(tests.wid('t'), tests.val('sdev')::uuid,
+  '{"targets": [1]}', '0.1.0'); end $$;
+reset role;
+select is((select signing_public_key from public.device where id = tests.val('sdev')::uuid),
+  'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=', 'the key is stored with the device');
+
+do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+set local role authenticated;
+select results_eq(
+  format($f$select user_id, signing_public_key, revoked
+            from public.device_signing_key(%L, %L)$f$, tests.wid('t'), tests.val('sdev')),
+  format($f$values (%L::uuid, 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='::text, false)$f$,
+    tests.wid('u_j1')),
+  'the head judge gets the owner and key of a device that worked in the tournament');
+select is_empty(
+  format($f$select * from public.device_signing_key(%L, %L)$f$, tests.wid('t'), tests.val('other')::uuid),
+  'a device with no lease in the tournament is not disclosed');
+reset role;
+
+do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
+set local role authenticated;
+select throws_ok(format($f$select * from public.device_signing_key(%L, %L)$f$,
+    tests.wid('t'), tests.val('sdev')), '42501', 'not_authorized',
+  'a judge without quarantine.resolve gets nothing');
+reset role;
+set local role anon;
+select throws_ok(format($f$select * from public.device_signing_key(%L, %L)$f$,
+    tests.wid('t'), tests.val('sdev')), '42501', null, 'anon cannot call it');
+reset role;
+
+-- Отзыв не делает прежние подписи поддельными: ключ отдаётся с признаком.
+do $$ begin perform tests.login(tests.wid('u_director')); end $$;
+set local role authenticated;
+do $$ begin perform public.revoke_device(tests.val('sdev')::uuid); end $$;
+reset role;
+do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
+set local role authenticated;
+select is(
+  (select revoked from public.device_signing_key(tests.wid('t'), tests.val('sdev')::uuid)),
+  true, 'a revoked device still has its key, marked revoked');
 reset role;
 
 select * from finish();
