@@ -436,6 +436,161 @@ void main() {
     });
   });
 
+  group('WorkerLoop.iterate: aggregate stage, qualification_total', () {
+    test('team standing by the best three qualification totals with the '
+        'best-member tiebreak; a qualification correction re-ranks the '
+        'teams', () async {
+      final store = MemoryStore();
+      const tournamentId = 't1';
+      // Две программы без сетки (только квалификация).
+      final b1 = EventBuilder(stageId: 'q1');
+      final b2 = EventBuilder(stageId: 'q2');
+      final a5 = b2.endTotal('a5', 1, 30);
+      var (events, seq) = _wrapFrom(
+        [
+          b1.endTotal('a1', 1, 50),
+          b1.endTotal('a2', 1, 40),
+          b1.endTotal('a3', 1, 30),
+          b1.endTotal('a4', 1, 25),
+          b1.endTotal('b1', 1, 45),
+          b1.endTotal('b2', 1, 35),
+          b1.endTotal('b3', 1, 20),
+          // Дисквалифицированный не приносит очков: в зачёт A встаёт a4.
+          b1.statusChanged('a1', 'dsq'),
+          a5,
+          b2.endTotal('b5', 1, 25),
+        ],
+        0,
+        tournamentId: tournamentId,
+      );
+      for (final e in events) {
+        store.addEvent(e);
+      }
+      Map<String, Object?> qualOnly() => {
+        'stages': [
+          {
+            'format': 'qualification.ends@1',
+            'params': {
+              'ends': 1,
+              'arrows_per_end': 10,
+              'arrow_values': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+              'input': 'end_total',
+              'entry_mode': 'single',
+              'tiebreak': [
+                {'kind': 'total'},
+                {'kind': 'shootoff'},
+              ],
+            },
+          },
+        ],
+      };
+      store.stagesByTournament[tournamentId] = [
+        const StageMeta(
+          stageId: 'q1',
+          competitionId: 'c1',
+          tournamentDisciplineId: 'd1',
+          seq: 1,
+          kind: 'qualification',
+        ),
+        const StageMeta(
+          stageId: 'q2',
+          competitionId: 'c2',
+          tournamentDisciplineId: 'd2',
+          seq: 1,
+          kind: 'qualification',
+        ),
+        const StageMeta(
+          stageId: 'agg',
+          competitionId: 'c-agg',
+          tournamentDisciplineId: 'd-agg',
+          seq: 1,
+          kind: 'aggregate',
+        ),
+      ];
+      StageInputs qualInputs(String stageId, String competitionId) =>
+          StageInputs(
+            stageId: stageId,
+            tournamentId: tournamentId,
+            competitionId: competitionId,
+            stageKind: 'qualification',
+            stageSeq: 1,
+            stageParams: const {},
+            disciplineParams: qualOnly(),
+            fieldEntryIds: stageId == 'q1'
+                ? const ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3']
+                : const ['a5', 'b5'],
+            matches: const [],
+            events: [
+              for (final e in events)
+                if (e.stageId == stageId) e,
+            ],
+          );
+      store.stageInputsByStage['q1'] = qualInputs('q1', 'c1');
+      store.stageInputsByStage['q2'] = qualInputs('q2', 'c2');
+      store.stageInputsByStage['agg'] = const StageInputs(
+        stageId: 'agg',
+        tournamentId: tournamentId,
+        competitionId: 'c-agg',
+        stageKind: 'aggregate',
+        stageSeq: 1,
+        stageParams: {
+          'group_by': 'delegation',
+          'mode': 'qualification_total',
+          'best_n': 3,
+          'tiebreak': 'best_member',
+        },
+        disciplineParams: {},
+        fieldEntryIds: [],
+        matches: [],
+        events: [],
+      );
+      store.entryGroupsByTournamentAndGroupBy['$tournamentId:delegation'] = {
+        for (final id in ['a1', 'a2', 'a3', 'a4', 'a5']) id: 'A',
+        for (final id in ['b1', 'b2', 'b3', 'b5']) id: 'B',
+      };
+
+      final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
+      await loop.iterate();
+
+      List<List<Object?>> teams() => [
+        for (final r
+            in store.writes
+                .where((w) => w.$2.stageId == 'agg')
+                .last
+                .$2
+                .upserts['proj_team_standing']!)
+          [r['group_key'], r['rank'], r['points'], r['core_version']],
+      ];
+      // A: c1 40 + 30 + 25 (a1 — dsq), c2 30 → 125;
+      // B: c1 45 + 35 + 20, c2 25 → 125. Равенство: лучший участник B (45)
+      // выше лучшего A (40).
+      expect(teams(), [
+        ['B', 1, 125, _cv],
+        ['A', 2, 125, _cv],
+      ]);
+
+      // Правка квалификации c2 (a5: 30 → 31) — ни одного события
+      // агрегатного этапа, но зачёт пересчитан: A 126 впереди.
+      final (fix, _) = _wrapFrom(
+        [b2.correct(a5, total(31))],
+        seq,
+        tournamentId: tournamentId,
+      );
+      for (final e in fix) {
+        store.addEvent(e);
+      }
+      events = [...events, ...fix];
+      store.stageInputsByStage['q2'] = qualInputs('q2', 'c2');
+
+      await loop.iterate();
+
+      expect(teams(), [
+        ['A', 1, 126, _cv],
+        ['B', 2, 125, _cv],
+      ]);
+    });
+  });
+
   group('WorkerLoop.iterate: cursor safety', () {
     test('a write exception leaves the cursor untouched; the next iteration '
         'retries and finishes the job', () async {

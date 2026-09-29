@@ -22,7 +22,8 @@ final class QualificationStateRef {
 
 /// Одна программа турнира для командного зачёта (§6: «источники — итоговые
 /// места программ турнира»): сырьё, из которого `fold` получает
-/// `finalRanking` той программы, и её деление на группы.
+/// `finalRanking` той программы и свёрнутую квалификацию (режим
+/// `qualification_total` берёт суммы из неё), и её деление на группы.
 final class FinalRankingSource {
   const FinalRankingSource({
     required this.qualification,
