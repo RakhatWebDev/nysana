@@ -33,7 +33,11 @@ Future<List<Map<String, Object?>>> _messagesFor(
 ) async {
   final r = await admin.execute(
     Sql.named(
-      'select payload, private from realtime.messages where topic = @t',
+      // Только сообщения проекций: с подпроекта 4 в служебный канал идут и
+      // сигналы о назначениях (их шлёт создание мира), а этот файл
+      // проверяет именно рассылку воркера.
+      "select payload, private from realtime.messages "
+      "where topic = @t and event = 'projection'",
     ),
     parameters: {'t': topic},
   );

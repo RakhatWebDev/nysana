@@ -11,7 +11,7 @@ select ok(
 
 select is(
   (select value from public.platform_setting where key = 'schema_version'),
-  '"3.2"'::jsonb,
+  '"4.0"'::jsonb,
   'schema_version is set for this subproject');
 
 -- задача 14: воркер сам ставит задания пересчёта (id по умолчанию — uuid_v7)

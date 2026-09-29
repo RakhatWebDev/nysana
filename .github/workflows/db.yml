@@ -36,6 +36,9 @@ jobs:
       - name: worker_it
         working-directory: server/worker
         run: dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test test/it
+      - name: sync_it
+        working-directory: packages/sync
+        run: dart pub get && dart test test/it
       - name: Save Docker images for the cache
         if: steps.images.outputs.cache-hit != 'true'
         run: |

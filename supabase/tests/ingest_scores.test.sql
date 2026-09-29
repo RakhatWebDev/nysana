@@ -207,7 +207,7 @@ create trigger zz_deadlock before insert on public.event_log
   for each row execute function tests.raise_deadlock();
 update public.stage set scoring_closed_at = null where id = tests.wid('s1');
 set local role authenticated;
-select is(tests.submit(pg_temp.endev('score.entered', 'e1', 7)) - 'event_id',
+select is(tests.submit(pg_temp.endev('score.entered', 'e1', 7)) - 'event_id' - 'server_now',
   '{"status": "retry", "reason": "deadlock", "retry_after_ms": 500}'::jsonb,
   'a deadlock answers retry: deadlock');
 reset role;

@@ -1,0 +1,976 @@
+diff --git a/packages/sync/lib/src/engine.dart b/packages/sync/lib/src/engine.dart
+index 10f84e4..263300b 100644
+--- a/packages/sync/lib/src/engine.dart
++++ b/packages/sync/lib/src/engine.dart
+@@ -273,6 +273,13 @@ final class SyncEngine {
+       report.stages.addAll(pull.stages);
+       if (pull.needsLogin) report.needsLogin.add(user);
+       report.offline = report.offline || pull.failed;
++      // Снимок области (§4) перечитывается при новом stage.started, а не
++      // только на «Начать работу»: судья, получивший аренду до фактического
++      // старта этапа, иначе остаётся с пустым локальным полем/сеткой до
++      // следующего продления аренды, часами позже (I3).
++      if (!pull.failed && pull.events.any((e) => e.type == 'stage.started')) {
++        await _reloadScope(user, report);
++      }
+       final at = _accessAt;
+       if (!pull.failed &&
+           report.access == null &&
+@@ -303,6 +310,18 @@ final class SyncEngine {
+     return report;
+   }
+ 
++  /// Перечитывает снимок области (§4) для нового `stage.started`.
++  Future<void> _reloadScope(String user, CycleReport report) async {
++    try {
++      final snapshot = await _transport.loadScope(user, tournamentId);
++      await _store.putScope(tournamentId, snapshot);
++    } on TransportUnavailable {
++      report.offline = true;
++    } on SessionExpired {
++      report.needsLogin.add(user);
++    }
++  }
++
+   Future<void> _refreshAccess(String user, CycleReport report) async {
+     try {
+       report.access = await revocation.refresh(user, tournamentId);
+diff --git a/packages/sync/lib/src/receiver.dart b/packages/sync/lib/src/receiver.dart
+index 575b369..2120a51 100644
+--- a/packages/sync/lib/src/receiver.dart
++++ b/packages/sync/lib/src/receiver.dart
+@@ -36,7 +36,7 @@ final class Receiver {
+     final report = PullReport();
+     var refreshed = false;
+     while (true) {
+-      final after = await _store.cursor(tournamentId);
++      final after = await _store.cursor(tournamentId, userId);
+       final EventsPage page;
+       try {
+         page = await _transport.eventsSince(
+@@ -63,7 +63,7 @@ final class Receiver {
+       if (!(last > after)) {
+         throw StateError('events_since did not advance: $after → $last');
+       }
+-      await _store.putEvents(tournamentId, page.events, last);
++      await _store.putEvents(tournamentId, userId, page.events, last);
+       report.events.addAll(page.events);
+       report.stages.addAll(page.events.map((e) => e.stageId));
+     }
+diff --git a/packages/sync/lib/src/store.dart b/packages/sync/lib/src/store.dart
+index 2b32597..620e6bc 100644
+--- a/packages/sync/lib/src/store.dart
++++ b/packages/sync/lib/src/store.dart
+@@ -15,7 +15,11 @@ abstract interface class SyncReader {
+   /// Номер, который получит следующая запись очереди (с 1).
+   Future<int> nextClientSeq();
+ 
+-  Future<SyncCursor> cursor(String tournamentId);
++  /// Курсор `events_since` этого пользователя (§4): видимость сервера
++  /// зависит от области автора запроса, поэтому курсор ведётся по
++  /// (турнир, пользователь) — общий на турнир курсор скрыл бы от одного
++  /// автора события, мимо которых уже пробежал курсор другого (C2).
++  Future<SyncCursor> cursor(String tournamentId, String userId);
+ 
+   /// События этапа из `local_events` в порядке курсора.
+   Future<List<ServerEvent>> eventsOfStage(String tournamentId, String stageId);
+@@ -56,10 +60,14 @@ abstract interface class SyncWriter implements SyncReader {
+   /// падения процесса, §3 п. 2). Возвращает число сброшенных.
+   Future<int> resetSent([Iterable<String>? eventIds]);
+ 
+-  /// Кладёт страницу `events_since` в `local_events` и двигает курсор — одной
+-  /// транзакцией. Курсор назад не двигается ([StateError]).
++  /// Кладёт страницу `events_since` в `local_events` и двигает курсор
++  /// [userId] — одной транзакцией. Курсор назад не двигается ([StateError]).
++  /// События — в общую для устройства `local_events` (видимые другому
++  /// автору того же устройства события пока также остаются видимы ему —
++  /// известный минус, не в этом раунде правок).
+   Future<void> putEvents(
+     String tournamentId,
++    String userId,
+     List<ServerEvent> events,
+     SyncCursor cursor,
+   );
+diff --git a/packages/sync/lib/src/store_drift.dart b/packages/sync/lib/src/store_drift.dart
+index 733cf54..b3a8a9c 100644
+--- a/packages/sync/lib/src/store_drift.dart
++++ b/packages/sync/lib/src/store_drift.dart
+@@ -77,8 +77,8 @@ final class DriftStore implements SyncStore {
+   Future<int> nextClientSeq() => transaction((tx) => tx.nextClientSeq());
+ 
+   @override
+-  Future<SyncCursor> cursor(String tournamentId) =>
+-      transaction((tx) => tx.cursor(tournamentId));
++  Future<SyncCursor> cursor(String tournamentId, String userId) =>
++      transaction((tx) => tx.cursor(tournamentId, userId));
+ 
+   @override
+   Future<List<ServerEvent>> eventsOfStage(
+@@ -123,9 +123,10 @@ final class DriftStore implements SyncStore {
+   @override
+   Future<void> putEvents(
+     String tournamentId,
++    String userId,
+     List<ServerEvent> events,
+     SyncCursor cursor,
+-  ) => transaction((tx) => tx.putEvents(tournamentId, events, cursor));
++  ) => transaction((tx) => tx.putEvents(tournamentId, userId, events, cursor));
+ 
+   @override
+   Future<void> putScope(String tournamentId, Map<String, Object?> scope) =>
+@@ -177,7 +178,16 @@ const _tables = [
+     body text not null
+   )''',
+   'create index if not exists local_events_stage on local_events (tournament_id, stage_id)',
+-  'create table if not exists sync_cursor (tournament_id text primary key, body text not null)',
++  // Курсор — по (турнир, пользователь), не по турниру одному (C2):
++  // видимость events_since зависит от области автора запроса, общий курсор
++  // скрыл бы от одного автора события, мимо которых уже пробежал курсор
++  // другого.
++  '''create table if not exists sync_cursor (
++    tournament_id text not null,
++    user_id text not null,
++    body text not null,
++    primary key (tournament_id, user_id)
++  )''',
+   'create table if not exists local_scope (tournament_id text primary key, body text not null)',
+   'create table if not exists local_meta (key text primary key, value text not null)',
+   '''create table if not exists saved_session (
+@@ -290,10 +300,10 @@ final class _SqlWriter implements SyncWriter {
+           as int;
+ 
+   @override
+-  Future<SyncCursor> cursor(String tournamentId) async {
++  Future<SyncCursor> cursor(String tournamentId, String userId) async {
+     final rows = await e.runSelect(
+-      'select body from sync_cursor where tournament_id = ?',
+-      [tournamentId],
++      'select body from sync_cursor where tournament_id = ? and user_id = ?',
++      [tournamentId, userId],
+     );
+     return rows.isEmpty
+         ? SyncCursor.start
+@@ -424,10 +434,11 @@ final class _SqlWriter implements SyncWriter {
+   @override
+   Future<void> putEvents(
+     String tournamentId,
++    String userId,
+     List<ServerEvent> events,
+     SyncCursor cursor,
+   ) async {
+-    final current = await this.cursor(tournamentId);
++    final current = await this.cursor(tournamentId, userId);
+     if (current > cursor) {
+       throw StateError('cursor moves back: $current → $cursor');
+     }
+@@ -447,8 +458,9 @@ final class _SqlWriter implements SyncWriter {
+       );
+     }
+     await e.runInsert(
+-      'insert or replace into sync_cursor (tournament_id, body) values (?, ?)',
+-      [tournamentId, _json(cursor.toJson())],
++      'insert or replace into sync_cursor (tournament_id, user_id, body)'
++      ' values (?, ?, ?)',
++      [tournamentId, userId, _json(cursor.toJson())],
+     );
+   }
+ 
+diff --git a/packages/sync/lib/src/store_memory.dart b/packages/sync/lib/src/store_memory.dart
+index a728977..ebe5b02 100644
+--- a/packages/sync/lib/src/store_memory.dart
++++ b/packages/sync/lib/src/store_memory.dart
+@@ -62,8 +62,8 @@ final class MemoryStore implements SyncStore {
+   Future<int> nextClientSeq() => _read((s) => s.nextClientSeq);
+ 
+   @override
+-  Future<SyncCursor> cursor(String tournamentId) =>
+-      _read((s) => s.cursors[tournamentId] ?? SyncCursor.start);
++  Future<SyncCursor> cursor(String tournamentId, String userId) =>
++      _read((s) => s.cursors[(tournamentId, userId)] ?? SyncCursor.start);
+ 
+   @override
+   Future<List<ServerEvent>> eventsOfStage(
+@@ -108,9 +108,10 @@ final class MemoryStore implements SyncStore {
+   @override
+   Future<void> putEvents(
+     String tournamentId,
++    String userId,
+     List<ServerEvent> events,
+     SyncCursor cursor,
+-  ) => transaction((tx) => tx.putEvents(tournamentId, events, cursor));
++  ) => transaction((tx) => tx.putEvents(tournamentId, userId, events, cursor));
+ 
+   @override
+   Future<void> putScope(String tournamentId, Map<String, Object?> scope) =>
+@@ -146,7 +147,9 @@ final class _State {
+   int nextClientSeq = 1;
+   Map<String, OutboxEntry> outbox = {};
+   Map<String, _StoredEvent> events = {};
+-  Map<String, SyncCursor> cursors = {};
++  // Ключ — (турнир, пользователь): курсор per user, не только per
++  // tournament (C2) — видимость events_since зависит от области автора.
++  Map<(String, String), SyncCursor> cursors = {};
+   Map<String, Map<String, Object?>> scopes = {};
+   Map<String, Object?> meta = {};
+   Map<String, SavedSession> sessions = {};
+@@ -227,8 +230,8 @@ final class _Tx implements SyncWriter {
+   Future<int> nextClientSeq() async => state.nextClientSeq;
+ 
+   @override
+-  Future<SyncCursor> cursor(String tournamentId) async =>
+-      state.cursors[tournamentId] ?? SyncCursor.start;
++  Future<SyncCursor> cursor(String tournamentId, String userId) async =>
++      state.cursors[(tournamentId, userId)] ?? SyncCursor.start;
+ 
+   @override
+   Future<List<ServerEvent>> eventsOfStage(
+@@ -311,11 +314,13 @@ final class _Tx implements SyncWriter {
+   @override
+   Future<void> putEvents(
+     String tournamentId,
++    String userId,
+     List<ServerEvent> events,
+     SyncCursor cursor,
+   ) async {
+     _write('putEvents');
+-    final current = state.cursors[tournamentId] ?? SyncCursor.start;
++    final key = (tournamentId, userId);
++    final current = state.cursors[key] ?? SyncCursor.start;
+     if (current > cursor) {
+       throw StateError('cursor moves back: $current → $cursor');
+     }
+@@ -323,7 +328,7 @@ final class _Tx implements SyncWriter {
+       state.events[e.eventId] = _StoredEvent(tournamentId, e);
+     }
+     _write('putEvents.cursor');
+-    state.cursors[tournamentId] = cursor;
++    state.cursors[key] = cursor;
+   }
+ 
+   @override
+diff --git a/packages/sync/lib/src/transport_supabase.dart b/packages/sync/lib/src/transport_supabase.dart
+index 85404c3..c6b7294 100644
+--- a/packages/sync/lib/src/transport_supabase.dart
++++ b/packages/sync/lib/src/transport_supabase.dart
+@@ -44,7 +44,22 @@ final class SupabaseTransport implements SyncTransport {
+   }
+ 
+   /// Клиент, в который вошёл [userId]: через него идут его запросы и канал.
++  ///
++  /// Общий планшет может передать один и тот же объект [client] от одного
++  /// автора другому (вход B поверх ещё не отсоединённого A, §5): запись A
++  /// на этот же объект больше не его сессия и не должна больше
++  /// использоваться для его отправки, иначе очередь A ушла бы на сервер как
++  /// B и была бы отклонена `not_authorized` навсегда (C1). Любой другой
++  /// автор, сейчас указывающий на этот же экземпляр, отвязывается —
++  /// `_client` затем поднимет его настоящую сессию из [SessionVault].
+   void attach(String userId, SupabaseClient client) {
++    for (final other in [
++      for (final e in _clients.entries)
++        if (e.key != userId && identical(e.value, client)) e.key,
++    ]) {
++      _clients.remove(other);
++      _owned.remove(other);
++    }
+     _clients[userId] = client;
+     _owned.remove(userId);
+     _signalUser = userId;
+@@ -63,7 +78,18 @@ final class SupabaseTransport implements SyncTransport {
+ 
+   Future<SupabaseClient> _client(String userId) async {
+     final known = _clients[userId];
+-    if (known != null) return known;
++    if (known != null && _sessionUserId(known) == userId) return known;
++    if (known != null) {
++      // The client last attached for `userId` now holds someone else's
++      // session (defence in depth alongside `attach`'s own cleanup, e.g. if
++      // the app signed a different author into it directly, §5). Sending
++      // under it would submit this author's queue authenticated as whoever
++      // the client now is; the server would reject it `not_authorized` and a
++      // blind ack would lose the data (C1). Fall back to this author's own
++      // saved session instead of trusting the stale mapping.
++      _clients.remove(userId);
++      _owned.remove(userId);
++    }
+     final secret = await _vault.load(userId);
+     if (secret == null) throw SessionExpired(userId);
+     final c = SupabaseClient(
+@@ -93,6 +119,10 @@ final class SupabaseTransport implements SyncTransport {
+     }
+   }
+ 
++  /// Пользователь, чья сессия сейчас в клиенте — `null`, если он не вошёл.
++  static String? _sessionUserId(SupabaseClient c) =>
++      c.auth.currentSession?.user.id;
++
+   static TransportUnavailable? _network(Object e) => switch (e) {
+     SocketException() ||
+     ClientException() ||
+@@ -112,12 +142,24 @@ final class SupabaseTransport implements SyncTransport {
+           e.message.contains('JWT expired')) {
+         throw SessionExpired(userId);
+       }
+-      final status = int.tryParse(e.code ?? '');
+-      if ((status != null && status >= 500) ||
+-          e.code == '57014' ||
+-          e.code == '55P03' ||
+-          e.code == '40P01') {
+-        throw TransportUnavailable('${e.code}: ${e.message}');
++      // `e.code` is the *database* error code for a structured
++      // Postgrest/Postgres error (`42501`, `23505`, `55P03`, a 5-character
++      // SQLSTATE) — never an HTTP status, and most of them parse as numbers
++      // well past 500 by coincidence (I2). Only when Postgrest itself could
++      // not produce that structured body does the client library fall back
++      // to the raw HTTP status as `code`, always a bare 3-digit number — that
++      // is the one numeric case that really means "server/network trouble".
++      // Contention codes that make the whole call safe to retry are named
++      // explicitly, not guessed by parsing digits.
++      final code = e.code;
++      final httpStatus = code != null && code.length == 3
++          ? int.tryParse(code)
++          : null;
++      if ((httpStatus != null && httpStatus >= 500) ||
++          code == '57014' ||
++          code == '55P03' ||
++          code == '40P01') {
++        throw TransportUnavailable('$code: ${e.message}');
+       }
+       rethrow;
+     } on AuthException {
+diff --git a/packages/sync/test/it/shared_tablet_test.dart b/packages/sync/test/it/shared_tablet_test.dart
+new file mode 100644
+index 0000000..82720e9
+--- /dev/null
++++ b/packages/sync/test/it/shared_tablet_test.dart
+@@ -0,0 +1,94 @@
++import 'package:nysana_sync/nysana_sync.dart';
++import 'package:test/test.dart';
++
++import 'support/local.dart';
++
++/// C1 (Critical, final-review-findings.md): на общем планшете, когда пользователь
++/// B входит в тот же объект `SupabaseClient`, что уже держит сессию A, очередь A
++/// не должна уйти на сервер под чужой личностью и быть отклонена `not_authorized`
++/// навсегда — она должна досылаться под собственной сессией A из `SessionVault`.
++void main() {
++  late LocalSupabase sb;
++  late SyncWorld w;
++
++  setUpAll(() async => sb = await LocalSupabase.open());
++  tearDownAll(() => sb.close());
++  setUp(() async => w = await SyncWorld.create(sb));
++
++  test(
++    'user A queued events survive user B signing into the same shared client',
++    () async {
++      await w.forceStart();
++
++      final vault = MemoryVault();
++      final store = MemoryStore();
++      final client = await sb.signIn(w.timer);
++      final transport = SupabaseTransport(
++        url: sb.url,
++        anonKey: sb.anonKey,
++        vault: vault,
++      )..attach(w.timer.id, client);
++      final engine = SyncEngine(
++        tournamentId: w.tournamentId,
++        store: store,
++        transport: transport,
++        vault: vault,
++        pollInterval: const Duration(hours: 1),
++      );
++
++      // A входит и ставит событие в очередь, но ещё не успевает его отправить.
++      await engine.signIn(
++        w.timer.id,
++        scope: w.timerScope,
++        deviceLabel: 'shared tablet',
++        platform: 'android',
++      );
++      final e = await engine.record(
++        stageId: w.id('s1'),
++        type: 'timer.stopped',
++        payload: const {},
++      );
++
++      // Как и должно быть при настоящей смене пользователя на общем
++      // планшете (§5): секрет сессии A сохраняется в SessionVault для
++      // фоновой досылки — ДО того, как этот же объект client входит под B.
++      await vault.save(w.timer.id, SupabaseTransport.secretOf(client));
++      await client.auth.signInWithPassword(
++        email: w.judge.email,
++        password: w.judge.password,
++      );
++      transport.attach(w.judge.id, client);
++
++      // Заход отправки для очереди A (как в репро ревьюера): не полный
++      // цикл движка (это увело бы в перечитывание прав, свой отдельный
++      // путь той же ошибки), а именно отправка — C1 в чистом виде.
++      final report = await engine.sender.flush(authors: {w.timer.id});
++
++      expect(
++        report.acked.map((x) => x.eventId),
++        contains(e.eventId),
++        reason:
++            'A\'s event must get a real server status, not be silently '
++            'dropped',
++      );
++      final acked = report.acked.singleWhere((x) => x.eventId == e.eventId);
++      expect(
++        acked.serverStatus,
++        const ServerStatus(IngestStatus.accepted),
++        reason:
++            'A\'s event must be accepted under A\'s own identity, not '
++            'rejected as not_authorized because it went out under B\'s '
++            'session',
++      );
++
++      final rows = await sb.rows(
++        'select author_user_id from public.event_log where event_id = @id::uuid',
++        {'id': e.eventId},
++      );
++      expect(rows.single['author_user_id'], w.timer.id);
++
++      await transport.close();
++      await client.dispose();
++    },
++  );
++}
+diff --git a/packages/sync/test/it/supabase_test.dart b/packages/sync/test/it/supabase_test.dart
+index 44ff9c2..a5068ef 100644
+--- a/packages/sync/test/it/supabase_test.dart
++++ b/packages/sync/test/it/supabase_test.dart
+@@ -2,6 +2,7 @@ import 'dart:async';
+ import 'dart:convert';
+ import 'dart:io';
+ 
++import 'package:nysana_core/nysana_core.dart' as core;
+ import 'package:nysana_sync/nysana_sync.dart';
+ import 'package:postgres/postgres.dart';
+ import 'package:test/test.dart';
+@@ -9,6 +10,13 @@ import 'package:uuid/uuid.dart';
+ 
+ import 'support/local.dart';
+ 
++/// Полный препарат дисциплины (квалификация + сетка на выбывание) для
++/// сценариев, которым нужен реальный `bracket.single_elimination@1`, не
++/// только квалификация (I3).
++final _puta = core.altynOrdaPresetDrafts
++    .firstWhere((d) => d.key == 'puta')
++    .params;
++
+ void main() {
+   late LocalSupabase sb;
+   late SyncWorld w;
+@@ -91,6 +99,27 @@ void main() {
+     await d.close();
+   });
+ 
++  test('start_work on a revoked device is refused, not misread as offline '
++      '(I2)', () async {
++    await w.forceStart();
++    final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
++    final device = (await d.engine.leases.device(w.timer.id))!.deviceId;
++    final hj = await sb.signIn(w.headJudge);
++    await hj.rpc<void>('revoke_device', params: {'p_device': device});
++
++    // start_work rejects a revoked device with a real Postgres error code
++    // (42501, not_authorized) — not an HTTP status. That must surface as
++    // a refusal so the engine can react to the revocation, not be
++    // misclassified as the transport being offline (which would just
++    // silently retry later and never explain the revocation).
++    await expectLater(
++      d.engine.leases.startWork(w.timer.id, w.tournamentId, w.timerScope),
++      throwsA(isA<StartWorkRefused>()),
++    );
++    await hj.dispose();
++    await d.close();
++  });
++
+   test(
+     'export, head-judge import into quarantine, device resend duplicate',
+     () async {
+@@ -161,6 +190,131 @@ void main() {
+     await db0.close();
+   });
+ 
++  test('stage data reloads once stage.started arrives, not only at sign-in '
++      '(I3)', () async {
++    // Дисциплина с реальной сеткой (не голая квалификация): нужен именно
++    // случай "снимок дисциплины есть, но матчей раунда 1 ещё нет", а не
++    // "у дисциплины вовсе нет сетки".
++    await sb.admin.execute(
++      Sql.named(
++        'update public.tournament_discipline set params = @p::jsonb '
++        'where id = @id::uuid',
++      ),
++      parameters: {'p': jsonEncode(_puta), 'id': w.id('td')},
++    );
++    // Продлевать аренду в этом тесте не должно быть повода: иначе
++    // renewIfDue сам вызовет loadScope и замаскирует I3. lease_day_end_local
++    // + lease_grace иначе могли бы подвести черту уже совсем скоро — время
++    // прогона теста не должно на это влиять.
++    await sb.admin.execute(
++      Sql.named(
++        "update public.tournament set settings = settings || "
++        "'{\"lease_grace\": \"720 hours\"}'::jsonb where id = @t::uuid",
++      ),
++      parameters: {'t': w.tournamentId},
++    );
++    // Сертифицированная квалификация и её посев (как записал бы воркер) —
++    // stage.started сетки требует их (previous_stage_not_certified,
++    // seeds_mismatch).
++    await sb.admin.execute(
++      Sql.named(
++        "update public.stage set lifecycle = 'certified' "
++        'where id = @s::uuid',
++      ),
++      parameters: {'s': w.id('s1')},
++    );
++    await sb.admin.execute(
++      Sql.named('''
++insert into public.proj_standing
++  (stage_id, entry_id, tournament_id, rank, qualified, seed, computed_at_seq, core_version)
++values
++  (@s::uuid, @e1::uuid, @t::uuid, 1, true, 1, 0, 'test'),
++  (@s::uuid, @e2::uuid, @t::uuid, 2, true, 2, 0, 'test'),
++  (@s::uuid, @e3::uuid, @t::uuid, 3, true, 3, 0, 'test'),
++  (@s::uuid, @e4::uuid, @t::uuid, 4, true, 4, 0, 'test')'''),
++      parameters: {
++        's': w.id('s1'),
++        't': w.tournamentId,
++        'e1': w.id('e1'),
++        'e2': w.id('e2'),
++        'e3': w.id('e3'),
++        'e4': w.id('e4'),
++      },
++    );
++
++    // Судья входит и получает снимок области ДО того, как этап сетки
++    // фактически начат.
++    final d = await deviceFor(
++      sb,
++      w,
++      w.judge,
++      scope: const {
++        'targets': [1, 2],
++      },
++    );
++    final engine = d.engine;
++    final before = await engine.stage(w.id('s2'));
++    expect(before, isNotNull);
++    expect(
++      before!.error,
++      isNotNull,
++      reason:
++          'sanity: an elimination stage cannot fold before it started '
++          '(no round-1 matches yet) — this is the pre-existing, correct '
++          'state the bug then never recovers from',
++    );
++
++    final hj = await sb.signIn(w.headJudge);
++    final matches = [
++      {'match_id': _uuid(), 'kind': 'main', 'round': 1, 'position': 1},
++      {'match_id': _uuid(), 'kind': 'main', 'round': 1, 'position': 2},
++      {'match_id': _uuid(), 'kind': 'main', 'round': 2, 'position': 1},
++      {'match_id': _uuid(), 'kind': 'third', 'round': 2, 'position': 1},
++    ];
++    final started = await hj.rpc<List<dynamic>>(
++      'submit_events',
++      params: {
++        'p_batch': [
++          {
++            'event_id': _uuid(),
++            'tournament_id': w.tournamentId,
++            'stage_id': w.id('s2'),
++            'type': 'stage.started',
++            'source': 'device',
++            'payload': {
++              'entries': [
++                {'entry_id': w.id('e1'), 'target_no': 1, 'position': 'A'},
++                {'entry_id': w.id('e4'), 'target_no': 1, 'position': 'B'},
++                {'entry_id': w.id('e2'), 'target_no': 2, 'position': 'A'},
++                {'entry_id': w.id('e3'), 'target_no': 2, 'position': 'B'},
++              ],
++              'seeds': [w.id('e1'), w.id('e2'), w.id('e3'), w.id('e4')],
++              'matches': matches,
++            },
++          },
++        ],
++      },
++    );
++    expect((started.single as Map)['status'], 'accepted', reason: '$started');
++
++    // Один обычный цикл движка — не новая аренда и не её продление:
++    // локальные данные этапа должны обновиться сразу же, как только
++    // пришёл stage.started.
++    final r = await engine.runOnce();
++    expect(r.offline, isFalse);
++    final after = await engine.stage(w.id('s2'));
++    expect(
++      after!.error,
++      isNull,
++      reason:
++          'stage data must reload once stage.started arrives, without '
++          'waiting for a new lease: ${after.error}',
++    );
++
++    await hj.dispose();
++    await d.close();
++  });
++
+   test('the worker catches up and the unit becomes server_confirmed', () async {
+     await sb.admin.execute(
+       Sql.named(
+diff --git a/packages/sync/test/support/fake_server.dart b/packages/sync/test/support/fake_server.dart
+index 1e05a47..b6acbd8 100644
+--- a/packages/sync/test/support/fake_server.dart
++++ b/packages/sync/test/support/fake_server.dart
+@@ -125,15 +125,22 @@ final class FakeServer implements SyncTransport {
+   }
+ 
+   /// Журнал для `events_since`: строки по возрастанию курсора; `null` —
+-  /// строка, невидимая этому клиенту (чужая область).
+-  final List<(SyncCursor, ServerEvent?)> feed = [];
++  /// строка, невидимая никому (чужая область для всех, `publishHidden`).
++  /// [visibleTo], если не `null`, ограничивает видимость события этими
++  /// пользователями (§10: разная область видимости у разных судей, C2) —
++  /// курсор двигается для всех до этой строки одинаково, а сама строка
++  /// приходит только тем, кому видна, как и делает настоящий `events_since`.
++  final List<(SyncCursor, ServerEvent?, Set<String>?)> feed = [];
+   int _tx = 100;
+ 
+-  /// Добавляет видимое событие в журнал новой транзакцией и возвращает его.
+-  ServerEvent publish(ServerEvent Function(SyncCursor cursor) build) {
++  /// Добавляет событие в журнал новой транзакцией и возвращает его.
++  ServerEvent publish(
++    ServerEvent Function(SyncCursor cursor) build, {
++    Set<String>? visibleTo,
++  }) {
+     final c = SyncCursor('${++_tx}', 1, 1);
+     final e = build(c);
+-    feed.add((c, e));
++    feed.add((c, e, visibleTo));
+     return e;
+   }
+ 
+@@ -189,10 +196,10 @@ final class FakeServer implements SyncTransport {
+     );
+   }
+ 
+-  /// Строка журнала, невидимая клиенту.
++  /// Строка журнала, невидимая никому.
+   void publishHidden() {
+     final c = SyncCursor('${++_tx}', 1, 1);
+-    feed.add((c, null));
++    feed.add((c, null, null));
+   }
+ 
+   /// Все вызовы `events_since`: курсор запроса.
+@@ -217,7 +224,7 @@ final class FakeServer implements SyncTransport {
+     if (candidates.isEmpty) return EventsPage.empty;
+     return EventsPage([
+       for (final r in candidates)
+-        if (r.$2 != null) r.$2!,
++        if (r.$2 != null && (r.$3 == null || r.$3!.contains(userId))) r.$2!,
+     ], candidates.last.$1);
+   }
+ 
+diff --git a/packages/sync/test/support/store_contract.dart b/packages/sync/test/support/store_contract.dart
+index 1fa4926..ab2474c 100644
+--- a/packages/sync/test/support/store_contract.dart
++++ b/packages/sync/test/support/store_contract.dart
+@@ -135,17 +135,17 @@ void storeContract(
+   });
+ 
+   test('events and the cursor move together, forward only', () async {
+-    expect(await store.cursor('t'), SyncCursor.start);
+-    await store.putEvents('t', [
++    expect(await store.cursor('t', 'u1'), SyncCursor.start);
++    await store.putEvents('t', 'u1', [
+       event('e2', const SyncCursor('10', 2, 2)),
+       event('e1', const SyncCursor('10', 1, 1)),
+       event('x', const SyncCursor('10', 3, 3), stage: 's2'),
+     ], const SyncCursor('10', 3, 3));
+-    await store.putEvents('t2', [
++    await store.putEvents('t2', 'u1', [
+       event('y', const SyncCursor('5', 1, 1)),
+     ], const SyncCursor('5', 1, 1));
+-    expect(await store.cursor('t'), const SyncCursor('10', 3, 3));
+-    expect(await store.cursor('t2'), const SyncCursor('5', 1, 1));
++    expect(await store.cursor('t', 'u1'), const SyncCursor('10', 3, 3));
++    expect(await store.cursor('t2', 'u1'), const SyncCursor('5', 1, 1));
+     expect(
+       [for (final e in await store.eventsOfStage('t', 's')) e.eventId],
+       ['e1', 'e2'],
+@@ -153,18 +153,18 @@ void storeContract(
+     expect(await store.eventsOfStage('t2', 's2'), isEmpty);
+     // курсор назад — отказ, ничего не записано
+     await expectLater(
+-      store.putEvents('t', [
++      store.putEvents('t', 'u1', [
+         event('z', const SyncCursor('9', 1, 1)),
+       ], const SyncCursor('9', 1, 1)),
+       throwsStateError,
+     );
+     expect(await store.event('z'), isNull);
+     // пустая страница (маркер) двигает только курсор
+-    await store.putEvents('t', const [], const SyncCursor('11', 1, 1));
+-    expect(await store.cursor('t'), const SyncCursor('11', 1, 1));
++    await store.putEvents('t', 'u1', const [], const SyncCursor('11', 1, 1));
++    expect(await store.cursor('t', 'u1'), const SyncCursor('11', 1, 1));
+     // событие, пришедшее снова (карантин принят), заменяется
+     final again = event('e1', const SyncCursor('12', 1, 1));
+-    await store.putEvents('t', [again], const SyncCursor('12', 1, 1));
++    await store.putEvents('t', 'u1', [again], const SyncCursor('12', 1, 1));
+     expect(await store.event('e1'), again);
+     expect(
+       [for (final e in await store.eventsOfStage('t', 's')) e.eventId],
+@@ -172,6 +172,32 @@ void storeContract(
+     );
+   });
+ 
++  test('the cursor is kept per (tournament, user), not shared (C2)', () async {
++    // Разная область видимости разных пользователей (§4, C2): один
++    // курсор на турнир скрыл бы от одного автора события, мимо которых
++    // уже прошёл курсор другого. Курсор — сам по себе, независимо от
++    // набора событий (общий для устройства local_events — не в этом
++    // раунде правок).
++    await store.putEvents('t', 'u1', [
++      event('e1', const SyncCursor('10', 1, 1)),
++    ], const SyncCursor('10', 1, 1));
++    expect(await store.cursor('t', 'u1'), const SyncCursor('10', 1, 1));
++    expect(
++      await store.cursor('t', 'u2'),
++      SyncCursor.start,
++      reason: 'u1 pulling first must not move u2\'s own cursor',
++    );
++    await store.putEvents('t', 'u2', [
++      event('e2', const SyncCursor('5', 1, 1)),
++    ], const SyncCursor('5', 1, 1));
++    expect(await store.cursor('t', 'u2'), const SyncCursor('5', 1, 1));
++    expect(
++      await store.cursor('t', 'u1'),
++      const SyncCursor('10', 1, 1),
++      reason: 'u2 pulling afterwards must not move u1\'s own cursor',
++    );
++  });
++
+   test('scope, meta and sessions', () async {
+     expect(await store.scope('t'), isNull);
+     await store.putScope('t', {
+@@ -236,7 +262,7 @@ void storeContract(
+ 
+   test('wipe erases everything', () async {
+     await store.appendOutbox(envelope('a'));
+-    await store.putEvents('t', [
++    await store.putEvents('t', 'u1', [
+       event('e', const SyncCursor('1', 1, 1)),
+     ], const SyncCursor('1', 1, 1));
+     await store.putScope('t', const {});
+@@ -248,7 +274,7 @@ void storeContract(
+     expect(await store.outbox(), isEmpty);
+     expect(await store.nextClientSeq(), 1);
+     expect(await store.event('e'), isNull);
+-    expect(await store.cursor('t'), SyncCursor.start);
++    expect(await store.cursor('t', 'u1'), SyncCursor.start);
+     expect(await store.scope('t'), isNull);
+     expect(await store.meta('k'), isNull);
+     expect(await store.sessions(), isEmpty);
+@@ -268,7 +294,7 @@ void storeContract(
+         ),
+       );
+       final e = event('e', const SyncCursor('7', 1, 2));
+-      await store.putEvents('t', [e], const SyncCursor('7', 1, 2));
++      await store.putEvents('t', 'u1', [e], const SyncCursor('7', 1, 2));
+       await store.putScope('t', const {'a': 1});
+       await store.putMeta('k', 'v');
+       final session = SavedSession(userId: 'u', savedAt: DateTime.utc(2026));
+@@ -280,7 +306,7 @@ void storeContract(
+       expect((await store.outboxEntry('a'))!.sendState, SendState.sent);
+       expect(await store.nextClientSeq(), 3);
+       expect(await store.event('e'), e);
+-      expect(await store.cursor('t'), const SyncCursor('7', 1, 2));
++      expect(await store.cursor('t', 'u1'), const SyncCursor('7', 1, 2));
+       expect(await store.scope('t'), const {'a': 1});
+       expect(await store.meta('k'), 'v');
+       expect(await store.sessions(), [session]);
+diff --git a/packages/sync/test/unit/chaos_test.dart b/packages/sync/test/unit/chaos_test.dart
+index ba5e519..416312a 100644
+--- a/packages/sync/test/unit/chaos_test.dart
++++ b/packages/sync/test/unit/chaos_test.dart
+@@ -124,7 +124,7 @@ Future<void> _run(int seed) async {
+     await engine.runOnce();
+     await checkStatuses();
+     if ((await store.outbox()).every((e) => e.sendState == SendState.acked) &&
+-        (await store.cursor('t')) ==
++        (await store.cursor('t', current)) ==
+             (server.feed.lastOrNull?.$1 ?? SyncCursor.start)) {
+       break;
+     }
+diff --git a/packages/sync/test/unit/local_state_test.dart b/packages/sync/test/unit/local_state_test.dart
+index f670b13..77d483b 100644
+--- a/packages/sync/test/unit/local_state_test.dart
++++ b/packages/sync/test/unit/local_state_test.dart
+@@ -315,7 +315,7 @@ void main() {
+     await store.putScope('t', {
+       'stages': [scope.toJson()],
+     });
+-    await store.putEvents('t', [
++    await store.putEvents('t', 'u1', [
+       received('r1', 1, scorePayload('a', 1, 9)),
+     ], const SyncCursor('1', 1, 1));
+     await store.appendOutbox({
+diff --git a/packages/sync/test/unit/receiver_test.dart b/packages/sync/test/unit/receiver_test.dart
+index ac3e608..a00a729 100644
+--- a/packages/sync/test/unit/receiver_test.dart
++++ b/packages/sync/test/unit/receiver_test.dart
+@@ -35,7 +35,7 @@ void main() {
+     expect(r.events, hasLength(7));
+     expect(r.stages, {'s', 's2'});
+     expect(server.pulls, hasLength(4));
+-    expect(await store.cursor('t'), server.feed.last.$1);
++    expect(await store.cursor('t', 'u1'), server.feed.last.$1);
+     expect(await store.eventsOfStage('t', 's'), hasLength(4));
+     // догнал — следующий pull ничего не приносит
+     expect((await receiver.pull('u1', 't')).events, isEmpty);
+@@ -47,7 +47,7 @@ void main() {
+     server.publishHidden();
+     final r = await receiver.pull('u1', 't');
+     expect(r.events, hasLength(1));
+-    expect(await store.cursor('t'), server.feed.last.$1);
++    expect(await store.cursor('t', 'u1'), server.feed.last.$1);
+     server.publish(ev);
+     expect((await receiver.pull('u1', 't')).events, hasLength(1));
+     expect(server.pulls.last, server.feed.last.$1);
+@@ -60,7 +60,7 @@ void main() {
+     store.faults = (op) => op == 'putEvents' && server.pulls.length == 2;
+     await expectLater(receiver.pull('u1', 't'), throwsA(isA<SimulatedCrash>()));
+     store.faults = null;
+-    expect(await store.cursor('t'), server.feed[2].$1);
++    expect(await store.cursor('t', 'u1'), server.feed[2].$1);
+     final r = await receiver.pull('u1', 't');
+     expect(
+       [for (final e in r.events) e.eventId],
+@@ -94,6 +94,33 @@ void main() {
+     },
+   );
+ 
++  test('C2: one user pulling first does not hide an earlier event from '
++      'another user with a different area, on the same local store', () async {
++    // Событие B — видно только B, раньше в журнале сервера.
++    final bEvent = server.publish((c) => ev(c, id: 'b1'), visibleTo: {'userB'});
++    // Событие A — видно только A, позже в журнале сервера.
++    server.publish((c) => ev(c, id: 'a1'), visibleTo: {'userA'});
++
++    // A входит первым и пробегает журнал до конца своей области — курсор
++    // на общем локальном хранилище устройства продвигается мимо позиции
++    // b1, хотя A её никогда не видел.
++    final ra = await receiver.pull('userA', 't');
++    expect(ra.events.map((e) => e.eventId), ['a1']);
++
++    // B входит на этом же устройстве и тянет журнал впервые от своего
++    // имени: его собственное, более раннее событие должно прийти, а не
++    // оказаться позади уже продвинутого курсора A (C2).
++    final rb = await receiver.pull('userB', 't');
++    expect(
++      rb.events.map((e) => e.eventId),
++      ['b1'],
++      reason:
++          'B must still receive their own earlier event even though '
++          'A already pulled past its position in the journal',
++    );
++    expect((await store.event('b1'))!.eventId, bEvent.eventId);
++  });
++
+   test('the channel wakes on events, leases and assignments', () {
+     expect(Receiver.wakesUp(const StaffSignal('event', {})), isTrue);
+     expect(Receiver.wakesUp(const StaffSignal('lease', {})), isTrue);
+diff --git a/packages/sync/test/unit/store_memory_test.dart b/packages/sync/test/unit/store_memory_test.dart
+index 0b88dd9..e2dde39 100644
+--- a/packages/sync/test/unit/store_memory_test.dart
++++ b/packages/sync/test/unit/store_memory_test.dart
+@@ -24,12 +24,12 @@ void main() {
+   test('a crash before the cursor moves keeps the page out', () async {
+     final store = MemoryStore()..faults = (op) => op == 'putEvents.cursor';
+     await expectLater(
+-      store.putEvents('t', [
++      store.putEvents('t', 'u1', [
+         event('e', const SyncCursor('1', 1, 1)),
+       ], const SyncCursor('1', 1, 1)),
+       throwsA(isA<SimulatedCrash>()),
+     );
+     expect(await store.event('e'), isNull);
+-    expect(await store.cursor('t'), SyncCursor.start);
++    expect(await store.cursor('t', 'u1'), SyncCursor.start);
+   });
+ }
+diff --git a/supabase/migrations/20260929000100_import_own_event_status_grant.sql b/supabase/migrations/20260929000100_import_own_event_status_grant.sql
+new file mode 100644
+index 0000000..583b1d7
+--- /dev/null
++++ b/supabase/migrations/20260929000100_import_own_event_status_grant.sql
+@@ -0,0 +1,9 @@
++-- nysana:migration expand
++-- Fix wave по финальному ревью подпроекта 4 (I1, final-review-findings.md):
++-- own_event_status был дан только authenticated, а submit_events (который
++-- его вызывает при статусе duplicate) дан также nysana_import — повтор
++-- уже импортированного события через роль импорта падал 42501 вместо
++-- обычного duplicate, что ломает безопасный повтор частично успевшей
++-- пачки легаси-импорта. submit_one тем же ролям уже дан отдельно
++-- (20260924002200_roles_worker.sql): own_event_status просто отстал.
++grant execute on function nysana_private.own_event_status(uuid) to nysana_import;
+diff --git a/supabase/tests/sync_fix_wave_1.test.sql b/supabase/tests/sync_fix_wave_1.test.sql
+new file mode 100644
+index 0000000..5397ecc
+--- /dev/null
++++ b/supabase/tests/sync_fix_wave_1.test.sql
+@@ -0,0 +1,47 @@
++begin;
++\ir _support/helpers.psql
++select plan(2);
++
++-- I1 (final-review-findings.md, fix wave for PR #6): own_event_status was
++-- granted only to authenticated, while submit_events (which calls it on a
++-- duplicate outcome) is also granted to nysana_import for legacy import
++-- retries. Resubmitting an already-imported event through the import role
++-- raised 42501 (permission denied for function own_event_status) instead of
++-- the usual duplicate status, breaking a safe retry of a batch that already
++-- partially succeeded.
++do $$
++begin
++  perform tests.world();
++  perform tests.force_start(tests.wid('s1'));
++  perform tests.put('ev', tests.ev('timer.stopped', '{}',
++    jsonb_build_object('stage_id', tests.wid('s1')))::text);
++  -- nysana_import ниже отправляет как legacy_import: включаем разрешение
++  -- на импорт этому турниру (не влияет на первую отправку, она обычная).
++  update public.tournament set import_owned = true,
++    settings = settings || '{"import_mode": true}'::jsonb
++    where id = tests.wid('t');
++end $$;
++
++create function pg_temp.submit(p jsonb) returns jsonb
++language sql as $$ select public.submit_events(jsonb_build_array(p)) -> 0 $$;
++
++do $$ begin perform tests.login(tests.wid('u_time')); end $$;
++set local role authenticated;
++select is(pg_temp.submit(tests.val('ev')::jsonb) ->> 'status', 'accepted',
++  'first send by the device is accepted');
++reset role;
++
++-- Импорт (роль nysana_import) повторяет ту же пачку, того же автора (сессия
++-- не менялась в транзакции) — как при безопасном повторе частично успевшей
++-- легаси-выгрузки. `source` не входит в хеш совпадения (event_hash), так что
++-- тот же конверт с source: legacy_import совпадает с уже принятым.
++set local role nysana_import;
++select is(
++  pg_temp.submit(tests.val('ev')::jsonb || jsonb_build_object('source', 'legacy_import')) ->> 'status',
++  'duplicate',
++  'resubmitting an already-imported event as nysana_import is a normal '
++  'duplicate, not a permission error');
++reset role;
++
++select * from finish();
++rollback;
