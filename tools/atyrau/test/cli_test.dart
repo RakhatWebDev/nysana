@@ -63,6 +63,12 @@ void main() {
       final a = r.seen.single as PrecheckArgs;
       expect(a.exportDir, 'exp');
       expect(a.report, 'precheck_report.md');
+      expect(a.decisions, 'precheck_decisions.yaml');
+    });
+
+    test('--decisions names the decisions file', () async {
+      final r = await run(['precheck', 'exp', '--decisions', 'd.yaml']);
+      expect((r.seen.single as PrecheckArgs).decisions, 'd.yaml');
     });
 
     test('missing export is an error with usage', () async {

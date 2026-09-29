@@ -726,6 +726,8 @@ void main() {
       );
       expect(w.message, contains('firestore.rules'));
       expect(w.message, contains('permission-denied'));
+      // Expected in every genuine export: no action needed.
+      expect(w.level, WarningLevel.info);
     });
 
     test('unknown fields and unknown files come back as warnings', () {

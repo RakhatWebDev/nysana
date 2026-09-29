@@ -21,10 +21,17 @@ sealed class CommandArgs {
 }
 
 class PrecheckArgs extends CommandArgs {
-  const PrecheckArgs({required this.exportDir, required this.report});
+  const PrecheckArgs({
+    required this.exportDir,
+    required this.report,
+    required this.decisions,
+  });
 
   final String exportDir;
   final String report;
+
+  /// `precheck_decisions.yaml`; a missing file means no decisions yet.
+  final String decisions;
 }
 
 class ImportArgs extends CommandArgs {
@@ -171,9 +178,17 @@ List<CommandSpec> buildCommands() => [
         'report',
         defaultsTo: 'precheck_report.md',
         help: 'Report file.',
+      )
+      ..addOption(
+        'decisions',
+        defaultsTo: 'precheck_decisions.yaml',
+        help: "The owner's decisions (missing file: none yet).",
       ),
-    build: (r) =>
-        PrecheckArgs(exportDir: r.rest[0], report: r.option('report')!),
+    build: (r) => PrecheckArgs(
+      exportDir: r.rest[0],
+      report: r.option('report')!,
+      decisions: r.option('decisions')!,
+    ),
   ),
   CommandSpec(
     name: 'import',

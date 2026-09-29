@@ -346,8 +346,9 @@ FirestoreExport readExport(String dir) {
         entry.errorKinds.every((k) => k == 'permission-denied')) {
       // The old app's firestore.rules have no read rule for this
       // subcollection, and the old app never writes it (only the retired
-      // generic scoring screen did), so every real export reports this.
-      warnings.add(
+      // generic scoring screen did), so every real export reports this:
+      // info level, expected, no action.
+      warnings.info(
         _subFile(p, n),
         'the export could not read ${entry.errors} parent(s): '
         'permission-denied — the old firestore.rules have no read rule for '

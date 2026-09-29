@@ -179,9 +179,7 @@ void main() {
       expect(ex.issues.single.rawValue, planted['value']);
       final notInfo = [
         for (final w in ex.warnings)
-          if (w.level != WarningLevel.info &&
-              w.path != 'athletes__results.json')
-            w,
+          if (w.level != WarningLevel.info) w,
       ];
       // The archive's unknown value is reported by the reader as a plain
       // warning on the archived document (archives are only listed).
