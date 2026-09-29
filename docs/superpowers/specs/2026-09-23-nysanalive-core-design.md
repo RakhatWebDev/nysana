@@ -143,7 +143,8 @@ delegation.read       protocol.export
 - **Что может писать:**
   - конфигурацию этих турниров: организация, турнир, категории, программы, этапы, делегации, заявки, мишени;
   - в журнал — только `source: legacy_import`, событие без аренды и устройства;
-  - типы событий: `score.entered`, `score.submitted`, `confirmation.recorded`, `tie.resolved` (кроме `method: draw`), `stage.started`, `match.legacy_result`, `protest.filed`, `protest.legacy_decided`, `stage.legacy_certified`.
+  - типы событий: `score.entered`, `score.submitted`, `confirmation.recorded`, `match.completed`, `tie.resolved` (кроме `method: draw`), `stage.started`, `match.legacy_result`, `protest.filed`, `protest.legacy_decided`, `stage.legacy_certified`.
+  - `match.completed` добавлен подпроектом 5 (импорт Атырау, каталог событий v2): матч, решённый счётом или перестрелкой, без действующего `match.completed` несёт флаг `match_completion_missing`, а окно протеста сетки (якорь `match_completed`) без него не открывается и не истекает. Время события — время старой системы (`client_recorded_at`), поэтому окна импортированных матчей уже истекли (§7.5).
 - **Что не может:** всё остальное, в том числе любые события без `source: legacy_import`, события вне своих турниров и `person.merged`.
 - **Обратное правило:** `source: legacy_import` от любой другой роли отклоняется.
 - **Выход из режима:** после импорта `import_mode` выключается, и роль теряет запись в турнир.

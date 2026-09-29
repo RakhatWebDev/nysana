@@ -96,6 +96,31 @@ final _target = RegExp(r'^\s*([0-9]{1,3})\s*([A-Ha-h])\s*$');
   return (n, m.group(2)!.toUpperCase());
 }
 
+/// Parses an old match id `<discipline>_<category>_<stage>_<n>`.
+({Discipline discipline, Category category, MatchStage stage, int number})?
+parseMatchId(String id) {
+  for (final d in Discipline.values) {
+    final prefix = '${d.wire.toLowerCase().replaceAll(' ', '_')}_';
+    if (!id.startsWith(prefix)) continue;
+    final rest = id.substring(prefix.length);
+    final cut = rest.indexOf('_');
+    if (cut < 0) return null;
+    final c = wireValue(
+      rest.substring(0, cut),
+      Category.values,
+      ignoreCase: true,
+    );
+    final tail = rest.substring(cut + 1);
+    final last = tail.lastIndexOf('_');
+    if (c == null || last < 0) return null;
+    final stage = wireValue(tail.substring(0, last), MatchStage.values);
+    final n = int.tryParse(tail.substring(last + 1));
+    if (stage == null || n == null || n < 1) return null;
+    return (discipline: d, category: c, stage: stage, number: n);
+  }
+  return null;
+}
+
 /// A line of the import report: a document path (ids only) and what
 /// happened. Never a name or a raw value (raw values are masked).
 class ImportNote {
@@ -274,9 +299,18 @@ ImportPlan planImport(FirestoreExport ex) {
     }
   }
 
+  // Dates: the qualification audit times of the imported athletes and the
+  // matches of the imported programmes only (not Orta Azia, not programmes
+  // without entries).
+  final programmes = {for (final p in programs) (p.discipline, p.category)};
   final times = <FsTimestamp>[
     for (final a in inScope.values) ?a.lastEnteredAt,
-    for (final m in ex.matches.values) ...[?m.lastEnteredAt, ?m.openedAt],
+    for (final e in ex.matches.entries)
+      if (parseMatchId(e.key) case final m?
+          when programmes.contains((m.discipline, m.category))) ...[
+        ?e.value.lastEnteredAt,
+        ?e.value.openedAt,
+      ],
   ];
   if (times.isEmpty) {
     for (final a in inScope.values) {

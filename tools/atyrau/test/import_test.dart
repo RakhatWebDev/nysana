@@ -8,6 +8,7 @@ import 'package:atyrau/src/import/registry.dart';
 import 'package:atyrau/src/import/session.dart';
 import 'package:atyrau/src/import/structure.dart';
 import 'package:atyrau/src/precheck.dart';
+import 'package:atyrau/src/protocols.dart';
 import 'package:atyrau/src/synth.dart';
 import 'package:nysana_core/nysana_core.dart'
     show DisciplineParams, ParamsOk, parseDisciplineParams;
@@ -156,12 +157,31 @@ void main() {
   });
 
   group('printed shoot-off', () {
+    ProtocolRow row(String cell, {String total = '33'}) =>
+        ProtocolRow(7, {'shootoff': cell, 'total': total}, 'Qalqan|Womens|3|A');
+
     test('the total without the qualification total', () {
-      expect(shootoffTotalOf('1+33', '33'), 1);
-      expect(shootoffTotalOf('9+1+33', '33'), 10);
-      expect(shootoffTotalOf('2', '33'), 2);
-      expect(shootoffTotalOf('1+2', '33'), 3);
-      expect(shootoffTotalOf('-', '33'), isNull);
+      expect(shootoffTotalOf(row('1+33')), 1);
+      expect(shootoffTotalOf(row('9+1+33')), 10);
+      expect(shootoffTotalOf(row('2')), 2);
+      expect(shootoffTotalOf(row('1+2')), 3);
+      expect(shootoffTotalOf(row('-')), isNull);
+    });
+
+    test('a malformed cell names the protocol row', () {
+      expect(
+        () => shootoffTotalOf(row('1+x')),
+        throwsA(
+          isA<ImportException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('protocol_qualification.csv line 7 (Qalqan|Womens|3|A)'),
+              isNot(contains('1+x')),
+            ),
+          ),
+        ),
+      );
     });
   });
 

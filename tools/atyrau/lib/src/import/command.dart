@@ -31,7 +31,12 @@ class ImportResult {
     required this.decisions,
     required this.notes,
     required this.events,
+    this.decidedIssues = const [],
   });
+
+  /// In-scope unknown values the owner decided in precheck: (item id,
+  /// decision).
+  final List<(String, Resolution)> decidedIssues;
 
   final ImportPlan plan;
   final StructureIds structure;
@@ -112,6 +117,11 @@ Future<ImportResult> runImport({
         decisions: registry,
         notes: notes,
         events: events,
+        decidedIssues: [
+          for (final i in export.issues)
+            if (plan.inScope(i.path))
+              (issueItemId(i), decisions.decisions[issueItemId(i)]!.resolution),
+        ],
       );
     } finally {
       await worker.close();
@@ -237,6 +247,40 @@ String renderImportReport(ImportResult r) {
   }
 
   b
+    ..writeln('## Unknown values decided in precheck')
+    ..writeln();
+  if (r.decidedIssues.isEmpty) {
+    b.writeln('None in the import scope.');
+  } else {
+    for (final (id, d) in r.decidedIssues) {
+      b.writeln(
+        '- `${_cell(id)}`: ${d.wire} — ${switch (d) {
+          Resolution.dataError => 'imported with a mark: the document is imported without the '
+              'unknown value, marked here as a data error of the old system',
+          Resolution.fix => 'fixed before the import (the export was corrected)',
+          Resolution.formatParam => 'a format parameter of the tournament',
+        }}',
+      );
+    }
+  }
+  b
+    ..writeln()
+    ..writeln('## How the results were carried over')
+    ..writeln()
+    ..writeln(
+      '- Times are approximate for `stage.started` (the first time of its '
+      'units), `stage.legacy_certified` (the last), `tie.resolved` (the last '
+      'audit time of its members) and the qualification ends: the old app '
+      'keeps one `lastEnteredAt` per athlete document (the last write over '
+      'all disciplines), so every end of an athlete carries that one time.',
+    )
+    ..writeln(
+      '- Duels are imported from the round totals (`roundScores`, input '
+      'end_total). `arrowsByRound` (finals judged shot by shot) is not '
+      'imported; precheck cross-checks it against `roundScores` '
+      '(`shots_value`, `shots_length`, `shots_sum`, `stale_arrows`).',
+    )
+    ..writeln()
     ..writeln('## Archives (not imported)')
     ..writeln();
   if (ex.archives.isEmpty) {

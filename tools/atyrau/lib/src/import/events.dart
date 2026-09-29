@@ -75,40 +75,27 @@ class _Pending {
   final Map<String, Object?> envelope;
 }
 
-/// Parses an old match id `<discipline>_<category>_<stage>_<n>`.
-({Discipline discipline, Category category, MatchStage stage, int number})?
-parseMatchId(String id) {
-  for (final d in Discipline.values) {
-    final prefix = '${d.wire.toLowerCase().replaceAll(' ', '_')}_';
-    if (!id.startsWith(prefix)) continue;
-    final rest = id.substring(prefix.length);
-    final cut = rest.indexOf('_');
-    if (cut < 0) return null;
-    final c = wireValue(
-      rest.substring(0, cut),
-      Category.values,
-      ignoreCase: true,
-    );
-    final tail = rest.substring(cut + 1);
-    final last = tail.lastIndexOf('_');
-    if (c == null || last < 0) return null;
-    final stage = wireValue(tail.substring(0, last), MatchStage.values);
-    final n = int.tryParse(tail.substring(last + 1));
-    if (stage == null || n == null || n < 1) return null;
-    return (discipline: d, category: c, stage: stage, number: n);
-  }
-  return null;
-}
-
-/// The shoot-off total of a transcribed protocol cell (`1+33`: shoot-off
-/// hits printed before the total). The last part is dropped when it equals
-/// the row's [rowTotal]; the rest is summed. Provisional until Task 9 settles
-/// the one rule for the combined cell (task-9 brief).
-int? shootoffTotalOf(String cell, String rowTotal) {
+/// The shoot-off total of the transcribed qualification [row]'s `shootoff`
+/// cell (`1+33`: shoot-off hits printed before the total); null for `-`.
+/// The last part is dropped when it equals the row's total; the rest is
+/// summed. Provisional until Task 9 settles the one rule for the combined
+/// cell (task-9 brief). A malformed cell is an [ImportException] naming the
+/// protocol row.
+int? shootoffTotalOf(ProtocolRow row) {
+  final cell = row.values['shootoff']!;
   if (cell == noValue) return null;
-  final parts = [for (final p in cell.split('+')) int.parse(p)];
-  if (parts.length > 1 && '${parts.last}' == rowTotal) parts.removeLast();
-  return parts.fold<int>(0, (a, b) => a + b);
+  final parts = [for (final p in cell.split('+')) int.tryParse(p)];
+  if (parts.isEmpty || parts.contains(null)) {
+    throw ImportException(
+      'protocol_qualification.csv line ${row.line} (${row.key}): shoot-off '
+      'cell ${maskValue(cell)} is not digits joined by +',
+    );
+  }
+  final numbers = parts.cast<int>();
+  if (numbers.length > 1 && '${numbers.last}' == row.values['total']) {
+    numbers.removeLast();
+  }
+  return numbers.fold<int>(0, (a, b) => a + b);
 }
 
 class _Ctx {
@@ -127,6 +114,40 @@ class _Ctx {
 
   Map<String, Object?> payloadOf(String eventId) =>
       sent[eventId]!['payload']! as Map<String, Object?>;
+
+  /// Old matches without a result: (path, core match id).
+  final List<(String, String)> unplayed = [];
+
+  /// A stage is certified only when every protest event sent on it went in
+  /// and the core reports no flag on it; otherwise a `not_certified` note
+  /// with the reasons ([consequence] appended).
+  bool certifiable(
+    String stage,
+    String label,
+    List<String> flags,
+    String? consequence,
+  ) {
+    final badProtests = [
+      for (final o in log.outcomes)
+        if (o.type.startsWith('protest.') &&
+            !o.result.ok &&
+            sent[o.result.eventId]?['stage_id'] == stage)
+          '${o.key} ${o.result.status} ${o.result.reason ?? ''}'.trim(),
+    ];
+    final reasons = [
+      if (badProtests.isNotEmpty)
+        'protest events not accepted: ${badProtests.join(', ')}',
+      if (flags.isNotEmpty) 'core flags ${flags.join(', ')}',
+    ];
+    if (reasons.isEmpty) return true;
+    log.note(
+      'not_certified',
+      label,
+      '${reasons.join('; ')}; not certified'
+          '${consequence == null ? '' : ', $consequence'}',
+    );
+    return false;
+  }
 
   /// The latest `client_recorded_at` sent on [stage] (units and protests):
   /// the time of the stage's legacy certification.
@@ -235,20 +256,22 @@ Future<EventLog> importEvents({
     await worker.catchUp(x.t);
   }
 
-  // 3. Qualification protests, certification.
+  // 3. Qualification protests; the fold sees them before the flags and the
+  // seeds are read; certification only of clean stages.
   await x.send(protests.qualification(lastEnd));
+  await worker.catchUp(x.t);
   final certify = <_Pending>[];
   final started = <ProgramPlan>[];
   for (final p in plan.programs) {
     final stage = st.qualificationStage(p.discipline, p.category);
     final flags = await x.flagsOf(stage);
     _reportBoundaryScores(x, p, flags);
-    if (flags.isNotEmpty) {
-      x.log.note(
-        'not_certified',
-        '${p.key} qualification',
-        'core flags ${flags.join(', ')}: not certified, bracket not started',
-      );
+    if (!x.certifiable(
+      stage,
+      '${p.key} qualification',
+      flags,
+      'bracket not started',
+    )) {
       continue;
     }
     certify.add(
@@ -289,8 +312,11 @@ Future<EventLog> importEvents({
   }
   await x.send(protests.matches(okBrackets));
   await worker.catchUp(x.t);
-  await x.send([
-    for (final b in okBrackets)
+  final certifyBrackets = <_Pending>[];
+  for (final b in okBrackets) {
+    final flags = await x.flagsOf(b.stage);
+    if (!x.certifiable(b.stage, '${b.p.key} bracket', flags, null)) continue;
+    certifyBrackets.add(
       x.ev(
         'stage/${b.p.key}/bracket/certified',
         'stage.legacy_certified',
@@ -298,7 +324,9 @@ Future<EventLog> importEvents({
         const {},
         x.latestOn(b.stage),
       ),
-  ]);
+    );
+  }
+  await x.send(certifyBrackets);
   protests.reportLeftovers();
 
   // 5. Close the tournament; the flags after the last fold.
@@ -311,6 +339,22 @@ Future<EventLog> importEvents({
   for (final stage in x.log.stageLabels.keys) {
     final f = await x.flagsOf(stage);
     if (f.isNotEmpty) x.log.flags[stage] = f;
+  }
+  // What the core made of the matches the old system never finished (5c:
+  // an unplayed final).
+  for (final (path, match) in x.unplayed) {
+    final r = await x.rows(
+      'select status, winner_entry from public.proj_match where match_id = @m::uuid',
+      {'m': match},
+    );
+    x.log.note(
+      'not_played',
+      path,
+      r.isEmpty
+          ? 'the core has no state for it'
+          : 'the core leaves it ${r.single['status']}'
+                '${r.single['winner_entry'] == null ? ' without a winner' : ''}',
+    );
   }
   return x.log;
 }
@@ -556,9 +600,7 @@ Map<String, Object?>? _shootoffScores(
   final totals = <String, int>{};
   for (final a in members) {
     final r = rows[a];
-    final t = r == null
-        ? null
-        : shootoffTotalOf(r.values['shootoff']!, r.values['total']!);
+    final t = r == null ? null : shootoffTotalOf(r);
     if (t == null) {
       x.log.note(
         'tie',
@@ -850,6 +892,7 @@ class _Bracket {
           path,
           'status ${doc.status?.wire ?? '?'} without a winner: nothing imported',
         );
+        x.unplayed.add((path, core));
         continue;
       }
       final at = timeOf(m);

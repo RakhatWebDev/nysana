@@ -5,7 +5,9 @@ import 'dart:io';
 
 import 'package:atyrau/src/cli.dart';
 import 'package:atyrau/src/commands.dart';
+import 'package:atyrau/src/firestore/model.dart';
 import 'package:atyrau/src/firestore/reader.dart';
+import 'package:atyrau/src/import/session.dart';
 import 'package:atyrau/src/import/command.dart';
 import 'package:atyrau/src/import/registry.dart';
 import 'package:atyrau/src/precheck.dart';
@@ -39,6 +41,57 @@ List<Map<String, Object?>> casesOf(SynthBundle b, String name) => [
   for (final c in b.manifest['cases']! as List<Object?>)
     if ((c! as Map<String, Object?>)['case'] == name) c as Map<String, Object?>,
 ];
+
+/// [ex] with match [id] playing [athlete1] in slot 1 (an athlete of another
+/// match of the same bracket): the core then sees a bracket conflict.
+FirestoreExport withSlot1(FirestoreExport ex, String id, String athlete1) {
+  final m = ex.matches[id]!;
+  final changed = MatchDoc(
+    matchId: m.matchId,
+    discipline: m.discipline,
+    category: m.category,
+    stage: m.stage,
+    status: m.status,
+    athlete1Id: athlete1,
+    athlete2Id: m.athlete2Id,
+    athlete1Name: m.athlete1Name,
+    athlete2Name: m.athlete2Name,
+    athlete1Data: m.athlete1Data,
+    athlete2Data: m.athlete2Data,
+    score1: m.score1,
+    score2: m.score2,
+    winnerId: m.winnerId,
+    createdAt: m.createdAt,
+    roundScores: m.roundScores,
+    shootOff1: m.shootOff1,
+    shootOff2: m.shootOff2,
+    openedBy: m.openedBy,
+    openedAt: m.openedAt,
+    liveRound: m.liveRound,
+    arrowsByRound: m.arrowsByRound,
+    timer: m.timer,
+    lastEnteredBy: m.lastEnteredBy,
+    lastEnteredAt: m.lastEnteredAt,
+    reopenedBy: m.reopenedBy,
+    reopenedAt: m.reopenedAt,
+  );
+  return FirestoreExport(
+    manifest: ex.manifest,
+    athletes: ex.athletes,
+    athleteSeries: ex.athleteSeries,
+    matches: {...ex.matches, id: changed},
+    judges: ex.judges,
+    bracketConfigs: ex.bracketConfigs,
+    protests: ex.protests,
+    targets: ex.targets,
+    archives: ex.archives,
+    archiveResults: ex.archiveResults,
+    broadcastCount: ex.broadcastCount,
+    judgeFeedbackCount: ex.judgeFeedbackCount,
+    warnings: ex.warnings,
+    issues: ex.issues,
+  );
+}
 
 void main() {
   late Connection admin;
@@ -213,6 +266,17 @@ where tournament_id = @t::uuid and (source <> 'legacy_import' or device_id is no
     expect(report, contains('## Inferred times (time_inferred)'));
     expect(report, contains('- `$inferred`: no lastEnteredAt/openedAt'));
     expect(report, contains('`archives/Tournament_28_8_1530`: 4 result(s)'));
+    // The decided in-scope unknown value (the unregistered discipline).
+    final issue = ex.issues.singleWhere((i) => i.path.startsWith('athletes/'));
+    expect(
+      report,
+      contains('- `${issueItemId(issue)}`: data_error — imported with a mark'),
+    );
+    expect(report, contains('Times are approximate'));
+    expect(
+      report,
+      contains('`arrowsByRound` (finals judged shot by shot) is not imported'),
+    );
 
     // Protest windows of the imported units closed long ago.
     expect(
@@ -252,6 +316,14 @@ where u.tournament_id = @t::uuid
       12,
     );
     expect(result.events.flags, isEmpty, reason: report);
+    // 5c: the final never played stays pending in the core, without a flag,
+    // so its bracket is certified with the others (12 above).
+    final unplayed = casesOf(bundle, 'final_not_played').single['path'];
+    expect(
+      report,
+      contains('- `$unplayed`: the core leaves it pending without a winner'),
+    );
+    expect(report, isNot(contains('## Stages not certified')));
     expect(
       await count(
         admin,
@@ -340,5 +412,119 @@ group by 1 order by 1'''),
       reason: 'the repeat wrote nothing',
     );
     expect(File(registryFile).readAsStringSync(), result.decisions.toYaml());
+  });
+
+  test('a stage is certified only when its protests went in and the core '
+      'reports no flag on it', () async {
+    final slug = uniqueSlug('certify');
+    final ids = ImportIds(slug);
+    // Both protest ids of this run already exist in an earlier imported
+    // tournament: their protest.filed is rejected (protest_exists).
+    final earlier = (await admin.execute('''
+select pc.tournament_id::text, pc.stage_id::text, pc.unit_id::text, pc.side
+from public.protest_case pc join public.tournament t on t.id = pc.tournament_id
+where t.slug like 'it-%' limit 1''')).single;
+    final spare = await admin.execute(
+      Sql.named('''
+select l.event_id::text from public.event_log l
+where l.tournament_id = @t::uuid and l.type = 'stage.started'
+  and not exists (select 1 from public.protest_case c where c.filed_event_id = l.event_id)
+order by l.event_id limit 2'''),
+      parameters: {'t': earlier[0]},
+    );
+    String protestOf(ProtestRecordType type) =>
+        ex.protests.entries.singleWhere((e) => e.value.recordType == type).key;
+    final qualProtest = protestOf(ProtestRecordType.qualification);
+    final matchProtest = protestOf(ProtestRecordType.match);
+    for (final (k, id) in [(0, qualProtest), (1, matchProtest)]) {
+      await admin.execute(
+        Sql.named('''
+insert into public.protest_case (id, tournament_id, stage_id, unit_id, side, filed_event_id)
+values (@id::uuid, @t::uuid, @s::uuid, @u::uuid, @side, @e::uuid)'''),
+        parameters: {
+          'id': ids.of('protest/$id'),
+          't': earlier[0],
+          's': earlier[1],
+          'u': earlier[2],
+          'side': earlier[3],
+          'e': spare[k][0],
+        },
+      );
+    }
+    // Puta Mens, first-round match 2 played by an athlete of match 1.
+    final changed = withSlot1(
+      ex,
+      'puta_mens_1_16_2',
+      ex.matches['puta_mens_1_16_1']!.athlete1Id!,
+    );
+
+    final result = await runImport(
+      export: changed,
+      dbUrl: itDbUrl,
+      operator: operator,
+      decisions: decisions,
+      registry: RegistryDecisions(),
+      expected: expected,
+      slug: slug,
+    );
+    final st = result.structure;
+    final report = renderImportReport(result);
+    Future<String> lifecycle(String stage) async {
+      final r = await admin.execute(
+        Sql.named(
+          'select lifecycle::text, started_at is not null from public.stage '
+          'where id = @s::uuid',
+        ),
+        parameters: {'s': stage},
+      );
+      return r.single[1] == true ? r.single[0]! as String : 'not started';
+    }
+
+    expect(
+      await lifecycle(st.qualificationStage(Discipline.qalqan, Category.mens)),
+      'open',
+      reason: 'the qualification protest was not imported\n$report',
+    );
+    expect(
+      await lifecycle(st.bracketStage(Discipline.qalqan, Category.mens)),
+      'not started',
+    );
+    expect(
+      await lifecycle(st.bracketStage(Discipline.puta, Category.womens)),
+      'open',
+      reason: 'the match protest was not imported',
+    );
+    expect(
+      await lifecycle(st.bracketStage(Discipline.puta, Category.mens)),
+      'open',
+      reason: 'the core flags the bracket',
+    );
+    expect(
+      await count(
+        admin,
+        "select count(*)::int from public.stage "
+        "where tournament_id = @t::uuid and lifecycle = 'certified'",
+        {'t': st.tournament},
+      ),
+      8,
+    );
+    expect(result.clean, isFalse);
+    expect(report, contains('## Stages not certified'));
+    expect(
+      report,
+      contains(
+        '- `Qalqan/Mens qualification`: protest events not accepted: '
+        'protest/$qualProtest/filed rejected protest_exists',
+      ),
+    );
+    expect(
+      report,
+      contains(
+        '- `Puta/Womens bracket`: protest events not accepted: '
+        'protest/$matchProtest/filed rejected protest_exists',
+      ),
+    );
+    expect(report, contains('- `Puta/Mens bracket`: core flags '));
+    expect(report, contains('bracket_conflict'));
   });
 }
