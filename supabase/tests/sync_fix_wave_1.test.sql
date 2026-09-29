@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(2);
+select plan(5);
 
 -- I1 (final-review-findings.md, fix wave for PR #6): own_event_status was
 -- granted only to authenticated, while submit_events (which calls it on a
@@ -41,6 +41,26 @@ select is(
   'duplicate',
   'resubmitting an already-imported event as nysana_import is a normal '
   'duplicate, not a permission error');
+reset role;
+
+-- Исходное событие — из предыдущего прогона импорта (сама роль
+-- nysana_import, тот же импортёр): повтор в следующем прогоне получает
+-- duplicate с исходным статусом, как и устройство (§7 п. 2).
+do $$
+begin
+  perform tests.put('ev2', (tests.ev('stage.legacy_certified', '{}',
+    jsonb_build_object('stage_id', tests.wid('s1'), 'source', 'legacy_import',
+      'client_recorded_at', '2026-09-11T10:00:00Z')))::text);
+end $$;
+set local role nysana_import;
+select is(pg_temp.submit(tests.val('ev2')::jsonb) ->> 'status', 'accepted',
+  'the previous import run writes the event');
+create temp table again on commit drop as
+  select pg_temp.submit(tests.val('ev2')::jsonb) as r;
+select is((select r ->> 'status' from again), 'duplicate',
+  'the next import run gets duplicate');
+select is((select r ->> 'original_status' from again), 'accepted',
+  'with the original status of the import run');
 reset role;
 
 select * from finish();
