@@ -1,4 +1,6 @@
+import '../formats/bracket_params.dart' show DsqEffect;
 import '../formats/team_params.dart';
+import '../stage/elimination.dart';
 import '../stage/entry_status.dart';
 import '../stage/qualification.dart';
 import '../util/safe_int.dart';
@@ -21,15 +23,39 @@ final class TeamRow {
   };
 }
 
+/// Очки участников программы для `qualification_total`: entry_id → сумма
+/// в квалификации, в порядке таблицы квалификации. Не приносят очков и не
+/// считаются участниками зачёта: `dns` и `dsq` квалификации; при
+/// `dsq_effect: annul_all` — и `dsq` сетки (результаты заявки исключаются
+/// целиком, §4.2; статус по обоим этапам — [programStatuses]). При других
+/// `dsq_effect` учитывается только статус квалификации.
+Map<String, int> qualificationTotals({
+  required QualificationState qualification,
+  EliminationState? elimination,
+  required DsqEffect dsqEffect,
+}) {
+  final combined = programStatuses(
+    qualification: qualification,
+    elimination: elimination,
+  );
+  return {
+    for (final r in qualification.standings)
+      if (r.status != EntryStatus.dsq &&
+          r.status != EntryStatus.dns &&
+          !(dsqEffect == DsqEffect.annulAll &&
+              combined[r.entryId] == EntryStatus.dsq))
+        r.entryId: r.total,
+  };
+}
+
 /// Командный зачёт (aggregate.team_standing@1). [competitions] — итоговые
-/// места программ (режимы `medals`, `points_by_place`); [qualifications] —
-/// свёрнутые квалификации программ (режим `qualification_total`: очко
-/// участника — его сумма в квалификации; `dsq` и `dns` очков не приносят и
-/// участниками зачёта не считаются).
+/// места программ (режимы `medals`, `points_by_place`);
+/// [qualificationTotals] — очки участников по программам (режим
+/// `qualification_total`, см. [qualificationTotals]).
 List<TeamRow> teamStanding({
   required TeamStandingParams params,
   required List<List<FinalPlace>> competitions,
-  List<QualificationState> qualifications = const [],
+  List<Map<String, int>> qualificationTotals = const [],
   required Map<String, String> groupOfEntry,
 }) {
   final medals = <String, List<int>>{};
@@ -60,15 +86,12 @@ List<TeamRow> teamStanding({
   }
 
   if (isQualification) {
-    for (final q in qualifications) {
+    for (final program in qualificationTotals) {
       final perGroup = <String, List<int>>{};
-      for (final r in q.standings) {
-        final g = groupOfEntry[r.entryId];
+      for (final MapEntry(key: entryId, value: total) in program.entries) {
+        final g = groupOfEntry[entryId];
         if (g == null) continue;
-        if (r.status == EntryStatus.dsq || r.status == EntryStatus.dns) {
-          continue;
-        }
-        (perGroup[g] ??= []).add(r.total);
+        (perGroup[g] ??= []).add(total);
       }
       addProgram(perGroup);
     }

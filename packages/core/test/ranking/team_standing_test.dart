@@ -39,7 +39,7 @@ List<List<Object?>> rankPoints(List<TeamRow> rows) => [
 
 /// Квалификация программы [stageId] по готовым суммам (один подход,
 /// `end_total`) и статусам — ядро само сворачивает её в QualificationState.
-QualificationState qual(
+QualificationState qualState(
   Map<String, int> totals, {
   String stageId = 'q',
   Map<String, String> status = const {},
@@ -66,6 +66,44 @@ QualificationState qual(
       for (final t in totals.entries) b.endTotal(t.key, 1, t.value),
       for (final s in status.entries) b.statusChanged(s.key, s.value),
     ],
+  );
+}
+
+/// Очки участников программы без сетки (только квалификация).
+Map<String, int> qual(
+  Map<String, int> totals, {
+  String stageId = 'q',
+  Map<String, String> status = const {},
+}) => qualificationTotals(
+  qualification: qualState(totals, stageId: stageId, status: status),
+  dsqEffect: DsqEffect.annulAll,
+);
+
+/// Сетка на 2 (a1 против b1) без сыгранных матчей, со статусами [status]
+/// этапа сетки.
+EliminationState bracketWith(Map<String, String> status) {
+  final b = EventBuilder(stageId: 'e');
+  return foldElimination(
+    const EliminationSnapshot(
+      stageId: 'e',
+      params: BracketParams(
+        size: FixedBracketSize(2),
+        thirdPlace: false,
+        dsqEffect: DsqEffect.annulAll,
+        match: MatchCumulativeParams(
+          rounds: 1,
+          arrowsPerRound: 1,
+          arrowValues: [0, 1],
+          input: 'per_arrow',
+          entryMode: 'single',
+          shootoff: [],
+        ),
+      ),
+      size: 2,
+      seeds: ['a1', 'b1'],
+      matchSlots: {'m': 'r1:p1'},
+    ),
+    [for (final s in status.entries) b.statusChanged(s.key, s.value)],
   );
 }
 
@@ -248,7 +286,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual({'a1': 50, 'a2': 40, 'a3': 30, 'a4': 20, 'b1': 45, 'b2': 45}),
         ],
         groupOfEntry: const {
@@ -274,7 +312,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual({
             'b1': 45, 'b2': 45, 'b3': 30, // 120, лучший 45
             'c1': 50, 'c2': 35, 'c3': 35, // 120, лучший 50, второй 35
@@ -307,7 +345,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual({'x1': 40, 'x2': 30, 'y1': 30, 'y2': 40, 'z1': 10}),
         ],
         groupOfEntry: const {
@@ -336,7 +374,7 @@ void main() {
           bestN: 3,
         ),
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual({'a1': 50, 'a2': 10, 'b1': 30, 'b2': 30}),
         ],
         groupOfEntry: const {'a1': 'A', 'a2': 'A', 'b1': 'B', 'b2': 'B'},
@@ -354,7 +392,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual(
             {
               'a1': 60,
@@ -395,7 +433,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual({'a1': 40, 'a2': 35, 'b1': 30, 'b2': 25, 'b3': 15}),
         ],
         groupOfEntry: const {
@@ -423,7 +461,7 @@ void main() {
           bestN: 1,
         ),
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual({'a1': 50, 'a2': 49, 'b1': 45}, stageId: 'q1'),
           qual({'a5': 10, 'b5': 30, 'b6': 29}, stageId: 'q2'),
         ],
@@ -449,7 +487,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualifications: [
+        qualificationTotals: [
           qual({'a1': 3, 'b1': 0}),
         ],
         groupOfEntry: const {'a1': 'A', 'b1': 'B'},
@@ -522,5 +560,65 @@ void main() {
       ['MNG', 2, 12],
       ['KAZ', 3, 10],
     ]);
+  });
+
+  final bracketQ = qualState({'a1': 50, 'a2': 10, 'b1': 30, 'b2': 20});
+  final bracketE = bracketWith(const {'a1': 'dsq', 'b1': 'dns'});
+  const bracketGroups = {'a1': 'A', 'a2': 'A', 'b1': 'B', 'b2': 'B'};
+
+  test(
+    'bracket dsq: annul_all: a member disqualified in the bracket brings nothing',
+    () {
+      expect(bracketE.statuses['a1'], EntryStatus.dsq);
+      final totals = qualificationTotals(
+        qualification: bracketQ,
+        elimination: bracketE,
+        dsqEffect: DsqEffect.annulAll,
+      );
+      // b1 — dns в сетке: это не дисквалификация, сумма квалификации
+      // остаётся.
+      expect(totals, {'b1': 30, 'b2': 20, 'a2': 10});
+      final rows = teamStanding(
+        params: qt3,
+        competitions: const [],
+        qualificationTotals: [totals],
+        groupOfEntry: bracketGroups,
+      );
+      expect(rankPoints(rows), [
+        ['B', 1, 50],
+        ['A', 2, 10],
+      ]);
+    },
+  );
+
+  test(
+    'bracket dsq: forfeit_remaining: only the qualification status counts',
+    () {
+      final totals = qualificationTotals(
+        qualification: bracketQ,
+        elimination: bracketE,
+        dsqEffect: DsqEffect.forfeitRemaining,
+      );
+      expect(totals, {'a1': 50, 'b1': 30, 'b2': 20, 'a2': 10});
+      final rows = teamStanding(
+        params: qt3,
+        competitions: const [],
+        qualificationTotals: [totals],
+        groupOfEntry: bracketGroups,
+      );
+      expect(rankPoints(rows), [
+        ['A', 1, 60],
+        ['B', 2, 50],
+      ]);
+    },
+  );
+
+  test('bracket dsq: a dsq in qualification excludes under any dsq_effect', () {
+    final dq = qualState({'a1': 50, 'a2': 10}, status: const {'a1': 'dsq'});
+    for (final effect in DsqEffect.values) {
+      expect(qualificationTotals(qualification: dq, dsqEffect: effect), {
+        'a2': 10,
+      }, reason: '$effect');
+    }
   });
 }

@@ -262,6 +262,95 @@ void main() {
     });
   });
 
+  group('foldStage: aggregate qualification_total and the bracket dsq', () {
+    const qParams = QualificationParams(
+      ends: 1,
+      arrowsPerEnd: 1,
+      arrowValues: [0, 1, 2, 3],
+      input: 'end_total',
+      entryMode: 'single',
+      tiebreak: [TotalTb()],
+    );
+    const qSnap = QualificationSnapshot(
+      stageId: 'q',
+      params: qParams,
+      entryIds: ['e1', 'e2', 'e3'],
+      advanceCount: 2,
+      dsqEffect: DsqEffect.annulAll,
+    );
+    EliminationSnapshot eSnap(DsqEffect effect) => EliminationSnapshot(
+      stageId: 'e',
+      params: BracketParams(
+        size: const FixedBracketSize(2),
+        thirdPlace: false,
+        dsqEffect: effect,
+        match: const MatchCumulativeParams(
+          rounds: 1,
+          arrowsPerRound: 1,
+          arrowValues: [0, 1],
+          input: 'end_total',
+          entryMode: 'single',
+          shootoff: [],
+        ),
+      ),
+      size: 2,
+      seeds: const ['e1', 'e2'],
+      matchSlots: const {'m': 'r1:p1'},
+    );
+
+    List<List<Object?>> teams(DsqEffect effect) {
+      final qb = EventBuilder(stageId: 'q');
+      final eb = EventBuilder(stageId: 'e');
+      final source = FinalRankingSource(
+        qualification: QualificationStateRef(
+          snapshot: qSnap,
+          events: wrapAll([
+            qb.endTotal('e1', 1, 3),
+            qb.endTotal('e2', 1, 2),
+            qb.endTotal('e3', 1, 1),
+          ]),
+        ),
+        elimination: eSnap(effect),
+        // Сетка не доиграна (итоговых мест нет) — суммы квалификации всё
+        // равно идут в зачёт.
+        eliminationEvents: wrapAll([eb.statusChanged('e1', 'dsq')]),
+        dsqEffect: effect,
+        groupOfEntry: const {'e1': 'G1', 'e2': 'G2', 'e3': 'G1'},
+      );
+      final result = foldStage(
+        AggregateSnap(
+          'agg',
+          const TeamStandingParams(
+            groupBy: 'delegation',
+            mode: 'qualification_total',
+            bestN: 3,
+          ),
+          [source],
+        ),
+        const [],
+        coreVersion: _cv,
+      );
+      return [
+        for (final r in result.tables['proj_team_standing']!)
+          [r['group_key'], r['rank'], r['points']],
+      ];
+    }
+
+    test('annul_all: a member disqualified in the bracket brings nothing', () {
+      expect(teams(DsqEffect.annulAll), [
+        ['G2', 1, 2],
+        ['G1', 2, 1],
+      ]);
+    });
+
+    test('forfeit_remaining: the qualification total still counts', () {
+      expect(teams(DsqEffect.forfeitRemaining), [
+        ['G1', 1, 4],
+        ['G2', 2, 2],
+      ]);
+    });
+  });
+
   group('foldStage: elimination bracket_slot conflict', () {
     const matchParams = MatchCumulativeParams(
       rounds: 1,
