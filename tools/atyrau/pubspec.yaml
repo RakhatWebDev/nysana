@@ -7,6 +7,7 @@ environment:
 
 dependencies:
   args: ^2.5.0
+  crypto: ^3.0.5
   nysana_core:
     path: ../../packages/core
   nysana_worker:
