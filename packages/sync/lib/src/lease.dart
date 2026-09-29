@@ -24,12 +24,14 @@ final class LeaseManager {
     this._clock, {
     this.coreVersion = core.coreVersion,
     this.renewBefore = const Duration(minutes: 30),
-  });
+    EventSigner signer = const Ed25519Signer(),
+  }) : _signer = signer;
 
   final SyncStore _store;
   final SyncTransport _transport;
   final Clock _clock;
   final String coreVersion;
+  final EventSigner _signer;
 
   /// Автопродление при сети за этот срок до конца аренды (§11: 30 мин).
   final Duration renewBefore;
@@ -59,7 +61,7 @@ final class LeaseManager {
     // Ключ подписи событий устройства (I5): открытый — на сервер при
     // регистрации, закрытый — в хранилище рядом с устройством, той же
     // транзакцией.
-    final key = await generateSigningKey();
+    final key = await _signer.newKey();
     final id = await _transport.registerDevice(
       userId,
       label,

@@ -52,7 +52,13 @@ Future<void> _run(int seed) async {
   users.forEach(assign);
   server.canSee = (u, e) => areas[u]?.contains(_entry(e)) ?? false;
 
-  var engine = engineOf(store, server, clock, vault);
+  var engine = engineOf(
+    store,
+    server,
+    clock,
+    vault,
+    signer: const NoopSigner(),
+  );
   var current = 'u1';
   await signIn(engine, current);
 
@@ -61,7 +67,7 @@ Future<void> _run(int seed) async {
 
   Future<void> crash() async {
     store.faults = null;
-    engine = engineOf(store, server, clock, vault);
+    engine = engineOf(store, server, clock, vault, signer: const NoopSigner());
     await engine.recover();
   }
 

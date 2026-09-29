@@ -17,12 +17,18 @@ final class InvalidEvent implements Exception {
 
 /// Запись события в очередь (§3 п. 1).
 final class Outbox {
-  Outbox(this._store, this._clock, {String Function()? newId})
-    : _newId = newId ?? const Uuid().v4;
+  Outbox(
+    this._store,
+    this._clock, {
+    String Function()? newId,
+    EventSigner signer = const Ed25519Signer(),
+  }) : _newId = newId ?? const Uuid().v4,
+       _signer = signer;
 
   final SyncStore _store;
   final Clock _clock;
   final String Function() _newId;
+  final EventSigner _signer;
 
   /// Ставит событие в очередь: `event_id` (uuid v4), `client_seq` и вставка —
   /// одной транзакцией; `client_recorded_at` — часы устройства с поправкой.
@@ -73,7 +79,7 @@ final class Outbox {
       return tx.appendOutbox({
         ...envelope,
         if (signingSeed != null)
-          signatureField: await signEnvelope(envelope, signingSeed),
+          signatureField: await _signer.sign(envelope, signingSeed),
       }, authorPersonId: authorPersonId);
     });
   }

@@ -9,6 +9,7 @@ import 'receiver.dart';
 import 'revocation.dart';
 import 'sender.dart';
 import 'session.dart';
+import 'signing.dart';
 import 'store.dart';
 import 'transport.dart';
 
@@ -69,15 +70,17 @@ final class SyncEngine {
     this.pollInterval = const Duration(seconds: 15),
     this.accessInterval = const Duration(minutes: 1),
     LeaseManager? leases,
+    EventSigner signer = const Ed25519Signer(),
   }) : _store = store,
        _transport = transport,
        _clock = clock,
-       outbox = Outbox(store, clock),
+       outbox = Outbox(store, clock, signer: signer),
        sender = Sender(store, transport, clock),
        receiver = Receiver(store, transport),
        sessions = Sessions(store, vault, clock),
        local = LocalState(store),
-       leases = leases ?? LeaseManager(store, transport, clock) {
+       leases =
+           leases ?? LeaseManager(store, transport, clock, signer: signer) {
     revocation = Revocation(store, transport, this.leases, clock);
   }
 

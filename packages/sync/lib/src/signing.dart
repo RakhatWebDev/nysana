@@ -25,6 +25,29 @@ Future<({String publicKey, List<int> seed})> generateSigningKey() async {
 List<int> _signedBytes(Map<String, Object?> envelope) =>
     utf8.encode(core.canonicalJson({...envelope}..remove(signatureField)));
 
+/// Подпись событий устройства: создание ключа и подпись конверта. По
+/// умолчанию — [Ed25519Signer]; тесты, которым подпись не важна (хаос-тест),
+/// подставляют заглушку.
+abstract interface class EventSigner {
+  /// Новая пара: открытый ключ (base64, на сервер) и закрытое зерно.
+  Future<({String publicKey, List<int> seed})> newKey();
+
+  /// Подпись конверта (без поля [signatureField]) закрытым зерном [seed].
+  Future<String> sign(Map<String, Object?> envelope, List<int> seed);
+}
+
+/// Ed25519 ([generateSigningKey], [signEnvelope]).
+final class Ed25519Signer implements EventSigner {
+  const Ed25519Signer();
+
+  @override
+  Future<({String publicKey, List<int> seed})> newKey() => generateSigningKey();
+
+  @override
+  Future<String> sign(Map<String, Object?> envelope, List<int> seed) =>
+      signEnvelope(envelope, seed);
+}
+
 /// Последняя пара, выведенная из зерна: вывод открытого ключа — половина
 /// цены подписи, а подписывает обычно один и тот же автор подряд.
 (String, SimpleKeyPair)? _lastPair;

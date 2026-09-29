@@ -44,14 +44,32 @@ SyncEngine engineOf(
   MemoryStore store,
   FakeServer server,
   Clock clock,
-  MemoryVault vault,
-) => SyncEngine(
+  MemoryVault vault, {
+  EventSigner signer = const Ed25519Signer(),
+}) => SyncEngine(
   tournamentId: 't',
   store: store,
   transport: server,
   vault: vault,
   clock: clock,
+  signer: signer,
 );
+
+/// Подпись-заглушка: там, где подпись не проверяется, а цена настоящей
+/// Ed25519 в чистом Dart (единицы мс на событие) не нужна — хаос-тест.
+final class NoopSigner implements EventSigner {
+  const NoopSigner();
+
+  @override
+  Future<({String publicKey, List<int> seed})> newKey() async => (
+    publicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+    seed: const <int>[0],
+  );
+
+  @override
+  Future<String> sign(Map<String, Object?> envelope, List<int> seed) async =>
+      'noop';
+}
 
 Future<Lease> signIn(SyncEngine engine, String user, {String? previous}) =>
     engine.signIn(
