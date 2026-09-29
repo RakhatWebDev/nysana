@@ -105,6 +105,13 @@ void main() {
       ),
       ['draw_not_allowed_for_legacy_import'],
     );
+    // Подпроект 5 (§7.5): перенесённый матч завершается тем же событием.
+    expect(
+      validateEvent(
+        ev('match.completed', {'match_id': match}, source: 'legacy_import'),
+      ),
+      isA<EventOk>(),
+    );
   });
 
   test('corrections and voids must supersede; nothing else may', () {

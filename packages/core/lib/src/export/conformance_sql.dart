@@ -170,6 +170,17 @@ List<ConformanceCase> conformanceCases() {
     )
     ..add(
       _case(
+        'match.completed from legacy import',
+        'import',
+        _envelope(
+          'match.completed',
+          samplePayloads['match.completed']!,
+          source: 'legacy_import',
+        ),
+      ),
+    )
+    ..add(
+      _case(
         'stage.validated from legacy import',
         'import',
         _envelope('stage.validated', const {}, source: 'legacy_import'),

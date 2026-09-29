@@ -18,10 +18,19 @@ final class EventInvalid extends EventCheck {
 }
 
 /// Типы, которые может писать роль nysana_import (§2.2).
+///
+/// `match.completed` — подпроект 5 (§7.5): матч, решённый счётом или
+/// перестрелкой, без действующего `match.completed` несёт флаг
+/// `match_completion_missing`, а окно протеста сетки (якорь
+/// `match_completed`) без него не открывается и не истекает — перенесённые
+/// матчи иначе остались бы «неподтверждёнными» с вечно открытым окном.
+/// Время события — время старой системы (`client_recorded_at`), так что
+/// окна импортированных матчей уже истекли.
 const Set<String> legacyImportTypes = {
   'score.entered',
   'score.submitted',
   'confirmation.recorded',
+  'match.completed',
   'tie.resolved',
   'stage.started',
   'match.legacy_result',
