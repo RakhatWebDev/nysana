@@ -174,6 +174,94 @@ void main() {
     expect(r.stages, contains('s'));
   });
 
+  group('I3: the scope snapshot reloads after stage.started', () {
+    ServerEvent started(SyncCursor c) => ServerEvent(
+      eventId: 'started-${c.effTx}',
+      cursor: c,
+      type: 'stage.started',
+      stageId: 's',
+      level: 'stage',
+      source: 'device',
+      authorPersonId: 'p-hj',
+      payload: const {},
+      effectiveAt: clock.now(),
+    );
+    const fresh = <String, Object?>{
+      'stages': <Object?>[],
+      'marker': 'after stage.started',
+    };
+
+    test(
+      'even when the final empty-page request of that cycle fails',
+      () async {
+        await signIn(engine, 'u1');
+        server
+          ..scopeSnapshot = fresh
+          ..publish(started)
+          ..failEmptyPage = true;
+        final r1 = await engine.runOnce();
+        expect(r1.offline, isTrue);
+        expect(
+          await store.event('started-${server.feed.last.$1.effTx}'),
+          isNotNull,
+        );
+
+        server.failEmptyPage = false;
+        clock.advance(Sender.maxDelay);
+        final r2 = await engine.runOnce();
+        expect(r2.offline, isFalse);
+        expect(
+          (await store.scope('t'))!['marker'],
+          fresh['marker'],
+          reason:
+              'the stage.started page was stored in the failed cycle; the '
+              'next cycle must still reload the snapshot',
+        );
+        // Перечитан — больше не перечитывается.
+        final calls = server.loadScopeCalls;
+        await engine.runOnce();
+        expect(server.loadScopeCalls, calls);
+      },
+    );
+
+    test('an unexpected reload error is reported, the cycle goes on, and '
+        'the reload is retried', () async {
+      await signIn(engine, 'u1');
+      await engine.record(
+        stageId: 's',
+        type: 'score.entered',
+        payload: scorePayload('a', 1, 5),
+      );
+      server
+        ..scopeSnapshot = fresh
+        ..publish(started)
+        ..loadScopeError = StateError('unexpected scope row');
+      final r1 = await engine.runOnce();
+      expect(r1.scopeError, isA<StateError>());
+      expect(r1.acked, hasLength(1));
+      expect(r1.access, isNotNull, reason: 'the access refresh still ran');
+
+      server.loadScopeError = null;
+      final r2 = await engine.runOnce();
+      expect(r2.scopeError, isNull);
+      expect((await store.scope('t'))!['marker'], fresh['marker']);
+    });
+
+    test('offline during the reload keeps it due', () async {
+      await signIn(engine, 'u1');
+      server
+        ..scopeSnapshot = fresh
+        ..publish(started)
+        ..loadScopeError = const TransportUnavailable('offline');
+      final r1 = await engine.runOnce();
+      expect(r1.offline, isTrue);
+      expect(r1.scopeError, isNull);
+      server.loadScopeError = null;
+      await engine.runOnce();
+      expect((await store.scope('t'))!['marker'], fresh['marker']);
+    });
+  });
+
   test('a store failure in a cycle is reported and the queue kept', () async {
     final e = SyncEngine(
       tournamentId: 't',

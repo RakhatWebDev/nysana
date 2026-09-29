@@ -48,6 +48,11 @@ final class CycleReport {
   /// Цикл прерван ошибкой (хранилище, неожиданный ответ): повтор — по
   /// таймеру опроса, записи `sent` возвращены в очередь.
   Object? error;
+
+  /// Снимок области после `stage.started` перечитать не удалось (не сеть и
+  /// не сессия: неожиданный ответ или хранилище). Остальной цикл выполнен;
+  /// перечитывание повторится следующим циклом.
+  Object? scopeError;
 }
 
 /// Движок синхронизации турнира (§2 `engine`): собирает модули и выполняет
@@ -280,8 +285,11 @@ final class SyncEngine {
       // Снимок области (§4) перечитывается при новом stage.started, а не
       // только на «Начать работу»: судья, получивший аренду до фактического
       // старта этапа, иначе остаётся с пустым локальным полем/сеткой до
-      // следующего продления аренды, часами позже (I3).
-      if (!pull.failed && pull.events.any((e) => e.type == 'stage.started')) {
+      // следующего продления аренды, часами позже (I3). Повод — отметка,
+      // записанная вместе со страницей: перечитывание повторяется каждым
+      // циклом, пока не удастся.
+      if (!pull.failed &&
+          await _store.meta(scopeStaleKey(tournamentId)) == true) {
         await _reloadScope(user, report);
       }
       final at = _accessAt;
@@ -322,15 +330,22 @@ final class SyncEngine {
     return report;
   }
 
-  /// Перечитывает снимок области (§4) для нового `stage.started`.
+  /// Перечитывает снимок области (§4) для нового `stage.started`. Отметка
+  /// снимается только вместе с записью снимка; при любой ошибке остаётся,
+  /// и остальной цикл выполняется.
   Future<void> _reloadScope(String user, CycleReport report) async {
     try {
       final snapshot = await _transport.loadScope(user, tournamentId);
-      await _store.putScope(tournamentId, snapshot);
+      await _store.transaction((tx) async {
+        await tx.putScope(tournamentId, snapshot);
+        await tx.putMeta(scopeStaleKey(tournamentId), null);
+      });
     } on TransportUnavailable {
       report.offline = true;
     } on SessionExpired {
       report.needsLogin.add(user);
+    } on Object catch (e) {
+      report.scopeError = e;
     }
   }
 

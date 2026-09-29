@@ -210,6 +210,10 @@ final class FakeServer implements SyncTransport {
   /// `visibleTo` строки по «и».
   bool Function(String userId, ServerEvent event)? canSee;
 
+  /// Запрос, который вернул бы пустую страницу (клиент догнал журнал),
+  /// падает, как оборвавшаяся сеть.
+  bool failEmptyPage = false;
+
   /// `event_id`, отданные `events_since` каждому пользователю.
   final Map<String, Set<String>> delivered = {};
 
@@ -237,7 +241,10 @@ final class FakeServer implements SyncTransport {
       for (final r in feed)
         if (r.$1 > after) r,
     ].take(limit).toList();
-    if (candidates.isEmpty) return EventsPage.empty;
+    if (candidates.isEmpty) {
+      if (failEmptyPage) throw const TransportUnavailable('lost');
+      return EventsPage.empty;
+    }
     final events = [
       for (final r in candidates)
         if (visible(userId, r)) r.$2!,
@@ -304,8 +311,16 @@ final class FakeServer implements SyncTransport {
     String tournamentId,
   ) async {
     if (offline) throw const TransportUnavailable('offline');
+    loadScopeCalls++;
+    final error = loadScopeError;
+    if (error != null) throw error;
     return scopeSnapshot;
   }
+
+  int loadScopeCalls = 0;
+
+  /// Ошибка, которую бросает `loadScope` (не сеть: неожиданный ответ).
+  Object? loadScopeError;
 
   /// Отозванные устройства и кто отозвал.
   final Map<String, String> revokedDevices = {};

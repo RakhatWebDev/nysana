@@ -2,6 +2,11 @@ import 'model.dart';
 import 'store.dart';
 import 'transport.dart';
 
+/// Ключ `local_meta`: после полученного `stage.started` снимок области
+/// турнира нужно перечитать; снимается только после успешного
+/// перечитывания.
+String scopeStaleKey(String tournamentId) => 'scope_stale:$tournamentId';
+
 /// Итог одного [Receiver.pull].
 final class PullReport {
   /// Этапы, по которым пришли события: их локальная свёртка устарела.
@@ -63,7 +68,14 @@ final class Receiver {
       if (!(last > after)) {
         throw StateError('events_since did not advance: $after → $last');
       }
-      await _store.putEvents(tournamentId, userId, page.events, last);
+      final started = page.events.any((e) => e.type == 'stage.started');
+      await _store.transaction((tx) async {
+        await tx.putEvents(tournamentId, userId, page.events, last);
+        // Снимок области устарел (§4): отметка — той же транзакцией, что и
+        // страница, чтобы сбой после записи страницы (например, на
+        // последней пустой) не потерял повод перечитать снимок (I3).
+        if (started) await tx.putMeta(scopeStaleKey(tournamentId), true);
+      });
       report.events.addAll(page.events);
       report.stages.addAll(page.events.map((e) => e.stageId));
     }
