@@ -7,3 +7,5 @@
 **Tests:** на синтетике найдены ровно заложенные случаи; с файлом решений — код 0; id пунктов стабильны между запусками.
 
 - [ ] Commit `feat(atyrau): precheck with owner decisions`.
+
+**Controller rulings (after Tasks 2–3):** в квалификации Firestore — одно число на подход (стрел нет), поэтому проверка «только 0/1 в shots» — только для дуэлей (`arrowsByRound`); квалификация — ввод итогом подхода 0–N, это отдельный пункт отчёта вида `format_param` с предложенным решением «импорт квалификации итогом подхода». Каждый протест со статусом `resolved` — пункт отчёта; решение владельца `protest_outcomes: {<protest id>: upheld|rejected}` в `precheck_decisions.yaml`; без исхода — код 2.

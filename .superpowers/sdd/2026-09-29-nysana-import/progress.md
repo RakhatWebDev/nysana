@@ -6,3 +6,8 @@ Owner directive: implementers and task reviews on sonnet; final whole-branch rev
 Owner answers to core §10 recorded in spec §2 (1 both, 2 judge decides, 3 majority, 4 yes, 5 qualification hits best 3 + best-member tiebreak, 5a 30 min from submit, 5b hidden, 5c confirmed, 8 encrypted archive on owner's disk).
 
 ## Progress
+- 2026-09-29 owner directive: from now on all subagents (implementers, reviews, final review) on Opus 5.5. Tasks 2–3 were already dispatched on sonnet before the directive.
+- Tasks 2–3: implemented (sonnet) cface1c, ff17b0b. Findings from the old code:
+  (a) qualification in Firestore has one integer per round (no per-arrow data); duels have arrowsByRound. Controller ruling: the imported Atyrau tournament's discipline params use qualification `input: end_total` (how the old system recorded; a per-tournament param, presets for new tournaments unchanged); the 0/1 `shots` precheck applies to duels only; recorded as a `format_param` item in precheck. → task-5, task-7, task-8 briefs.
+  (b) protests have no outcome field (status resolved + free-text note). Ruling: precheck lists every resolved protest; the owner sets `outcome` per protest in precheck_decisions.yaml (`protest_outcomes`); import refuses to run with a resolved protest lacking an outcome. → task-5, task-8 briefs.
+  (c) old repo tools/generate_bracket.mjs and playout_bracket.mjs hard-code an admin login → owner told to rotate the password.

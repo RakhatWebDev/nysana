@@ -7,3 +7,5 @@
 **Tests (it):** на синтетике все события приняты; заложенный победитель без счёта и `time_inferred` — в отчёте; повторный импорт — только `duplicate`; окна протеста импортированных единиц уже истекли.
 
 - [ ] Commit `feat(atyrau): import events through the ingest trigger`.
+
+**Controller rulings (after Tasks 2–3):** квалификация — `score.entered` с `input: end_total` (итог подхода); дуэли — стрелы из `arrowsByRound`, иначе итог. `protest.legacy_decided(outcome)` — исход из `precheck_decisions.yaml` (`protest_outcomes`); текст заметки старой системы не переносится (может содержать имена).
