@@ -439,6 +439,51 @@ void main() {
       expect(sum, c['ends_sum']);
     });
 
+    test('planted: an under-filled bracket, seeds 1 and 2 have a bye', () {
+      final byes = casesOf(bundle, 'bracket_bye');
+      expect(
+        [for (final c in byes) c['path']],
+        ['matches/jamby_womens_1_16_1', 'matches/jamby_womens_1_16_16'],
+      );
+      expect([for (final c in byes) c['seed']], [1, 2]);
+      final first = ex.matches['jamby_womens_1_16_1']!;
+      expect(first.athlete2Id, isNull);
+      expect(first.athlete2Name, isNull);
+      expect(first.winnerId, first.athlete1Id);
+      expect(first.status, MatchStatus.finished);
+      expect(first.roundScores, isEmpty);
+      final last = ex.matches['jamby_womens_1_16_16']!;
+      expect(last.athlete1Id, isNull);
+      expect(last.winnerId, last.athlete2Id);
+      // The bye winners go on to the next round.
+      expect(ex.matches['jamby_womens_1_8_1']!.athlete1Id, first.winnerId);
+      expect(ex.matches['jamby_womens_1_8_8']!.athlete2Id, last.winnerId);
+      // The protocols print BYE in the empty slot.
+      final rows = const LineSplitter()
+          .convert(bundle.protocolsA['protocol_bracket.csv']!)
+          .where((l) => l.startsWith('Jamby,Womens,1_16,'))
+          .toList();
+      expect(rows, contains('Jamby,Womens,1_16,1,2,BYE,-,-,-,-,-,-,0,-'));
+      expect(rows, contains('Jamby,Womens,1_16,16,1,BYE,-,-,-,-,-,-,0,-'));
+    });
+
+    test('printed shoot-offs follow the rule: shoot-off + total', () {
+      for (final f in ['protocol_qualification.csv', 'protocol_bracket.csv']) {
+        final lines = const LineSplitter().convert(bundle.protocolsA[f]!);
+        final header = lines.first.split(',');
+        final so = header.indexOf('shootoff');
+        final total = header.indexOf('total');
+        var n = 0;
+        for (final l in lines.skip(1)) {
+          final c = l.split(',');
+          if (c[so] == '-') continue;
+          n++;
+          expect(c[so].split('+').last, c[total], reason: l);
+        }
+        expect(n, greaterThan(0), reason: f);
+      }
+    });
+
     test('planted: a target from the legacy targetAssignment only', () {
       final c = caseOf(bundle, 'legacy_target_assignment');
       final a = ex.athletes[(c['path']! as String).split('/').last]!;

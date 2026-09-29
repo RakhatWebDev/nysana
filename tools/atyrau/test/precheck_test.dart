@@ -16,10 +16,13 @@ Directory tempDir() {
   return d;
 }
 
-Map<String, Object?> caseOf(SynthBundle b, String name) => [
+List<Map<String, Object?>> cases(SynthBundle b, String name) => [
   for (final c in b.manifest['cases']! as List<Object?>)
     if ((c! as Map<String, Object?>)['case'] == name) c as Map<String, Object?>,
-].single;
+];
+
+Map<String, Object?> caseOf(SynthBundle b, String name) =>
+    cases(b, name).single;
 
 String last(Object? path) => (path! as String).split('/').last;
 
@@ -180,13 +183,15 @@ void main() {
           'stale_arrows/${stale['path']}/round_${stale['round']}'
               '/athlete_${stale['athlete']}',
           'archive/${archive['path']}',
+          for (final bye in cases(bundle, 'bracket_bye')) 'bye/${bye['path']}',
         ]),
       );
       expect(
         info.where((i) => i.kind == 'warning').map((i) => i.path).toSet(),
         {'athletes__results.json', archived['path']},
       );
-      expect(info, hasLength(6));
+      // 6 + the two planted byes.
+      expect(info, hasLength(8));
     });
 
     test('the report names no one', () {
@@ -463,6 +468,28 @@ protest_outcomes:
   group('duel checks', () {
     test('a consistent duel has no findings', () {
       expect(duelItems('puta_mens_1_16_1', duel()), isEmpty);
+    });
+
+    test('a bye: info when the slot is empty and nothing is scored', () {
+      final bye = duelItems(
+        'jamby_womens_1_16_1',
+        const MatchDoc(
+          status: MatchStatus.finished,
+          athlete1Id: 'a1',
+          winnerId: 'a1',
+        ),
+      );
+      expect([for (final i in bye) '${i.kind} ${i.level.name}'], ['bye info']);
+      final scored = duelItems(
+        'jamby_womens_1_16_1',
+        const MatchDoc(
+          status: MatchStatus.finished,
+          athlete2Id: 'a2',
+          winnerId: 'a2',
+          score2: 3,
+        ),
+      );
+      expect([for (final i in scored) i.kind], ['winner']);
     });
 
     test('arrows: value, length, sum', () {

@@ -48,7 +48,7 @@ be free text. `--reveal-values` prints them in clear to stderr only.
 `data_error` = an error of the old data, imported with a mark;
 `format_param` = a format parameter of the tournament (e.g. qualification
 entered as end totals); `fix` = corrected before import. Info findings (stale
-arrows after a reopen, a winner without a score, a final not played,
+arrows after a reopen, a winner without a score, a bye, a final not played,
 archives, the unreadable `athletes/*/results`) need nothing.
 
 ## Protocols: template and two-copy reconciliation

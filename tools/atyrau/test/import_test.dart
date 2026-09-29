@@ -3,12 +3,10 @@ import 'dart:io';
 import 'package:atyrau/src/firestore/model.dart';
 import 'package:atyrau/src/firestore/reader.dart';
 import 'package:atyrau/src/import/command.dart';
-import 'package:atyrau/src/import/events.dart';
 import 'package:atyrau/src/import/registry.dart';
 import 'package:atyrau/src/import/session.dart';
 import 'package:atyrau/src/import/structure.dart';
 import 'package:atyrau/src/precheck.dart';
-import 'package:atyrau/src/protocols.dart';
 import 'package:atyrau/src/synth.dart';
 import 'package:nysana_core/nysana_core.dart'
     show DisciplineParams, ParamsOk, parseDisciplineParams;
@@ -81,7 +79,8 @@ void main() {
       expect(parseTarget('12Z'), isNull);
       expect(parseTarget('A12'), isNull);
       expect(parseTarget('0A'), isNull);
-      expect(plan.targets.length, 37 + 36 + 37 + 36 + 37 + 37);
+      // Jamby Womens is under-filled (30 entrants, planted bracket_bye).
+      expect(plan.targets.length, 37 + 36 + 37 + 30 + 37 + 37);
     });
 
     test('scope: in-scope documents of the imported disciplines', () {
@@ -153,35 +152,6 @@ void main() {
       expect(parseMatchId('puta_mens_1_16_x'), isNull);
       expect(parseMatchId('puta_juniors_final_1'), isNull);
       expect(parseMatchId('archery_mens_final_1'), isNull);
-    });
-  });
-
-  group('printed shoot-off', () {
-    ProtocolRow row(String cell, {String total = '33'}) =>
-        ProtocolRow(7, {'shootoff': cell, 'total': total}, 'Qalqan|Womens|3|A');
-
-    test('the total without the qualification total', () {
-      expect(shootoffTotalOf(row('1+33')), 1);
-      expect(shootoffTotalOf(row('9+1+33')), 10);
-      expect(shootoffTotalOf(row('2')), 2);
-      expect(shootoffTotalOf(row('1+2')), 3);
-      expect(shootoffTotalOf(row('-')), isNull);
-    });
-
-    test('a malformed cell names the protocol row', () {
-      expect(
-        () => shootoffTotalOf(row('1+x')),
-        throwsA(
-          isA<ImportException>().having(
-            (e) => e.message,
-            'message',
-            allOf(
-              contains('protocol_qualification.csv line 7 (Qalqan|Womens|3|A)'),
-              isNot(contains('1+x')),
-            ),
-          ),
-        ),
-      );
     });
   });
 

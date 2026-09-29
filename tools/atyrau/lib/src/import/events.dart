@@ -75,29 +75,6 @@ class _Pending {
   final Map<String, Object?> envelope;
 }
 
-/// The shoot-off total of the transcribed qualification [row]'s `shootoff`
-/// cell (`1+33`: shoot-off hits printed before the total); null for `-`.
-/// The last part is dropped when it equals the row's total; the rest is
-/// summed. Provisional until Task 9 settles the one rule for the combined
-/// cell (task-9 brief). A malformed cell is an [ImportException] naming the
-/// protocol row.
-int? shootoffTotalOf(ProtocolRow row) {
-  final cell = row.values['shootoff']!;
-  if (cell == noValue) return null;
-  final parts = [for (final p in cell.split('+')) int.tryParse(p)];
-  if (parts.isEmpty || parts.contains(null)) {
-    throw ImportException(
-      'protocol_qualification.csv line ${row.line} (${row.key}): shoot-off '
-      'cell ${maskValue(cell)} is not digits joined by +',
-    );
-  }
-  final numbers = parts.cast<int>();
-  if (numbers.length > 1 && '${numbers.last}' == row.values['total']) {
-    numbers.removeLast();
-  }
-  return numbers.fold<int>(0, (a, b) => a + b);
-}
-
 class _Ctx {
   _Ctx(this.s, this.worker, this.plan, this.st, this.decisions, this.expected);
 
@@ -587,8 +564,9 @@ Map<String, ProtocolRow> _protocolRows(_Ctx x, ProgramPlan p) {
   };
 }
 
-/// `shootoff_scores` only from the protocol's `shootoff` column, as a total
-/// without arrows, and only when every member has one (legacy
+/// `shootoff_scores` only from the protocol's `shootoff` column (the
+/// shoot-off rule of `protocols.dart`: `1+33` → 1), as a total without
+/// arrows, and only when every member has one (legacy
 /// `shootOffScore_*` are priorities: they order, they are not scores).
 Map<String, Object?>? _shootoffScores(
   _Ctx x,
@@ -600,7 +578,7 @@ Map<String, Object?>? _shootoffScores(
   final totals = <String, int>{};
   for (final a in members) {
     final r = rows[a];
-    final t = r == null ? null : shootoffTotalOf(r);
+    final t = r == null ? null : printedShootoffScore(r);
     if (t == null) {
       x.log.note(
         'tie',
@@ -863,6 +841,20 @@ class _Bracket {
       final path = 'matches/${m.id}';
       String? entryOf(String? athleteId) =>
           athleteId == null ? null : x.st.entry(d, athleteId);
+      if ((doc.athlete1Id == null) != (doc.athlete2Id == null) &&
+          doc.roundScores.isEmpty) {
+        // A bye: the core decides it from the seeds (its match has one side
+        // only); there is nothing to send. compare checks the pair and the
+        // winner.
+        x.log.note(
+          'bye',
+          path,
+          'slot ${doc.athlete1Id == null ? 1 : 2} empty (a bye): nothing '
+              'imported, the core decides it (core sides: '
+              '${e1 == null ? '-' : 'entry'} / ${e2 == null ? '-' : 'entry'})',
+        );
+        continue;
+      }
       final slots = [entryOf(doc.athlete1Id), entryOf(doc.athlete2Id)];
       final sides = <int>[];
       for (var j = 0; j < 2; j++) {

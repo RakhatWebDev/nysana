@@ -217,6 +217,7 @@ String renderImportReport(ImportResult r) {
     'time_inferred': 'Inferred times (time_inferred)',
     'boundary_shootoff': 'Boundary shoot-off refused by the core',
     'tie': 'Ties',
+    'bye': 'Byes (decided by the core, nothing imported)',
     'bracket_divergence': 'Bracket divergence (old slot vs core side)',
     'not_played': 'Matches not played or unfinished',
     'not_certified': 'Stages not certified',

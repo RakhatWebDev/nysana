@@ -23,7 +23,7 @@ import 'package:crypto/crypto.dart';
 
 import 'cli.dart';
 import 'firestore/model.dart' show Category, Discipline;
-import 'protocols.dart' show ProtocolKind, noValue;
+import 'protocols.dart' show ProtocolKind, byeTarget, noValue;
 
 // ---------------------------------------------------------------------------
 // Randomness
@@ -256,6 +256,11 @@ const _skip = {
   Discipline.qalqan: {12},
 };
 
+/// Women who also skip Jamby: Jamby Womens has 30 entrants, so its bracket
+/// of 32 is under-filled and seeds 1 and 2 have a bye (planted
+/// `bracket_bye`).
+const _underfilledJambyWomens = {1, 5, 11, 19, 27, 33};
+
 /// Fixed times (UTC): registration, qualification day, bracket day.
 final _registration =
     DateTime.utc(2026, 9, 3, 5).millisecondsSinceEpoch ~/ 1000;
@@ -483,7 +488,11 @@ class _Builder {
         for (var i = 0; i < _perCategory; i++)
           newAthlete(c, '$letter${(i + 1).toString().padLeft(2, '0')}', [
             for (final ds in _discs)
-              if (!_skip[ds.discipline]!.contains(i)) ds.discipline,
+              if (!_skip[ds.discipline]!.contains(i) &&
+                  !(c == Category.womens &&
+                      ds.discipline == Discipline.jamby &&
+                      _underfilledJambyWomens.contains(i)))
+                ds.discipline,
           ]),
       ];
     }
@@ -741,10 +750,16 @@ class _Builder {
     };
     for (var i = 0; i < 16; i++) {
       final m = matches['1_16']![i];
-      m.rank1 = pairSeeds32[i][0];
-      m.rank2 = pairSeeds32[i][1];
-      m.a1 = seeds[m.rank1! - 1];
-      m.a2 = seeds[m.rank2! - 1];
+      // A seed beyond the entrants is an empty slot: a bye.
+      final (r1, r2) = (pairSeeds32[i][0], pairSeeds32[i][1]);
+      if (r1 <= seeds.length) {
+        m.rank1 = r1;
+        m.a1 = seeds[r1 - 1];
+      }
+      if (r2 <= seeds.length) {
+        m.rank2 = r2;
+        m.a2 = seeds[r2 - 1];
+      }
     }
     final key = '${ds.key}_${c.wire.toLowerCase()}';
     var clock =
@@ -756,7 +771,17 @@ class _Builder {
         m.judge = rng.pick(judges);
         final id = m.id;
         final isFinal = s == 'final';
-        if (id == '${key}_1_16_5' && key == 'jamby_mens') {
+        if (m.a1 == null || m.a2 == null) {
+          // The other athlete goes on without a match: no scores, no audit.
+          m.audited = false;
+          m.winner = m.a1 ?? m.a2;
+          cases.add({
+            'case': 'bracket_bye',
+            'path': 'matches/$id',
+            'empty_slot': m.a1 == null ? 1 : 2,
+            'seed': m.rank1 ?? m.rank2,
+          });
+        } else if (id == '${key}_1_16_5' && key == 'jamby_mens') {
           m.audited = false;
           m.winner = rng.nextInt(2) == 0 ? m.a1 : m.a2;
           cases.add({'case': 'winner_without_score', 'path': 'matches/$id'});
@@ -1034,12 +1059,17 @@ class _Builder {
         'stage': m.stage,
         'createdAt': m.at.plus(-86400),
       },
-      'athlete1Id': m.a1!.id,
-      'athlete1Name': m.a1!.name,
-      'athlete1Data': data(m.a1!, m.rank1),
-      'athlete2Id': m.a2!.id,
-      'athlete2Name': m.a2!.name,
-      'athlete2Data': data(m.a2!, m.rank2),
+      // An empty slot (a bye) has no athlete fields at all.
+      if (m.a1 != null) ...{
+        'athlete1Id': m.a1!.id,
+        'athlete1Name': m.a1!.name,
+        'athlete1Data': data(m.a1!, m.rank1),
+      },
+      if (m.a2 != null) ...{
+        'athlete2Id': m.a2!.id,
+        'athlete2Name': m.a2!.name,
+        'athlete2Data': data(m.a2!, m.rank2),
+      },
       'status': 'pending',
       'score1': 0,
       'score2': 0,
@@ -1226,7 +1256,9 @@ class _Builder {
             for (var k = 0; k < 7; k++) k < e.length ? '${e[k]}' : noValue,
             '$truth',
             // The printed shoot-off; here the boundary priority.
-            a.shootOff[d] == null ? noValue : '${a.shootOff[d]}',
+            // The printed shoot-off with the total (the shoot-off rule of
+            // protocols.dart, `1+33`); here the boundary priority.
+            a.shootOff[d] == null ? noValue : '${a.shootOff[d]}+$truth',
             '$place',
           ]);
         }
@@ -1240,8 +1272,11 @@ class _Builder {
         final finalPlayed = ms.firstWhere((m) => m.stage == 'final').played;
         for (final m in ms) {
           for (final slot in [1, 2]) {
-            final a = slot == 1 ? m.a1! : m.a2!;
-            final (t, p) = splitTarget(targetOf(a, ds.discipline));
+            final a = slot == 1 ? m.a1 : m.a2;
+            // A bye: BYE and "-" (templates/README.md).
+            final (t, p) = a == null
+                ? (byeTarget, noValue)
+                : splitTarget(targetOf(a, ds.discipline));
             String? place;
             if (m.stage == 'final') {
               place = !m.played ? '2' : (m.winner == a ? '1' : '2');
@@ -1250,7 +1285,8 @@ class _Builder {
               place = '${m.winner == a ? base : base + 1}';
             }
             final r = m.rounds;
-            String so(int? v) => v == null ? noValue : '$v';
+            final score = slot == 1 ? m.score1 : m.score2;
+            String so(int? v) => v == null ? noValue : '$v+$score';
             bracketRows.add([
               ds.wire,
               c.wire,
@@ -1262,7 +1298,7 @@ class _Builder {
               for (var k = 1; k <= 3; k++)
                 r[k] == null ? noValue : '${slot == 1 ? r[k]!.$1 : r[k]!.$2}',
               so(slot == 1 ? m.shootOff1 : m.shootOff2),
-              r.isEmpty ? noValue : '${slot == 1 ? m.score1 : m.score2}',
+              r.isEmpty ? noValue : '$score',
               m.winner == null ? noValue : (m.winner == a ? '1' : '0'),
               place ?? noValue,
             ]);
@@ -1291,6 +1327,10 @@ class _Builder {
     final teBefore = teRow[teRound];
     teRow[teRound] = '${int.parse(teBefore) + 1}';
     teRow[11] = '${int.parse(teRow[11]) + 1}';
+    if (teRow[10] != noValue) {
+      // The printed shoot-off ends with the (changed) total.
+      teRow[10] = '${teRow[10].split('+').first}+${teRow[11]}';
+    }
     cases.add({
       'case': 'protocol_transcription_error',
       'file': 'protocol_bracket.csv',

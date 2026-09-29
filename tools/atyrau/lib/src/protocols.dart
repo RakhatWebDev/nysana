@@ -10,10 +10,18 @@
 /// Parsing is strict: an unknown, missing or duplicate column, an empty
 /// cell (write [noValue], `-`, when the protocol shows nothing), a value that
 /// is not a number, a key seen twice, Jamby ends 6–7 filled, a total that is
-/// not the sum of its ends or rounds, a played match without exactly one
-/// winner, a place outside the final and third-place rows — each is a
+/// not the sum of its ends or rounds, a shoot-off cell that does not end with
+/// the row's total, a played match without exactly one winner, a place
+/// outside the final and third-place rows — each is a
 /// [ProtocolFormatException] naming the file and line. The transcription
 /// guide is `templates/README.md`.
+///
+/// **The shoot-off rule** (one rule for both files, column `shootoff`): the
+/// cell is the shoot-off followed by the total, joined by `+`, exactly as the
+/// combined printed cell reads — `1+33` is a shoot-off of 1 and a total of
+/// 33; `total` then holds `33`. When the protocol prints the shoot-off apart
+/// from the total, it is written the same way. The last part must equal
+/// `total`; [printedShootoffScore] is the sum of the other parts.
 library;
 
 import 'dart:io';
@@ -48,7 +56,7 @@ enum ProtocolKind {
       'round_1',
       'round_2',
       'round_3',
-      'shoot_off',
+      'shootoff',
       'total',
       'winner',
       'place',
@@ -195,7 +203,7 @@ String protocolCsv(ProtocolKind kind, List<ProtocolRow> rows) {
 
 final _number = RegExp(r'^[0-9]+$');
 final _position = RegExp(r'^[A-Z]$');
-final _shootoff = RegExp(r'^[0-9]{1,4}(\+[0-9]{1,4})*$');
+final _shootoff = RegExp(r'^[0-9]{1,4}(\+[0-9]{1,4})+$');
 const _stages = ['1_32', '1_16', '1_8', '1_4', '1_2', 'final', 'third'];
 
 final _disciplines = [for (final d in Discipline.values) d.wire];
@@ -304,6 +312,18 @@ void _checkRow(
     }
   }
   final total = v['total']!;
+  final shootoff = v['shootoff']!;
+  if (shootoff != noValue) {
+    final last = shootoff.substring(shootoff.lastIndexOf('+') + 1);
+    if (!_isNumber(total) || '${int.parse(last)}' != total) {
+      bad(
+        'column "shootoff": "$shootoff" must end with the total '
+        '(${_isNumber(total) ? '"+$total"' : 'and "total" is "$noValue"'}): '
+        'write the shoot-off and the total as printed, e.g. 1+33 with total '
+        '33',
+      );
+    }
+  }
   if (_isNumber(total) && parts.every((c) => _isNumber(v[c]!))) {
     final sum = parts.fold(0, (a, c) => a + int.parse(v[c]!));
     if (sum != int.parse(total)) {
@@ -438,12 +458,28 @@ String _value(
       return n;
     case 'shootoff':
       if (!_shootoff.hasMatch(v)) {
-        bad('"$v" is not a printed shoot-off like 1+33 (digits and +)');
+        bad(
+          '"$v" is not a shoot-off with its total like 1+33 (digits joined '
+          'by +, the total last)',
+        );
       }
       return v;
     default:
       return number();
   }
+}
+
+/// The shoot-off score of [row] under the shoot-off rule (see the library
+/// comment): the parts of its `shootoff` cell before the total, summed
+/// (`1+33` → 1, `9+1+33` → 10); null for `-`. The cell was checked by
+/// [parseProtocol].
+int? printedShootoffScore(ProtocolRow row) {
+  final cell = row.values['shootoff']!;
+  if (cell == noValue) return null;
+  final parts = cell.split('+');
+  return parts
+      .sublist(0, parts.length - 1)
+      .fold<int>(0, (a, p) => a + int.parse(p));
 }
 
 /// Reads both protocol files of a copy from [dir].

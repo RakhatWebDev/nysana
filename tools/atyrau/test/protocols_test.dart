@@ -36,7 +36,7 @@ const qHeader =
 const qRow = 'Puta,Mens,1,A,9,9,9,9,9,9,7,61,-,1';
 const bHeader =
     'discipline,category,stage,match,slot,target,position,round_1,'
-    'round_2,round_3,shoot_off,total,winner,place';
+    'round_2,round_3,shootoff,total,winner,place';
 
 Matcher formatError(int line, String text) => throwsA(
   isA<ProtocolFormatException>()
@@ -68,12 +68,14 @@ void main() {
         parseProtocol(ProtocolKind.bracket, '$bHeader\n$body', source: 'b.csv');
 
     test('a good row; "-" is the explicit "no value"', () {
-      final f = q('$qRow\nJamby,Womens,13,B,5,4,5,3,5,-,-,22,1+33,2\n');
+      final f = q('$qRow\nJamby,Womens,13,B,5,4,5,3,5,-,-,22,1+22,2\n');
       expect(f.rows, hasLength(2));
       expect(f.rows[1].line, 3);
       expect(f.rows[1].values['end_6'], '-');
       expect(f.rows[1].values['total'], '22');
-      expect(f.rows[1].values['shootoff'], '1+33');
+      expect(f.rows[1].values['shootoff'], '1+22');
+      expect(printedShootoffScore(f.rows[1]), 1);
+      expect(printedShootoffScore(f.rows[0]), isNull);
     });
 
     test('an empty cell is an error: write "-"', () {
@@ -307,6 +309,40 @@ void main() {
           'Puta,Mens,1_16,1,2,BYE,-,-,-,-,-,-,0,-\n',
         ),
         formatError(2, 'position'),
+      );
+    });
+
+    test('the shoot-off rule: the shoot-off, then the total (1+33, total '
+        '33), in both files', () {
+      expect(
+        printedShootoffScore(
+          q('Qalqan,Womens,3,A,5,5,5,5,5,5,3,33,9+1+33,32\n').rows.single,
+        ),
+        10,
+      );
+      expect(
+        () => q('Qalqan,Womens,3,A,5,5,5,5,5,5,3,33,1+34,32\n'),
+        formatError(2, 'must end with the total ("+33")'),
+      );
+      expect(
+        () => q('Qalqan,Womens,3,A,5,5,5,5,5,5,3,33,1,32\n'),
+        formatError(2, 'a shoot-off with its total like 1+33'),
+      );
+      expect(
+        () => q('Qalqan,Womens,3,A,-,-,-,-,-,-,-,-,1+33,32\n'),
+        formatError(2, 'and "total" is "-"'),
+      );
+      final b = br(
+        'Puta,Mens,1_16,1,1,7,A,5,6,7,1+18,18,1,-\n'
+        'Puta,Mens,1_16,1,2,4,D,6,6,6,0+18,18,0,-\n',
+      );
+      expect([for (final r in b.rows) printedShootoffScore(r)], [1, 0]);
+      expect(
+        () => br(
+          'Puta,Mens,1_16,1,1,7,A,5,6,7,1+17,18,1,-\n'
+          'Puta,Mens,1_16,1,2,4,D,6,6,6,0+18,18,0,-\n',
+        ),
+        formatError(2, 'must end with the total ("+18")'),
       );
     });
 

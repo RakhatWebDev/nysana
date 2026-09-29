@@ -615,6 +615,18 @@ List<PrecheckItem> duelItems(String id, MatchDoc m) {
         add('winner', 'finished without a winner');
       } else if (w != m.athlete1Id && w != m.athlete2Id) {
         add('winner', 'the winner is neither athlete of the match');
+      } else if (m.athlete1Id == null || m.athlete2Id == null) {
+        if (m.roundScores.isNotEmpty || m.score1 != 0 || m.score2 != 0) {
+          add('winner', 'a bye (one slot empty) with scores');
+        } else {
+          add(
+            'bye',
+            'slot ${m.athlete1Id == null ? 1 : 2} is empty (a bye): the '
+                'other athlete goes on; the core decides it as a bye, nothing '
+                'is imported for it',
+            level: ItemLevel.info,
+          );
+        }
       } else if (m.roundScores.isEmpty && m.score1 == 0 && m.score2 == 0) {
         add(
           'winner_without_score',
