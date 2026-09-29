@@ -307,6 +307,58 @@ void main() {
     );
   });
 
+  test('unplayed final (5c): both finalists absent — no 1st place, both '
+      'finalists 2nd, the bronze match gives 4th and 5th, no gold', () {
+    final e = bracket(
+      q,
+      (b) => [
+        ...play(b, 'm11', 'a', 'd', 1, 0),
+        ...play(b, 'm12', 'c', 'b', 0, 1),
+        b.statusChanged('a', 'dns'),
+        b.statusChanged('b', 'dns'),
+        ...play(b, 'm3', 'd', 'c', 0, 1),
+      ],
+    );
+    expect(e.bySlot('r2:p1').result.status, 'void');
+    final ranking = finalRanking(
+      qualification: q,
+      elimination: e,
+      dsqEffect: DsqEffect.annulAll,
+    );
+    expect(view(ranking), [
+      ['a', 2, 'bracket'],
+      ['b', 2, 'bracket'],
+      ['c', 4, 'bracket'],
+      ['d', 5, 'bracket'],
+      ['e', 6, 'qualification'],
+      ['f', 7, 'qualification'],
+    ]);
+    // В медальном зачёте золото не выдаётся: два серебра, бронзы нет
+    // (4-е место — не медаль).
+    final medals = teamStanding(
+      params: const TeamStandingParams(groupBy: 'country', mode: 'medals'),
+      competitions: [ranking!],
+      groupOfEntry: const {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'D'},
+    );
+    expect(
+      [
+        for (final r in medals) [r.groupKey, r.rank, r.medals],
+      ],
+      [
+        [
+          'A',
+          1,
+          [0, 1, 0],
+        ],
+        [
+          'B',
+          1,
+          [0, 1, 0],
+        ],
+      ],
+    );
+  });
+
   test('void third-place match: both take the third-place loser place', () {
     final e = bracket(
       q,

@@ -1,5 +1,7 @@
-/// Черновики системных пресетов ALTYN ORDA (§4.7). НЕ зафиксированы:
-/// @1 фиксируется после precheck (§7.2) и закрытия вопросов §10.
+/// Черновики системных пресетов ALTYN ORDA (§4.7). Параметры — по ответам
+/// владельца на вопросы §10 (доп. подпроекта 5, §2), открытых вопросов нет.
+/// НЕ зафиксированы: @1 (`frozen`) ставится только после реального precheck
+/// (§7.2) и решений владельца по расхождениям — отдельной задачей.
 final class PresetDraft {
   final String key;
   final Map<String, String> name;
@@ -56,6 +58,8 @@ Map<String, Object?> _discipline({
           {'kind': 'shootoff'},
         ],
         'end_time_s': endTimeS,
+        // Ответ 5a: 30 минут с момента отправки результата.
+        'protest_window': {'duration_s': 1800, 'anchor': 'unit_submitted'},
       },
       'advance': {'count_from': 'bracket_size', 'boundary_tie': 'resolve'},
     },
@@ -84,8 +88,6 @@ Map<String, Object?> _discipline({
   ],
 };
 
-const List<String> _common = ['10.1', '10.3', '10.4', '10.5a', 'input_mode'];
-
 final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
   PresetDraft(
     key: 'puta',
@@ -101,7 +103,7 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
         {'kind': 'closest_to_center', 'measure': 'mm'},
       ],
     ),
-    openQuestions: _common,
+    openQuestions: const [],
   ),
   PresetDraft(
     key: 'qalqan',
@@ -117,7 +119,7 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
         {'kind': 'closest_to_center', 'measure': 'judged'},
       ],
     ),
-    openQuestions: _common,
+    openQuestions: const [],
   ),
   PresetDraft(
     key: 'jamby',
@@ -127,9 +129,9 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
       arrows: 5,
       input: 'per_arrow',
       endTimeS: 100,
-      // Фаза 2 — по мишени Орта Азия (зоны 5–1, промах 0). Что после неё
-      // при новом равенстве — открытый вопрос 10.2: фазы кончаются, ядро
-      // ставит shootoff_exhausted и ждёт shootoff.judged.
+      // Фаза 2 — по мишени Орта Азия (зоны 5–1, промах 0). Новое равенство
+      // после неё (ответ 2): фазы кончаются, ядро ставит shootoff_exhausted,
+      // кто прошёл дальше — записывает судья (shootoff.judged).
       shootoff: [
         {'kind': 'arrows', 'arrows': 5, 'arrow_values': _binary},
         {
@@ -139,6 +141,6 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
         },
       ],
     ),
-    openQuestions: [..._common, '10.2'],
+    openQuestions: const [],
   ),
 ]);

@@ -1,6 +1,8 @@
 import 'package:nysana_core/nysana_core.dart';
 import 'package:test/test.dart';
 
+import '../support/event_builder.dart';
+
 DisciplineParams parsed(String key) {
   final p = altynOrdaPresetDrafts.firstWhere((d) => d.key == key);
   final r = parseDisciplineParams(p.params);
@@ -9,7 +11,8 @@ DisciplineParams parsed(String key) {
 }
 
 void main() {
-  test('three drafts, none frozen, all with open questions', () {
+  test('three drafts, not frozen yet, owner answers leave no open '
+      'questions', () {
     expect(altynOrdaPresetDrafts.map((d) => d.key), [
       'puta',
       'qalqan',
@@ -17,7 +20,7 @@ void main() {
     ]);
     for (final d in altynOrdaPresetDrafts) {
       expect(d.frozen, isFalse);
-      expect(d.openQuestions, isNotEmpty);
+      expect(d.openQuestions, isEmpty);
     }
   });
 
@@ -96,8 +99,63 @@ void main() {
       ],
       [3, 3, 2],
     );
-    final jamby = altynOrdaPresetDrafts.firstWhere((d) => d.key == 'jamby');
-    expect(jamby.openQuestions, contains('10.2'));
+  });
+
+  test('qualification protest window: 30 minutes from unit submit (5a)', () {
+    for (final key in ['puta', 'qalqan', 'jamby']) {
+      final pw = parsed(key).qualification.protestWindow!;
+      expect([pw.durationS, pw.anchor], [1800, 'unit_submitted'], reason: key);
+    }
+  });
+
+  test('jamby: a tie after the last shootoff phase flags '
+      'shootoff_exhausted; the judge records who goes on (answer 2)', () {
+    final p = parsed('jamby').bracket!.match;
+    final b = EventBuilder(stageId: 'e');
+    final events = [
+      for (var r = 1; r <= p.rounds; r++) ...[
+        ...b.round('m', r, 1, 'x', [1, 1, 0, 0, 0]),
+        ...b.round('m', r, 2, 'y', [0, 0, 1, 1, 0]),
+      ],
+      ...b.shootoff('m', 1, 'x', 1, [1, 0, 1, 0, 1]),
+      ...b.shootoff('m', 2, 'y', 1, [0, 1, 1, 1, 0]),
+      ...b.shootoff('m', 1, 'x', 2, [4]),
+      ...b.shootoff('m', 2, 'y', 2, [4]),
+    ];
+    MatchResult decide({int? judged}) {
+      final ledger = SubjectLedger(matchValueValidator(p, {'m'}));
+      for (final e in orderEvents(events)) {
+        ledger.apply(e);
+      }
+      return decideMatch(
+        MatchInputs(
+          matchId: 'm',
+          entry1: 'x',
+          entry2: 'y',
+          available1: true,
+          available2: true,
+          measuredMm: const {},
+          judgedWinnerSide: judged,
+          legacyWinnerEntry: null,
+          completedEventId: judged == null ? null : 'done-1',
+          completedAtMs: judged == null ? null : 7000,
+        ),
+        p,
+        ledger,
+      );
+    }
+
+    final open = decide();
+    expect(open.status, 'in_progress');
+    expect(
+      [for (final f in open.flags) '${f.code}:${f.ref}'],
+      ['shootoff_exhausted:m'],
+    );
+    final closed = decide(judged: 2);
+    expect(
+      [closed.status, closed.method, closed.winnerSide, closed.flags],
+      ['decided', 'judged', 2, isEmpty],
+    );
   });
 
   test('the drafts are immutable global data', () {

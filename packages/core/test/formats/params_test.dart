@@ -270,6 +270,60 @@ void main() {
     );
   });
 
+  test('team standing: qualification_total takes best_n and tiebreak, '
+      'not points; medals takes no tiebreak', () {
+    final ok = parseTeamStandingParams({
+      'group_by': 'delegation',
+      'mode': 'qualification_total',
+      'best_n': 3,
+      'tiebreak': 'best_member',
+    });
+    final value = (ok as ParamsOk<TeamStandingParams>).value;
+    expect(
+      [value.mode, value.bestN, value.tiebreak],
+      ['qualification_total', 3, 'best_member'],
+    );
+    expect(
+      parseTeamStandingParams({
+        'group_by': 'country',
+        'mode': 'points_by_place',
+        'points': [3, 2, 1],
+        'tiebreak': 'best_member',
+      }),
+      isA<ParamsOk<TeamStandingParams>>(),
+    );
+    expect(
+      codes(
+        parseTeamStandingParams({
+          'group_by': 'country',
+          'mode': 'qualification_total',
+          'points': [3, 2, 1],
+        }),
+      ),
+      [r'semantic@$.points'],
+    );
+    expect(
+      codes(
+        parseTeamStandingParams({
+          'group_by': 'country',
+          'mode': 'medals',
+          'tiebreak': 'best_member',
+        }),
+      ),
+      [r'semantic@$.tiebreak'],
+    );
+    expect(
+      codes(
+        parseTeamStandingParams({
+          'group_by': 'country',
+          'mode': 'qualification_total',
+          'tiebreak': 'by_name',
+        }),
+      ),
+      [r'schema@$.tiebreak'],
+    );
+  });
+
   test('paramsHash is stable under key order', () {
     expect(
       paramsHash({
