@@ -13,12 +13,17 @@ final class AccessChange {
     required this.assignmentsChanged,
     required this.deviceRevoked,
     this.revokedBy,
+    this.cursorReset = false,
   });
 
   final bool leaseRevoked;
   final bool assignmentsChanged;
   final bool deviceRevoked;
   final String? revokedBy;
+
+  /// Курсор получения автора возвращён к началу (назначения изменились):
+  /// события новой части области нужно дотянуть.
+  final bool cursorReset;
 
   bool get any => leaseRevoked || assignmentsChanged || deviceRevoked;
 }
@@ -88,10 +93,20 @@ final class Revocation {
       tournamentId,
       device.deviceId,
     );
-    final before = await assignments(userId, tournamentId);
+    final before = await _store.meta(_accessKey(userId, tournamentId));
     final changed =
-        core.canonicalJson(before) != core.canonicalJson(access.assignments);
-    await _store.putMeta(_accessKey(userId, tournamentId), access.assignments);
+        core.canonicalJson(before ?? const []) !=
+        core.canonicalJson(access.assignments);
+    // Видимость `events_since` — область назначений автора: при её
+    // расширении события новой части, лежащие позади курсора, иначе не
+    // пришли бы никогда (C2). Курсор — к началу; повтор получения
+    // идемпотентен. Первое чтение прав (назначения ещё неизвестны) курсор
+    // не трогает: иначе каждый первый вход тянул бы журнал дважды.
+    final cursorReset = changed && before != null;
+    await _store.transaction((tx) async {
+      await tx.putMeta(_accessKey(userId, tournamentId), access.assignments);
+      if (cursorReset) await tx.resetCursor(tournamentId, userId);
+    });
     final known = await _leases.lease(userId, tournamentId);
     final server = access.lease;
     final leaseRevoked =
@@ -105,6 +120,7 @@ final class Revocation {
       assignmentsChanged: changed,
       deviceRevoked: access.deviceRevoked,
       revokedBy: access.revokedBy,
+      cursorReset: cursorReset,
     );
   }
 

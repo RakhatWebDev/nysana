@@ -198,6 +198,24 @@ void storeContract(
     );
   });
 
+  test('resetCursor rewinds one user in one tournament only', () async {
+    await store.putEvents('t', 'u1', [
+      event('e1', const SyncCursor('10', 1, 1)),
+    ], const SyncCursor('10', 1, 1));
+    await store.putEvents('t', 'u2', const [], const SyncCursor('10', 1, 1));
+    await store.putEvents('t2', 'u1', const [], const SyncCursor('7', 1, 1));
+    await store.resetCursor('t', 'u1');
+    expect(await store.cursor('t', 'u1'), SyncCursor.start);
+    expect(await store.cursor('t', 'u2'), const SyncCursor('10', 1, 1));
+    expect(await store.cursor('t2', 'u1'), const SyncCursor('7', 1, 1));
+    // события остаются; повторное получение той же страницы — не ошибка
+    expect(await store.event('e1'), isNotNull);
+    await store.putEvents('t', 'u1', [
+      event('e1', const SyncCursor('10', 1, 1)),
+    ], const SyncCursor('10', 1, 1));
+    expect(await store.cursor('t', 'u1'), const SyncCursor('10', 1, 1));
+  });
+
   test('scope, meta and sessions', () async {
     expect(await store.scope('t'), isNull);
     await store.putScope('t', {

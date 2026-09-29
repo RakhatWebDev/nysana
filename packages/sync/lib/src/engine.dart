@@ -287,6 +287,14 @@ final class SyncEngine {
               at == null ||
               !_clock.now().isBefore(at.add(accessInterval)))) {
         await _refreshAccess(user, report);
+        // Область расширилась — курсор возвращён к началу: дотянуть
+        // события новой части области сразу, не следующим циклом.
+        if (report.access?.cursorReset ?? false) {
+          final again = await receiver.pull(user, tournamentId);
+          report.stages.addAll(again.stages);
+          if (again.needsLogin) report.needsLogin.add(user);
+          report.offline = report.offline || again.failed;
+        }
       }
       try {
         await leases.renewIfDue(user, tournamentId);

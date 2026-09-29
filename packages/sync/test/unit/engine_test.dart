@@ -122,6 +122,58 @@ void main() {
     expect(await store.outbox(), isEmpty);
   });
 
+  test('C2: a widened area backfills older events of the new area on the '
+      'next cycle', () async {
+    server.assignments['u1'] = [
+      {
+        'role': 'judge',
+        'scope': {
+          'targets': [1],
+        },
+      },
+    ];
+    await signIn(engine, 'u1');
+    // Событие вне области u1 — в журнале раньше всего, что он получит.
+    final area = <String>{};
+    server.publish(
+      (c) => ServerEvent(
+        eventId: 'old',
+        cursor: c,
+        type: 'timer.stopped',
+        stageId: 's',
+        level: 'stage',
+        source: 'device',
+        authorPersonId: 'p-u9',
+        payload: const {},
+        effectiveAt: clock.now(),
+      ),
+      visibleTo: area,
+    );
+    await engine.runOnce();
+    expect(await store.event('old'), isNull, reason: 'sanity: out of area');
+    expect(await store.cursor('t', 'u1'), server.feed.last.$1);
+
+    // Область расширилась: сервер теперь показывает событие u1.
+    area.add('u1');
+    server.assignments['u1'] = [
+      {
+        'role': 'judge',
+        'scope': {
+          'targets': [1, 2],
+        },
+      },
+    ];
+    clock.advance(engine.accessInterval);
+    final r = await engine.runOnce();
+    expect(r.access!.assignmentsChanged, isTrue);
+    expect(
+      await store.event('old'),
+      isNotNull,
+      reason: 'an event older than the cursor, newly in the area, must arrive',
+    );
+    expect(r.stages, contains('s'));
+  });
+
   test('a store failure in a cycle is reported and the queue kept', () async {
     final e = SyncEngine(
       tournamentId: 't',

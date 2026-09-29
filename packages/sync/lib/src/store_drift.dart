@@ -129,6 +129,10 @@ final class DriftStore implements SyncStore {
   ) => transaction((tx) => tx.putEvents(tournamentId, userId, events, cursor));
 
   @override
+  Future<void> resetCursor(String tournamentId, String userId) =>
+      transaction((tx) => tx.resetCursor(tournamentId, userId));
+
+  @override
   Future<void> putScope(String tournamentId, Map<String, Object?> scope) =>
       transaction((tx) => tx.putScope(tournamentId, scope));
 
@@ -463,6 +467,12 @@ final class _SqlWriter implements SyncWriter {
       [tournamentId, userId, _json(cursor.toJson())],
     );
   }
+
+  @override
+  Future<void> resetCursor(String tournamentId, String userId) => e.runDelete(
+    'delete from sync_cursor where tournament_id = ? and user_id = ?',
+    [tournamentId, userId],
+  );
 
   @override
   Future<void> putScope(

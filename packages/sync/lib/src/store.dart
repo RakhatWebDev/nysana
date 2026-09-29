@@ -72,6 +72,12 @@ abstract interface class SyncWriter implements SyncReader {
     SyncCursor cursor,
   );
 
+  /// Возвращает курсор [userId] в турнире к началу (§4): область автора
+  /// расширилась, и события новой части области, лежащие позади курсора,
+  /// нужно дотянуть. Повторное получение идемпотентно (`local_events` — по
+  /// `event_id`).
+  Future<void> resetCursor(String tournamentId, String userId);
+
   Future<void> putScope(String tournamentId, Map<String, Object?> scope);
 
   /// `null` удаляет ключ.

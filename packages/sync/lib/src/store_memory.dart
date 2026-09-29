@@ -118,6 +118,10 @@ final class MemoryStore implements SyncStore {
       transaction((tx) => tx.putScope(tournamentId, scope));
 
   @override
+  Future<void> resetCursor(String tournamentId, String userId) =>
+      transaction((tx) => tx.resetCursor(tournamentId, userId));
+
+  @override
   Future<void> putMeta(String key, Object? value) =>
       transaction((tx) => tx.putMeta(key, value));
 
@@ -329,6 +333,12 @@ final class _Tx implements SyncWriter {
     }
     _write('putEvents.cursor');
     state.cursors[key] = cursor;
+  }
+
+  @override
+  Future<void> resetCursor(String tournamentId, String userId) async {
+    _write('resetCursor');
+    state.cursors.remove((tournamentId, userId));
   }
 
   @override
