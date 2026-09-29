@@ -1,6 +1,7 @@
 import '../formats/bracket_params.dart' show DsqEffect;
 import '../events/event.dart';
 import '../formats/qualification_params.dart';
+import '../formats/shootoff.dart';
 import '../scoring/event_order.dart';
 import '../scoring/ledger.dart';
 import '../scoring/score_value.dart';
@@ -197,12 +198,23 @@ QualificationState foldQualification(
           final order = (g['order']! as List).cast<String>();
           final scoresJson = (g['shootoff_scores'] as List?)
               ?.cast<Map<String, Object?>>();
+          final phases = p.shootoff;
           final badScores =
               scoresJson != null &&
               (g['method'] != 'shootoff' ||
                   !_samePeople(members, [
                     for (final s in scoresJson) s['entry_id']! as String,
-                  ]));
+                  ]) ||
+                  (phases != null &&
+                      scoresJson.any(
+                        (s) =>
+                            boundaryShootoffScoreError(
+                              phases,
+                              total: s['total']! as int,
+                              arrows: (s['arrows'] as List?)?.cast<int>(),
+                            ) !=
+                            null,
+                      )));
           if (!_samePeople(members, order) || badScores) {
             eventFlags.flag(FlagCode.invalidValue, e);
             continue;
@@ -380,6 +392,41 @@ QualificationState foldQualification(
         : null,
     ledger: ledger,
   );
+}
+
+/// Почему счёт перестрелки на границе отбора (элемент
+/// `tie.resolved.shootoff_scores`) не укладывается в фазы [phases]
+/// (`QualificationParams.shootoff`); `null` — укладывается. Счёт — сумма по
+/// пройденным фазам подряд, `arrows` — стрелы в порядке фаз. Как в дуэли:
+/// значение стрелы проверяется по её фазе, у решающей фазы
+/// (closest_to_center) числового счёта нет.
+/// - `shootoff_total_exceeds_phases` — больше суммы максимумов стрелковых фаз;
+/// - `shootoff_arrows_exceed_phases` — стрел больше, чем во всех стрелковых
+///   фазах (лишние пришлись бы на решающую фазу или за конец цепочки);
+/// - `shootoff_arrow_value_not_allowed` — значение не из `arrow_values` фазы.
+String? boundaryShootoffScoreError(
+  List<ShootoffPhase> phases, {
+  required int total,
+  List<int>? arrows,
+}) {
+  final allowed = <List<int>>[]; // допустимые значения по каждой стреле
+  var maxTotal = 0;
+  for (final phase in phases) {
+    if (phase is! ArrowsPhase) break;
+    maxTotal += phase.maxTotal;
+    for (var i = 0; i < phase.arrows; i++) {
+      allowed.add(phase.arrowValues);
+    }
+  }
+  if (total > maxTotal) return 'shootoff_total_exceeds_phases';
+  if (arrows == null) return null;
+  if (arrows.length > allowed.length) return 'shootoff_arrows_exceed_phases';
+  for (var i = 0; i < arrows.length; i++) {
+    if (!allowed[i].contains(arrows[i])) {
+      return 'shootoff_arrow_value_not_allowed';
+    }
+  }
+  return null;
 }
 
 final class _Resolution {

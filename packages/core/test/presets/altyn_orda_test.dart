@@ -101,6 +101,31 @@ void main() {
     );
   });
 
+  test('the qualification boundary uses the duel shootoff chain '
+      '(answer 1)', () {
+    for (final key in ['puta', 'qalqan', 'jamby']) {
+      final d = parsed(key);
+      final boundary = d.qualification.shootoff!;
+      final duel = d.bracket!.match.shootoff;
+      expect(boundary, hasLength(duel.length), reason: key);
+      for (var i = 0; i < duel.length; i++) {
+        final (q, m) = (boundary[i], duel[i]);
+        switch ((q, m)) {
+          case (ArrowsPhase(), ArrowsPhase()):
+            final (qa, ma) = (q as ArrowsPhase, m as ArrowsPhase);
+            expect([qa.arrows, qa.arrowValues], [ma.arrows, ma.arrowValues]);
+          case (ClosestToCenterPhase(), ClosestToCenterPhase()):
+            expect(
+              (q as ClosestToCenterPhase).measure,
+              (m as ClosestToCenterPhase).measure,
+            );
+          default:
+            fail('$key phase $i differs: $q vs $m');
+        }
+      }
+    }
+  });
+
   test('qualification protest window: 30 minutes from unit submit (5a)', () {
     for (final key in ['puta', 'qalqan', 'jamby']) {
       final pw = parsed(key).qualification.protestWindow!;

@@ -60,6 +60,8 @@ Map<String, Object?> _discipline({
         'end_time_s': endTimeS,
         // Ответ 5a: 30 минут с момента отправки результата.
         'protest_window': {'duration_s': 1800, 'anchor': 'unit_submitted'},
+        // Ответ 1: цепочка перестрелки та же, что в дуэли.
+        'shootoff': shootoff,
       },
       'advance': {'count_from': 'bracket_size', 'boundary_tie': 'resolve'},
     },

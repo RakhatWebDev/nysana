@@ -542,4 +542,44 @@ void main() {
     expect(q.qualification.protestWindow?.durationS, 600);
     expect(q.qualification.protestWindow?.anchor, 'unit_submitted');
   });
+
+  test('qualification shootoff phases parse; absent means none', () {
+    DisciplineParams ok(Map<String, Object?> q) =>
+        (parseDisciplineParams(discipline(q, null))
+                as ParamsOk<DisciplineParams>)
+            .value;
+    expect(ok(qual()).qualification.shootoff, isNull);
+    final phases = ok(
+      qual()
+        ..['shootoff'] = [
+          {
+            'kind': 'arrows',
+            'arrows': 9,
+            'arrow_values': [0, 1],
+          },
+          {'kind': 'closest_to_center', 'measure': 'mm'},
+        ],
+    ).qualification.shootoff!;
+    expect((phases[0] as ArrowsPhase).arrows, 9);
+    expect((phases[1] as ClosestToCenterPhase).measure, 'mm');
+    expect(
+      codes(
+        parseDisciplineParams(
+          discipline(
+            qual()
+              ..['shootoff'] = [
+                {'kind': 'closest_to_center', 'measure': 'mm'},
+                {
+                  'kind': 'arrows',
+                  'arrows': 1,
+                  'arrow_values': [0, 1],
+                },
+              ],
+            null,
+          ),
+        ),
+      ),
+      [r'semantic@$.stages[0].params.shootoff[0]'],
+    );
+  });
 }

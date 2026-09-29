@@ -32,6 +32,7 @@ const ObjectSpec qualificationSpec = ObjectSpec(
     ),
     'arrows_per_member': IntSpec(min: 1, max: 20),
     'protest_window': protestWindowSpec,
+    'shootoff': shootoffSpec,
   },
 );
 
@@ -83,6 +84,14 @@ final class QualificationParams {
   final List<String>? endSchedule;
   final ProtestWindow? protestWindow;
 
+  /// Фазы перестрелки на границе отбора (§4.2: общая с дуэлью цепочка).
+  /// Декларативно: перестрелку проводят люди, итог записывает tie.resolved
+  /// (method: shootoff); ядро по фазам проверяет записанный счёт
+  /// (`boundaryShootoffScoreError`). После последней фазы при равенстве
+  /// порядок задаёт судья тем же tie.resolved. `null` — фазы не заданы,
+  /// счёт не проверяется (как до 1.2.0).
+  final List<ShootoffPhase>? shootoff;
+
   const QualificationParams({
     required this.ends,
     required this.arrowsPerEnd,
@@ -93,6 +102,7 @@ final class QualificationParams {
     this.endTimeS,
     this.endSchedule,
     this.protestWindow,
+    this.shootoff,
   });
 
   int get maxArrowValue => arrowValues.last;
@@ -177,6 +187,7 @@ final class QualificationParams {
       );
     }
     final pw = j['protest_window'] as Map<String, Object?>?;
+    final shootoffJson = j['shootoff'] as List?;
     return QualificationParams(
       ends: ends,
       arrowsPerEnd: arrowsPerEnd,
@@ -187,6 +198,9 @@ final class QualificationParams {
       endTimeS: j['end_time_s'] as int?,
       endSchedule: schedule,
       protestWindow: pw == null ? null : ProtestWindow.fromJson(pw),
+      shootoff: shootoffJson == null
+          ? null
+          : parseShootoff(shootoffJson, '$path.shootoff', out),
     );
   }
 }

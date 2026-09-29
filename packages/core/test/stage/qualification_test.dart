@@ -17,10 +17,11 @@ QualificationState fold(
   List<Event> events, {
   int? advance = 2,
   DsqEffect dsqEffect = DsqEffect.annulAll,
+  QualificationParams p = params,
 }) => foldQualification(
   QualificationSnapshot(
     stageId: 'stage-1',
-    params: params,
+    params: p,
     entryIds: entries,
     advanceCount: advance,
     dsqEffect: dsqEffect,
@@ -412,6 +413,120 @@ void main() {
       expect(codes(s), ['tie_order_contradicts_score:tb:2']);
       expect(s.seeds, isNull);
       expect(s.tieGroups.single.state, 'contradicted');
+    });
+
+    // Фазы перестрелки на границе (ответ владельца 1): 3 стрелы, 1 стрела,
+    // решение судьи — наибольший счёт 3 + 1 = 4, стрел не больше 4.
+    const phased = QualificationParams(
+      ends: 2,
+      arrowsPerEnd: 3,
+      arrowValues: [0, 1],
+      input: 'per_arrow',
+      entryMode: 'single',
+      tiebreak: [TotalTb(), MarkerTb('shootoff')],
+      shootoff: [
+        ArrowsPhase(arrows: 3, arrowValues: [0, 1]),
+        ArrowsPhase(arrows: 1, arrowValues: [0, 1]),
+        ClosestToCenterPhase(measure: 'judged'),
+      ],
+    );
+
+    test('with phases: a score within the phases is applied', () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b', 'c'],
+        p: phased,
+        [
+          ...boundary(b),
+          b.tieResolved([
+            {
+              ...tieGroup('tb:2', ['b', 'c'], ['c', 'b']),
+              'shootoff_scores': [
+                {
+                  'entry_id': 'b',
+                  'total': 2,
+                  'arrows': [1, 0, 1],
+                },
+                {
+                  'entry_id': 'c',
+                  'total': 4,
+                  'arrows': [1, 1, 1, 1],
+                },
+              ],
+            },
+          ]),
+        ],
+      );
+      expect(s.flags, isEmpty);
+      expect(s.seeds, ['a', 'c']);
+    });
+
+    test('with phases exhausted and still equal, the judge\'s order '
+        'decides', () {
+      final b = EventBuilder();
+      final s = fold(
+        ['a', 'b', 'c'],
+        p: phased,
+        [
+          ...boundary(b),
+          b.tieResolved([
+            resolvedGroup(['b', 'c'], {'b': 4, 'c': 4}),
+          ]),
+        ],
+      );
+      expect(s.flags, isEmpty);
+      expect(s.seeds, ['a', 'b']);
+    });
+
+    test('with phases: a score beyond the phases is rejected', () {
+      final b = EventBuilder();
+      final tooMuch = b.tieResolved([
+        resolvedGroup(['c', 'b'], {'b': 5, 'c': 7}),
+      ]);
+      final s = fold(['a', 'b', 'c'], p: phased, [...boundary(b), tooMuch]);
+      expect(codes(s), [
+        'invalid_value:${tooMuch.eventId}',
+        'tie_unresolved:tb:2',
+      ]);
+      expect(s.seeds, isNull);
+
+      // Без параметра shootoff тот же счёт принимается, как раньше.
+      final unchanged = fold(['a', 'b', 'c'], [...boundary(b), tooMuch]);
+      expect(unchanged.flags, isEmpty);
+      expect(unchanged.seeds, ['a', 'c']);
+    });
+
+    test('boundary shootoff score reasons follow the phases', () {
+      final phases = phased.shootoff!;
+      String? check(int total, [List<int>? arrows]) =>
+          boundaryShootoffScoreError(phases, total: total, arrows: arrows);
+      expect(check(4, [1, 1, 1, 1]), isNull);
+      expect(check(0), isNull);
+      expect(check(5), 'shootoff_total_exceeds_phases');
+      // Пятая стрела пришлась бы на решение судьи — там счёта нет.
+      expect(check(4, [1, 1, 1, 1, 0]), 'shootoff_arrows_exceed_phases');
+      expect(check(2, [2, 0, 0]), 'shootoff_arrow_value_not_allowed');
+      // Значение по своей фазе: 2 допустимо в фазе 2, а не в фазе 1.
+      final jamby = [
+        const ArrowsPhase(arrows: 2, arrowValues: [0, 1]),
+        const ArrowsPhase(arrows: 1, arrowValues: [0, 1, 2, 3, 4, 5]),
+      ];
+      expect(
+        boundaryShootoffScoreError(jamby, total: 6, arrows: [1, 0, 5]),
+        isNull,
+      );
+      expect(
+        boundaryShootoffScoreError(jamby, total: 6, arrows: [5, 0, 1]),
+        'shootoff_arrow_value_not_allowed',
+      );
+      expect(
+        boundaryShootoffScoreError(jamby, total: 8),
+        'shootoff_total_exceeds_phases',
+      );
+      expect(
+        boundaryShootoffScoreError(const [], total: 1),
+        'shootoff_total_exceeds_phases',
+      );
     });
 
     test('scores with a non-shootoff method or wrong people are invalid', () {
