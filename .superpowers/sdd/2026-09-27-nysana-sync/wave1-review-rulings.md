@@ -1,0 +1,11 @@
+# Wave 1 review (opus): Needs fixes — controller rulings for fix round 1
+
+C1, I1, I2 ADDRESSED; C2, I3 PARTIAL. Fix all of the following (owner delegated decisions to the controller):
+
+1. C1 race (Important): the session check in `_client` is time-of-check only; supabase-dart reads the token at send time and may refresh. Ruling: after `submit` returns, if the client's current session user != the batch's author, discard the result and throw `TransportUnavailable` (batch back to pending). Also add the C1 test variant "B signed in on the shared client, no attach(B)" exercising the `_client` check alone, and document the handoff order in the package README (take `secretOf` before B signs in, then `attach`, then `signIn`). `rejected` stays terminal otherwise.
+2. C2 area widening (Important): on `assignmentsChanged` (revocation.dart:91-94) reset that user's cursor for the tournament (re-pull is idempotent). Test: user's area widens → older events of the new area arrive after the next cycle.
+3. C2 chaos test (Important): extend chaos_test.dart so simulated users have different (partially overlapping) visibility, including a shared-tablet user switch and an area widening, and assert per-user convergence: each user's view of local state equals exactly what their area on the fake server shows. Verify the chaos test FAILS with the cursor key collapsed to tournament-only (record RED).
+4. I3 retry (Important): persist a per-tournament "scope stale" flag in the same transaction as `putEvents` when a pulled page contains `stage.started`; each cycle retries `_reloadScope` while the flag is set; clear it only on success. Transport/session errors keep the flag; other exceptions must not skip the rest of the cycle (log/report, continue). Test: the final empty-page request fails → next cycle still reloads.
+5. Drift schema (Minor → fix now): bump drift `schemaVersion`, migration drops and recreates `sync_cursor` with `user_id` (re-pull is idempotent). Test: open a v1-shaped DB file, upgrade, pull works.
+6. I2 transient codes (Minor → fix now): PostgREST `PGRST000`–`PGRST003` and SQLSTATE classes `08`, `53`, `57P01`–`57P03` → `TransportUnavailable`. Unit test.
+7. I1 test (Minor): original event from a previous import run (nysana_import), assert `original_status`.

@@ -1,0 +1,3246 @@
+diff --git a/README.md b/README.md
+index 4272c37..f97c009 100644
+--- a/README.md
++++ b/README.md
+@@ -99,7 +99,7 @@ dart test                  # unit + it (it — на локальном Supabase,
+ | `LocalState` / `screen_status` | свёртка «полученное + своя очередь» ядром, сверка с `proj_unit_score` |
+ | `LeaseManager` / `Sessions` | устройство, «Начать работу», автопродление за 30 мин; общий планшет — до 4 сохранённых сессий |
+ | `Revocation` | смена прав, отзыв аренды и устройства, `device_revoke_grace` |
+-| `export` | ручная выгрузка очереди, запечатанная на ключ федерации (X25519 + HKDF + AES-256-GCM) |
++| `export` / `signing` | ручная выгрузка очереди, запечатанная на ключ федерации (X25519 + HKDF + AES-256-GCM); события подписаны ключом устройства (Ed25519), `openExport` проверяет подписи по ключам с сервера (`SupabaseDeviceKeys`) |
+ | `SyncEngine` | цикл «отправить → права → получить → продлить → стереть досланное»; пробуждение по записи, каналу, таймеру 15 с |
+ | `SupabaseTransport` | Auth, RPC, PostgREST под RLS, служебный канал `t:{tid}:staff` |
+ 
+@@ -122,6 +122,18 @@ await engine.start();
+ await engine.record(stageId: sid, type: 'score.entered', payload: {...});
+ ```
+ 
++Смена пользователя на общем планшете (один `SupabaseClient` на всех) — строго в таком порядке:
++
++```dart
++final previous = SupabaseTransport.secretOf(client);  // 1. сессия A — ДО входа B
++await client.auth.signInWithPassword(email: eB, password: pB); // 2. B входит в тот же клиент
++transport.attach(userB, client);                        // 3. клиент теперь B
++await engine.signIn(userB, scope: {...}, deviceLabel: 'Tablet 3', platform: 'android',
++    previousSecret: previous);                          // 4. очередь A досылается под его сессией
++```
++
++Секрет, снятый после входа B, был бы уже сессией B. Транспорт сам не отправит очередь A под чужой сессией: клиент, в котором сейчас другой пользователь, для A не используется (поднимается сессия A из `SessionVault`), а ответ на пачку, во время отправки которой в клиент вошёл другой, отбрасывается — пачка остаётся в очереди и уходит повторно.
++
+ Проверки:
+ 
+ ```bash
+diff --git a/docs/superpowers/specs/2026-09-27-nysana-sync-design.md b/docs/superpowers/specs/2026-09-27-nysana-sync-design.md
+index 31ff0fb..b02137b 100644
+--- a/docs/superpowers/specs/2026-09-27-nysana-sync-design.md
++++ b/docs/superpowers/specs/2026-09-27-nysana-sync-design.md
+@@ -159,12 +159,16 @@
+ 
+ **Права и отзыв (§6)**
+ - Права перечитываются по сигналу `lease`/`assignment`, по ответу `not_authorized`/`out_of_scope` и не реже раза в минуту — на случай пропущенного сигнала.
+-- Отзыв устройства стирает данные только его автора (очередь, аренду, права, сохранённую сессию); очереди других авторов планшета остаются. Всё стирается, если автор был на планшете один. Отметка об отзыве сохраняется; после стирания вход автора регистрирует новое устройство.
++- Отзыв устройства выводит из работы экземпляр устройства, не человека (человека — окончание назначения). После досылки и стирания новое устройство регистрируется только после нового входа с учётными данными: сервер отклоняет `register_device`/`start_work` с токеном удалённой сессии.
++- Стирание при отзыве касается только его автора (очередь, аренда, права, сохранённая сессия — и строка, и секрет в `SessionVault`); очереди других авторов планшета остаются, всё стирается, если автор был на планшете один. Отметка об отзыве хранит сессию автора в момент отзыва: с той же сессией клиент новое устройство не регистрирует (`FreshSignInRequired`), не дожидаясь отказа сервера.
+ - `device_revoke_grace` берётся из настроек турнира (`settings.device_revoke_grace`: секунды или «N hours/days»), по умолчанию 72 ч.
+ 
+ **Выгрузка (§8)**
+-- Запечатанный файл — JSON `{format: 'nysana.outbox.sealed@1', epk, nonce, ct, mac}`; ключ — HKDF-SHA256 от X25519 с солью «эфемерный открытый ‖ открытый ключ организации» и `info = 'nysana.outbox@1'`.
++- Запечатанный файл — JSON `{format: 'nysana.outbox.sealed@2', epk, nonce, ct, mac}`; ключ — HKDF-SHA256 от X25519 с солью «эфемерный открытый ‖ открытый ключ организации» и `info = 'nysana.outbox@2'`. Содержимое — `nysana.outbox@2`; файлы `@1` не выпускались и не читаются (`ExportUnreadable`).
+ - В файл идут все недосланные события турнира на устройстве, всех авторов: автор — в каждом конверте.
++- **Подпись событий устройством.** Запечатанный файл доказывает только «зашифровано для федерации»: открытый ключ организации читает весь персонал, поэтому без подписи любой мог бы собрать файл с чужим `author_user_id`. У каждого устройства — пара Ed25519, созданная при регистрации: открытый ключ — на сервере (`device.signing_public_key`, `register_device(p_label, p_platform, p_signing_key)`), закрытый — в локальном хранилище рядом с устройством (стирается вместе с данными автора при отзыве). Каждое событие подписывается при постановке в очередь: подпись — над `canonicalJson` ядра конверта (с выданным `client_seq`) без поля `sig`, хранится в конверте очереди как `sig` и вместе с `device_id` уходит в файл. `submit_events` лишние поля конверта не читает.
++- **Проверка при загрузке** (`openExport`, ключи — RPC `device_signing_key(p_tournament, p_device)`: только с правом `quarantine.resolve` в турнире или оператору платформы, только для устройства с арендой в этом турнире): подпись есть; `tournament_id` события — турнир файла; устройство известно серверу в турнире, его владелец — `author_user_id` события; подпись верна его ключом. Не прошедшие проверку события отдаются отдельным списком с причиной (`unsigned`, `tournament_mismatch`, `unknown_device`, `no_signing_key`, `author_mismatch`, `bad_signature`) и в `importEnvelopes()` не попадают. Подпись отозванного потом устройства действительна (отзыв не делает прежнюю историю поддельной) — событие помечается `deviceRevoked` для сведения главного судьи.
++- **Остаточный риск (принят для v1).** На общем планшете закрытые ключи всех его авторов лежат в одной локальной базе: автор с доступом к этой базе мог бы подписать событие от имени другого автора того же планшета. Смягчение — карантин и разбор главным судьёй; полное решение — ключи в аппаратном хранилище (сторона приложения).
+ 
+ **Транспорт (§2)**
+ - Сессии сохранённых авторов транспорт поднимает из `SessionVault` сам и после обновления кладёт новый секрет обратно: refresh-токен одноразовый.
+diff --git a/packages/sync/lib/nysana_sync.dart b/packages/sync/lib/nysana_sync.dart
+index 199a215..6f251c3 100644
+--- a/packages/sync/lib/nysana_sync.dart
++++ b/packages/sync/lib/nysana_sync.dart
+@@ -17,5 +17,6 @@ export 'src/lease.dart';
+ export 'src/session.dart';
+ export 'src/revocation.dart';
+ export 'src/export.dart';
++export 'src/signing.dart';
+ export 'src/engine.dart';
+ export 'src/transport_supabase.dart';
+diff --git a/packages/sync/lib/src/engine.dart b/packages/sync/lib/src/engine.dart
+index 263300b..719d95f 100644
+--- a/packages/sync/lib/src/engine.dart
++++ b/packages/sync/lib/src/engine.dart
+@@ -48,6 +48,11 @@ final class CycleReport {
+   /// Цикл прерван ошибкой (хранилище, неожиданный ответ): повтор — по
+   /// таймеру опроса, записи `sent` возвращены в очередь.
+   Object? error;
++
++  /// Снимок области после `stage.started` перечитать не удалось (не сеть и
++  /// не сессия: неожиданный ответ или хранилище). Остальной цикл выполнен;
++  /// перечитывание повторится следующим циклом.
++  Object? scopeError;
+ }
+ 
+ /// Движок синхронизации турнира (§2 `engine`): собирает модули и выполняет
+@@ -188,6 +193,10 @@ final class SyncEngine {
+     String? previousSecret,
+   }) async {
+     await sessions.switchTo(userId, previousSecret: previousSecret);
++    // Права вошедшего перечитываются ближайшим циклом, а не через
++    // accessInterval после прав предыдущего автора: его область могла
++    // расшириться, пока он не работал на планшете (C2).
++    _accessDue = true;
+     final device = await leases.ensureDevice(
+       userId,
+       label: deviceLabel,
+@@ -233,6 +242,7 @@ final class SyncEngine {
+       supersedesEventId: supersedesEventId,
+       onBehalfOfPersonId: onBehalfOfPersonId,
+       authorityRef: authorityRef,
++      signingSeed: await leases.signingSeed(user, device.deviceId),
+     );
+     wake();
+     return entry;
+@@ -276,8 +286,11 @@ final class SyncEngine {
+       // Снимок области (§4) перечитывается при новом stage.started, а не
+       // только на «Начать работу»: судья, получивший аренду до фактического
+       // старта этапа, иначе остаётся с пустым локальным полем/сеткой до
+-      // следующего продления аренды, часами позже (I3).
+-      if (!pull.failed && pull.events.any((e) => e.type == 'stage.started')) {
++      // следующего продления аренды, часами позже (I3). Повод — отметка,
++      // записанная вместе со страницей: перечитывание повторяется каждым
++      // циклом, пока не удастся.
++      if (!pull.failed &&
++          await _store.meta(scopeStaleKey(tournamentId)) == true) {
+         await _reloadScope(user, report);
+       }
+       final at = _accessAt;
+@@ -287,6 +300,14 @@ final class SyncEngine {
+               at == null ||
+               !_clock.now().isBefore(at.add(accessInterval)))) {
+         await _refreshAccess(user, report);
++        // Область расширилась — курсор возвращён к началу: дотянуть
++        // события новой части области сразу, не следующим циклом.
++        if (report.access?.cursorReset ?? false) {
++          final again = await receiver.pull(user, tournamentId);
++          report.stages.addAll(again.stages);
++          if (again.needsLogin) report.needsLogin.add(user);
++          report.offline = report.offline || again.failed;
++        }
+       }
+       try {
+         await leases.renewIfDue(user, tournamentId);
+@@ -305,20 +326,30 @@ final class SyncEngine {
+       if (step != RevocationStep.none) report.revocation[a] = step;
+       // Досылка отозванного устройства — следующим циклом.
+       if (step == RevocationStep.drain) _again = true;
++      // Стирание снимает и секрет сохранённой сессии автора (§12): строку
++      // сессии стёр purgeAuthor, секрет в SessionVault — здесь (I4).
++      if (step == RevocationStep.wiped) await sessions.forget(a);
+     }
+     await sessions.dropDrained();
+     return report;
+   }
+ 
+-  /// Перечитывает снимок области (§4) для нового `stage.started`.
++  /// Перечитывает снимок области (§4) для нового `stage.started`. Отметка
++  /// снимается только вместе с записью снимка; при любой ошибке остаётся,
++  /// и остальной цикл выполняется.
+   Future<void> _reloadScope(String user, CycleReport report) async {
+     try {
+       final snapshot = await _transport.loadScope(user, tournamentId);
+-      await _store.putScope(tournamentId, snapshot);
++      await _store.transaction((tx) async {
++        await tx.putScope(tournamentId, snapshot);
++        await tx.putMeta(scopeStaleKey(tournamentId), null);
++      });
+     } on TransportUnavailable {
+       report.offline = true;
+     } on SessionExpired {
+       report.needsLogin.add(user);
++    } on Object catch (e) {
++      report.scopeError = e;
+     }
+   }
+ 
+diff --git a/packages/sync/lib/src/export.dart b/packages/sync/lib/src/export.dart
+index 76bd8a0..e8c50b5 100644
+--- a/packages/sync/lib/src/export.dart
++++ b/packages/sync/lib/src/export.dart
+@@ -5,13 +5,16 @@ import 'package:cryptography/cryptography.dart';
+ 
+ import 'clock.dart';
+ import 'model.dart';
++import 'signing.dart';
+ import 'store.dart';
+ 
+-/// Формат открытого содержимого файла выгрузки (§8).
+-const exportFormat = 'nysana.outbox@1';
++/// Формат открытого содержимого файла выгрузки (§8). `@2` — события
++/// подписаны устройством автора (I5); файлы `@1` не выпускались и не
++/// читаются.
++const exportFormat = 'nysana.outbox@2';
+ 
+ /// Формат запечатанного файла.
+-const sealedFormat = 'nysana.outbox.sealed@1';
++const sealedFormat = 'nysana.outbox.sealed@2';
+ 
+ /// У организации нет ключа выгрузки: выгрузка запрещена (§8).
+ final class ExportNotAllowed implements Exception {
+@@ -30,26 +33,81 @@ final class ExportUnreadable implements Exception {
+   String toString() => 'ExportUnreadable: $message';
+ }
+ 
+-/// Разобранная выгрузка очереди.
++/// Устройство, как его знает сервер: владелец, открытый ключ подписи и
++/// отозвано ли оно (RPC `device_signing_key`).
++final class DeviceSigningKey {
++  const DeviceSigningKey({
++    required this.userId,
++    required this.publicKey,
++    required this.revoked,
++  });
++
++  final String userId;
++
++  /// base64 открытого ключа Ed25519; `null` — устройство без ключа.
++  final String? publicKey;
++  final bool revoked;
++}
++
++/// Откуда проверка файла берёт ключи устройств (§8, I5). В админке —
++/// [SupabaseDeviceKeys] под сессией главного судьи.
++abstract interface class DeviceKeys {
++  /// Устройство [deviceId], работавшее в турнире [tournamentId]; `null` —
++  /// сервер такого устройства в турнире не знает.
++  Future<DeviceSigningKey?> signingKey(String tournamentId, String deviceId);
++}
++
++/// Событие файла, прошедшее проверку: подпись верна, устройство — автора.
++final class ExportEvent {
++  const ExportEvent(this.envelope, {required this.deviceRevoked});
++
++  /// Конверт как в очереди (с `author_user_id`, `client_seq`, `sig`, …).
++  final Map<String, Object?> envelope;
++
++  /// Устройство потом отозвано. Подпись всё равно действительна: отзыв не
++  /// делает прежнюю историю поддельной (для сведения главного судьи).
++  final bool deviceRevoked;
++}
++
++/// Событие файла, не прошедшее проверку: загрузить его нельзя.
++final class RejectedExportEvent {
++  const RejectedExportEvent(this.envelope, this.reason);
++
++  final Map<String, Object?> envelope;
++
++  /// `unsigned`, `tournament_mismatch`, `unknown_device`,
++  /// `no_signing_key`, `author_mismatch`, `bad_signature`.
++  final String reason;
++}
++
++/// Разобранная и проверенная выгрузка очереди. Создаётся только
++/// [openExport]: непроверенные события в [importEnvelopes] не попадают.
+ final class ExportFile {
+-  const ExportFile({
++  const ExportFile._({
+     required this.deviceId,
+     required this.tournamentId,
+     required this.exportedAt,
+     required this.events,
++    required this.rejected,
+   });
+ 
++  /// Устройство, с которого выгружено (на общем планшете у каждого автора
++  /// своё — проверяется устройство каждого события).
+   final String deviceId;
+   final String tournamentId;
+   final DateTime exportedAt;
+ 
+-  /// Конверты как в очереди (с `author_user_id`, `client_seq`, …).
+-  final List<Map<String, Object?>> events;
++  /// События с верной подписью устройства их автора.
++  final List<ExportEvent> events;
++
++  /// События, не прошедшие проверку, с причиной.
++  final List<RejectedExportEvent> rejected;
+ 
+-  /// Конверты для загрузки главным судьёй через `submit_events`: источник
+-  /// `manual_import`, автор — из файла (§8). Сервер кладёт их в карантин.
++  /// Конверты для загрузки главным судьёй через `submit_events`: только
++  /// проверенные, источник `manual_import`, автор — из файла (§8). Сервер
++  /// кладёт их в карантин.
+   List<Map<String, Object?>> importEnvelopes() => [
+-    for (final e in events) {...e, 'source': 'manual_import'},
++    for (final e in events) {...e.envelope, 'source': 'manual_import'},
+   ];
+ }
+ 
+@@ -71,7 +129,8 @@ generateExportKeyPair() async {
+ }
+ 
+ /// Собирает недосланную очередь турнира и запечатывает её на открытый ключ
+-/// организации из снимка области (§8). Работает без сети.
++/// организации из снимка области (§8). Работает без сети. Конверты — с
++/// подписью устройства автора (`sig`) и его `device_id`.
+ Future<Uint8List> exportQueue(
+   SyncReader store,
+   Clock clock, {
+@@ -120,8 +179,17 @@ Future<Uint8List> seal(List<int> plain, String publicKeyB64) async {
+   );
+ }
+ 
+-/// Расшифровывает и разбирает файл выгрузки закрытым ключом федерации.
+-Future<ExportFile> openExport(List<int> file, List<int> privateKey) async {
++/// Расшифровывает файл выгрузки закрытым ключом федерации и проверяет
++/// каждое событие (I5): подпись есть; `tournament_id` события — турнир
++/// файла; устройство события известно серверу в этом турнире ([keys]), его
++/// владелец — автор события, и подпись верна его ключом. Не прошедшие —
++/// в [ExportFile.rejected], загрузить их нельзя. Ошибки [keys] (нет прав,
++/// нет сети) — наружу.
++Future<ExportFile> openExport(
++  List<int> file,
++  List<int> privateKey, {
++  required DeviceKeys keys,
++}) async {
+   final Map<String, Object?> sealed;
+   try {
+     sealed = (jsonDecode(utf8.decode(file)) as Map).cast<String, Object?>();
+@@ -129,7 +197,7 @@ Future<ExportFile> openExport(List<int> file, List<int> privateKey) async {
+     throw ExportUnreadable('not a sealed export: ${e.message}');
+   }
+   if (sealed['format'] != sealedFormat) {
+-    throw ExportUnreadable('unknown format ${sealed['format']}');
++    throw ExportUnreadable('unsupported format ${sealed['format']}');
+   }
+   final List<int> plain;
+   try {
+@@ -156,21 +224,68 @@ Future<ExportFile> openExport(List<int> file, List<int> privateKey) async {
+     if (e is ExportUnreadable) rethrow;
+     throw ExportUnreadable('damaged file: $e');
+   }
+-  final j = (jsonDecode(utf8.decode(plain)) as Map).cast<String, Object?>();
+-  if (j['format'] != exportFormat) {
+-    throw ExportUnreadable('unknown content format ${j['format']}');
++  final Map<String, Object?> j;
++  final List<Map<String, Object?>> envelopes;
++  try {
++    j = (jsonDecode(utf8.decode(plain)) as Map).cast<String, Object?>();
++    if (j['format'] != exportFormat) {
++      throw ExportUnreadable('unsupported content format ${j['format']}');
++    }
++    envelopes = [
++      for (final e in (j['events']! as List).cast<Map<Object?, Object?>>())
++        e.cast<String, Object?>(),
++    ];
++  } on ExportUnreadable {
++    rethrow;
++  } on Object catch (e) {
++    throw ExportUnreadable('damaged content: $e');
++  }
++  final tournamentId = j['tournament_id']! as String;
++
++  final devices = <String, DeviceSigningKey?>{};
++  final events = <ExportEvent>[];
++  final rejected = <RejectedExportEvent>[];
++  for (final e in envelopes) {
++    final (reason, device) = await _check(e, tournamentId, keys, devices);
++    if (reason != null) {
++      rejected.add(RejectedExportEvent(e, reason));
++    } else {
++      events.add(ExportEvent(e, deviceRevoked: device!.revoked));
++    }
+   }
+-  return ExportFile(
++  return ExportFile._(
+     deviceId: j['device_id']! as String,
+-    tournamentId: j['tournament_id']! as String,
++    tournamentId: tournamentId,
+     exportedAt: DateTime.parse(j['exported_at']! as String).toUtc(),
+-    events: [
+-      for (final e in (j['events']! as List).cast<Map<Object?, Object?>>())
+-        e.cast<String, Object?>(),
+-    ],
++    events: events,
++    rejected: rejected,
+   );
+ }
+ 
++/// Причина отказа событию [e] файла турнира [tournamentId] или устройство,
++/// подпись которого верна.
++Future<(String?, DeviceSigningKey?)> _check(
++  Map<String, Object?> e,
++  String tournamentId,
++  DeviceKeys keys,
++  Map<String, DeviceSigningKey?> devices,
++) async {
++  final deviceId = e['device_id'];
++  if (e[signatureField] is! String || deviceId is! String) {
++    return ('unsigned', null);
++  }
++  if (e['tournament_id'] != tournamentId) return ('tournament_mismatch', null);
++  final device = devices.containsKey(deviceId)
++      ? devices[deviceId]
++      : devices[deviceId] = await keys.signingKey(tournamentId, deviceId);
++  if (device == null) return ('unknown_device', null);
++  final publicKey = device.publicKey;
++  if (publicKey == null) return ('no_signing_key', null);
++  if (device.userId != e['author_user_id']) return ('author_mismatch', null);
++  if (!await verifyEnvelope(e, publicKey)) return ('bad_signature', null);
++  return (null, device);
++}
++
+ /// Общий ключ: X25519(свой закрытый, чужой открытый) → HKDF с солью
+ /// «эфемерный открытый ‖ открытый получателя».
+ Future<SecretKey> _derive(
+diff --git a/packages/sync/lib/src/lease.dart b/packages/sync/lib/src/lease.dart
+index 39205a4..9dbb754 100644
+--- a/packages/sync/lib/src/lease.dart
++++ b/packages/sync/lib/src/lease.dart
+@@ -1,7 +1,10 @@
++import 'dart:convert';
++
+ import 'package:nysana_core/nysana_core.dart' as core;
+ 
+ import 'clock.dart';
+ import 'model.dart';
++import 'signing.dart';
+ import 'store.dart';
+ import 'transport.dart';
+ 
+@@ -40,30 +43,76 @@ final class LeaseManager {
+     final known = await device(userId);
+     if (known != null && known.revokedAt == null) return known;
+     // Отозванное устройство служит только досылке своей очереди; когда она
+-    // пуста (данные стёрты), вход регистрирует новое.
++    // пуста (данные стёрты), новое регистрируется — но только после нового
++    // входа с учётными данными (I4): сессия, бывшая при отзыве, удалена
++    // сервером, а её ещё живой JWT сервер для register_device не примет.
+     if (known != null &&
+         (await _store.outbox(
+           authorUserId: userId,
+         )).any((e) => e.sendState != SendState.acked)) {
+       return known;
+     }
+-    final id = await _transport.registerDevice(userId, label, platform);
++    final stale = known?.revokedSession;
++    if (stale != null && await _transport.sessionId(userId) == stale) {
++      throw FreshSignInRequired(userId);
++    }
++    // Ключ подписи событий устройства (I5): открытый — на сервер при
++    // регистрации, закрытый — в хранилище рядом с устройством, той же
++    // транзакцией.
++    final key = await generateSigningKey();
++    final id = await _transport.registerDevice(
++      userId,
++      label,
++      platform,
++      signingKey: key.publicKey,
++    );
+     final meta = DeviceMeta(deviceId: id, label: label, platform: platform);
+-    await _store.putMeta(_deviceKey(userId), meta.toJson());
++    await _store.transaction((tx) async {
++      await tx.putMeta(_deviceKey(userId), meta.toJson());
++      await tx.putMeta(signingKeyMeta(userId), {
++        'device_id': id,
++        'seed': base64.encode(key.seed),
++      });
++    });
+     return meta;
+   }
+ 
++  /// Ключ `local_meta` закрытого ключа подписи устройства автора. Стирается
++  /// вместе с данными автора при отзыве устройства.
++  static String signingKeyMeta(String userId) => 'device_key:$userId';
++
+   Future<DeviceMeta?> device(String userId) async =>
+       switch (await _store.meta(_deviceKey(userId))) {
+         final Map<String, Object?> j => DeviceMeta.fromJson(j),
+         _ => null,
+       };
+ 
+-  /// Отметка об отзыве устройства (отсчёт `device_revoke_grace`, §6).
++  /// Закрытый ключ подписи (зерно Ed25519) устройства [deviceId] автора;
++  /// `null` — ключа нет (события такого устройства не пройдут проверку
++  /// ручной загрузки, §8).
++  Future<List<int>?> signingSeed(String userId, String deviceId) async =>
++      switch (await _store.meta(signingKeyMeta(userId))) {
++        {'device_id': final String d, 'seed': final String s}
++            when d == deviceId =>
++          base64.decode(s),
++        _ => null,
++      };
++
++  /// Отметка об отзыве устройства (отсчёт `device_revoke_grace`, §6) и
++  /// сессия автора в этот момент (I4).
+   Future<void> markDeviceRevoked(String userId, DateTime at) async {
+     final d = await device(userId);
+     if (d == null || d.revokedAt != null) return;
+-    await _store.putMeta(_deviceKey(userId), d.withRevokedAt(at).toJson());
++    String? session;
++    try {
++      session = await _transport.sessionId(userId);
++    } on Object {
++      session = null; // неизвестна — решит сервер
++    }
++    await _store.putMeta(
++      _deviceKey(userId),
++      d.withRevokedAt(at, session: session).toJson(),
++    );
+   }
+ 
+   /// «Начать работу» (§5): аренда и снимок области для работы без сети.
+diff --git a/packages/sync/lib/src/model.dart b/packages/sync/lib/src/model.dart
+index ae0be69..7c9d50a 100644
+--- a/packages/sync/lib/src/model.dart
++++ b/packages/sync/lib/src/model.dart
+@@ -450,6 +450,7 @@ final class DeviceMeta {
+     required this.label,
+     required this.platform,
+     this.revokedAt,
++    this.revokedSession,
+   });
+ 
+   final String deviceId;
+@@ -459,11 +460,16 @@ final class DeviceMeta {
+   /// Когда клиент узнал об отзыве устройства: отсчёт `device_revoke_grace`.
+   final DateTime? revokedAt;
+ 
+-  DeviceMeta withRevokedAt(DateTime at) => DeviceMeta(
++  /// Сессия Auth автора в момент, когда клиент узнал об отзыве (I4): с ней
++  /// новое устройство не регистрируется — нужен новый вход.
++  final String? revokedSession;
++
++  DeviceMeta withRevokedAt(DateTime at, {String? session}) => DeviceMeta(
+     deviceId: deviceId,
+     label: label,
+     platform: platform,
+     revokedAt: at,
++    revokedSession: session,
+   );
+ 
+   Map<String, Object?> toJson() => {
+@@ -471,6 +477,7 @@ final class DeviceMeta {
+     'label': label,
+     'platform': platform,
+     'revoked_at': revokedAt?.toUtc().toIso8601String(),
++    'revoked_session': ?revokedSession,
+   };
+ 
+   static DeviceMeta fromJson(Map<String, Object?> j) => DeviceMeta(
+@@ -480,6 +487,7 @@ final class DeviceMeta {
+     revokedAt: j['revoked_at'] == null
+         ? null
+         : DateTime.parse(j['revoked_at']! as String).toUtc(),
++    revokedSession: j['revoked_session'] as String?,
+   );
+ 
+   @override
+@@ -488,10 +496,12 @@ final class DeviceMeta {
+       other.deviceId == deviceId &&
+       other.label == label &&
+       other.platform == platform &&
+-      other.revokedAt == revokedAt;
++      other.revokedAt == revokedAt &&
++      other.revokedSession == revokedSession;
+ 
+   @override
+-  int get hashCode => Object.hash(deviceId, label, platform, revokedAt);
++  int get hashCode =>
++      Object.hash(deviceId, label, platform, revokedAt, revokedSession);
+ 
+   @override
+   String toString() => 'DeviceMeta(${toJson()})';
+diff --git a/packages/sync/lib/src/outbox.dart b/packages/sync/lib/src/outbox.dart
+index 9ba1fed..6ce77a5 100644
+--- a/packages/sync/lib/src/outbox.dart
++++ b/packages/sync/lib/src/outbox.dart
+@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
+ 
+ import 'clock.dart';
+ import 'model.dart';
++import 'signing.dart';
+ import 'store.dart';
+ 
+ /// Событие не прошло проверку ядра до постановки в очередь: сервер его всё
+@@ -25,6 +26,10 @@ final class Outbox {
+ 
+   /// Ставит событие в очередь: `event_id` (uuid v4), `client_seq` и вставка —
+   /// одной транзакцией; `client_recorded_at` — часы устройства с поправкой.
++  /// С [signingSeed] (закрытый ключ устройства автора) конверт с выданным
++  /// `client_seq` подписывается (`sig`, I5): подпись хранится в конверте
++  /// очереди и уходит в файл ручной выгрузки; `submit_events` лишние поля
++  /// конверта не читает.
+   Future<OutboxEntry> record({
+     required String tournamentId,
+     required String type,
+@@ -38,6 +43,7 @@ final class Outbox {
+     String? supersedesEventId,
+     String? onBehalfOfPersonId,
+     String? authorityRef,
++    List<int>? signingSeed,
+   }) async {
+     final reasons = [...core.validatePayload(type, payload)];
+     final spec = core.eventCatalog[type];
+@@ -45,20 +51,29 @@ final class Outbox {
+     if (reasons.isNotEmpty) throw InvalidEvent(reasons);
+     return _store.transaction((tx) async {
+       final recordedAt = _clock.now().add(await clockOffset(tx));
++      // Подписывается ровно то, что будет храниться (JSON туда и обратно).
++      final envelope =
++          frozenJson({
++                'event_id': _newId(),
++                'tournament_id': tournamentId,
++                'stage_id': ?stageId,
++                'device_id': deviceId,
++                'lease_id': leaseId,
++                'author_user_id': authorUserId,
++                'source': source,
++                'type': type,
++                'payload': payload,
++                'supersedes_event_id': ?supersedesEventId,
++                'on_behalf_of_person_id': ?onBehalfOfPersonId,
++                'authority_ref': ?authorityRef,
++                'client_recorded_at': recordedAt.toUtc().toIso8601String(),
++                'client_seq': await tx.nextClientSeq(),
++              })!
++              as Map<String, Object?>;
+       return tx.appendOutbox({
+-        'event_id': _newId(),
+-        'tournament_id': tournamentId,
+-        'stage_id': ?stageId,
+-        'device_id': deviceId,
+-        'lease_id': leaseId,
+-        'author_user_id': authorUserId,
+-        'source': source,
+-        'type': type,
+-        'payload': payload,
+-        'supersedes_event_id': ?supersedesEventId,
+-        'on_behalf_of_person_id': ?onBehalfOfPersonId,
+-        'authority_ref': ?authorityRef,
+-        'client_recorded_at': recordedAt.toUtc().toIso8601String(),
++        ...envelope,
++        if (signingSeed != null)
++          signatureField: await signEnvelope(envelope, signingSeed),
+       }, authorPersonId: authorPersonId);
+     });
+   }
+diff --git a/packages/sync/lib/src/receiver.dart b/packages/sync/lib/src/receiver.dart
+index 2120a51..c919441 100644
+--- a/packages/sync/lib/src/receiver.dart
++++ b/packages/sync/lib/src/receiver.dart
+@@ -2,6 +2,11 @@ import 'model.dart';
+ import 'store.dart';
+ import 'transport.dart';
+ 
++/// Ключ `local_meta`: после полученного `stage.started` снимок области
++/// турнира нужно перечитать; снимается только после успешного
++/// перечитывания.
++String scopeStaleKey(String tournamentId) => 'scope_stale:$tournamentId';
++
+ /// Итог одного [Receiver.pull].
+ final class PullReport {
+   /// Этапы, по которым пришли события: их локальная свёртка устарела.
+@@ -63,7 +68,14 @@ final class Receiver {
+       if (!(last > after)) {
+         throw StateError('events_since did not advance: $after → $last');
+       }
+-      await _store.putEvents(tournamentId, userId, page.events, last);
++      final started = page.events.any((e) => e.type == 'stage.started');
++      await _store.transaction((tx) async {
++        await tx.putEvents(tournamentId, userId, page.events, last);
++        // Снимок области устарел (§4): отметка — той же транзакцией, что и
++        // страница, чтобы сбой после записи страницы (например, на
++        // последней пустой) не потерял повод перечитать снимок (I3).
++        if (started) await tx.putMeta(scopeStaleKey(tournamentId), true);
++      });
+       report.events.addAll(page.events);
+       report.stages.addAll(page.events.map((e) => e.stageId));
+     }
+diff --git a/packages/sync/lib/src/revocation.dart b/packages/sync/lib/src/revocation.dart
+index 26c0711..76677d4 100644
+--- a/packages/sync/lib/src/revocation.dart
++++ b/packages/sync/lib/src/revocation.dart
+@@ -13,6 +13,7 @@ final class AccessChange {
+     required this.assignmentsChanged,
+     required this.deviceRevoked,
+     this.revokedBy,
++    this.cursorReset = false,
+   });
+ 
+   final bool leaseRevoked;
+@@ -20,6 +21,10 @@ final class AccessChange {
+   final bool deviceRevoked;
+   final String? revokedBy;
+ 
++  /// Курсор получения автора возвращён к началу (назначения изменились):
++  /// события новой части области нужно дотянуть.
++  final bool cursorReset;
++
+   bool get any => leaseRevoked || assignmentsChanged || deviceRevoked;
+ }
+ 
+@@ -88,10 +93,20 @@ final class Revocation {
+       tournamentId,
+       device.deviceId,
+     );
+-    final before = await assignments(userId, tournamentId);
++    final before = await _store.meta(_accessKey(userId, tournamentId));
+     final changed =
+-        core.canonicalJson(before) != core.canonicalJson(access.assignments);
+-    await _store.putMeta(_accessKey(userId, tournamentId), access.assignments);
++        core.canonicalJson(before ?? const []) !=
++        core.canonicalJson(access.assignments);
++    // Видимость `events_since` — область назначений автора: при её
++    // расширении события новой части, лежащие позади курсора, иначе не
++    // пришли бы никогда (C2). Курсор — к началу; повтор получения
++    // идемпотентен. Первое чтение прав (назначения ещё неизвестны) курсор
++    // не трогает: иначе каждый первый вход тянул бы журнал дважды.
++    final cursorReset = changed && before != null;
++    await _store.transaction((tx) async {
++      await tx.putMeta(_accessKey(userId, tournamentId), access.assignments);
++      if (cursorReset) await tx.resetCursor(tournamentId, userId);
++    });
+     final known = await _leases.lease(userId, tournamentId);
+     final server = access.lease;
+     final leaseRevoked =
+@@ -105,6 +120,7 @@ final class Revocation {
+       assignmentsChanged: changed,
+       deviceRevoked: access.deviceRevoked,
+       revokedBy: access.revokedBy,
++      cursorReset: cursorReset,
+     );
+   }
+ 
+@@ -144,6 +160,8 @@ final class Revocation {
+       await tx.purgeAuthor(userId);
+       await tx.putMeta('lease:$userId:$tournamentId', null);
+       await tx.putMeta(_accessKey(userId, tournamentId), null);
++      // Закрытый ключ подписи отозванного устройства больше не нужен.
++      await tx.putMeta(LeaseManager.signingKeyMeta(userId), null);
+       // Отметка об отзыве остаётся: устройство автора больше не работает,
+       // новый вход требует нового устройства (`register_device`).
+       // Никого больше на планшете — стираются и общие данные.
+diff --git a/packages/sync/lib/src/session.dart b/packages/sync/lib/src/session.dart
+index 24bb560..646da37 100644
+--- a/packages/sync/lib/src/session.dart
++++ b/packages/sync/lib/src/session.dart
+@@ -77,7 +77,7 @@ final class Sessions {
+       );
+     }
+     // Вошедший снова автор работает сам — его сохранённая сессия не нужна.
+-    await _forget(userId);
++    await forget(userId);
+     await _store.putMeta(_currentUserKey, userId);
+   }
+ 
+@@ -94,14 +94,15 @@ final class Sessions {
+     final dropped = <String>[];
+     for (final s in await _store.sessions()) {
+       if (!await _hasQueue(s.userId)) {
+-        await _forget(s.userId);
++        await forget(s.userId);
+         dropped.add(s.userId);
+       }
+     }
+     return dropped;
+   }
+ 
+-  Future<void> _forget(String userId) async {
++  /// Стирает сохранённую сессию автора: строку в хранилище и секрет.
++  Future<void> forget(String userId) async {
+     await _store.removeSession(userId);
+     await _vault.remove(userId);
+   }
+diff --git a/packages/sync/lib/src/signing.dart b/packages/sync/lib/src/signing.dart
+new file mode 100644
+index 0000000..79f855a
+--- /dev/null
++++ b/packages/sync/lib/src/signing.dart
+@@ -0,0 +1,75 @@
++import 'dart:convert';
++
++import 'package:cryptography/cryptography.dart';
++import 'package:nysana_core/nysana_core.dart' as core;
++
++/// Подпись событий устройством (I5): пара Ed25519 создаётся при регистрации
++/// устройства, открытый ключ — на сервере (`device.signing_public_key`),
++/// закрытый — в локальном хранилище рядом с устройством. Подписывается
++/// конверт очереди без поля [signatureField]: `canonicalJson` ядра, UTF-8.
++const signatureField = 'sig';
++
++final _ed25519 = Ed25519();
++
++/// Новая пара ключей подписи: открытый — base64 32 байт (для
++/// `register_device`), закрытый — 32-байтовое зерно (для хранилища).
++Future<({String publicKey, List<int> seed})> generateSigningKey() async {
++  final pair = await _ed25519.newKeyPair();
++  final pub = await pair.extractPublicKey();
++  return (
++    publicKey: base64.encode(pub.bytes),
++    seed: await pair.extractPrivateKeyBytes(),
++  );
++}
++
++List<int> _signedBytes(Map<String, Object?> envelope) =>
++    utf8.encode(core.canonicalJson({...envelope}..remove(signatureField)));
++
++/// Последняя пара, выведенная из зерна: вывод открытого ключа — половина
++/// цены подписи, а подписывает обычно один и тот же автор подряд.
++(String, SimpleKeyPair)? _lastPair;
++
++Future<SimpleKeyPair> _pairOf(List<int> seed) async {
++  final id = base64.encode(seed);
++  final last = _lastPair;
++  if (last != null && last.$1 == id) return last.$2;
++  final pair = await _ed25519.newKeyPairFromSeed(seed);
++  _lastPair = (id, pair);
++  return pair;
++}
++
++/// Подпись конверта (base64) ключом с зерном [seed].
++Future<String> signEnvelope(
++  Map<String, Object?> envelope,
++  List<int> seed,
++) async {
++  final sig = await _ed25519.sign(
++    _signedBytes(envelope),
++    keyPair: await _pairOf(seed),
++  );
++  return base64.encode(sig.bytes);
++}
++
++/// Подпись [signatureField] конверта верна для открытого ключа
++/// [publicKeyB64]. Нет подписи или она не читается — `false`.
++Future<bool> verifyEnvelope(
++  Map<String, Object?> envelope,
++  String publicKeyB64,
++) async {
++  final sig = envelope[signatureField];
++  if (sig is! String) return false;
++  try {
++    final key = SimplePublicKey(
++      base64.decode(publicKeyB64),
++      type: KeyPairType.ed25519,
++    );
++    return await _ed25519.verify(
++      _signedBytes(envelope),
++      signature: Signature(base64.decode(sig), publicKey: key),
++    );
++  } on FormatException {
++    return false;
++  } on ArgumentError {
++    return false;
++  }
++}
+diff --git a/packages/sync/lib/src/store.dart b/packages/sync/lib/src/store.dart
+index 620e6bc..83ba5a3 100644
+--- a/packages/sync/lib/src/store.dart
++++ b/packages/sync/lib/src/store.dart
+@@ -72,6 +72,12 @@ abstract interface class SyncWriter implements SyncReader {
+     SyncCursor cursor,
+   );
+ 
++  /// Возвращает курсор [userId] в турнире к началу (§4): область автора
++  /// расширилась, и события новой части области, лежащие позади курсора,
++  /// нужно дотянуть. Повторное получение идемпотентно (`local_events` — по
++  /// `event_id`).
++  Future<void> resetCursor(String tournamentId, String userId);
++
+   Future<void> putScope(String tournamentId, Map<String, Object?> scope);
+ 
+   /// `null` удаляет ключ.
+diff --git a/packages/sync/lib/src/store_drift.dart b/packages/sync/lib/src/store_drift.dart
+index b3a8a9c..b9ff93d 100644
+--- a/packages/sync/lib/src/store_drift.dart
++++ b/packages/sync/lib/src/store_drift.dart
+@@ -128,6 +128,10 @@ final class DriftStore implements SyncStore {
+     SyncCursor cursor,
+   ) => transaction((tx) => tx.putEvents(tournamentId, userId, events, cursor));
+ 
++  @override
++  Future<void> resetCursor(String tournamentId, String userId) =>
++      transaction((tx) => tx.resetCursor(tournamentId, userId));
++
+   @override
+   Future<void> putScope(String tournamentId, Map<String, Object?> scope) =>
+       transaction((tx) => tx.putScope(tournamentId, scope));
+@@ -207,8 +211,9 @@ const _schema = _Schema();
+ final class _Schema implements QueryExecutorUser {
+   const _Schema();
+ 
++  /// 1 — курсор `sync_cursor` по турниру; 2 — по (турнир, пользователь), C2.
+   @override
+-  int get schemaVersion => 1;
++  int get schemaVersion => 2;
+ 
+   @override
+   Future<void> beforeOpen(
+@@ -217,6 +222,13 @@ final class _Schema implements QueryExecutorUser {
+   ) async {
+     // Исполнитель «до открытия» требует ensureOpen, как у GeneratedDatabase.
+     await executor.ensureOpen(this);
++    final before = details.versionBefore;
++    if (before != null && before < 2) {
++      // Курсор версии 1 был общим на турнир и мог уже пробежать мимо
++      // событий чужой области (C2): не переносится, получение начинается
++      // сначала — повтор идемпотентен (`local_events` по `event_id`).
++      await executor.runCustom('drop table if exists sync_cursor');
++    }
+     for (final sql in _tables) {
+       await executor.runCustom(sql);
+     }
+@@ -464,6 +476,12 @@ final class _SqlWriter implements SyncWriter {
+     );
+   }
+ 
++  @override
++  Future<void> resetCursor(String tournamentId, String userId) => e.runDelete(
++    'delete from sync_cursor where tournament_id = ? and user_id = ?',
++    [tournamentId, userId],
++  );
++
+   @override
+   Future<void> putScope(
+     String tournamentId,
+diff --git a/packages/sync/lib/src/store_memory.dart b/packages/sync/lib/src/store_memory.dart
+index ebe5b02..ad78804 100644
+--- a/packages/sync/lib/src/store_memory.dart
++++ b/packages/sync/lib/src/store_memory.dart
+@@ -117,6 +117,10 @@ final class MemoryStore implements SyncStore {
+   Future<void> putScope(String tournamentId, Map<String, Object?> scope) =>
+       transaction((tx) => tx.putScope(tournamentId, scope));
+ 
++  @override
++  Future<void> resetCursor(String tournamentId, String userId) =>
++      transaction((tx) => tx.resetCursor(tournamentId, userId));
++
+   @override
+   Future<void> putMeta(String key, Object? value) =>
+       transaction((tx) => tx.putMeta(key, value));
+@@ -331,6 +335,12 @@ final class _Tx implements SyncWriter {
+     state.cursors[key] = cursor;
+   }
+ 
++  @override
++  Future<void> resetCursor(String tournamentId, String userId) async {
++    _write('resetCursor');
++    state.cursors.remove((tournamentId, userId));
++  }
++
+   @override
+   Future<void> putScope(String tournamentId, Map<String, Object?> scope) async {
+     _write('putScope');
+diff --git a/packages/sync/lib/src/transport.dart b/packages/sync/lib/src/transport.dart
+index 0c6ef02..9130a72 100644
+--- a/packages/sync/lib/src/transport.dart
++++ b/packages/sync/lib/src/transport.dart
+@@ -29,6 +29,16 @@ final class StartWorkRefused implements Exception {
+   String toString() => 'StartWorkRefused($code)';
+ }
+ 
++/// Устройство автора отозвано, а приложение держит ту же сессию, что была
++/// при отзыве (I4): новое устройство регистрируется только после нового
++/// входа с учётными данными — сервер эту сессию уже не принимает.
++final class FreshSignInRequired implements Exception {
++  const FreshSignInRequired(this.userId);
++  final String userId;
++  @override
++  String toString() => 'FreshSignInRequired($userId)';
++}
++
+ /// Права автора на устройстве в турнире, перечитанные после сигнала
+ /// `lease`/`assignment` или ответа `not_authorized`/`out_of_scope` (§6).
+ final class AccessSnapshot {
+@@ -105,6 +115,12 @@ abstract interface class SyncTransport {
+   /// Обновляет сессию автора. `false` — обновить нельзя, нужен вход.
+   Future<bool> refreshSession(String userId);
+ 
++  /// Сессия Auth, от имени которой транспорт сейчас работает за [userId]
++  /// (`session_id` токена): обновление её сохраняет, новый вход с учётными
++  /// данными даёт новую. `null` — неизвестна (нет сессии, токен без неё).
++  /// Не ходит в сеть.
++  Future<String?> sessionId(String userId);
++
+   /// `events_since` от имени [userId] после [after], не больше [limit] строк.
+   /// Бросает [TransportUnavailable] или [SessionExpired].
+   Future<EventsPage> eventsSince(
+@@ -115,8 +131,15 @@ abstract interface class SyncTransport {
+   });
+ 
+   /// `register_device` от имени [userId]: устройство принадлежит
+-  /// пользователю, на общем планшете у каждого автора своё.
+-  Future<String> registerDevice(String userId, String label, String platform);
++  /// пользователю, на общем планшете у каждого автора своё. [signingKey] —
++  /// открытый ключ Ed25519 устройства (base64), которым проверяются его
++  /// подписи событий (I5).
++  Future<String> registerDevice(
++    String userId,
++    String label,
++    String platform, {
++    required String signingKey,
++  });
+ 
+   /// `start_work` (§5): новая аренда. Бросает [StartWorkRefused],
+   /// [TransportUnavailable], [SessionExpired].
+diff --git a/packages/sync/lib/src/transport_supabase.dart b/packages/sync/lib/src/transport_supabase.dart
+index c6b7294..c9a285b 100644
+--- a/packages/sync/lib/src/transport_supabase.dart
++++ b/packages/sync/lib/src/transport_supabase.dart
+@@ -5,6 +5,7 @@ import 'dart:io';
+ import 'package:http/http.dart' show ClientException;
+ import 'package:supabase/supabase.dart';
+ 
++import 'export.dart';
+ import 'model.dart';
+ import 'screen_status.dart';
+ import 'session.dart';
+@@ -123,6 +124,45 @@ final class SupabaseTransport implements SyncTransport {
+   static String? _sessionUserId(SupabaseClient c) =>
+       c.auth.currentSession?.user.id;
+ 
++  @override
++  Future<String?> sessionId(String userId) async {
++    final known = _clients[userId];
++    String? token;
++    if (known != null && _sessionUserId(known) == userId) {
++      token = known.auth.currentSession?.accessToken;
++    } else {
++      final secret = await _vault.load(userId);
++      if (secret != null) {
++        try {
++          token =
++              (jsonDecode(secret) as Map<String, dynamic>)['access_token']
++                  as String?;
++        } on Object {
++          token = null;
++        }
++      }
++    }
++    return token == null ? null : sessionIdOfJwt(token);
++  }
++
++  /// `session_id` из полезной нагрузки JWT (без проверки подписи — только
++  /// чтобы узнать сессию; проверяет сервер). `null` — нет или не читается.
++  static String? sessionIdOfJwt(String jwt) {
++    final parts = jwt.split('.');
++    if (parts.length != 3) return null;
++    try {
++      final payload = jsonDecode(
++        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
++      );
++      return switch (payload) {
++        {'session_id': final String s} when s.isNotEmpty => s,
++        _ => null,
++      };
++    } on FormatException {
++      return null;
++    }
++  }
++
+   static TransportUnavailable? _network(Object e) => switch (e) {
+     SocketException() ||
+     ClientException() ||
+@@ -131,9 +171,30 @@ final class SupabaseTransport implements SyncTransport {
+     _ => null,
+   };
+ 
+-  /// Ошибки вызова от имени [userId]: сеть и 5xx — [TransportUnavailable],
+-  /// истёкший JWT — [SessionExpired], остальное — как есть.
+-  Future<T> _guard<T>(String userId, Future<T> Function() call) async {
++  /// Временные ошибки: вызов безопасно повторить позже.
++  /// PostgREST: `PGRST000` (нет соединения с базой), `PGRST001` (внутренняя
++  /// ошибка соединения), `PGRST002` (кэш схемы не загружен), `PGRST003`
++  /// (таймаут пула). Postgres: отмена по таймауту, блокировка,
++  /// взаимоблокировка, остановка сервера (`57P01`–`57P03`); классы `08`
++  /// (соединение) и `53` (нехватка ресурсов) — [_transientClasses].
++  static const _transientCodes = {
++    'PGRST000',
++    'PGRST001',
++    'PGRST002',
++    'PGRST003',
++    '57014',
++    '55P03',
++    '40P01',
++    '57P01',
++    '57P02',
++    '57P03',
++  };
++  static const _transientClasses = {'08', '53'};
++
++  /// Ошибки вызова от имени [userId]: сеть, 5xx и временные коды сервера —
++  /// [TransportUnavailable], истёкший JWT — [SessionExpired], остальное —
++  /// как есть.
++  static Future<T> guard<T>(String userId, Future<T> Function() call) async {
+     try {
+       return await call();
+     } on PostgrestException catch (e) {
+@@ -149,16 +210,17 @@ final class SupabaseTransport implements SyncTransport {
+       // not produce that structured body does the client library fall back
+       // to the raw HTTP status as `code`, always a bare 3-digit number — that
+       // is the one numeric case that really means "server/network trouble".
+-      // Contention codes that make the whole call safe to retry are named
+-      // explicitly, not guessed by parsing digits.
++      // Transient codes that make the whole call safe to retry are named
++      // explicitly (or by SQLSTATE class), not guessed by parsing digits.
+       final code = e.code;
+       final httpStatus = code != null && code.length == 3
+           ? int.tryParse(code)
+           : null;
+       if ((httpStatus != null && httpStatus >= 500) ||
+-          code == '57014' ||
+-          code == '55P03' ||
+-          code == '40P01') {
++          _transientCodes.contains(code) ||
++          (code != null &&
++              code.length == 5 &&
++              _transientClasses.contains(code.substring(0, 2)))) {
+         throw TransportUnavailable('$code: ${e.message}');
+       }
+       rethrow;
+@@ -175,11 +237,25 @@ final class SupabaseTransport implements SyncTransport {
+     List<Map<String, Object?>> envelopes,
+   ) async {
+     final c = await _client(authorUserId);
+-    final rows = await _guard(
++    final rows = await guard(
+       authorUserId,
+       () =>
+           c.rpc<List<dynamic>>('submit_events', params: {'p_batch': envelopes}),
+     );
++    // Проверка в `_client` — только в момент выбора клиента: supabase-dart
++    // читает токен при отправке (и может его обновить), так что вход
++    // другого автора в тот же клиент между ними отправил бы пачку под его
++    // личностью, и `rejected: not_authorized` записался бы навсегда (C1).
++    // Если сессия клиента после ответа уже не автора пачки — ответу не
++    // доверяем: пачка остаётся в очереди, следующий заход пойдёт через
++    // собственную сессию автора. Повтор безопасен: принятое вернётся как
++    // `duplicate` с исходным статусом.
++    if (_sessionUserId(c) != authorUserId) {
++      throw TransportUnavailable(
++        'the shared client changed session while sending the batch of '
++        '$authorUserId',
++      );
++    }
+     return [
+       for (final r in rows) SubmitResult((r as Map).cast<String, Object?>()),
+     ];
+@@ -212,7 +288,7 @@ final class SupabaseTransport implements SyncTransport {
+     int limit = 1000,
+   }) async {
+     final c = await _client(userId);
+-    final rows = await _guard(
++    final rows = await guard(
+       userId,
+       () => c.rpc<List<dynamic>>(
+         'events_since',
+@@ -266,14 +342,19 @@ final class SupabaseTransport implements SyncTransport {
+   Future<String> registerDevice(
+     String userId,
+     String label,
+-    String platform,
+-  ) async {
++    String platform, {
++    required String signingKey,
++  }) async {
+     final c = await _client(userId);
+-    return _guard(
++    return guard(
+       userId,
+       () => c.rpc<String>(
+         'register_device',
+-        params: {'p_label': label, 'p_platform': platform},
++        params: {
++          'p_label': label,
++          'p_platform': platform,
++          'p_signing_key': signingKey,
++        },
+       ),
+     );
+   }
+@@ -297,7 +378,7 @@ final class SupabaseTransport implements SyncTransport {
+     final c = await _client(userId);
+     final Map<String, Object?> r;
+     try {
+-      r = (await _guard(
++      r = (await guard(
+         userId,
+         () => c.rpc<Map<String, dynamic>>(
+           'start_work',
+@@ -313,7 +394,7 @@ final class SupabaseTransport implements SyncTransport {
+       if (_refusals.contains(e.message)) throw StartWorkRefused(e.message);
+       rethrow;
+     }
+-    final me = await _guard(
++    final me = await guard(
+       userId,
+       () => c.from('app_user').select('person_id').eq('id', userId).single(),
+     );
+@@ -337,7 +418,7 @@ final class SupabaseTransport implements SyncTransport {
+     const page = 1000;
+     final out = <Map<String, dynamic>>[];
+     for (var from = 0; ; from += page) {
+-      final rows = await _guard(userId, () => query(from));
++      final rows = await guard(userId, () => query(from));
+       out.addAll(rows);
+       if (rows.length < page) return out;
+     }
+@@ -389,7 +470,7 @@ final class SupabaseTransport implements SyncTransport {
+         'id, stage_id, kind, round, position',
+       ).order('id').range(f, f + 999),
+     );
+-    final tournament = await _guard(
++    final tournament = await guard(
+       userId,
+       () => c
+           .from('tournament')
+@@ -397,7 +478,7 @@ final class SupabaseTransport implements SyncTransport {
+           .eq('id', tournamentId)
+           .single(),
+     );
+-    final org = await _guard(
++    final org = await guard(
+       userId,
+       () => c
+           .from('organization')
+@@ -472,13 +553,13 @@ final class SupabaseTransport implements SyncTransport {
+     String deviceId,
+   ) async {
+     final c = await _client(userId);
+-    final me = await _guard(
++    final me = await guard(
+       userId,
+       () => c.from('app_user').select('person_id').eq('id', userId).single(),
+     );
+     final person = me['person_id'] as String;
+     final now = DateTime.now().toUtc().toIso8601String();
+-    final assignments = await _guard(
++    final assignments = await guard(
+       userId,
+       () => c
+           .from('staff_assignment')
+@@ -488,7 +569,7 @@ final class SupabaseTransport implements SyncTransport {
+           .lte('valid_from', now)
+           .order('id'),
+     );
+-    final device = await _guard(
++    final device = await guard(
+       userId,
+       () => c
+           .from('device')
+@@ -496,7 +577,7 @@ final class SupabaseTransport implements SyncTransport {
+           .eq('id', deviceId)
+           .maybeSingle(),
+     );
+-    final lease = await _guard(
++    final lease = await guard(
+       userId,
+       () => c
+           .from('scoring_lease')
+@@ -579,6 +660,32 @@ final class SupabaseTransport implements SyncTransport {
+   }
+ }
+ 
++/// Ключи подписи устройств через RPC `device_signing_key` — для проверки
++/// файла выгрузки ([openExport]) под сессией главного судьи (право
++/// `quarantine.resolve` в турнире).
++final class SupabaseDeviceKeys implements DeviceKeys {
++  SupabaseDeviceKeys(this._client);
++  final SupabaseClient _client;
++
++  @override
++  Future<DeviceSigningKey?> signingKey(
++    String tournamentId,
++    String deviceId,
++  ) async {
++    final rows = await _client.rpc<List<dynamic>>(
++      'device_signing_key',
++      params: {'p_tournament': tournamentId, 'p_device': deviceId},
++    );
++    if (rows.isEmpty) return null;
++    final r = (rows.single as Map).cast<String, Object?>();
++    return DeviceSigningKey(
++      userId: r['user_id']! as String,
++      publicKey: r['signing_public_key'] as String?,
++      revoked: r['revoked'] == true,
++    );
++  }
++}
++
+ /// Одна подписка на `t:{tid}:staff`: канал открыт от имени текущего клиента.
+ final class _Signals {
+   _Signals(this.tournamentId, this.out);
+diff --git a/packages/sync/test/it/shared_tablet_test.dart b/packages/sync/test/it/shared_tablet_test.dart
+index 82720e9..4815261 100644
+--- a/packages/sync/test/it/shared_tablet_test.dart
++++ b/packages/sync/test/it/shared_tablet_test.dart
+@@ -1,4 +1,6 @@
++import 'package:http/http.dart' as http;
+ import 'package:nysana_sync/nysana_sync.dart';
++import 'package:supabase/supabase.dart';
+ import 'package:test/test.dart';
+ 
+ import 'support/local.dart';
+@@ -15,80 +17,189 @@ void main() {
+   tearDownAll(() => sb.close());
+   setUp(() async => w = await SyncWorld.create(sb));
+ 
++  /// Планшет с одним общим клиентом: A (хронометрист) вошёл и поставил
++  /// событие в очередь, секрет его сессии — в хранилище (как при настоящей
++  /// смене пользователя, до входа B).
++  Future<
++    ({
++      SupabaseClient client,
++      SupabaseTransport transport,
++      SyncEngine engine,
++      MemoryStore store,
++      OutboxEntry queued,
++    })
++  >
++  tablet({http.Client? httpClient}) async {
++    await w.forceStart();
++    final vault = MemoryVault();
++    final store = MemoryStore();
++    final client = SupabaseClient(
++      sb.url,
++      sb.anonKey,
++      httpClient: httpClient,
++      authOptions: const AuthClientOptions(autoRefreshToken: false),
++    );
++    await client.auth.signInWithPassword(
++      email: w.timer.email,
++      password: w.timer.password,
++    );
++    final transport = SupabaseTransport(
++      url: sb.url,
++      anonKey: sb.anonKey,
++      vault: vault,
++    )..attach(w.timer.id, client);
++    final engine = SyncEngine(
++      tournamentId: w.tournamentId,
++      store: store,
++      transport: transport,
++      vault: vault,
++      pollInterval: const Duration(hours: 1),
++    );
++    await engine.signIn(
++      w.timer.id,
++      scope: w.timerScope,
++      deviceLabel: 'shared tablet',
++      platform: 'android',
++    );
++    final queued = await engine.record(
++      stageId: w.id('s1'),
++      type: 'timer.stopped',
++      payload: const {},
++    );
++    // Как и должно быть при настоящей смене пользователя на общем
++    // планшете (§5): секрет сессии A сохраняется в SessionVault для
++    // фоновой досылки — ДО того, как этот же объект client входит под B.
++    await vault.save(w.timer.id, SupabaseTransport.secretOf(client));
++    return (
++      client: client,
++      transport: transport,
++      engine: engine,
++      store: store,
++      queued: queued,
++    );
++  }
++
++  Future<void> signInB(SupabaseClient client) => client.auth.signInWithPassword(
++    email: w.judge.email,
++    password: w.judge.password,
++  );
++
++  Future<void> expectAcceptedAsA(FlushReport report, OutboxEntry e) async {
++    expect(
++      report.acked.map((x) => x.eventId),
++      contains(e.eventId),
++      reason: "A's event must get a real server status, not be dropped",
++    );
++    final acked = report.acked.singleWhere((x) => x.eventId == e.eventId);
++    expect(
++      acked.serverStatus!.status,
++      IngestStatus.accepted,
++      reason:
++          "A's event must be accepted under A's own identity, not "
++          "rejected as not_authorized because it went out under B's "
++          'session: ${acked.serverStatus}',
++    );
++    final rows = await sb.rows(
++      'select author_user_id from public.event_log where event_id = @id::uuid',
++      {'id': e.eventId},
++    );
++    expect(rows.single['author_user_id'], w.timer.id);
++  }
++
+   test(
+     'user A queued events survive user B signing into the same shared client',
+     () async {
+-      await w.forceStart();
+-
+-      final vault = MemoryVault();
+-      final store = MemoryStore();
+-      final client = await sb.signIn(w.timer);
+-      final transport = SupabaseTransport(
+-        url: sb.url,
+-        anonKey: sb.anonKey,
+-        vault: vault,
+-      )..attach(w.timer.id, client);
+-      final engine = SyncEngine(
+-        tournamentId: w.tournamentId,
+-        store: store,
+-        transport: transport,
+-        vault: vault,
+-        pollInterval: const Duration(hours: 1),
+-      );
+-
+-      // A входит и ставит событие в очередь, но ещё не успевает его отправить.
+-      await engine.signIn(
+-        w.timer.id,
+-        scope: w.timerScope,
+-        deviceLabel: 'shared tablet',
+-        platform: 'android',
+-      );
+-      final e = await engine.record(
+-        stageId: w.id('s1'),
+-        type: 'timer.stopped',
+-        payload: const {},
+-      );
+-
+-      // Как и должно быть при настоящей смене пользователя на общем
+-      // планшете (§5): секрет сессии A сохраняется в SessionVault для
+-      // фоновой досылки — ДО того, как этот же объект client входит под B.
+-      await vault.save(w.timer.id, SupabaseTransport.secretOf(client));
+-      await client.auth.signInWithPassword(
+-        email: w.judge.email,
+-        password: w.judge.password,
+-      );
+-      transport.attach(w.judge.id, client);
++      final t = await tablet();
++      await signInB(t.client);
++      t.transport.attach(w.judge.id, t.client);
+ 
+       // Заход отправки для очереди A (как в репро ревьюера): не полный
+       // цикл движка (это увело бы в перечитывание прав, свой отдельный
+       // путь той же ошибки), а именно отправка — C1 в чистом виде.
+-      final report = await engine.sender.flush(authors: {w.timer.id});
+-
+-      expect(
+-        report.acked.map((x) => x.eventId),
+-        contains(e.eventId),
+-        reason:
+-            'A\'s event must get a real server status, not be silently '
+-            'dropped',
+-      );
+-      final acked = report.acked.singleWhere((x) => x.eventId == e.eventId);
+-      expect(
+-        acked.serverStatus,
+-        const ServerStatus(IngestStatus.accepted),
+-        reason:
+-            'A\'s event must be accepted under A\'s own identity, not '
+-            'rejected as not_authorized because it went out under B\'s '
+-            'session',
+-      );
+-
+-      final rows = await sb.rows(
+-        'select author_user_id from public.event_log where event_id = @id::uuid',
+-        {'id': e.eventId},
+-      );
+-      expect(rows.single['author_user_id'], w.timer.id);
+-
+-      await transport.close();
+-      await client.dispose();
++      final report = await t.engine.sender.flush(authors: {w.timer.id});
++      await expectAcceptedAsA(report, t.queued);
++
++      await t.transport.close();
++      await t.client.dispose();
+     },
+   );
++
++  test('B signed in on the shared client without attach(B): the session '
++      'check in the transport alone keeps A on A', () async {
++    final t = await tablet();
++    // Приложение вошло под B в тот же клиент, но transport.attach(B) не
++    // вызвало: запись A в транспорте всё ещё указывает на этот объект.
++    await signInB(t.client);
++
++    final report = await t.engine.sender.flush(authors: {w.timer.id});
++    await expectAcceptedAsA(report, t.queued);
++
++    await t.transport.close();
++    await t.client.dispose();
++  });
++
++  test("B signs in while A's batch is in flight: the answer is discarded "
++      'and the batch is resent under A', () async {
++    final hook = _SwitchDuringSubmit();
++    final t = await tablet(httpClient: hook);
++    // Вход B завершается уже после проверки клиента транспортом, но до
++    // чтения токена при отправке (supabase-dart читает токен в момент
++    // отправки): запрос `submit_events` уходит с токеном B.
++    hook.arm(() async {
++      await signInB(t.client);
++      return t.client.auth.currentSession!.accessToken;
++    });
++
++    final first = await t.engine.sender.flush(authors: {w.timer.id});
++    expect(hook.fired, isTrue, reason: 'sanity: the race was exercised');
++    expect(
++      first.acked,
++      isEmpty,
++      reason:
++          'an answer to a batch sent under a session that is no longer '
++          "the author's must not be recorded: "
++          '${[for (final a in first.acked) a.serverStatus]}',
++    );
++    expect(first.failed, isTrue);
++    expect(
++      (await t.store.outboxEntry(t.queued.eventId))!.sendState,
++      SendState.pending,
++    );
++
++    // Следующий проход (после задержки повтора) поднимает собственную
++    // сессию A из хранилища.
++    await Future<void>.delayed(Sender.minDelay * 2);
++    final second = await t.engine.sender.flush(authors: {w.timer.id});
++    await expectAcceptedAsA(second, t.queued);
++
++    await t.transport.close();
++    await t.client.dispose();
++  });
++}
++
++/// HTTP-клиент под `SupabaseClient`: один раз, на запросе `submit_events`,
++/// выполняет взведённое действие (вход B в тот же клиент) и отправляет
++/// запрос с токеном, который оно вернуло, — как если бы supabase-dart
++/// прочитал токен уже после входа B.
++final class _SwitchDuringSubmit extends http.BaseClient {
++  final _inner = http.Client();
++  Future<String> Function()? _action;
++  bool fired = false;
++
++  void arm(Future<String> Function() action) => _action = action;
++
++  @override
++  Future<http.StreamedResponse> send(http.BaseRequest request) async {
++    final action = _action;
++    if (action != null && request.url.path.endsWith('/rpc/submit_events')) {
++      _action = null;
++      fired = true;
++      final token = await action();
++      request.headers['Authorization'] = 'Bearer $token';
++    }
++    return _inner.send(request);
++  }
++
++  @override
++  void close() => _inner.close();
+ }
+diff --git a/packages/sync/test/it/supabase_test.dart b/packages/sync/test/it/supabase_test.dart
+index a5068ef..0e555f1 100644
+--- a/packages/sync/test/it/supabase_test.dart
++++ b/packages/sync/test/it/supabase_test.dart
+@@ -5,6 +5,7 @@ import 'dart:io';
+ import 'package:nysana_core/nysana_core.dart' as core;
+ import 'package:nysana_sync/nysana_sync.dart';
+ import 'package:postgres/postgres.dart';
++import 'package:supabase/supabase.dart' show PostgrestException;
+ import 'package:test/test.dart';
+ import 'package:uuid/uuid.dart';
+ 
+@@ -99,6 +100,61 @@ void main() {
+     await d.close();
+   });
+ 
++  test('after revocation only a fresh credential sign-in registers a new '
++      'device (I4)', () async {
++    await w.forceStart();
++    final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
++    final engine = d.engine;
++    await stopTimer(engine);
++    final device = (await engine.leases.device(w.timer.id))!.deviceId;
++    final hj = await sb.signIn(w.headJudge);
++    await hj.rpc<void>('revoke_device', params: {'p_device': device});
++    final r = await engine.runOnce();
++    expect(r.revocation[w.timer.id], RevocationStep.wiped);
++
++    // Клиент держит ту же сессию (её JWT ещё жив): движок не пытается...
++    Future<Lease> again() => engine.signIn(
++      w.timer.id,
++      scope: w.timerScope,
++      deviceLabel: 'IT tablet',
++      platform: 'android',
++    );
++    await expectLater(again(), throwsA(isA<FreshSignInRequired>()));
++    // ...а сервер и не позволил бы.
++    await expectLater(
++      d.transport.registerDevice(
++        w.timer.id,
++        'bypass',
++        'android',
++        signingKey: (await generateSigningKey()).publicKey,
++      ),
++      throwsA(
++        isA<PostgrestException>()
++            .having((e) => e.code, 'code', '42501')
++            .having((e) => e.message, 'message', 'not_authorized'),
++      ),
++    );
++    final devices = await sb.rows(
++      'select count(*)::int as n from public.device where user_id = @u::uuid',
++      {'u': w.timer.id},
++    );
++    expect(devices.single['n'], 1, reason: 'no device from the old session');
++
++    // Новый вход с учётными данными — новая сессия.
++    await d.client.auth.signInWithPassword(
++      email: w.timer.email,
++      password: w.timer.password,
++    );
++    d.transport.attach(w.timer.id, d.client);
++    final lease = await again();
++    expect(lease.deviceId, isNot(device));
++    await stopTimer(engine);
++    final r2 = await engine.runOnce();
++    expect(r2.acked.single.serverStatus!.status, IngestStatus.accepted);
++    await hj.dispose();
++    await d.close();
++  });
++
+   test('start_work on a revoked device is refused, not misread as offline '
+       '(I2)', () async {
+     await w.forceStart();
+@@ -140,10 +196,17 @@ void main() {
+         tournamentId: w.tournamentId,
+         deviceId: (await engine.leases.device(w.timer.id))!.deviceId,
+       );
+-      final opened = await openExport(file, keys.privateKey);
+-      expect(opened.events.single['event_id'], e.eventId);
+-
++      // Главный судья проверяет подписи по ключам устройств с сервера.
+       final hj = await sb.signIn(w.headJudge);
++      final opened = await openExport(
++        file,
++        keys.privateKey,
++        keys: SupabaseDeviceKeys(hj),
++      );
++      expect(opened.rejected, isEmpty);
++      expect(opened.events.single.envelope['event_id'], e.eventId);
++      expect(opened.events.single.deviceRevoked, isFalse);
++
+       final imported = await hj.rpc<List<dynamic>>(
+         'submit_events',
+         params: {'p_batch': opened.importEnvelopes()},
+@@ -165,6 +228,90 @@ void main() {
+     },
+   );
+ 
++  test('a forged author in an export file is rejected by the server-held '
++      'device keys (I5)', () async {
++    await w.forceStart();
++    final keys = await generateExportKeyPair();
++    // Ключ организации читает любой сотрудник — в том числе нападающий.
++    await sb.admin.execute(
++      Sql.named(
++        'update public.organization set export_public_key = @k where id = @o::uuid',
++      ),
++      parameters: {'k': keys.publicKey, 'o': w.id('org')},
++    );
++    final victim = await deviceFor(sb, w, w.timer, scope: w.timerScope);
++    final attacker = await deviceFor(
++      sb,
++      w,
++      w.judge,
++      scope: const {
++        'targets': [1, 2],
++      },
++    );
++    final genuine = await stopTimer(victim.engine);
++    final own = await stopTimer(attacker.engine);
++    final attackerDevice = (await attacker.engine.leases.device(
++      w.judge.id,
++    ))!.deviceId;
++    final attackerSeed = (await attacker.engine.leases.signingSeed(
++      w.judge.id,
++      attackerDevice,
++    ))!;
++    // Своё событие нападающий выдаёт за событие жертвы, подписав своим
++    // ключом — иначе подписать нечем.
++    final claimed = {...own.envelope, 'author_user_id': w.timer.id}
++      ..remove(signatureField);
++    final forged = {
++      ...claimed,
++      signatureField: await signEnvelope(claimed, attackerSeed),
++    };
++    final file = await seal(
++      utf8.encode(
++        jsonEncode({
++          'format': exportFormat,
++          'device_id': attackerDevice,
++          'tournament_id': w.tournamentId,
++          'exported_at': DateTime.now().toUtc().toIso8601String(),
++          'events': [genuine.envelope, forged],
++        }),
++      ),
++      keys.publicKey,
++    );
++
++    // Проверять может только тот, кто разбирает карантин.
++    final judgeClient = await sb.signIn(w.judge);
++    await expectLater(
++      openExport(file, keys.privateKey, keys: SupabaseDeviceKeys(judgeClient)),
++      throwsA(isA<PostgrestException>()),
++    );
++
++    final hj = await sb.signIn(w.headJudge);
++    // Устройство жертвы потом отозвано: её подпись остаётся верной.
++    await hj.rpc<void>(
++      'revoke_device',
++      params: {
++        'p_device': (await victim.engine.leases.device(w.timer.id))!.deviceId,
++      },
++    );
++    final opened = await openExport(
++      file,
++      keys.privateKey,
++      keys: SupabaseDeviceKeys(hj),
++    );
++    expect(opened.events.single.envelope['event_id'], genuine.eventId);
++    expect(opened.events.single.deviceRevoked, isTrue);
++    expect(opened.rejected.single.reason, 'author_mismatch');
++    expect(opened.rejected.single.envelope['event_id'], own.eventId);
++    expect(opened.importEnvelopes().map((e) => e['event_id']), [
++      genuine.eventId,
++    ]);
++
++    await judgeClient.dispose();
++    await hj.dispose();
++    await victim.close();
++    await attacker.close();
++  });
++
+   test('two devices of one judge see each other', () async {
+     await w.forceStart();
+     final da0 = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+diff --git a/packages/sync/test/support/fake_server.dart b/packages/sync/test/support/fake_server.dart
+index b6acbd8..0d5fba0 100644
+--- a/packages/sync/test/support/fake_server.dart
++++ b/packages/sync/test/support/fake_server.dart
+@@ -15,7 +15,7 @@ final class FakeRow {
+ /// Подменный сервер: приём `submit_events` по контракту подпроекта 2 и §7
+ /// (повтор своего — `duplicate` с исходным статусом, чужого —
+ /// `duplicate_mismatch`) и управляемые сбои.
+-final class FakeServer implements SyncTransport {
++final class FakeServer implements SyncTransport, DeviceKeys {
+   FakeServer(this.clock);
+ 
+   final Clock clock;
+@@ -205,6 +205,26 @@ final class FakeServer implements SyncTransport {
+   /// Все вызовы `events_since`: курсор запроса.
+   final List<SyncCursor> pulls = [];
+ 
++  /// Область видимости, вычисляемая в момент запроса (как `covers_area`
++  /// по текущим назначениям): `null` — все видят всё. Складывается с
++  /// `visibleTo` строки по «и».
++  bool Function(String userId, ServerEvent event)? canSee;
++
++  /// Запрос, который вернул бы пустую страницу (клиент догнал журнал),
++  /// падает, как оборвавшаяся сеть.
++  bool failEmptyPage = false;
++
++  /// `event_id`, отданные `events_since` каждому пользователю.
++  final Map<String, Set<String>> delivered = {};
++
++  /// Видно ли событие строки журнала пользователю сейчас.
++  bool visible(String userId, (SyncCursor, ServerEvent?, Set<String>?) row) {
++    final e = row.$2;
++    if (e == null) return false;
++    if (row.$3 != null && !row.$3!.contains(userId)) return false;
++    return canSee?.call(userId, e) ?? true;
++  }
++
+   @override
+   Future<EventsPage> eventsSince(
+     String userId,
+@@ -221,11 +241,16 @@ final class FakeServer implements SyncTransport {
+       for (final r in feed)
+         if (r.$1 > after) r,
+     ].take(limit).toList();
+-    if (candidates.isEmpty) return EventsPage.empty;
+-    return EventsPage([
++    if (candidates.isEmpty) {
++      if (failEmptyPage) throw const TransportUnavailable('lost');
++      return EventsPage.empty;
++    }
++    final events = [
+       for (final r in candidates)
+-        if (r.$2 != null && (r.$3 == null || r.$3!.contains(userId))) r.$2!,
+-    ], candidates.last.$1);
++        if (visible(userId, r)) r.$2!,
++    ];
++    (delivered[userId] ??= {}).addAll(events.map((e) => e.eventId));
++    return EventsPage(events, candidates.last.$1);
+   }
+ 
+   /// Устройства: id → пользователь.
+@@ -245,14 +270,34 @@ final class FakeServer implements SyncTransport {
+   Future<String> registerDevice(
+     String userId,
+     String label,
+-    String platform,
+-  ) async {
++    String platform, {
++    required String signingKey,
++  }) async {
+     if (offline) throw const TransportUnavailable('offline');
+     final id = 'dev-${devices.length + 1}';
+     devices[id] = userId;
++    deviceKeys[id] = signingKey;
+     return id;
+   }
+ 
++  /// Открытые ключи подписи устройств (как `device.signing_public_key`).
++  final Map<String, String> deviceKeys = {};
++
++  /// Как RPC `device_signing_key` (права главного судьи не моделируются).
++  @override
++  Future<DeviceSigningKey?> signingKey(
++    String tournamentId,
++    String deviceId,
++  ) async {
++    final user = devices[deviceId];
++    if (user == null) return null;
++    return DeviceSigningKey(
++      userId: user,
++      publicKey: deviceKeys[deviceId],
++      revoked: revokedDevices.containsKey(deviceId),
++    );
++  }
++
+   @override
+   Future<Lease> startWork(
+     String userId,
+@@ -286,9 +331,17 @@ final class FakeServer implements SyncTransport {
+     String tournamentId,
+   ) async {
+     if (offline) throw const TransportUnavailable('offline');
++    loadScopeCalls++;
++    final error = loadScopeError;
++    if (error != null) throw error;
+     return scopeSnapshot;
+   }
+ 
++  int loadScopeCalls = 0;
++
++  /// Ошибка, которую бросает `loadScope` (не сеть: неожиданный ответ).
++  Object? loadScopeError;
++
+   /// Отозванные устройства и кто отозвал.
+   final Map<String, String> revokedDevices = {};
+ 
+@@ -373,4 +426,19 @@ final class FakeServer implements SyncTransport {
+     expired.remove(userId);
+     return true;
+   }
++
++  /// Номер текущей сессии Auth пользователя: новый вход с учётными данными
++  /// ([freshSignIn]) даёт новую, обновление сохраняет прежнюю.
++  final Map<String, int> _session = {};
++
++  String sessionOf(String userId) => 's-$userId-${_session[userId] ?? 1}';
++
++  /// Новый вход с учётными данными: новая сессия, живой токен.
++  void freshSignIn(String userId) {
++    _session[userId] = (_session[userId] ?? 1) + 1;
++    expired.remove(userId);
++  }
++
++  @override
++  Future<String?> sessionId(String userId) async => sessionOf(userId);
+ }
+diff --git a/packages/sync/test/support/store_contract.dart b/packages/sync/test/support/store_contract.dart
+index ab2474c..65a3954 100644
+--- a/packages/sync/test/support/store_contract.dart
++++ b/packages/sync/test/support/store_contract.dart
+@@ -198,6 +198,24 @@ void storeContract(
+     );
+   });
+ 
++  test('resetCursor rewinds one user in one tournament only', () async {
++    await store.putEvents('t', 'u1', [
++      event('e1', const SyncCursor('10', 1, 1)),
++    ], const SyncCursor('10', 1, 1));
++    await store.putEvents('t', 'u2', const [], const SyncCursor('10', 1, 1));
++    await store.putEvents('t2', 'u1', const [], const SyncCursor('7', 1, 1));
++    await store.resetCursor('t', 'u1');
++    expect(await store.cursor('t', 'u1'), SyncCursor.start);
++    expect(await store.cursor('t', 'u2'), const SyncCursor('10', 1, 1));
++    expect(await store.cursor('t2', 'u1'), const SyncCursor('7', 1, 1));
++    // события остаются; повторное получение той же страницы — не ошибка
++    expect(await store.event('e1'), isNotNull);
++    await store.putEvents('t', 'u1', [
++      event('e1', const SyncCursor('10', 1, 1)),
++    ], const SyncCursor('10', 1, 1));
++    expect(await store.cursor('t', 'u1'), const SyncCursor('10', 1, 1));
++  });
++
+   test('scope, meta and sessions', () async {
+     expect(await store.scope('t'), isNull);
+     await store.putScope('t', {
+diff --git a/packages/sync/test/unit/chaos_test.dart b/packages/sync/test/unit/chaos_test.dart
+index 416312a..a02d7e6 100644
+--- a/packages/sync/test/unit/chaos_test.dart
++++ b/packages/sync/test/unit/chaos_test.dart
+@@ -8,7 +8,9 @@ import '../support/world.dart';
+ 
+ /// Хаос-тест (§10): обрывы, потеря ответа, частичный ответ, повторы,
+ /// истёкшие сессии, падение процесса между вставкой и отправкой и внутри
+-/// записи статусов, смена авторов. Инварианты Review Focus 1–4.
++/// записи статусов, смена авторов на общем планшете, разные и частично
++/// пересекающиеся области видимости авторов и их расширение (C2).
++/// Инварианты Review Focus 1–4 и сходимость по каждому автору.
+ void main() {
+   final runs = int.parse(Platform.environment['CHAOS_RUNS'] ?? '400');
+   test('invariants hold over $runs random runs', () async {
+@@ -18,14 +20,39 @@ void main() {
+   });
+ }
+ 
++/// Заявка (короткое имя) события оценки.
++final _entryOf = {for (final e in ids.entries) e.value: e.key};
++
++String? _entry(ServerEvent e) => switch (e.payload['subject']) {
++  {'entry_id': final String id} => _entryOf[id],
++  _ => null,
++};
++
+ Future<void> _run(int seed) async {
+   final rnd = Random(seed);
+   final clock = ManualClock(DateTime.utc(2026, 9, 27, 10));
+   final store = MemoryStore();
+   final server = worldServer(clock);
+   final vault = MemoryVault();
+-  var engine = engineOf(store, server, clock, vault);
+   const users = ['u1', 'u2', 'u3'];
++
++  // Области авторов — частично пересекаются; сервер показывает событие
++  // только тем, в чью область (сейчас) входит его заявка, как covers_area.
++  final areas = {
++    'u1': {'a', 'b'},
++    'u2': {'b', 'c'},
++    'u3': {'c'},
++  };
++  void assign(String u) => server.assignments[u] = [
++    {
++      'role': 'judge',
++      'scope': {'entries': areas[u]!.toList()..sort()},
++    },
++  ];
++  users.forEach(assign);
++  server.canSee = (u, e) => areas[u]?.contains(_entry(e)) ?? false;
++
++  var engine = engineOf(store, server, clock, vault);
+   var current = 'u1';
+   await signIn(engine, current);
+ 
+@@ -59,6 +86,10 @@ Future<void> _run(int seed) async {
+     }
+   }
+ 
++  // Автор вводит только в своей области (вне её сервер ответил бы
++  // out_of_scope).
++  List<String> myArea() => areas[current]!.toList()..sort();
++
+   final steps = 20 + rnd.nextInt(30);
+   for (var step = 0; step < steps; step++) {
+     final roll = rnd.nextDouble();
+@@ -70,14 +101,15 @@ Future<void> _run(int seed) async {
+           engine.record(
+             stageId: 's',
+             type: 'score.entered',
+-            payload: scorePayload('a', 1, 1),
++            payload: scorePayload(myArea().first, 1, 1),
+           ),
+           throwsA(isA<SimulatedCrash>()),
+         );
+         await crash();
+         continue;
+       }
+-      final entry = ['a', 'b', 'c'][rnd.nextInt(3)];
++      final area = myArea();
++      final entry = area[rnd.nextInt(area.length)];
+       final e = await engine.record(
+         stageId: 's',
+         type: 'score.entered',
+@@ -86,7 +118,7 @@ Future<void> _run(int seed) async {
+       recorded.add(e.eventId);
+     } else if (roll < 0.8) {
+       faults();
+-      // падение посреди записи статусов пачки
++      // падение посреди записи статусов пачки или страницы получения
+       if (rnd.nextDouble() < 0.08) {
+         store.faults = (op) => op == 'ack' || op == 'putEvents';
+         try {
+@@ -101,9 +133,21 @@ Future<void> _run(int seed) async {
+       await checkStatuses();
+     } else if (roll < 0.87) {
+       await crash();
++    } else if (roll < 0.91) {
++      // область автора расширяется (новое назначение)
++      final u = users[rnd.nextInt(users.length)];
++      final missing = [
++        for (final x in ['a', 'b', 'c'])
++          if (!areas[u]!.contains(x)) x,
++      ];
++      if (missing.isNotEmpty) {
++        areas[u]!.add(missing[rnd.nextInt(missing.length)]);
++        assign(u);
++      }
+     } else if (roll < 0.95) {
+       clock.advance(Duration(seconds: 1 + rnd.nextInt(40)));
+     } else if (!server.offline) {
++      // смена пользователя на общем планшете
+       final next = users[rnd.nextInt(users.length)];
+       if (next != current) {
+         server.expired.remove(next);
+@@ -113,20 +157,27 @@ Future<void> _run(int seed) async {
+     }
+   }
+ 
+-  // Сеть вернулась: догоняем до конца.
++  // Сеть вернулась: каждый автор по очереди входит на планшете и догоняет
++  // до конца — очереди досылаются, получение идёт от имени каждого.
+   server
+     ..offline = false
+     ..loseResponse = false
+     ..truncateResults = null
+     ..expired.clear();
+-  for (var i = 0; i < 60; i++) {
+-    clock.advance(Sender.maxDelay);
+-    await engine.runOnce();
+-    await checkStatuses();
+-    if ((await store.outbox()).every((e) => e.sendState == SendState.acked) &&
+-        (await store.cursor('t', current)) ==
+-            (server.feed.lastOrNull?.$1 ?? SyncCursor.start)) {
+-      break;
++  for (final u in [...users.where((u) => u != current), current]) {
++    if (u != current) {
++      await signIn(engine, u, previous: 'jwt-$current');
++      current = u;
++    }
++    for (var i = 0; i < 60; i++) {
++      clock.advance(Sender.maxDelay);
++      await engine.runOnce();
++      await checkStatuses();
++      if ((await store.outbox()).every((e) => e.sendState == SendState.acked) &&
++          (await store.cursor('t', current)) ==
++              (server.feed.lastOrNull?.$1 ?? SyncCursor.start)) {
++        break;
++      }
+     }
+   }
+ 
+@@ -139,14 +190,14 @@ Future<void> _run(int seed) async {
+   );
+   // 3. ничего не потеряно: каждое записанное событие подтверждено и на
+   // сервере ровно одна строка
+-  final ids = {for (final e in outbox) e.eventId};
+-  expect(ids.containsAll(recorded), isTrue, reason: 'seed $seed: lost');
++  final eventIds = {for (final e in outbox) e.eventId};
++  expect(eventIds.containsAll(recorded), isTrue, reason: 'seed $seed: lost');
+   for (final e in outbox) {
+     expect(e.sendState, SendState.acked, reason: 'seed $seed: ${e.eventId}');
+   }
+   final onServer = [for (final r in server.log) r.envelope['event_id']];
+   expect(onServer.toSet().length, onServer.length);
+-  expect(onServer.toSet(), ids, reason: 'seed $seed: server rows');
++  expect(onServer.toSet(), eventIds, reason: 'seed $seed: server rows');
+   // 1. статус — исходный статус сервера
+   final byId = {for (final r in server.log) r.envelope['event_id']: r};
+   for (final e in outbox) {
+@@ -156,13 +207,34 @@ Future<void> _run(int seed) async {
+       reason: 'seed $seed: ${e.eventId}',
+     );
+   }
+-  // 4. локальная свёртка = свёртка принятых сервером событий
++  // 5. сходимость по каждому автору (C2): каждому пришло ровно то, что
++  // сейчас показывает ему его область на сервере, и всё это есть в
++  // локальном хранилище — даже если другой автор тянул журнал на этом
++  // планшете раньше, а область расширилась позже курсора.
++  for (final u in users) {
++    final visible = {
++      for (final r in server.feed)
++        if (server.visible(u, r)) r.$2!.eventId,
++    };
++    expect(
++      server.delivered[u] ?? const <String>{},
++      visible,
++      reason: 'seed $seed: $u received exactly its area (${areas[u]})',
++    );
++    final local = {
++      for (final id in visible)
++        if (await store.event(id) != null) id,
++    };
++    expect(local, visible, reason: 'seed $seed: $u local view');
++  }
++  // 4. локальная свёртка = свёртка принятых сервером событий (каждое
++  // событие видно хотя бы своему автору, и все авторы догнали журнал)
+   final local = (await engine.stage('s'))!;
+   final serverFold = buildLocalStage(stageScope, [
+     for (final f in server.feed) f.$2!,
+   ], const []);
+   expect(local.unsentEventIds, isEmpty);
+-  expect(local.unconfirmedEventIds, isEmpty);
++  expect(local.unconfirmedEventIds, isEmpty, reason: 'seed $seed');
+   expect(scores(local), scores(serverFold), reason: 'seed $seed: fold');
+   expect(local.events.length, serverFold.events.length);
+ }
+diff --git a/packages/sync/test/unit/engine_test.dart b/packages/sync/test/unit/engine_test.dart
+index 4b3c2cf..51b95cc 100644
+--- a/packages/sync/test/unit/engine_test.dart
++++ b/packages/sync/test/unit/engine_test.dart
+@@ -122,6 +122,220 @@ void main() {
+     expect(await store.outbox(), isEmpty);
+   });
+ 
++  test('I4: after revocation, drain and wipe, the same session registers no '
++      'new device; a fresh sign-in does', () async {
++    await signIn(engine, 'u1');
++    await engine.record(stageId: 's', type: 'timer.stopped', payload: const {});
++    // Отзыв при живом JWT: очередь досылается, затем данные стираются.
++    server.revokedDevices[server.devices.keys.single] = 'hj';
++    final r = await engine.runOnce();
++    expect(r.revocation, {'u1': RevocationStep.wiped});
++    expect(
++      await store.meta(LeaseManager.signingKeyMeta('u1')),
++      isNull,
++      reason: 'the private signing key of a wiped device is gone',
++    );
++
++    // Приложение всё ещё держит ту же сессию — вход без нового ввода
++    // учётных данных.
++    await expectLater(
++      signIn(engine, 'u1'),
++      throwsA(isA<FreshSignInRequired>()),
++    );
++    expect(server.devices, hasLength(1), reason: 'no register_device call');
++    await expectLater(
++      engine.record(stageId: 's', type: 'timer.stopped', payload: const {}),
++      throwsA(isA<InputClosed>()),
++    );
++
++    server.freshSignIn('u1');
++    await signIn(engine, 'u1');
++    expect(server.devices, hasLength(2));
++    final device = (await engine.leases.device('u1'))!;
++    expect(device.revokedAt, isNull);
++    expect(device.deviceId, server.devices.keys.last);
++    // Новое устройство подписывает новым ключом, известным серверу (I5).
++    final e = await engine.record(
++      stageId: 's',
++      type: 'timer.stopped',
++      payload: const {},
++    );
++    expect(e.envelope['device_id'], device.deviceId);
++    expect(
++      await verifyEnvelope(e.envelope, server.deviceKeys[device.deviceId]!),
++      isTrue,
++    );
++    expect(
++      await verifyEnvelope(e.envelope, server.deviceKeys['dev-1']!),
++      isFalse,
++    );
++  });
++
++  test(
++    'I4: the wiped author\'s saved session secret leaves the vault',
++    () async {
++      await signIn(engine, 'u1');
++      await engine.record(
++        stageId: 's',
++        type: 'timer.stopped',
++        payload: const {},
++      );
++      server.offline = true;
++      await engine.runOnce();
++      server.offline = false;
++      await signIn(engine, 'u2', previous: 'jwt-u1');
++      expect(vault.secrets.keys, ['u1']);
++      // Устройство u1 отозвано, его сессия ещё жива: досылка в карантин,
++      // затем стирание — сохранённая сессия u1 не должна остаться.
++      server.revokedDevices[server.devices.keys.first] = 'hj';
++      clock.advance(Sender.maxDelay);
++      final r = await engine.runOnce();
++      expect(r.revocation['u1'], RevocationStep.wiped);
++      expect(await store.sessions(), isEmpty);
++      expect(vault.secrets, isEmpty);
++    },
++  );
++
++  test('C2: a widened area backfills older events of the new area on the '
++      'next cycle', () async {
++    server.assignments['u1'] = [
++      {
++        'role': 'judge',
++        'scope': {
++          'targets': [1],
++        },
++      },
++    ];
++    await signIn(engine, 'u1');
++    // Событие вне области u1 — в журнале раньше всего, что он получит.
++    final area = <String>{};
++    server.publish(
++      (c) => ServerEvent(
++        eventId: 'old',
++        cursor: c,
++        type: 'timer.stopped',
++        stageId: 's',
++        level: 'stage',
++        source: 'device',
++        authorPersonId: 'p-u9',
++        payload: const {},
++        effectiveAt: clock.now(),
++      ),
++      visibleTo: area,
++    );
++    await engine.runOnce();
++    expect(await store.event('old'), isNull, reason: 'sanity: out of area');
++    expect(await store.cursor('t', 'u1'), server.feed.last.$1);
++
++    // Область расширилась: сервер теперь показывает событие u1.
++    area.add('u1');
++    server.assignments['u1'] = [
++      {
++        'role': 'judge',
++        'scope': {
++          'targets': [1, 2],
++        },
++      },
++    ];
++    clock.advance(engine.accessInterval);
++    final r = await engine.runOnce();
++    expect(r.access!.assignmentsChanged, isTrue);
++    expect(
++      await store.event('old'),
++      isNotNull,
++      reason: 'an event older than the cursor, newly in the area, must arrive',
++    );
++    expect(r.stages, contains('s'));
++  });
++
++  group('I3: the scope snapshot reloads after stage.started', () {
++    ServerEvent started(SyncCursor c) => ServerEvent(
++      eventId: 'started-${c.effTx}',
++      cursor: c,
++      type: 'stage.started',
++      stageId: 's',
++      level: 'stage',
++      source: 'device',
++      authorPersonId: 'p-hj',
++      payload: const {},
++      effectiveAt: clock.now(),
++    );
++    const fresh = <String, Object?>{
++      'stages': <Object?>[],
++      'marker': 'after stage.started',
++    };
++
++    test(
++      'even when the final empty-page request of that cycle fails',
++      () async {
++        await signIn(engine, 'u1');
++        server
++          ..scopeSnapshot = fresh
++          ..publish(started)
++          ..failEmptyPage = true;
++        final r1 = await engine.runOnce();
++        expect(r1.offline, isTrue);
++        expect(
++          await store.event('started-${server.feed.last.$1.effTx}'),
++          isNotNull,
++        );
++
++        server.failEmptyPage = false;
++        clock.advance(Sender.maxDelay);
++        final r2 = await engine.runOnce();
++        expect(r2.offline, isFalse);
++        expect(
++          (await store.scope('t'))!['marker'],
++          fresh['marker'],
++          reason:
++              'the stage.started page was stored in the failed cycle; the '
++              'next cycle must still reload the snapshot',
++        );
++        // Перечитан — больше не перечитывается.
++        final calls = server.loadScopeCalls;
++        await engine.runOnce();
++        expect(server.loadScopeCalls, calls);
++      },
++    );
++
++    test('an unexpected reload error is reported, the cycle goes on, and '
++        'the reload is retried', () async {
++      await signIn(engine, 'u1');
++      await engine.record(
++        stageId: 's',
++        type: 'score.entered',
++        payload: scorePayload('a', 1, 5),
++      );
++      server
++        ..scopeSnapshot = fresh
++        ..publish(started)
++        ..loadScopeError = StateError('unexpected scope row');
++      final r1 = await engine.runOnce();
++      expect(r1.scopeError, isA<StateError>());
++      expect(r1.acked, hasLength(1));
++      expect(r1.access, isNotNull, reason: 'the access refresh still ran');
++
++      server.loadScopeError = null;
++      final r2 = await engine.runOnce();
++      expect(r2.scopeError, isNull);
++      expect((await store.scope('t'))!['marker'], fresh['marker']);
++    });
++
++    test('offline during the reload keeps it due', () async {
++      await signIn(engine, 'u1');
++      server
++        ..scopeSnapshot = fresh
++        ..publish(started)
++        ..loadScopeError = const TransportUnavailable('offline');
++      final r1 = await engine.runOnce();
++      expect(r1.offline, isTrue);
++      expect(r1.scopeError, isNull);
++      server.loadScopeError = null;
++      await engine.runOnce();
++      expect((await store.scope('t'))!['marker'], fresh['marker']);
++    });
++  });
++
+   test('a store failure in a cycle is reported and the queue kept', () async {
+     final e = SyncEngine(
+       tournamentId: 't',
+diff --git a/packages/sync/test/unit/export_test.dart b/packages/sync/test/unit/export_test.dart
+index b55b438..60616ef 100644
+--- a/packages/sync/test/unit/export_test.dart
++++ b/packages/sync/test/unit/export_test.dart
+@@ -8,78 +8,212 @@ import '../support/fake_server.dart';
+ void main() {
+   late ManualClock clock;
+   late MemoryStore store;
++  late FakeServer server;
++  late LeaseManager leases;
+   late ({String publicKey, List<int> privateKey}) keys;
+ 
++  /// Событие автора [user], подписанное ключом его устройства.
++  Future<OutboxEntry> record(String user, {String tournament = 't'}) async {
++    final d = (await leases.device(user))!;
++    return Outbox(store, clock).record(
++      tournamentId: tournament,
++      stageId: 's',
++      type: 'timer.stopped',
++      payload: const {},
++      authorUserId: user,
++      authorPersonId: 'p-$user',
++      deviceId: d.deviceId,
++      leaseId: 'l-$user',
++      signingSeed: await leases.signingSeed(user, d.deviceId),
++    );
++  }
++
++  Future<List<int>> seed(String user) async =>
++      (await leases.signingSeed(user, (await leases.device(user))!.deviceId))!;
++
++  Future<List<int>> export() =>
++      exportQueue(store, clock, tournamentId: 't', deviceId: 'dev-1');
++
++  Future<ExportFile> open(List<int> file) =>
++      openExport(file, keys.privateKey, keys: server);
++
++  /// Файл, собранный кем угодно из персонала: открытый ключ организации
++  /// известен всем, поэтому запечатать можно что угодно.
++  Future<List<int>> forge(List<Map<String, Object?>> events) => seal(
++    utf8.encode(
++      jsonEncode({
++        'format': exportFormat,
++        'device_id': 'dev-2',
++        'tournament_id': 't',
++        'exported_at': clock.now().toIso8601String(),
++        'events': events,
++      }),
++    ),
++    keys.publicKey,
++  );
++
+   setUp(() async {
+     clock = ManualClock(DateTime.utc(2026, 9, 27, 10));
+     store = MemoryStore();
++    server = FakeServer(clock);
++    leases = LeaseManager(store, server, clock);
++    // Общий планшет: у каждого автора своё устройство и свой ключ.
++    await leases.ensureDevice('u1', label: 'T1', platform: 'android');
++    await leases.ensureDevice('u2', label: 'T1', platform: 'android');
+     keys = await generateExportKeyPair();
+     await store.putScope('t', {'export_public_key': keys.publicKey});
+-    final outbox = Outbox(store, clock);
+     for (var i = 0; i < 3; i++) {
+-      await outbox.record(
+-        tournamentId: 't',
+-        stageId: 's',
+-        type: 'timer.stopped',
+-        payload: const {},
+-        authorUserId: 'u1',
+-        authorPersonId: 'p1',
+-        deviceId: 'd1',
+-        leaseId: 'l1',
+-      );
++      await record('u1');
+     }
+     final first = (await store.outbox()).first;
+     await store.ack(first.eventId, const ServerStatus(IngestStatus.accepted));
+   });
+ 
+-  test('the unsent queue round-trips through the sealed file', () async {
+-    final file = await exportQueue(
+-      store,
+-      clock,
+-      tournamentId: 't',
+-      deviceId: 'd1',
++  test(
++    'the unsent queue round-trips through the sealed file, signed',
++    () async {
++      final file = await export();
++      expect(utf8.decode(file), isNot(contains('timer.stopped')));
++      final opened = await open(file);
++      expect(opened.deviceId, 'dev-1');
++      expect(opened.tournamentId, 't');
++      expect(opened.exportedAt, clock.now());
++      expect(opened.rejected, isEmpty);
++      final unsent = await store.outbox(state: SendState.pending);
++      expect(opened.events.map((e) => e.envelope), [
++        for (final e in unsent) e.envelope,
++      ]);
++      expect(opened.events.every((e) => !e.deviceRevoked), isTrue);
++      expect(
++        opened.events.every((e) => e.envelope[signatureField] is String),
++        isTrue,
++      );
++      expect(opened.importEnvelopes().map((e) => e['source']).toSet(), {
++        'manual_import',
++      });
++    },
++  );
++
++  test('a genuine multi-author shared-tablet file is accepted', () async {
++    await record('u2');
++    await record('u1');
++    await record('u2');
++    final opened = await open(await export());
++    expect(opened.rejected, isEmpty);
++    expect(
++      [for (final e in opened.events) e.envelope['author_user_id']],
++      ['u1', 'u1', 'u2', 'u1', 'u2'],
++    );
++    expect(
++      {for (final e in opened.events) e.envelope['device_id']},
++      {'dev-1', 'dev-2'},
++    );
++  });
++
++  test('a forged author is rejected and cannot be imported', () async {
++    final mine = (await record('u2')).envelope;
++    // u2 выдаёт своё событие за событие u1, подписывая своим ключом...
++    final claimed = {...mine, 'author_user_id': 'u1'}..remove(signatureField);
++    final asVictim = {
++      ...claimed,
++      signatureField: await signEnvelope(claimed, await seed('u2')),
++    };
++    // ...или вписывает устройство u1, но подписать его ключом не может.
++    final victimDevice = {
++      ...claimed,
++      'device_id': (await leases.device('u1'))!.deviceId,
++    };
++    final onVictimDevice = {
++      ...victimDevice,
++      signatureField: await signEnvelope(victimDevice, await seed('u2')),
++    };
++    // ...или не подписывает вовсе.
++    final unsigned = {...claimed, 'event_id': 'x-unsigned'};
++    final opened = await open(
++      await forge([asVictim, onVictimDevice, unsigned]),
+     );
+-    expect(utf8.decode(file), isNot(contains('timer.stopped')));
+-    final opened = await openExport(file, keys.privateKey);
+-    expect(opened.deviceId, 'd1');
+-    expect(opened.tournamentId, 't');
+-    expect(opened.exportedAt, clock.now());
+-    final unsent = await store.outbox(state: SendState.pending);
+-    expect(opened.events, [for (final e in unsent) e.envelope]);
+-    expect(opened.importEnvelopes().map((e) => e['source']).toSet(), {
+-      'manual_import',
+-    });
++    expect(opened.events, isEmpty);
++    expect(
++      [for (final r in opened.rejected) r.reason],
++      ['author_mismatch', 'bad_signature', 'unsigned'],
++    );
++    expect(opened.importEnvelopes(), isEmpty);
+   });
+ 
+-  test('a key-less organisation forbids the export', () async {
+-    await store.putScope('t', const {});
++  test('a tampered payload is rejected', () async {
++    final genuine = (await record('u2')).envelope;
++    final tampered = {
++      ...genuine,
++      'payload': {'forged': true},
++    };
++    final opened = await open(await forge([genuine, tampered]));
++    expect(opened.events.single.envelope, genuine);
++    expect(opened.rejected.single.reason, 'bad_signature');
++    expect(opened.rejected.single.envelope['payload'], {'forged': true});
++  });
++
++  test('an event of another tournament is rejected', () async {
++    final other = (await record('u2', tournament: 't2')).envelope;
++    final opened = await open(await forge([other]));
++    expect(opened.rejected.single.reason, 'tournament_mismatch');
++    expect(opened.importEnvelopes(), isEmpty);
++  });
++
++  test('an event of a device unknown to the tournament is rejected', () async {
++    final genuine = (await record('u2')).envelope;
++    server.devices.remove(genuine['device_id']);
++    final opened = await open(await forge([genuine]));
++    expect(opened.rejected.single.reason, 'unknown_device');
++  });
++
++  test('a revoked device still signs its history: accepted, marked', () async {
++    server.revokedDevices['dev-1'] = 'hj';
++    final opened = await open(await export());
++    expect(opened.rejected, isEmpty);
++    expect(opened.events, hasLength(2));
++    expect(opened.events.every((e) => e.deviceRevoked), isTrue);
++  });
++
++  test('version 1 files are not read', () async {
++    final file = await export();
++    final j = (jsonDecode(utf8.decode(file)) as Map).cast<String, Object?>();
+     await expectLater(
+-      exportQueue(store, clock, tournamentId: 't', deviceId: 'd1'),
+-      throwsA(isA<ExportNotAllowed>()),
++      open(utf8.encode(jsonEncode({...j, 'format': 'nysana.outbox.sealed@1'}))),
++      throwsA(isA<ExportUnreadable>()),
++    );
++    final innerV1 = await seal(
++      utf8.encode(
++        jsonEncode({
++          'format': 'nysana.outbox@1',
++          'device_id': 'dev-1',
++          'tournament_id': 't',
++          'exported_at': clock.now().toIso8601String(),
++          'events': const <Object?>[],
++        }),
++      ),
++      keys.publicKey,
+     );
++    await expectLater(open(innerV1), throwsA(isA<ExportUnreadable>()));
++  });
++
++  test('a key-less organisation forbids the export', () async {
++    await store.putScope('t', const {});
++    await expectLater(export(), throwsA(isA<ExportNotAllowed>()));
+   });
+ 
+   test('another key or a damaged file cannot be read', () async {
+-    final file = await exportQueue(
+-      store,
+-      clock,
+-      tournamentId: 't',
+-      deviceId: 'd1',
+-    );
++    final file = await export();
+     final other = await generateExportKeyPair();
+     await expectLater(
+-      openExport(file, other.privateKey),
++      openExport(file, other.privateKey, keys: server),
+       throwsA(isA<ExportUnreadable>()),
+     );
+     final j = (jsonDecode(utf8.decode(file)) as Map).cast<String, Object?>();
+     final ct = base64.decode(j['ct']! as String)..[0] ^= 1;
+     final damaged = utf8.encode(jsonEncode({...j, 'ct': base64.encode(ct)}));
++    await expectLater(open(damaged), throwsA(isA<ExportUnreadable>()));
+     await expectLater(
+-      openExport(damaged, keys.privateKey),
+-      throwsA(isA<ExportUnreadable>()),
+-    );
+-    await expectLater(
+-      openExport(utf8.encode('garbage'), keys.privateKey),
++      open(utf8.encode('garbage')),
+       throwsA(isA<ExportUnreadable>()),
+     );
+   });
+@@ -87,17 +221,10 @@ void main() {
+   test('an imported event resent by the device is a duplicate', () async {
+     // сервер кладёт ручную загрузку в карантин, повтор с устройства —
+     // duplicate с исходным статусом (хеш не включает source и lease_id)
+-    final server = FakeServer(clock)
+-      ..decide = (e) => e['source'] == 'manual_import'
+-          ? ('quarantined', 'manual_import')
+-          : ('accepted', null);
+-    final file = await exportQueue(
+-      store,
+-      clock,
+-      tournamentId: 't',
+-      deviceId: 'd1',
+-    );
+-    final opened = await openExport(file, keys.privateKey);
++    server.decide = (e) => e['source'] == 'manual_import'
++        ? ('quarantined', 'manual_import')
++        : ('accepted', null);
++    final opened = await open(await export());
+     await server.submit('hj', opened.importEnvelopes());
+     final r = await Sender(store, server, clock).flush();
+     expect(
+diff --git a/packages/sync/test/unit/revocation_test.dart b/packages/sync/test/unit/revocation_test.dart
+index 28b9185..83893c5 100644
+--- a/packages/sync/test/unit/revocation_test.dart
++++ b/packages/sync/test/unit/revocation_test.dart
+@@ -157,7 +157,13 @@ void main() {
+     expect(await store.outbox(), isEmpty);
+     // единственный автор на планшете — стёрто и общее
+     expect(await store.scope('t'), isNull);
+-    // новый вход регистрирует новое устройство
++    // с прежней сессией новое устройство не регистрируется (I4)...
++    await expectLater(
++      leases.ensureDevice('u1', label: 'T1', platform: 'android'),
++      throwsA(isA<FreshSignInRequired>()),
++    );
++    // ...новый вход с учётными данными регистрирует новое устройство
++    server.freshSignIn('u1');
+     final fresh = await leases.ensureDevice(
+       'u1',
+       label: 'T1',
+diff --git a/packages/sync/test/unit/store_drift_test.dart b/packages/sync/test/unit/store_drift_test.dart
+index 860a61f..e0be3d5 100644
+--- a/packages/sync/test/unit/store_drift_test.dart
++++ b/packages/sync/test/unit/store_drift_test.dart
+@@ -1,9 +1,11 @@
+ import 'dart:io';
+ 
++import 'package:drift/drift.dart';
+ import 'package:drift/native.dart';
+ import 'package:nysana_sync/nysana_sync.dart';
+ import 'package:test/test.dart';
+ 
++import '../support/fake_server.dart';
+ import '../support/store_contract.dart';
+ 
+ void main() {
+@@ -24,4 +26,109 @@ void main() {
+       },
+     );
+   });
++
++  group('schema upgrade', () {
++    late Directory dir;
++    setUp(() async => dir = await Directory.systemTemp.createTemp('sync'));
++    tearDown(() => dir.delete(recursive: true));
++
++    test('a version 1 database (cursor per tournament) opens, keeps its '
++        'queue and meta, and pulls', () async {
++      final file = File('${dir.path}/sync.db');
++      final v1 = NativeDatabase(file);
++      await v1.ensureOpen(const _Version1());
++      await v1.runInsert(
++        'insert into sync_cursor (tournament_id, body) values (?, ?)',
++        ['t', '{"eff_tx":"105","eff_seq":1,"own_seq":1}'],
++      );
++      await v1.runInsert('insert into local_meta (key, value) values (?, ?)', [
++        'current_user',
++        '"u1"',
++      ]);
++      await v1.runInsert(
++        'insert into outbox (event_id, client_seq, tournament_id,'
++        ' author_user_id, envelope, send_state) values (?, ?, ?, ?, ?, ?)',
++        [
++          'q1',
++          1,
++          't',
++          'u1',
++          '{"event_id":"q1","tournament_id":"t","author_user_id":"u1",'
++              '"client_seq":1}',
++          'pending',
++        ],
++      );
++      await v1.runUpdate('update client_seq set next = 2', const []);
++      await v1.close();
++
++      final store = await DriftStore.open(NativeDatabase(file));
++      addTearDown(store.close);
++      // Курсор старого вида не переносится: он был общим на турнир (C2);
++      // получение начинается сначала, повтор идемпотентен.
++      expect(await store.cursor('t', 'u1'), SyncCursor.start);
++      expect(await store.meta('current_user'), 'u1');
++      expect((await store.outbox()).single.eventId, 'q1');
++      expect(await store.nextClientSeq(), 2);
++
++      final server = FakeServer(ManualClock(DateTime.utc(2026, 9, 27, 10)));
++      for (var i = 0; i < 3; i++) {
++        server.publish(
++          (c) => ServerEvent(
++            eventId: 'x$i',
++            cursor: c,
++            type: 'timer.stopped',
++            stageId: 's',
++            level: 'stage',
++            source: 'device',
++            authorPersonId: 'p',
++            payload: const {},
++            effectiveAt: DateTime.utc(2026, 9, 27, 10),
++          ),
++        );
++      }
++      final r = await Receiver(store, server).pull('u1', 't');
++      expect(r.failed, isFalse);
++      expect(r.events, hasLength(3));
++      expect(await store.cursor('t', 'u1'), server.feed.last.$1);
++      expect(await store.eventsOfStage('t', 's'), hasLength(3));
++    });
++  });
++}
++
++/// Схема версии 1 (до C2): курсор `sync_cursor` по турниру.
++final class _Version1 implements QueryExecutorUser {
++  const _Version1();
++
++  @override
++  int get schemaVersion => 1;
++
++  @override
++  Future<void> beforeOpen(
++    QueryExecutor executor,
++    OpeningDetails details,
++  ) async {
++    await executor.ensureOpen(this);
++    for (final sql in [
++      '''create table outbox (
++        event_id text primary key,
++        client_seq integer not null unique,
++        tournament_id text not null,
++        author_user_id text not null,
++        lease_id text,
++        author_person_id text,
++        envelope text not null,
++        send_state text not null,
++        server_status text
++      )''',
++      'create table sync_cursor (tournament_id text primary key, body text not null)',
++      'create table local_meta (key text primary key, value text not null)',
++      '''create table client_seq (
++        id integer primary key check (id = 1),
++        next integer not null
++      )''',
++      'insert into client_seq (id, next) values (1, 1)',
++    ]) {
++      await executor.runCustom(sql);
++    }
++  }
+ }
+diff --git a/packages/sync/test/unit/transport_supabase_test.dart b/packages/sync/test/unit/transport_supabase_test.dart
+new file mode 100644
+index 0000000..38995c8
+--- /dev/null
++++ b/packages/sync/test/unit/transport_supabase_test.dart
+@@ -0,0 +1,105 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:nysana_sync/nysana_sync.dart';
++import 'package:supabase/supabase.dart';
++import 'package:test/test.dart';
++
++/// Разбор ошибок вызова транспорта Supabase (I2): что считается сбоем сети
++/// или временной недоступностью сервера ([TransportUnavailable]), что —
++/// истёкшей сессией, а что возвращается вызывающему как есть.
++void main() {
++  Future<Object> failWith(Object error) async {
++    try {
++      await SupabaseTransport.guard<void>('u1', () async => throw error);
++    } on Object catch (e) {
++      return e;
++    }
++    fail('guard did not throw');
++  }
++
++  PostgrestException pg(String code, [String message = 'm']) =>
++      PostgrestException(message: message, code: code);
++
++  test(
++    'transient PostgREST and Postgres codes mean "try again later"',
++    () async {
++      for (final code in [
++        // PostgREST: нет соединения с базой, пул, схема ещё не загружена.
++        'PGRST000', 'PGRST001', 'PGRST002', 'PGRST003',
++        // Postgres: класс 08 (соединение), класс 53 (ресурсы).
++        '08000', '08003', '08006', '08001', '08004', '08P01',
++        '53000', '53100', '53200', '53300', '53400',
++        // Остановка сервера / администратором / аварийно.
++        '57P01', '57P02', '57P03',
++        // Уже было: отмена по таймауту, блокировка, взаимоблокировка.
++        '57014', '55P03', '40P01',
++        // Нет структурного ответа — HTTP-статус 5xx.
++        '502', '503',
++      ]) {
++        expect(
++          await failWith(pg(code)),
++          isA<TransportUnavailable>(),
++          reason: code,
++        );
++      }
++    },
++  );
++
++  test('real database errors are passed on, not read as offline', () async {
++    for (final code in [
++      '42501',
++      '22023',
++      '23505',
++      'P0001',
++      '57P04',
++      '42883',
++      'PGRST004',
++      'PGRST100',
++      '404',
++      '409',
++    ]) {
++      final e = await failWith(pg(code));
++      expect(e, isA<PostgrestException>(), reason: code);
++      expect((e as PostgrestException).code, code);
++    }
++  });
++
++  test('an expired JWT is a session problem', () async {
++    expect(await failWith(pg('PGRST301')), isA<SessionExpired>());
++    expect(await failWith(pg('PGRST303')), isA<SessionExpired>());
++    expect(await failWith(pg('401', 'JWT expired')), isA<SessionExpired>());
++    expect(
++      await failWith(AuthException('invalid refresh token')),
++      isA<SessionExpired>(),
++    );
++  });
++
++  test('network failures are offline', () async {
++    expect(
++      await failWith(const SocketException('down')),
++      isA<TransportUnavailable>(),
++    );
++    expect(
++      await failWith(TimeoutException('slow')),
++      isA<TransportUnavailable>(),
++    );
++    expect(await failWith(StateError('bug')), isA<StateError>());
++  });
++
++  test('the session of a JWT is read from its payload (I4)', () {
++    String jwt(Map<String, Object?> payload) => [
++      'eyJhbGciOiJIUzI1NiJ9',
++      base64Url.encode(utf8.encode(jsonEncode(payload))).replaceAll('=', ''),
++      'sig',
++    ].join('.');
++    expect(
++      SupabaseTransport.sessionIdOfJwt(jwt({'sub': 'u', 'session_id': 's1'})),
++      's1',
++    );
++    expect(SupabaseTransport.sessionIdOfJwt(jwt({'sub': 'u'})), isNull);
++    expect(SupabaseTransport.sessionIdOfJwt('not a jwt'), isNull);
++    expect(SupabaseTransport.sessionIdOfJwt('a.%%%.c'), isNull);
++  });
++}
+diff --git a/supabase/migrations/20260929000200_device_session_alive.sql b/supabase/migrations/20260929000200_device_session_alive.sql
+new file mode 100644
+index 0000000..704a453
+--- /dev/null
++++ b/supabase/migrations/20260929000200_device_session_alive.sql
+@@ -0,0 +1,89 @@
++-- nysana:migration expand
++-- Fix wave 2 подпроекта 4, I4 (rulings-i4-i5.md): отзыв устройства выводит
++-- из работы экземпляр устройства, не человека. revoke_device удаляет сессию
++-- Auth устройства, но JWT без состояния остаётся действительным до `exp`
++-- (до часа): этим токеном отозванное устройство, досослав очередь, могло бы
++-- само зарегистрировать новое устройство и взять аренду — без нового входа
++-- с учётными данными, молча отменив отзыв. Теперь register_device и
++-- start_work отклоняют (`not_authorized`, 42501) токен, чей `session_id`
++-- уже удалён из auth.sessions. Настоящие токены Supabase всегда несут
++-- `session_id`; без него (подменные токены тестов) проверка не действует.
++
++-- Сессия токена запроса ещё существует (или токен её не называет).
++create function nysana_private.jwt_session_alive() returns boolean
++language sql stable security definer set search_path = '' as $$
++  select case
++    when nullif(auth.jwt() ->> 'session_id', '') is null then true
++    else exists (select 1 from auth.sessions s
++                 where s.id::text = auth.jwt() ->> 'session_id')
++  end
++$$;
++revoke execute on function nysana_private.jwt_session_alive() from public;
++
++create or replace function public.register_device(p_label text, p_platform public.device_platform)
++returns uuid language plpgsql security definer set search_path = '' as $$
++declare v uuid;
++begin
++  if not exists (select 1 from public.app_user u where u.id = auth.uid())
++     or not nysana_private.jwt_session_alive() then
++    raise exception 'not_authorized' using errcode = '42501';
++  end if;
++  insert into public.device (user_id, label, platform, session_id)
++  values (auth.uid(), p_label, p_platform, nullif(auth.jwt() ->> 'session_id', '')::uuid)
++  returning id into v;
++  return v;
++end $$;
++revoke execute on function public.register_device(text, public.device_platform) from public, anon;
++
++create or replace function public.start_work(p_tournament uuid, p_device uuid, p_scope jsonb,
++                                             p_core_version text)
++returns jsonb language plpgsql security definer set search_path = '' as $$
++declare
++  d public.device;
++  t public.tournament;
++  v_person uuid;
++  v_expires timestamptz;
++  l public.scoring_lease;
++begin
++  select u.person_id into v_person from public.app_user u where u.id = auth.uid();
++  select * into d from public.device where id = p_device;
++  select * into t from public.tournament where id = p_tournament;
++  if v_person is null or d.id is null or d.user_id <> auth.uid() or d.revoked_at is not null
++     or t.id is null or not nysana_private.is_member(p_tournament, v_person, now(), now())
++     or not nysana_private.jwt_session_alive() then
++    raise exception 'not_authorized' using errcode = '42501';
++  end if;
++  if d.platform = 'web' then
++    raise exception 'not_enabled_in_v1' using errcode = 'P0001';
++  end if;
++  -- ревью раунда 1, #4: null или неразбираемая версия — тоже
++  -- core_version_too_old, а не сырая 22P02 из string_to_array(...)::int[].
++  begin
++    if p_core_version is null or string_to_array(p_core_version, '.')::int[]
++       < string_to_array(coalesce(t.settings ->> 'min_core_version', '0.0.0'), '.')::int[] then
++      raise exception 'core_version_too_old' using errcode = 'P0001';
++    end if;
++  exception
++    when invalid_text_representation then
++      raise exception 'core_version_too_old' using errcode = 'P0001';
++  end;
++  if not exists (
++      select 1 from public.staff_assignment a
++      join public.role r on r.id = a.role_id
++      where a.tournament_id = p_tournament and a.person_id = v_person
++        and a.valid_from <= now() and (a.valid_to is null or now() < a.valid_to)
++        and not (r.scope_required and nysana_private.scope_is_empty(a.scope))
++        and nysana_private.scope_within(coalesce(p_scope, '{}'), a.scope)) then
++    raise exception 'scope_not_assigned' using errcode = 'P0001';
++  end if;
++  v_expires := nysana_private.lease_expiry(p_tournament, now());
++  if v_expires is null then
++    raise exception 'tournament_ended' using errcode = 'P0001';
++  end if;
++  insert into public.scoring_lease (tournament_id, person_id, device_id, scope, issued_at, expires_at)
++  values (p_tournament, v_person, p_device, coalesce(p_scope, '{}'), now(), v_expires)
++  returning * into l;
++  return jsonb_build_object('lease_id', l.id, 'scope', l.scope,
++                            'issued_at', l.issued_at, 'expires_at', l.expires_at);
++end $$;
++revoke execute on function public.start_work(uuid, uuid, jsonb, text) from public, anon;
+diff --git a/supabase/migrations/20260929000300_device_signing_key.sql b/supabase/migrations/20260929000300_device_signing_key.sql
+new file mode 100644
+index 0000000..b673689
+--- /dev/null
++++ b/supabase/migrations/20260929000300_device_signing_key.sql
+@@ -0,0 +1,63 @@
++-- nysana:migration expand
++-- Fix wave 2 подпроекта 4, I5 (rulings-i4-i5.md): подпись событий
++-- устройством. Запечатанный файл ручной выгрузки доказывает только «зашифровано
++-- для федерации»: открытый ключ организации читает весь персонал, и любой
++-- мог собрать файл с чужим author_user_id. Теперь у каждого устройства —
++-- пара ключей Ed25519: закрытый остаётся на устройстве, открытый
++-- регистрируется здесь; каждое событие подписано при постановке в очередь.
++-- Подпись проверяет импорт (в SQL надёжной проверки Ed25519 нет): ключ и
++-- владельца устройства он получает через device_signing_key.
++
++-- Открытый ключ Ed25519: base64 ровно 32 байт. Пишется только при
++-- регистрации (политики UPDATE на device у authenticated нет).
++alter table public.device add column signing_public_key text
++  check (signing_public_key ~ '^[A-Za-z0-9+/]{43}=$');
++
++-- Регистрация устройства с ключом подписи. Прежняя сигнатура
++-- register_device(text, device_platform) остаётся (её зовут pgTAP этой и
++-- соседней ветки); устройство без ключа не даёт событий, которые пройдут
++-- проверку импорта. Параметр без значения по умолчанию: вызов с двумя
++-- именованными параметрами однозначно выбирает прежнюю функцию.
++create function public.register_device(p_label text, p_platform public.device_platform,
++                                       p_signing_key text)
++returns uuid language plpgsql security definer set search_path = '' as $$
++declare v uuid;
++begin
++  if not exists (select 1 from public.app_user u where u.id = auth.uid())
++     or not nysana_private.jwt_session_alive() then
++    raise exception 'not_authorized' using errcode = '42501';
++  end if;
++  if p_signing_key is null then
++    raise exception 'signing_key_required' using errcode = '22023';
++  end if;
++  insert into public.device (user_id, label, platform, session_id, signing_public_key)
++  values (auth.uid(), p_label, p_platform, nullif(auth.jwt() ->> 'session_id', '')::uuid,
++          p_signing_key)
++  returning id into v;
++  return v;
++end $$;
++revoke execute on function public.register_device(text, public.device_platform, text)
++  from public, anon;
++
++-- Владелец, ключ подписи и отзыв устройства — для проверки файла выгрузки
++-- (§8). Только тому, кто разбирает карантин турнира (или оператору
++-- платформы), и только для устройства, бравшего аренду в этом турнире:
++-- чужие устройства и связь «устройство → человек» вне турнира не видны.
++-- Отозванное устройство отдаётся с revoked = true: отзыв не делает
++-- прежние подписи поддельными.
++create function public.device_signing_key(p_tournament uuid, p_device uuid)
++returns table (user_id uuid, signing_public_key text, revoked boolean)
++language plpgsql stable security definer set search_path = '' as $$
++begin
++  if not coalesce(nysana_private.is_platform_operator()
++                  or nysana_private.has_perm(p_tournament, 'quarantine.resolve'), false) then
++    raise exception 'not_authorized' using errcode = '42501';
++  end if;
++  return query
++    select d.user_id, d.signing_public_key, d.revoked_at is not null
++    from public.device d
++    where d.id = p_device
++      and exists (select 1 from public.scoring_lease l
++                  where l.device_id = d.id and l.tournament_id = p_tournament);
++end $$;
++revoke execute on function public.device_signing_key(uuid, uuid) from public, anon;
+diff --git a/supabase/tests/_support/helpers.psql b/supabase/tests/_support/helpers.psql
+index a0c5a83..b9e8380 100644
+--- a/supabase/tests/_support/helpers.psql
++++ b/supabase/tests/_support/helpers.psql
+@@ -11,16 +11,19 @@ grant usage on schema tests to anon, authenticated, nysana_import, nysana_worker
+ -- pgTAP живёт в extensions; у служебных ролей USAGE на неё нет (откатывается с тестом).
+ grant usage on schema extensions to nysana_import, nysana_worker;
+ 
+--- Вход: подставляет JWT-claims, которые читает auth.uid().
++-- Вход: подставляет JWT-claims, которые читает auth.uid(). `session_id` —
++-- только если сессия задана: register_device/start_work проверяют, что
++-- сессия токена ещё есть в auth.sessions (I4), а подменный токен без
++-- сессии не проверяется. Тест, задающий сессию, создаёт её строку сам.
+ create function tests.login(p_user uuid, p_session uuid default null)
+ returns void language sql as $$
+   select set_config(
+     'request.jwt.claims',
+-    jsonb_build_object(
++    jsonb_strip_nulls(jsonb_build_object(
+       'sub', p_user,
+       'role', 'authenticated',
+-      'session_id', coalesce(p_session, p_user)
+-    )::text,
++      'session_id', p_session
++    ))::text,
+     true);
+ $$;
+ 
+diff --git a/supabase/tests/devices_leases.test.sql b/supabase/tests/devices_leases.test.sql
+index 552e0fa..edb23dc 100644
+--- a/supabase/tests/devices_leases.test.sql
++++ b/supabase/tests/devices_leases.test.sql
+@@ -26,7 +26,8 @@ select is(nysana_private.lease_expiry(tests.wid('t'), '2027-03-28T09:00:00Z'),
+ update public.tournament set timezone = 'Asia/Almaty', starts_on = current_date, ends_on = current_date + 2
+   where id = tests.wid('t');
+ 
+--- устройство и начало работы
++-- устройство и начало работы (сессия токена существует: I4)
++insert into auth.sessions (id, user_id) values ('11111111-1111-4111-8111-111111111111', tests.wid('u_j1'));
+ do $$ begin perform tests.login(tests.wid('u_j1'), '11111111-1111-4111-8111-111111111111'); end $$;
+ set local role authenticated;
+ do $$
+@@ -91,8 +92,7 @@ select throws_ok(format($f$select public.revoke_device(%L)$f$, tests.val('d5')),
+   '42501', null, 'device revoke authority ignores an already-expired lease');
+ reset role;
+ 
+--- отзыв устройства директором: аренды и сессия
+-insert into auth.sessions (id, user_id) values ('11111111-1111-4111-8111-111111111111', tests.wid('u_j1'));
++-- отзыв устройства директором: аренды и сессия (строка сессии создана выше)
+ do $$ begin perform tests.login(tests.wid('u_director')); end $$;
+ set local role authenticated;
+ do $$ begin perform public.revoke_device(tests.val('dev')::uuid); end $$;
+diff --git a/supabase/tests/sync_fix_wave_1.test.sql b/supabase/tests/sync_fix_wave_1.test.sql
+index 5397ecc..c67c35f 100644
+--- a/supabase/tests/sync_fix_wave_1.test.sql
++++ b/supabase/tests/sync_fix_wave_1.test.sql
+@@ -1,6 +1,6 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(2);
++select plan(5);
+ 
+ -- I1 (final-review-findings.md, fix wave for PR #6): own_event_status was
+ -- granted only to authenticated, while submit_events (which calls it on a
+@@ -43,5 +43,25 @@ select is(
+   'duplicate, not a permission error');
+ reset role;
+ 
++-- Исходное событие — из предыдущего прогона импорта (сама роль
++-- nysana_import, тот же импортёр): повтор в следующем прогоне получает
++-- duplicate с исходным статусом, как и устройство (§7 п. 2).
++do $$
++begin
++  perform tests.put('ev2', (tests.ev('stage.legacy_certified', '{}',
++    jsonb_build_object('stage_id', tests.wid('s1'), 'source', 'legacy_import',
++      'client_recorded_at', '2026-09-11T10:00:00Z')))::text);
++end $$;
++set local role nysana_import;
++select is(pg_temp.submit(tests.val('ev2')::jsonb) ->> 'status', 'accepted',
++  'the previous import run writes the event');
++create temp table again on commit drop as
++  select pg_temp.submit(tests.val('ev2')::jsonb) as r;
++select is((select r ->> 'status' from again), 'duplicate',
++  'the next import run gets duplicate');
++select is((select r ->> 'original_status' from again), 'accepted',
++  'with the original status of the import run');
++reset role;
++
+ select * from finish();
+ rollback;
+diff --git a/supabase/tests/sync_fix_wave_2.test.sql b/supabase/tests/sync_fix_wave_2.test.sql
+new file mode 100644
+index 0000000..edfe4ed
+--- /dev/null
++++ b/supabase/tests/sync_fix_wave_2.test.sql
+@@ -0,0 +1,126 @@
++begin;
++\ir _support/helpers.psql
++select plan(17);
++
++-- I4 (rulings-i4-i5.md): отзыв устройства удаляет его сессию Auth, но JWT
++-- без состояния живёт до `exp`. Этим же токеном нельзя ни
++-- зарегистрировать новое устройство, ни взять аренду: новое устройство —
++-- только после нового входа с учётными данными (новой сессии).
++do $$
++begin
++  perform tests.world();
++  update public.tournament set timezone = 'Asia/Almaty', starts_on = current_date,
++    ends_on = current_date + 2 where id = tests.wid('t');
++  perform tests.put('other', tests.device(tests.wid('u_j1'))::text);
++end $$;
++insert into auth.sessions (id, user_id)
++  values ('21111111-1111-4111-8111-111111111111', tests.wid('u_j1'));
++
++do $$ begin perform tests.login(tests.wid('u_j1'), '21111111-1111-4111-8111-111111111111'); end $$;
++set local role authenticated;
++do $$
++begin
++  perform tests.put('dev', public.register_device('tablet-1', 'android')::text);
++  perform public.start_work(tests.wid('t'), tests.val('dev')::uuid, '{"targets": [1]}', '0.1.0');
++end $$;
++reset role;
++
++do $$ begin perform tests.login(tests.wid('u_director')); end $$;
++set local role authenticated;
++do $$ begin perform public.revoke_device(tests.val('dev')::uuid); end $$;
++reset role;
++select ok(not exists (select 1 from auth.sessions
++                      where id = '21111111-1111-4111-8111-111111111111'),
++  'sanity: revoking the device ended its session');
++
++-- Тот же токен (тот же session_id) после отзыва.
++do $$ begin perform tests.login(tests.wid('u_j1'), '21111111-1111-4111-8111-111111111111'); end $$;
++set local role authenticated;
++select throws_ok($$select public.register_device('tablet-2', 'android')$$,
++  '42501', 'not_authorized',
++  'the token of a deleted session cannot register a new device');
++select throws_ok(format($f$select public.start_work(%L, %L, '{"targets": [1]}', '0.1.0')$f$,
++    tests.wid('t'), tests.val('other')), '42501', 'not_authorized',
++  'the token of a deleted session cannot start work, even on another device');
++reset role;
++
++-- Новый вход с учётными данными — новая сессия.
++insert into auth.sessions (id, user_id)
++  values ('22222222-2222-4222-8222-222222222222', tests.wid('u_j1'));
++do $$ begin perform tests.login(tests.wid('u_j1'), '22222222-2222-4222-8222-222222222222'); end $$;
++set local role authenticated;
++select lives_ok($$select tests.put('dev3', public.register_device('tablet-3', 'android')::text)$$,
++  'a fresh session registers a new device');
++select lives_ok(format($f$select public.start_work(%L, %L, '{"targets": [1]}', '0.1.0')$f$,
++    tests.wid('t'), tests.val('dev3')),
++  'and starts work on it');
++reset role;
++select is((select session_id from public.device where id = tests.val('dev3')::uuid),
++  '22222222-2222-4222-8222-222222222222'::uuid, 'the new device keeps the new session');
++
++-- Токен без session_id (подменные токены тестов) не проверяется.
++do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
++set local role authenticated;
++select lives_ok($$select public.register_device('tablet-4', 'android')$$,
++  'a token without a session_id claim is not checked');
++reset role;
++
++-- I5 (rulings-i4-i5.md): у устройства — открытый ключ подписи Ed25519;
++-- проверяющий файл выгрузки получает его и владельца устройства только с
++-- правом разбора карантина в турнире (или как оператор платформы).
++do $$ begin perform tests.login(tests.wid('u_j1')); end $$;
++set local role authenticated;
++select lives_ok($$select tests.put('sdev', public.register_device('tablet-5', 'android',
++    'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=')::text)$$,
++  'a device registers with its signing key');
++select throws_ok($$select public.register_device('tablet-6', 'android', 'not-a-key')$$,
++  '23514', null, 'a signing key must be base64 of 32 bytes');
++select throws_ok($$select public.register_device('tablet-7', 'android',
++    'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8fHw==')$$,
++  '23514', null, 'a signing key of another length is refused');
++select throws_ok($$select public.register_device('tablet-8', 'android', null)$$,
++  '22023', 'signing_key_required', 'the signing key overload needs a key');
++do $$ begin perform public.start_work(tests.wid('t'), tests.val('sdev')::uuid,
++  '{"targets": [1]}', '0.1.0'); end $$;
++reset role;
++select is((select signing_public_key from public.device where id = tests.val('sdev')::uuid),
++  'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=', 'the key is stored with the device');
++
++do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
++set local role authenticated;
++select results_eq(
++  format($f$select user_id, signing_public_key, revoked
++            from public.device_signing_key(%L, %L)$f$, tests.wid('t'), tests.val('sdev')),
++  format($f$values (%L::uuid, 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='::text, false)$f$,
++    tests.wid('u_j1')),
++  'the head judge gets the owner and key of a device that worked in the tournament');
++select is_empty(
++  format($f$select * from public.device_signing_key(%L, %L)$f$, tests.wid('t'), tests.val('other')::uuid),
++  'a device with no lease in the tournament is not disclosed');
++reset role;
++
++do $$ begin perform tests.login(tests.wid('u_j2')); end $$;
++set local role authenticated;
++select throws_ok(format($f$select * from public.device_signing_key(%L, %L)$f$,
++    tests.wid('t'), tests.val('sdev')), '42501', 'not_authorized',
++  'a judge without quarantine.resolve gets nothing');
++reset role;
++set local role anon;
++select throws_ok(format($f$select * from public.device_signing_key(%L, %L)$f$,
++    tests.wid('t'), tests.val('sdev')), '42501', null, 'anon cannot call it');
++reset role;
++
++-- Отзыв не делает прежние подписи поддельными: ключ отдаётся с признаком.
++do $$ begin perform tests.login(tests.wid('u_director')); end $$;
++set local role authenticated;
++do $$ begin perform public.revoke_device(tests.val('sdev')::uuid); end $$;
++reset role;
++do $$ begin perform tests.login(tests.wid('u_hj')); end $$;
++set local role authenticated;
++select is(
++  (select revoked from public.device_signing_key(tests.wid('t'), tests.val('sdev')::uuid)),
++  true, 'a revoked device still has its key, marked revoked');
++reset role;
++
++select * from finish();
++rollback;
