@@ -211,8 +211,9 @@ const _schema = _Schema();
 final class _Schema implements QueryExecutorUser {
   const _Schema();
 
+  /// 1 — курсор `sync_cursor` по турниру; 2 — по (турнир, пользователь), C2.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   Future<void> beforeOpen(
@@ -221,6 +222,13 @@ final class _Schema implements QueryExecutorUser {
   ) async {
     // Исполнитель «до открытия» требует ensureOpen, как у GeneratedDatabase.
     await executor.ensureOpen(this);
+    final before = details.versionBefore;
+    if (before != null && before < 2) {
+      // Курсор версии 1 был общим на турнир и мог уже пробежать мимо
+      // событий чужой области (C2): не переносится, получение начинается
+      // сначала — повтор идемпотентен (`local_events` по `event_id`).
+      await executor.runCustom('drop table if exists sync_cursor');
+    }
     for (final sql in _tables) {
       await executor.runCustom(sql);
     }
