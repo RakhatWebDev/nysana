@@ -140,12 +140,12 @@ void main() {
 
   test("B signs in while A's batch is in flight: the answer is discarded "
       'and the batch is resent under A', () async {
-    final hook = _SwitchDuringSubmit();
+    final hook = _SwitchDuring();
     final t = await tablet(httpClient: hook);
     // Вход B завершается уже после проверки клиента транспортом, но до
     // чтения токена при отправке (supabase-dart читает токен в момент
     // отправки): запрос `submit_events` уходит с токеном B.
-    hook.arm(() async {
+    hook.arm('/rpc/submit_events', () async {
       await signInB(t.client);
       return t.client.auth.currentSession!.accessToken;
     });
@@ -175,23 +175,102 @@ void main() {
     await t.transport.close();
     await t.client.dispose();
   });
+
+  test("B signs in while A's pull is in flight: the page is dropped, A's "
+      'cursor stays, and A receives everything next time', () async {
+    final hook = _SwitchDuring();
+    final t = await tablet(httpClient: hook);
+    // Событие A принято сервером — в журнале есть что получать.
+    await expectAcceptedAsA(
+      await t.engine.sender.flush(authors: {w.timer.id}),
+      t.queued,
+    );
+    final before = await t.store.cursor(w.tournamentId, w.timer.id);
+    hook.arm('/rpc/events_since', () async {
+      await signInB(t.client);
+      return t.client.auth.currentSession!.accessToken;
+    });
+
+    final first = await t.engine.receiver.pull(w.timer.id, w.tournamentId);
+    expect(hook.fired, isTrue, reason: 'sanity: the race was exercised');
+    expect(first.failed, isTrue);
+    expect(first.events, isEmpty);
+    expect(
+      await t.store.cursor(w.tournamentId, w.timer.id),
+      before,
+      reason: "a page read under B's session must not move A's cursor",
+    );
+
+    // Следующий заход — под собственной сессией A из хранилища.
+    final second = await t.engine.receiver.pull(w.timer.id, w.tournamentId);
+    expect(second.failed, isFalse);
+    expect(second.events.map((e) => e.eventId), contains(t.queued.eventId));
+    expect(await t.store.event(t.queued.eventId), isNotNull);
+
+    await t.transport.close();
+    await t.client.dispose();
+  });
+
+  test("B signs in while A's rights are re-read: never read as a revoked "
+      'device', () async {
+    final hook = _SwitchDuring();
+    final t = await tablet(httpClient: hook);
+    final device = (await t.engine.leases.device(w.timer.id))!.deviceId;
+    // Устройство A под сессией B не видно (RLS: только свои устройства).
+    hook.arm('/rest/v1/device', () async {
+      await signInB(t.client);
+      return t.client.auth.currentSession!.accessToken;
+    });
+    Object? outcome;
+    try {
+      outcome = await t.transport.readAccess(
+        w.timer.id,
+        w.tournamentId,
+        device,
+      );
+    } on Object catch (e) {
+      outcome = e;
+    }
+    expect(hook.fired, isTrue, reason: 'sanity: the race was exercised');
+    expect(
+      outcome,
+      isA<TransportUnavailable>(),
+      reason:
+          'rights read partly under B must not be reported: '
+          '${outcome is AccessSnapshot ? 'deviceRevoked=${outcome.deviceRevoked}' : outcome}',
+    );
+    // Следующее чтение — под сессией A: устройство не отозвано.
+    final again = await t.transport.readAccess(
+      w.timer.id,
+      w.tournamentId,
+      device,
+    );
+    expect(again.deviceRevoked, isFalse);
+
+    await t.transport.close();
+    await t.client.dispose();
+  });
 }
 
-/// HTTP-клиент под `SupabaseClient`: один раз, на запросе `submit_events`,
-/// выполняет взведённое действие (вход B в тот же клиент) и отправляет
-/// запрос с токеном, который оно вернуло, — как если бы supabase-dart
-/// прочитал токен уже после входа B.
-final class _SwitchDuringSubmit extends http.BaseClient {
+/// HTTP-клиент под `SupabaseClient`: один раз, на первом запросе, чей путь
+/// кончается на взведённый суффикс, выполняет взведённое действие (вход B
+/// в тот же клиент) и отправляет запрос с токеном, который оно вернуло, —
+/// как если бы supabase-dart прочитал токен уже после входа B.
+final class _SwitchDuring extends http.BaseClient {
   final _inner = http.Client();
   Future<String> Function()? _action;
+  String _path = '';
   bool fired = false;
 
-  void arm(Future<String> Function() action) => _action = action;
+  void arm(String pathSuffix, Future<String> Function() action) {
+    _path = pathSuffix;
+    _action = action;
+  }
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final action = _action;
-    if (action != null && request.url.path.endsWith('/rpc/submit_events')) {
+    if (action != null && request.url.path.endsWith(_path)) {
       _action = null;
       fired = true;
       final token = await action();

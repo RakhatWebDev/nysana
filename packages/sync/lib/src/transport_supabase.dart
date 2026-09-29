@@ -124,6 +124,18 @@ final class SupabaseTransport implements SyncTransport {
   static String? _sessionUserId(SupabaseClient c) =>
       c.auth.currentSession?.user.id;
 
+  /// Ответ, полученный через [c] за [userId], — ещё его: если за время
+  /// запроса в общий клиент вошёл другой, ответ мог прийти под чужой
+  /// сессией и ему не доверяют ([TransportUnavailable] — повтор позже
+  /// через собственную сессию [userId]).
+  static void _ensureStill(SupabaseClient c, String userId, String what) {
+    if (_sessionUserId(c) != userId) {
+      throw TransportUnavailable(
+        'the shared client changed session while $what for $userId',
+      );
+    }
+  }
+
   @override
   Future<String?> sessionId(String userId) async {
     final known = _clients[userId];
@@ -250,12 +262,7 @@ final class SupabaseTransport implements SyncTransport {
     // доверяем: пачка остаётся в очереди, следующий заход пойдёт через
     // собственную сессию автора. Повтор безопасен: принятое вернётся как
     // `duplicate` с исходным статусом.
-    if (_sessionUserId(c) != authorUserId) {
-      throw TransportUnavailable(
-        'the shared client changed session while sending the batch of '
-        '$authorUserId',
-      );
-    }
+    _ensureStill(c, authorUserId, 'sending the batch');
     return [
       for (final r in rows) SubmitResult((r as Map).cast<String, Object?>()),
     ];
@@ -301,6 +308,10 @@ final class SupabaseTransport implements SyncTransport {
         },
       ),
     );
+    // Страница, прочитанная под чужой сессией (вход другого автора в тот же
+    // клиент во время запроса), — видимость того автора: курсором этого она
+    // двигаться не должна. Получатель отбрасывает её до putEvents.
+    _ensureStill(c, userId, 'reading events');
     if (rows.isEmpty) return EventsPage.empty;
     SyncCursor? last;
     final events = <ServerEvent>[];
@@ -588,6 +599,9 @@ final class SupabaseTransport implements SyncTransport {
           .limit(1)
           .maybeSingle(),
     );
+    // Под чужой сессией устройство автора не видно (RLS) и читалось бы как
+    // отозванное — стирание данных автора из-за смены пользователя.
+    _ensureStill(c, userId, 'reading access');
     return AccessSnapshot(
       // Устройство не видно — значит, не наше или удалено: как отозванное.
       deviceRevoked: device == null || device['revoked_at'] != null,
