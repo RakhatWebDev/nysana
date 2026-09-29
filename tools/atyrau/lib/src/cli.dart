@@ -1,0 +1,320 @@
+import 'package:args/args.dart';
+
+/// Process exit codes of the tool.
+abstract final class ExitCodes {
+  /// Success.
+  static const ok = 0;
+
+  /// Error: bad usage, unreadable input, failed step.
+  static const error = 1;
+
+  /// Undescribed discrepancies (compare) or unresolved precheck items.
+  static const unresolved = 2;
+}
+
+/// Default database URL of the local Supabase stack.
+const defaultDbUrl = 'postgres://postgres:postgres@127.0.0.1:54322/postgres';
+
+/// Parsed arguments of one command.
+sealed class CommandArgs {
+  const CommandArgs();
+}
+
+class PrecheckArgs extends CommandArgs {
+  const PrecheckArgs({required this.exportDir, required this.report});
+
+  final String exportDir;
+  final String report;
+}
+
+class ImportArgs extends CommandArgs {
+  const ImportArgs({
+    required this.exportDir,
+    required this.dbUrl,
+    required this.report,
+  });
+
+  final String exportDir;
+  final String dbUrl;
+  final String report;
+}
+
+class RecomputeArgs extends CommandArgs {
+  const RecomputeArgs({required this.dbUrl});
+
+  final String dbUrl;
+}
+
+class CompareArgs extends CommandArgs {
+  const CompareArgs({
+    required this.exportDir,
+    required this.expectedDir,
+    required this.corrections,
+    required this.report,
+    required this.dbUrl,
+  });
+
+  final String exportDir;
+  final String expectedDir;
+
+  /// Path of `known_corrections.yaml`, null when not given.
+  final String? corrections;
+  final String report;
+  final String dbUrl;
+}
+
+class RunArgs extends CommandArgs {
+  const RunArgs({
+    required this.exportDir,
+    required this.expectedDir,
+    required this.corrections,
+    required this.dbUrl,
+    required this.outDir,
+  });
+
+  final String exportDir;
+  final String expectedDir;
+  final String? corrections;
+  final String dbUrl;
+
+  /// Directory that receives the four reports.
+  final String outDir;
+}
+
+class SynthArgs extends CommandArgs {
+  const SynthArgs({required this.seed, required this.outDir});
+
+  final int seed;
+  final String outDir;
+}
+
+/// Thrown for a usage error; the message is shown with the command usage.
+class UsageError implements Exception {
+  UsageError(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// One CLI command: its parser and how to turn parsed results into typed args.
+class CommandSpec {
+  CommandSpec({
+    required this.name,
+    required this.summary,
+    required this.parser,
+    required this.build,
+    this.positionals = const [],
+  });
+
+  final String name;
+  final String summary;
+  final ArgParser parser;
+
+  /// Names of the required positional arguments, in order.
+  final List<String> positionals;
+  final CommandArgs Function(ArgResults results) build;
+
+  String get usage {
+    final pos = positionals.map((p) => ' <$p>').join();
+    final opts = parser.usage;
+    return 'atyrau $name$pos [options]\n  $summary'
+        '${opts.isEmpty ? '' : '\n$opts'}';
+  }
+
+  CommandArgs parse(List<String> args) {
+    final ArgResults results;
+    try {
+      results = parser.parse(args);
+    } on FormatException catch (e) {
+      throw UsageError(e.message);
+    }
+    if (results.rest.length < positionals.length) {
+      throw UsageError(
+        'missing argument <${positionals[results.rest.length]}>',
+      );
+    }
+    if (results.rest.length > positionals.length) {
+      throw UsageError(
+        'unexpected argument "${results.rest[positionals.length]}"',
+      );
+    }
+    return build(results);
+  }
+}
+
+String _required(ArgResults r, String name) {
+  final v = r.option(name);
+  if (v == null || v.isEmpty) {
+    throw UsageError('missing required option --$name');
+  }
+  return v;
+}
+
+int _seed(ArgResults r) {
+  final raw = _required(r, 'seed');
+  final v = int.tryParse(raw);
+  if (v == null) {
+    throw UsageError('--seed must be an integer, got "$raw"');
+  }
+  return v;
+}
+
+List<CommandSpec> buildCommands() => [
+  CommandSpec(
+    name: 'precheck',
+    summary: 'Check the export (manifest, shots, sums) and write the report.',
+    positionals: ['export'],
+    parser: ArgParser()
+      ..addOption(
+        'report',
+        defaultsTo: 'precheck_report.md',
+        help: 'Report file.',
+      ),
+    build: (r) =>
+        PrecheckArgs(exportDir: r.rest[0], report: r.option('report')!),
+  ),
+  CommandSpec(
+    name: 'import',
+    summary: 'Import the export through submit_events as nysana_import.',
+    positionals: ['export'],
+    parser: ArgParser()
+      ..addOption('db', help: 'Database URL (required).')
+      ..addOption(
+        'report',
+        defaultsTo: 'import_report.md',
+        help: 'Report file.',
+      ),
+    build: (r) => ImportArgs(
+      exportDir: r.rest[0],
+      dbUrl: _required(r, 'db'),
+      report: r.option('report')!,
+    ),
+  ),
+  CommandSpec(
+    name: 'recompute',
+    summary: 'Run the real worker until the queue and cursor are empty.',
+    parser: ArgParser()..addOption('db', help: 'Database URL (required).'),
+    build: (r) => RecomputeArgs(dbUrl: _required(r, 'db')),
+  ),
+  CommandSpec(
+    name: 'compare',
+    summary:
+        'Compare core, Firestore and protocols; exit 2 on undescribed '
+        'discrepancies.',
+    positionals: ['export', 'expected'],
+    parser: ArgParser()
+      ..addOption('db', defaultsTo: defaultDbUrl, help: 'Database URL.')
+      ..addOption('corrections', help: 'known_corrections.yaml.')
+      ..addOption(
+        'report',
+        defaultsTo: 'compare_report.md',
+        help: 'Report file.',
+      ),
+    build: (r) => CompareArgs(
+      exportDir: r.rest[0],
+      expectedDir: r.rest[1],
+      corrections: r.option('corrections'),
+      report: r.option('report')!,
+      dbUrl: r.option('db')!,
+    ),
+  ),
+  CommandSpec(
+    name: 'run',
+    summary: 'precheck, import, recompute and compare on a clean local stack.',
+    parser: ArgParser()
+      ..addOption('export', help: 'Export directory (required).')
+      ..addOption('expected', help: 'Expected protocols directory (required).')
+      ..addOption('corrections', help: 'known_corrections.yaml.')
+      ..addOption('db', defaultsTo: defaultDbUrl, help: 'Database URL.')
+      ..addOption('out', defaultsTo: '.', help: 'Directory for the reports.'),
+    build: (r) => RunArgs(
+      exportDir: _required(r, 'export'),
+      expectedDir: _required(r, 'expected'),
+      corrections: r.option('corrections'),
+      dbUrl: r.option('db')!,
+      outDir: r.option('out')!,
+    ),
+  ),
+  CommandSpec(
+    name: 'synth',
+    summary: 'Write a synthetic export of the same shape (for CI and tests).',
+    parser: ArgParser()
+      ..addOption('seed', help: 'Integer seed (required).')
+      ..addOption('out', defaultsTo: 'synthetic_export', help: 'Directory.'),
+    build: (r) => SynthArgs(seed: _seed(r), outDir: r.option('out')!),
+  ),
+];
+
+/// A command implementation. Returns the process exit code.
+typedef CommandHandler = Future<int> Function(CommandArgs args, StringSink out);
+
+/// Runs the tool. [handlers] maps a command name to its implementation; a
+/// command without one reports that it is not implemented yet (exit 1).
+Future<int> runCli(
+  List<String> args, {
+  required StringSink out,
+  required StringSink err,
+  Map<String, CommandHandler> handlers = const {},
+}) async {
+  final commands = {for (final c in buildCommands()) c.name: c};
+  String help() {
+    final b = StringBuffer(
+      'Usage: atyrau <command> [arguments]\n\nCommands:\n',
+    );
+    for (final c in commands.values) {
+      b.writeln('  ${c.name.padRight(10)}${c.summary}');
+    }
+    b.write(
+      '\nRun "atyrau <command> --help" for the options of a command.\n'
+      'Exit codes: 0 success, 1 error, '
+      '2 undescribed discrepancies or unresolved precheck items.',
+    );
+    return b.toString();
+  }
+
+  if (args.isEmpty) {
+    err.writeln(help());
+    return ExitCodes.error;
+  }
+  final name = args.first;
+  if (name == 'help' || name == '--help' || name == '-h') {
+    out.writeln(help());
+    return ExitCodes.ok;
+  }
+  final command = commands[name];
+  if (command == null) {
+    err
+      ..writeln('Unknown command "$name".')
+      ..writeln()
+      ..writeln(help());
+    return ExitCodes.error;
+  }
+  final rest = args.sublist(1);
+  if (rest.contains('--help') || rest.contains('-h')) {
+    out.writeln(command.usage);
+    return ExitCodes.ok;
+  }
+  final CommandArgs parsed;
+  try {
+    parsed = command.parse(rest);
+  } on UsageError catch (e) {
+    err
+      ..writeln('atyrau ${command.name}: ${e.message}')
+      ..writeln()
+      ..writeln(command.usage);
+    return ExitCodes.error;
+  }
+  final handler = handlers[name];
+  if (handler == null) {
+    err.writeln('atyrau ${command.name}: not implemented yet.');
+    return ExitCodes.error;
+  }
+  try {
+    return await handler(parsed, out);
+  } on Exception catch (e) {
+    err.writeln('atyrau ${command.name}: $e');
+    return ExitCodes.error;
+  }
+}
