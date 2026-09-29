@@ -231,9 +231,11 @@ Future<ExportFile> openExport(
     if (j['format'] != exportFormat) {
       throw ExportUnreadable('unsupported content format ${j['format']}');
     }
+    // Глубоко неизменяемые: проверенный конверт нельзя поменять между
+    // проверкой и importEnvelopes().
     envelopes = [
       for (final e in (j['events']! as List).cast<Map<Object?, Object?>>())
-        e.cast<String, Object?>(),
+        frozenJson(e)! as Map<String, Object?>,
     ];
   } on ExportUnreadable {
     rethrow;

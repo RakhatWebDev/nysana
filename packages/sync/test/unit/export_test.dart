@@ -94,6 +94,26 @@ void main() {
     },
   );
 
+  test('verified envelopes cannot be changed after verification', () async {
+    final tampered = await record('u2');
+    final opened = await open(
+      await forge([
+        tampered.envelope,
+        {...tampered.envelope, 'event_id': 'x'},
+      ]),
+    );
+    final ok = opened.events.single.envelope;
+    expect(() => ok['author_user_id'] = 'u1', throwsUnsupportedError);
+    expect(
+      () => (ok['payload']! as Map<String, Object?>)['forged'] = true,
+      throwsUnsupportedError,
+    );
+    expect(
+      () => opened.rejected.single.envelope['event_id'] = 'y',
+      throwsUnsupportedError,
+    );
+  });
+
   test('a genuine multi-author shared-tablet file is accepted', () async {
     await record('u2');
     await record('u1');
