@@ -13,7 +13,12 @@ ValueValidator matchValueValidator(
       RoundSubject(:final matchId, :final round) =>
         !knownMatchIds.contains(matchId) || round > p.rounds
             ? 'unknown_subject'
-            : checkValue(v, arrows: p.arrowsPerRound, allowed: p.arrowValues),
+            : checkValue(
+                v,
+                arrows: p.arrowsPerRound,
+                allowed: p.arrowValues,
+                input: p.input,
+              ),
       ShootoffSubject(:final matchId, :final phase) =>
         !knownMatchIds.contains(matchId) || phase > p.shootoff.length
             ? 'unknown_subject'
@@ -183,6 +188,7 @@ MatchResult decideMatch(
         decided(total1 > total2 ? 1 : 2, 'score');
       } else {
         var exhausted = true;
+        phases:
         for (var i = 0; i < p.shootoff.length && status != 'decided'; i++) {
           final phase = p.shootoff[i];
           switch (phase) {
@@ -191,7 +197,7 @@ MatchResult decideMatch(
               final s2 = done('so:$id:2:${i + 1}', arrows);
               if (s1 == null || s2 == null) {
                 exhausted = false;
-                i = p.shootoff.length; // ждём ввода этой фазы
+                break phases; // ждём ввода этой фазы
               } else if (s1.total != s2.total) {
                 decided(s1.total > s2.total ? 1 : 2, 'shootoff');
               }

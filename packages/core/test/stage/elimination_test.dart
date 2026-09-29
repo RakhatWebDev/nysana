@@ -6,7 +6,7 @@ import '../support/event_builder.dart';
 const params = BracketParams(
   size: FixedBracketSize(4),
   thirdPlace: true,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: MatchCumulativeParams(
     rounds: 1,
     arrowsPerRound: 1,
@@ -347,5 +347,32 @@ void main() {
     final s = fold(['a', 'b', 'c', 'd'], [swap]);
     expect(codes(s.flags), ['invalid_value:${swap.eventId}']);
     expect(view(s).first, ['r1:p1', 'a', 'd', 'none', null]);
+  });
+
+  test('two entries scored on one side of a match is a conflict, and the '
+      'match is not decided', () {
+    final b = EventBuilder();
+    final s = fold(
+      ['a', 'b', 'c', 'd'],
+      [
+        ...b.round('m11', 1, 1, 'a', [1]),
+        ...b.round('m11', 1, 1, 'c', [0]),
+        ...b.round('m11', 1, 2, 'd', [0]),
+        b.matchCompleted('m11'),
+      ],
+    );
+    expect(s.bySlot('r1:p1').winner, isNull);
+    expect(
+      codes(s.flags),
+      containsAll(['bracket_conflict:m11:1', 'match_completion_invalid:m11']),
+    );
+  });
+
+  test('voiding a shootoff measurement removes it', () {
+    final b = EventBuilder();
+    final measured = b.measured('m11', 1, 'a', 10);
+    final s = fold(['a', 'b', 'c', 'd'], [measured, b.voidEvent(measured)]);
+    expect(s.flags, isEmpty);
+    expect(s.bySlot('r1:p1').result.status, 'pending');
   });
 }

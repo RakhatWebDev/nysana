@@ -54,11 +54,18 @@ bool isComplete(ScoreValue v, int arrows) => switch (v) {
 };
 
 /// null — значение допустимо; иначе код причины (флаг invalid_value).
+/// [input] — режим ввода параметров (`per_arrow` | `end_total`): значение
+/// другой формы — `input_mode_mismatch` (итог вместо стрел потерял бы
+/// тай-брейки по стрелам). `null` — форма не проверяется (фазы
+/// перестрелки: там ввод всегда постреловой).
 String? checkValue(
   ScoreValue v, {
   required int arrows,
   required List<int> allowed,
+  String? input,
 }) {
+  if (input == 'per_arrow' && v is! ArrowsValue) return 'input_mode_mismatch';
+  if (input == 'end_total' && v is! TotalValue) return 'input_mode_mismatch';
   switch (v) {
     case ArrowsValue(arrows: final a):
       if (a.length > arrows) return 'too_many_arrows';

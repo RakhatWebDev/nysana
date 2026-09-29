@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(39);
+select plan(43);
 
 do $$
 begin
@@ -46,6 +46,10 @@ language sql as $$
 $$;
 create function pg_temp.as_user(p_user text) returns void
 language sql as $$ select tests.login(tests.wid(p_user)) $$;
+create function pg_temp.resolve(p_outcome text, p_selector jsonb) returns jsonb
+language sql as $$
+  select tests.ev('quarantine.resolved', jsonb_build_object('outcome', p_outcome) || p_selector)
+$$;
 
 -- судья отправляет подходы
 do $$
@@ -140,6 +144,58 @@ select is(tests.sub(pg_temp.sign('p2', 'upheld')), 'accepted', 'a board member r
 reset role;
 select is((select status || ':' || outcome from public.protest_case where id = tests.val('p2')::uuid),
   'decided:upheld', 'the latest signatures agree: decided');
+
+-- регрессия (подпроект 3, ревью задач 12–13): прежние подписи в
+-- nysana_private.protest_tally считаются по nysana_private.admitted(l), а не
+-- по ingest_status = 'accepted'. Подпись, выпущенная из карантина, остаётся
+-- ingest_status = 'quarantined' — её должна учесть следующая живая подпись.
+do $$ begin perform pg_temp.as_user('u_j1'); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(pg_temp.endev('score.entered', 'e2', 3));
+  perform tests.submit(pg_temp.endev('score.submitted', 'e2', 3));
+end $$;
+reset role;
+do $$ begin perform pg_temp.as_user('u_tm1'); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.put('p10', gen_random_uuid()::text);
+  perform tests.submit(pg_temp.protest('p10', 'e2', 3));
+end $$;
+reset role;
+-- подпись credentials_chair — сразу в карантине (причина не важна)
+do $$
+declare v_unit uuid; v_side smallint;
+begin
+  select unit_id, side into v_unit, v_side from public.protest_case where id = tests.val('p10')::uuid;
+  perform tests.put('p10sig', tests.raw_event('protest.decision_signed', tests.wid('s1'),
+    jsonb_build_object(
+      'payload', jsonb_build_object('protest_id', tests.val('p10'), 'outcome', 'upheld'),
+      'author_user_id', tests.wid('u_cred'), 'author_person_id', tests.person_of(tests.wid('u_cred')),
+      'unit_id', v_unit, 'side', v_side, 'level', 'unit',
+      'ingest_status', 'quarantined', 'ingest_reason', 'manual_import'))::text);
+end $$;
+select is((select status from public.protest_case where id = tests.val('p10')::uuid), 'open',
+  'quarantine regression: a quarantined signature does not count');
+do $$ begin perform pg_temp.as_user('u_hj'); end $$;
+set local role authenticated;
+do $$
+begin
+  perform tests.submit(pg_temp.resolve('accept', jsonb_build_object('event_ids',
+    jsonb_build_array(tests.val('p10sig')))));
+end $$;
+reset role;
+select is((select status from public.protest_case where id = tests.val('p10')::uuid), 'open',
+  'quarantine regression: the released signature alone covers one board role');
+-- живая подпись head_judge: кворум all набирается, только если прежняя
+-- (выпущенная, ingest_status = 'quarantined') подпись учтена через admitted()
+set local role authenticated;
+select is(tests.sub(pg_temp.sign('p10', 'upheld')), 'accepted', 'quarantine regression: live signature');
+reset role;
+select is((select status || ':' || outcome from public.protest_case where id = tests.val('p10')::uuid),
+  'decided:upheld', 'quarantine regression: a prior signature released from quarantine counts toward the quorum');
 
 -- окно протеста сетки: от действующего match.completed
 do $$ begin perform pg_temp.as_user('u_j1'); end $$;

@@ -120,4 +120,80 @@ void main() {
     );
     expect(rows, isEmpty);
   });
+
+  test('points without best_n add up every scoring place', () {
+    final rows = teamStanding(
+      params: const TeamStandingParams(
+        groupBy: 'country',
+        mode: 'points_by_place',
+        points: [5, 3, 1],
+      ),
+      competitions: [comp1],
+      groupOfEntry: group,
+    );
+    // KAZ: a (1) + c (3) → 5 + 1; KGZ: b (2) → 3.
+    expect(view(rows), [
+      [
+        'KAZ',
+        1,
+        const [0, 0, 0],
+        6,
+      ],
+      [
+        'KGZ',
+        2,
+        const [0, 0, 0],
+        3,
+      ],
+    ]);
+  });
+
+  test('a tie keeps the alphabetical order, whatever order the groups '
+      'appear in', () {
+    final rows = teamStanding(
+      params: const TeamStandingParams(groupBy: 'country', mode: 'medals'),
+      competitions: [
+        [
+          const FinalPlace('z', 1, 'bracket'), // MNG
+          const FinalPlace('b', 1, 'bracket'), // KGZ
+        ],
+      ],
+      groupOfEntry: group,
+    );
+    expect(view(rows), [
+      [
+        'KGZ',
+        1,
+        const [1, 0, 0],
+        0,
+      ],
+      [
+        'MNG',
+        1,
+        const [1, 0, 0],
+        0,
+      ],
+    ]);
+  });
+
+  test('a place below 1 is ignored, not a crash', () {
+    final rows = teamStanding(
+      params: const TeamStandingParams(groupBy: 'country', mode: 'medals'),
+      competitions: [
+        [
+          const FinalPlace('a', 0, 'bracket'),
+          const FinalPlace('b', 1, 'bracket'),
+        ],
+      ],
+      groupOfEntry: group,
+    );
+    expect(view(rows), [
+      [
+        'KGZ',
+        1,
+        const [1, 0, 0],
+        0,
+      ],
+    ]);
+  });
 }

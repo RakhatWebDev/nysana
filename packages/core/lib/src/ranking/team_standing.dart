@@ -1,4 +1,5 @@
 import '../formats/team_params.dart';
+import '../util/safe_int.dart';
 import '../util/stable_sort.dart';
 import 'final_ranking.dart';
 
@@ -7,7 +8,8 @@ final class TeamRow {
   final int rank;
   final List<int> medals;
   final int points;
-  const TeamRow(this.groupKey, this.rank, this.medals, this.points);
+  TeamRow(this.groupKey, this.rank, List<int> medals, this.points)
+    : medals = List.unmodifiable(medals);
 
   Map<String, Object?> toJson() => {
     'group_key': groupKey,
@@ -25,29 +27,39 @@ List<TeamRow> teamStanding({
   final medals = <String, List<int>>{};
   final points = <String, int>{};
   final isMedals = params.mode == 'medals';
+  final table = params.points;
+  if (!isMedals && table == null) {
+    throw ArgumentError.value(
+      params.mode,
+      'params',
+      'points mode needs points',
+    );
+  }
 
   for (final comp in competitions) {
     if (isMedals) {
       for (final fp in comp) {
         final g = groupOfEntry[fp.entryId];
         final place = fp.place;
-        if (g == null || place == null || place > 3) continue;
+        // Место < 1 — не место (финальная расстановка такого не даёт).
+        if (g == null || place == null || place < 1 || place > 3) continue;
         (medals[g] ??= [0, 0, 0])[place - 1]++;
       }
     } else {
-      final table = params.points!;
       final perGroup = <String, List<int>>{};
       for (final fp in comp) {
         final g = groupOfEntry[fp.entryId];
         final place = fp.place;
-        if (g == null || place == null) continue;
-        final pts = place <= table.length ? table[place - 1] : 0;
+        if (g == null || place == null || place < 1) continue;
+        final pts = place <= table!.length ? table[place - 1] : 0;
         if (pts > 0) (perGroup[g] ??= []).add(pts);
       }
       for (final e in perGroup.entries) {
         final best = stableSorted(e.value, (a, b) => b.compareTo(a));
         final take = params.bestN == null ? best : best.take(params.bestN!);
-        points[e.key] = (points[e.key] ?? 0) + take.fold(0, (a, b) => a + b);
+        points[e.key] = checkedInt(
+          (points[e.key] ?? 0) + take.fold(0, (a, b) => a + b),
+        );
       }
     }
   }

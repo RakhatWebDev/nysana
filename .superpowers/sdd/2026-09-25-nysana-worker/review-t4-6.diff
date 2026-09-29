@@ -1,0 +1,1451 @@
+## Commits
+ea650d1 feat(worker): advisory lease with epoch fencing
+9ae4179 feat(worker): postgres store — horizon reads and stage inputs
+eb65723 feat(worker): event model and store interface
+## Stat
+ server/worker/lib/src/lease.dart              | 100 ++++++++++++
+ server/worker/lib/src/model.dart              | 128 +++++++++++++++
+ server/worker/lib/src/pg_store.dart           | 199 +++++++++++++++++++++++
+ server/worker/lib/src/store.dart              | 175 ++++++++++++++++++++
+ server/worker/test/it/lease_test.dart         | 116 ++++++++++++++
+ server/worker/test/it/pg_store_read_test.dart | 221 ++++++++++++++++++++++++++
+ server/worker/test/it/placeholder_test.dart   |  10 --
+ server/worker/test/it/support/db.dart         | 165 +++++++++++++++++++
+ server/worker/test/support/memory_store.dart  |  97 +++++++++++
+ server/worker/test/unit/model_test.dart       | 163 +++++++++++++++++++
+ 10 files changed, 1364 insertions(+), 10 deletions(-)
+## Diff
+diff --git a/server/worker/lib/src/lease.dart b/server/worker/lib/src/lease.dart
+new file mode 100644
+index 0000000..3f26b4c
+--- /dev/null
++++ b/server/worker/lib/src/lease.dart
+@@ -0,0 +1,100 @@
++import 'package:postgres/postgres.dart';
++
++/// Ключ advisory-блокировки воркера (§4): единственный активный экземпляр
++/// держит `pg_advisory_lock(lockKey)` на отдельной сессии.
++const int leaseLockKey = 7201;
++
++/// Транзакция воркера начата `nysana_private.proj_begin(epoch)`, и БД
++/// ответила `stale_epoch` (P0001, §4): эпоха аренды уже другая — другой
++/// экземпляр стал главным, а этот зомби ничего не записал. `main` ловит это
++/// исключение и выходит с кодом 3.
++final class StaleEpoch implements Exception {
++  const StaleEpoch();
++
++  @override
++  String toString() => 'StaleEpoch: another worker instance holds the lease';
++}
++
++/// `nysana_private.proj_begin(epoch)` в сессии [s] (обычно первая инструкция
++/// пишущей транзакции воркера, §4 шаг 4) — переводит `stale_epoch` из БД в
++/// [StaleEpoch]; любая другая ошибка идёт дальше как есть.
++Future<void> projBegin(Session s, int epoch) async {
++  try {
++    await s.execute(
++      Sql.named('select nysana_private.proj_begin(@epoch)'),
++      parameters: {'epoch': epoch},
++    );
++  } on ServerException catch (e) {
++    if (e.code == 'P0001' && e.message == 'stale_epoch') {
++      throw const StaleEpoch();
++    }
++    rethrow;
++  }
++}
++
++/// Единственный активный экземпляр воркера (§4): advisory lock на выделенной
++/// сессии [_connection] плюс эпоха fencing в `worker_lease`. [_connection] не
++/// используется ни для чего другого — блокировка сессионная, потеря сессии
++/// теряет и блокировку.
++final class Lease {
++  Lease(this._connection, {required this.holder});
++
++  final Connection _connection;
++
++  /// `worker_lease.holder` — метка процесса (`NYSANA_WORKER_HOLDER`).
++  final String holder;
++
++  int? _epoch;
++
++  /// Эпоха, полученная последним успешным [tryAcquire]. Читать до первого
++  /// успешного захвата — ошибка использования.
++  int get epoch {
++    final e = _epoch;
++    if (e == null) {
++      throw StateError('Lease.epoch read before a successful tryAcquire()');
++    }
++    return e;
++  }
++
++  /// `pg_try_advisory_lock` на этой сессии (§4 шаг 2); при успехе —
++  /// `epoch = epoch + 1` в `worker_lease` (шаг 3: кеши воркера сбрасываются
++  /// заново с новой эпохой, это уже забота вызывающего). `worker_lease` не
++  /// под `proj_guard` (в отличие от прочих `proj_*`-таблиц, задача 3
++  /// подпроекта) — эпоха меняется этим же обновлением, без `proj_begin`.
++  /// `false`, если блокировку уже держит другой экземпляр.
++  Future<bool> tryAcquire() async {
++    final locked = await _connection.execute(
++      Sql.named('select pg_try_advisory_lock(@key)'),
++      parameters: {'key': leaseLockKey},
++    );
++    if (locked.first.first != true) return false;
++    final result = await _connection.execute(
++      Sql.named('''
++        update public.worker_lease
++        set epoch = epoch + 1, holder = @holder, heartbeat_at = now()
++        where singleton
++        returning epoch
++      '''),
++      parameters: {'holder': holder},
++    );
++    _epoch = result.first.first! as int;
++    return true;
++  }
++
++  /// `heartbeat_at = now()` (§4 шаг 5); не проверяет и не меняет эпоху.
++  Future<void> heartbeat() async {
++    await _connection.execute(
++      'update public.worker_lease set heartbeat_at = now() where singleton',
++    );
++  }
++
++  /// Отпускает advisory lock. Эпоха в БД остаётся: следующий `tryAcquire`
++  /// (этим же или другим экземпляром) увеличит её сам.
++  Future<void> release() async {
++    await _connection.execute(
++      Sql.named('select pg_advisory_unlock(@key)'),
++      parameters: {'key': leaseLockKey},
++    );
++    _epoch = null;
++  }
++}
+diff --git a/server/worker/lib/src/model.dart b/server/worker/lib/src/model.dart
+new file mode 100644
+index 0000000..48f1eed
+--- /dev/null
++++ b/server/worker/lib/src/model.dart
+@@ -0,0 +1,128 @@
++import 'package:nysana_core/nysana_core.dart' as core;
++
++/// Строка журнала событий (§3.6), как её видит воркер: подмножество колонок
++/// `event_log` плюс `admitted` (`nysana_private.admitted`, §13 дополнения
++/// подпроекта 2 — принято при получении или принято из карантина).
++final class StoredEvent {
++  const StoredEvent({
++    required this.seq,
++    required this.txId,
++    required this.eventId,
++    required this.tournamentId,
++    this.stageId,
++    this.unitId,
++    required this.type,
++    required this.level,
++    required this.payload,
++    this.supersedesEventId,
++    this.authorityRef,
++    required this.authorPersonId,
++    this.onBehalfOfPersonId,
++    required this.source,
++    this.unitEventNo,
++    this.stageEventNo,
++    this.stageEventNoSeen,
++    required this.effectiveAt,
++    required this.ingestStatus,
++    required this.admitted,
++  });
++
++  /// `event_log.seq`.
++  final int seq;
++
++  /// `event_log.tx_id` (Postgres `xid8`) как десятичная строка: значение
++  /// шире знакового 64-битного `int`, а здесь важны только сравнение и то,
++  /// чтобы отдать его назад в SQL — не арифметика.
++  final String txId;
++  final String eventId;
++  final String tournamentId;
++  final String? stageId;
++  final String? unitId;
++  final String type;
++
++  /// unit | match | stage | tournament.
++  final String level;
++  final Map<String, Object?> payload;
++  final String? supersedesEventId;
++  final String? authorityRef;
++  final String authorPersonId;
++  final String? onBehalfOfPersonId;
++
++  /// device | paper | manual_import | legacy_import.
++  final String source;
++  final int? unitEventNo;
++  final int? stageEventNo;
++  final int? stageEventNoSeen;
++
++  /// `event_log.effective_at`, UTC.
++  final DateTime effectiveAt;
++
++  /// accepted | quarantined | rejected.
++  final String ingestStatus;
++
++  /// `nysana_private.admitted(l)` — действующее событие: принято при
++  /// получении, либо принято из карантина.
++  final bool admitted;
++
++  /// Позиция в журнале (§5.2), для горизонта и курсора.
++  Cursor get cursor => Cursor(txId, seq);
++
++  /// Событие ядра (§2.8). `effectiveAtMs` — миллисекунды от эпохи, из
++  /// [effectiveAt] в UTC (единственное время в ядре).
++  core.Event toCoreEvent() => core.Event(
++    eventId: eventId,
++    type: type,
++    stageId: stageId ?? '',
++    unitId: unitId,
++    authorPersonId: authorPersonId,
++    onBehalfOfPersonId: onBehalfOfPersonId,
++    source: source,
++    supersedesEventId: supersedesEventId,
++    authorityRef: authorityRef,
++    unitEventNo: unitEventNo,
++    stageEventNo: stageEventNo,
++    stageEventNoSeen: stageEventNoSeen,
++    seq: seq,
++    effectiveAtMs: effectiveAt.toUtc().millisecondsSinceEpoch,
++    payload: payload,
++  );
++}
++
++/// Позиция в журнале событий: `(tx_id, seq)` (§5.2). Порядок — сначала по
++/// транзакции, затем по `seq` внутри неё (порядок сервера, §3.6).
++final class Cursor implements Comparable<Cursor> {
++  const Cursor(this.txId, this.seq);
++
++  /// `xid8` как десятичная строка (см. [StoredEvent.txId]).
++  final String txId;
++  final int seq;
++
++  @override
++  int compareTo(Cursor other) {
++    final byTx = _compareXid8(txId, other.txId);
++    if (byTx != 0) return byTx;
++    return seq.compareTo(other.seq);
++  }
++
++  bool operator <(Cursor other) => compareTo(other) < 0;
++  bool operator <=(Cursor other) => compareTo(other) <= 0;
++  bool operator >(Cursor other) => compareTo(other) > 0;
++  bool operator >=(Cursor other) => compareTo(other) >= 0;
++
++  @override
++  bool operator ==(Object other) =>
++      other is Cursor && other.txId == txId && other.seq == seq;
++
++  @override
++  int get hashCode => Object.hash(txId, seq);
++
++  @override
++  String toString() => 'Cursor($txId, $seq)';
++
++  /// `xid8` из Postgres приходит без ведущих нулей и неотрицателен: короче
++  /// строка — меньше число, при равной длине — обычное сравнение строк.
++  static int _compareXid8(String a, String b) {
++    if (a.length != b.length) return a.length.compareTo(b.length);
++    return a.compareTo(b);
++  }
++}
+diff --git a/server/worker/lib/src/pg_store.dart b/server/worker/lib/src/pg_store.dart
+new file mode 100644
+index 0000000..3dbd1e1
+--- /dev/null
++++ b/server/worker/lib/src/pg_store.dart
+@@ -0,0 +1,199 @@
++import 'package:postgres/postgres.dart';
++
++import 'model.dart';
++import 'store.dart';
++
++const _eventColumns = '''
++  l.seq, l.tx_id::text as tx_id, l.event_id, l.tournament_id, l.stage_id,
++  l.unit_id, l.type, l.level, l.payload, l.supersedes_event_id,
++  l.authority_ref, l.author_person_id, l.on_behalf_of_person_id,
++  l.source::text as source, l.unit_event_no, l.stage_event_no,
++  l.stage_event_no_seen, l.effective_at, l.ingest_status::text as ingest_status,
++  nysana_private.admitted(l) as admitted
++''';
++
++/// [WorkerStore] на Postgres (§2): воркер работает только как роль
++/// `nysana_worker` (§5.1) — [connect] открывает `NYSANA_DB_URL` и сразу
++/// переключает сессию через `set role nysana_worker`. В этой задаче —
++/// только чтение (§5.2 горизонт/курсор, §6 снимок этапа); запись
++/// (`writeStage`, `advanceCursor`) и очередь турниров (`tournamentsWithWork`)
++/// — задачи `fold`/`projection`/`loop`.
++final class PgStore implements WorkerStore {
++  PgStore(this._connection);
++
++  final Connection _connection;
++
++  /// Открывает [dbUrl] (`postgres://user[:password]@host[:port]/db`) как
++  /// `Connection.open`, затем `set role nysana_worker`.
++  static Future<PgStore> connect(String dbUrl) async {
++    final uri = Uri.parse(dbUrl);
++    final userInfo = uri.userInfo.split(':');
++    final connection = await Connection.open(
++      Endpoint(
++        host: uri.host,
++        port: uri.hasPort ? uri.port : 5432,
++        database: uri.pathSegments.isEmpty
++            ? 'postgres'
++            : uri.pathSegments.first,
++        username: userInfo.isEmpty || userInfo.first.isEmpty
++            ? null
++            : userInfo.first,
++        password: userInfo.length > 1 ? userInfo[1] : null,
++      ),
++      settings: const ConnectionSettings(sslMode: SslMode.disable),
++    );
++    await connection.execute('set role nysana_worker');
++    return PgStore(connection);
++  }
++
++  @override
++  Future<(List<StoredEvent>, Cursor?)> readAbove(
++    String tournamentId,
++    Cursor? after, {
++    int limit = 500,
++  }) async {
++    final result = await _connection.execute(
++      Sql.named('''
++select $_eventColumns
++from public.event_log l
++where l.tournament_id = @t::uuid
++  and (l.tx_id, l.seq) > (@tx::xid8, @seq)
++  and l.tx_id < pg_snapshot_xmin(pg_current_snapshot())
++  and l.ingest_status <> 'rejected'
++order by l.tx_id, l.seq
++limit @limit
++'''),
++      parameters: {
++        't': tournamentId,
++        'tx': after?.txId ?? '0',
++        'seq': after?.seq ?? 0,
++        'limit': limit,
++      },
++    );
++    final events = [
++      for (final row in result) _toStoredEvent(row.toColumnMap()),
++    ];
++    return (events, events.isEmpty ? null : events.last.cursor);
++  }
++
++  @override
++  Future<List<StoredEvent>> admittedEventsOfStage(String stageId) async {
++    final result = await _connection.execute(
++      Sql.named('''
++select $_eventColumns
++from public.event_log l
++where l.stage_id = @s::uuid and nysana_private.admitted(l)
++order by l.tx_id, l.seq
++'''),
++      parameters: {'s': stageId},
++    );
++    return [for (final row in result) _toStoredEvent(row.toColumnMap())];
++  }
++
++  @override
++  Future<StageInputs?> stageInputs(String stageId) async {
++    final stageRows = await _connection.execute(
++      Sql.named('''
++select s.id, s.tournament_id, s.competition_id, s.kind::text as kind, s.seq,
++       s.params, td.params as discipline_params
++from public.stage s
++join public.competition c on c.id = s.competition_id
++join public.tournament_discipline td on td.id = c.tournament_discipline_id
++where s.id = @s::uuid and s.started_at is not null
++'''),
++      parameters: {'s': stageId},
++    );
++    if (stageRows.isEmpty) return null;
++    final stage = stageRows.first.toColumnMap();
++
++    final fieldRows = await _connection.execute(
++      Sql.named(
++        'select entry_id::text as entry_id from public.stage_field '
++        'where stage_id = @s::uuid',
++      ),
++      parameters: {'s': stageId},
++    );
++    final matchRows = await _connection.execute(
++      Sql.named('''
++select id, kind, round, "position" from public.match
++where stage_id = @s::uuid
++order by round, "position"
++'''),
++      parameters: {'s': stageId},
++    );
++    final events = await admittedEventsOfStage(stageId);
++
++    return StageInputs(
++      stageId: stage['id'] as String,
++      tournamentId: stage['tournament_id'] as String,
++      competitionId: stage['competition_id'] as String,
++      stageKind: stage['kind'] as String,
++      stageSeq: stage['seq'] as int,
++      stageParams: _asMap(stage['params']),
++      disciplineParams: _asMap(stage['discipline_params']),
++      fieldEntryIds: [
++        for (final row in fieldRows) row.toColumnMap()['entry_id'] as String,
++      ],
++      matches: [for (final row in matchRows) _toStageMatch(row.toColumnMap())],
++      events: events,
++    );
++  }
++
++  @override
++  Future<List<String>> tournamentsWithWork() {
++    throw UnimplementedError('written by the loop module (a later task)');
++  }
++
++  @override
++  Future<ProjectionSet> currentProjections(String stageId) {
++    throw UnimplementedError('written by the projection module (a later task)');
++  }
++
++  @override
++  Future<void> writeStage(int epoch, StageWrite w) {
++    throw UnimplementedError('written by the projection module (a later task)');
++  }
++
++  @override
++  Future<void> advanceCursor(
++    int epoch,
++    String tournamentId,
++    Cursor c,
++    String coreVersion,
++  ) {
++    throw UnimplementedError('written by the loop module (a later task)');
++  }
++
++  StoredEvent _toStoredEvent(Map<String, dynamic> row) => StoredEvent(
++    seq: row['seq'] as int,
++    txId: row['tx_id'] as String,
++    eventId: row['event_id'] as String,
++    tournamentId: row['tournament_id'] as String,
++    stageId: row['stage_id'] as String?,
++    unitId: row['unit_id'] as String?,
++    type: row['type'] as String,
++    level: row['level'] as String,
++    payload: _asMap(row['payload']),
++    supersedesEventId: row['supersedes_event_id'] as String?,
++    authorityRef: row['authority_ref'] as String?,
++    authorPersonId: row['author_person_id'] as String,
++    onBehalfOfPersonId: row['on_behalf_of_person_id'] as String?,
++    source: row['source'] as String,
++    unitEventNo: row['unit_event_no'] as int?,
++    stageEventNo: row['stage_event_no'] as int?,
++    stageEventNoSeen: row['stage_event_no_seen'] as int?,
++    effectiveAt: (row['effective_at'] as DateTime).toUtc(),
++    ingestStatus: row['ingest_status'] as String,
++    admitted: row['admitted'] as bool,
++  );
++
++  StageMatch _toStageMatch(Map<String, dynamic> row) => StageMatch(
++    matchId: row['id'] as String,
++    kind: row['kind'] as String,
++    round: row['round'] as int,
++    position: row['position'] as int,
++  );
++
++  Map<String, Object?> _asMap(Object? v) =>
++      v == null ? const {} : Map<String, Object?>.from(v as Map);
++}
+diff --git a/server/worker/lib/src/store.dart b/server/worker/lib/src/store.dart
+new file mode 100644
+index 0000000..db4c431
+--- /dev/null
++++ b/server/worker/lib/src/store.dart
+@@ -0,0 +1,175 @@
++import 'model.dart';
++
++/// Строка `match` этапа (§6: слот сетки → `match_id`).
++final class StageMatch {
++  const StageMatch({
++    required this.matchId,
++    required this.kind,
++    required this.round,
++    required this.position,
++  });
++
++  final String matchId;
++
++  /// main | third.
++  final String kind;
++  final int round;
++  final int position;
++}
++
++/// Всё, что нужно ядру для полной свёртки этапа (§6): заморожённый на
++/// `stage.started` состав и сетка, параметры дисциплины, действующие
++/// события. Снимок под конкретный вид ядра (`QualificationSnapshot` и т.
++/// п.) собирает модуль `snapshot` — здесь только сырые данные из БД,
++/// `WorkerStore.stageInputs` возвращает `null`, если у этапа нет
++/// действующего `stage.started`.
++final class StageInputs {
++  const StageInputs({
++    required this.stageId,
++    required this.tournamentId,
++    required this.competitionId,
++    required this.stageKind,
++    required this.stageSeq,
++    required this.stageParams,
++    required this.disciplineParams,
++    required this.fieldEntryIds,
++    required this.matches,
++    required this.events,
++  });
++
++  final String stageId;
++  final String tournamentId;
++  final String competitionId;
++
++  /// qualification | elimination | aggregate (`stage.kind`).
++  final String stageKind;
++  final int stageSeq;
++  final Map<String, Object?> stageParams;
++
++  /// `tournament_discipline.params` дисциплины программы этапа.
++  final Map<String, Object?> disciplineParams;
++
++  /// `stage_field` — заморожённый на `stage.started` состав.
++  final List<String> fieldEntryIds;
++
++  /// `match` этапа (для сеток; пусто вне elimination).
++  final List<StageMatch> matches;
++
++  /// Действующие события этапа (`admittedEventsOfStage`), по `(tx_id, seq)`.
++  final List<StoredEvent> events;
++}
++
++/// Текущие строки проекций этапа (§7) — снимок, записанный предыдущей
++/// сверткой, для сравнения с новой при записи (`writeStage`). Ключ — имя
++/// таблицы (`proj_unit_score`, `proj_standing`, …), значение — её строки как
++/// в БД. Сборка дифа — забота модуля `projection` (последующая задача).
++final class ProjectionSet {
++  const ProjectionSet({this.tables = const {}});
++
++  final Map<String, List<Map<String, Object?>>> tables;
++
++  List<Map<String, Object?>> operator [](String table) =>
++      tables[table] ?? const [];
++}
++
++/// Сообщение в канал (§8: `t:{tid}:public` или `t:{tid}:staff`), отправляется
++/// в той же транзакции, что и запись проекций — уходит только после коммита.
++final class ChannelMessage {
++  const ChannelMessage({required this.channel, required this.payload});
++
++  final String channel;
++  final Map<String, Object?> payload;
++}
++
++/// Один результат свёртки этапа (§5.2, §7) для `WorkerStore.writeStage`:
++/// позиция курсора на момент свёртки, статус этапа, изменившиеся строки
++/// проекций и сообщения в каналы для одной короткой транзакции. Сборка строк
++/// из выхода ядра и сравнение с [ProjectionSet] — модули `fold`/`projection`
++/// (последующие задачи); здесь только контейнер данных.
++final class StageWrite {
++  const StageWrite({
++    required this.stageId,
++    required this.tournamentId,
++    required this.cursor,
++    required this.computedAtStageEventNo,
++    required this.coreVersion,
++    this.flags = const [],
++    this.error,
++    this.upserts = const {},
++    this.deletes = const {},
++    this.channelMessages = const [],
++  });
++
++  final String stageId;
++  final String tournamentId;
++
++  /// Позиция турнирного курсора на момент свёртки
++  /// (`proj_stage_status.cursor_tx`/`cursor_seq`, §5.2).
++  final Cursor cursor;
++
++  /// `proj_stage_status.computed_at_stage_event_no` — последний
++  /// `stage_event_no` этапа.
++  final int computedAtStageEventNo;
++  final String coreVersion;
++
++  /// `proj_stage_status.flags` — строки `'<код>:<ссылка>'`.
++  final List<String> flags;
++
++  /// `proj_stage_status.error` — текст исключения ядра, если свёртка упала.
++  final String? error;
++
++  /// Таблица → строки для upsert (значения несут свой первичный ключ).
++  final Map<String, List<Map<String, Object?>>> upserts;
++
++  /// Таблица → значения первичных ключей строк для удаления (строк, которых
++  /// больше нет в выходе ядра).
++  final Map<String, List<Map<String, Object?>>> deletes;
++  final List<ChannelMessage> channelMessages;
++}
++
++/// Весь SQL воркера (§2 доп. подпроекта 3): реализация на Postgres
++/// (`PgStore`) и подмена в памяти для модульных тестов (`MemoryStore`,
++/// `test/support`).
++abstract interface class WorkerStore {
++  /// Турниры, у которых есть события выше `worker_cursor` ниже горизонта,
++  /// либо нет строки `worker_cursor` (§5.2, шаг 2).
++  Future<List<String>> tournamentsWithWork();
++
++  /// События турнира выше [after] (или с начала журнала, если `null`),
++  /// строго ниже горизонта, по `(tx_id, seq)`, не более [limit] штук (§5.2,
++  /// шаг 2). Возвращает сами события и курсор последней отданной строки
++  /// (`null`, если ничего не отдано).
++  Future<(List<StoredEvent>, Cursor?)> readAbove(
++    String tournamentId,
++    Cursor? after, {
++    int limit = 500,
++  });
++
++  /// Действующие события этапа (`nysana_private.admitted`), по `(tx_id,
++  /// seq)` — вход полной свёртки (§5.2, шаг 5).
++  Future<List<StoredEvent>> admittedEventsOfStage(String stageId);
++
++  /// Снимок этапа для ядра (§6). `null`, если у этапа нет действующего
++  /// `stage.started`.
++  Future<StageInputs?> stageInputs(String stageId);
++
++  /// Строки проекций этапа, записанные предыдущей сверткой (§7), для дифа.
++  Future<ProjectionSet> currentProjections(String stageId);
++
++  /// Одна транзакция: `nysana_private.proj_begin(epoch)`, диф
++  /// [StageWrite.upserts]/[StageWrite.deletes], `proj_stage_status`,
++  /// сообщения в каналы (§5.2, шаг 6; §8). Бросает `StaleEpoch`, если
++  /// `proj_begin` не совпал с эпохой аренды.
++  Future<void> writeStage(int epoch, StageWrite w);
++
++  /// `worker_cursor` турнира — новая позиция и версия ядра, в той же
++  /// транзакции, начатой `proj_begin(epoch)` (§5.2, шаг 6; §3).
++  Future<void> advanceCursor(
++    int epoch,
++    String tournamentId,
++    Cursor c,
++    String coreVersion,
++  );
++
++  // Очередь пересчёта, параметры дисциплин, протесты — методы задач 11–13.
++}
+diff --git a/server/worker/test/it/lease_test.dart b/server/worker/test/it/lease_test.dart
+new file mode 100644
+index 0000000..354a70f
+--- /dev/null
++++ b/server/worker/test/it/lease_test.dart
+@@ -0,0 +1,116 @@
++import 'package:nysana_worker/src/lease.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++
++Future<void> resetLease(Connection admin) => admin.execute(
++  'update public.worker_lease set epoch = 0, holder = null, heartbeat_at = null '
++  'where singleton',
++);
++
++Future<Map<String, Object?>> leaseRow(Connection admin) async {
++  final r = await admin.execute(
++    'select epoch, holder, heartbeat_at from public.worker_lease where singleton',
++  );
++  return r.first.toColumnMap();
++}
++
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++  });
++  tearDownAll(() => admin.close());
++  setUp(() => resetLease(admin));
++
++  test('the first tryAcquire succeeds; a second instance is refused while it '
++      'holds the lease', () async {
++    final a = await openAsWorker();
++    addTearDown(a.close);
++    final b = await openAsWorker();
++    addTearDown(b.close);
++    final leaseA = Lease(a, holder: 'worker-a');
++    final leaseB = Lease(b, holder: 'worker-b');
++
++    expect(await leaseA.tryAcquire(), isTrue);
++    expect(leaseA.epoch, 1);
++    expect(await leaseB.tryAcquire(), isFalse);
++  });
++
++  test(
++    'after release, the next tryAcquire succeeds and bumps the epoch',
++    () async {
++      final a = await openAsWorker();
++      addTearDown(a.close);
++      final b = await openAsWorker();
++      addTearDown(b.close);
++      final leaseA = Lease(a, holder: 'worker-a');
++      final leaseB = Lease(b, holder: 'worker-b');
++
++      expect(await leaseA.tryAcquire(), isTrue);
++      expect(await leaseB.tryAcquire(), isFalse);
++
++      await leaseA.release();
++
++      expect(await leaseB.tryAcquire(), isTrue);
++      expect(leaseB.epoch, 2);
++      expect((await leaseRow(admin))['holder'], 'worker-b');
++    },
++  );
++
++  test('epoch throws before a successful tryAcquire', () async {
++    final a = await openAsWorker();
++    addTearDown(a.close);
++
++    expect(() => Lease(a, holder: 'worker-a').epoch, throwsStateError);
++  });
++
++  test('heartbeat updates heartbeat_at without changing the epoch', () async {
++    final a = await openAsWorker();
++    addTearDown(a.close);
++    final lease = Lease(a, holder: 'worker-a');
++    await lease.tryAcquire();
++    final before = (await leaseRow(admin))['heartbeat_at'] as DateTime;
++
++    await Future<void>.delayed(const Duration(milliseconds: 20));
++    await lease.heartbeat();
++
++    final row = await leaseRow(admin);
++    expect((row['heartbeat_at'] as DateTime).isAfter(before), isTrue);
++    expect(row['epoch'], lease.epoch);
++  });
++
++  test('proj_begin with a stale epoch throws StaleEpoch and the transaction '
++      'writes nothing', () async {
++    final a = await openAsWorker();
++    addTearDown(a.close);
++    final b = await openAsWorker();
++    addTearDown(b.close);
++    final leaseA = Lease(a, holder: 'worker-a');
++    final leaseB = Lease(b, holder: 'worker-b');
++
++    await leaseA.tryAcquire();
++    final staleEpoch = leaseA.epoch;
++    await leaseA.release();
++    await leaseB.tryAcquire();
++
++    const marker = 'attempted-write-should-not-survive';
++    await expectLater(
++      a.runTx((s) async {
++        await projBegin(s, staleEpoch);
++        // A real caller never reaches this: it always calls projBegin
++        // first and lets a thrown StaleEpoch abort the transaction before
++        // any write. This line only proves that guarantee: even a write
++        // queued right after the failed check does not survive.
++        await s.execute(
++          "update public.worker_lease set holder = '$marker' where singleton",
++        );
++      }),
++      throwsA(isA<StaleEpoch>()),
++    );
++
++    expect((await leaseRow(admin))['holder'], isNot(marker));
++  });
++}
+diff --git a/server/worker/test/it/pg_store_read_test.dart b/server/worker/test/it/pg_store_read_test.dart
+new file mode 100644
+index 0000000..a9c3ac0
+--- /dev/null
++++ b/server/worker/test/it/pg_store_read_test.dart
+@@ -0,0 +1,221 @@
++import 'dart:async';
++
++import 'package:nysana_worker/src/pg_store.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++    await installHelpers(admin);
++    // tests.raw_event (helpers.psql) hard-codes the author as u_hj of world
++    // 'a': seed it once so raw_event works for any tournament in this file.
++    await admin.execute("select tests.world('a')");
++  });
++
++  tearDownAll(() async {
++    await dropHelpers(admin);
++    await admin.close();
++  });
++
++  Future<String> orgIdOf(String tournamentId) async {
++    final r = await admin.execute(
++      Sql.named(
++        'select org_id::text from public.tournament where id = @t::uuid',
++      ),
++      parameters: {'t': tournamentId},
++    );
++    return r.first.first! as String;
++  }
++
++  test(
++    'events committed in another transaction come back ordered by (tx_id, seq)',
++    () async {
++      final w = await newWorld(admin);
++      final worker = await openAsWorker();
++      addTearDown(worker.close);
++      final store = PgStore(worker);
++
++      final e1 = await rawEvent(admin, w.id('s1'), 'score.entered');
++      final e2 = await rawEvent(admin, w.id('s1'), 'score.entered');
++
++      final (events, cursor) = await store.readAbove(w.id('t'), null);
++
++      expect(events.map((e) => e.eventId).toList(), [e1, e2]);
++      expect(events[0].cursor < events[1].cursor, isTrue);
++      expect(cursor, events.last.cursor);
++    },
++  );
++
++  test('rejected events are not returned', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    await rawEvent(
++      admin,
++      w.id('s1'),
++      'score.entered',
++      extra: {'ingest_status': 'rejected'},
++    );
++    final accepted = await rawEvent(admin, w.id('s1'), 'score.entered');
++
++    final (events, _) = await store.readAbove(w.id('t'), null);
++
++    expect(events.map((e) => e.eventId).toList(), [accepted]);
++  });
++
++  test(
++    'admitted is true for accepted and for quarantined-then-accepted events, '
++    'false for still-quarantined ones',
++    () async {
++      final w = await newWorld(admin);
++      final worker = await openAsWorker();
++      addTearDown(worker.close);
++      final store = PgStore(worker);
++      final orgId = await orgIdOf(w.id('t'));
++
++      final accepted = await rawEvent(admin, w.id('s1'), 'score.entered');
++      final released = await rawEvent(
++        admin,
++        w.id('s1'),
++        'score.entered',
++        extra: {'ingest_status': 'quarantined'},
++      );
++      final stillQuarantined = await rawEvent(
++        admin,
++        w.id('s1'),
++        'score.entered',
++        extra: {'ingest_status': 'quarantined'},
++      );
++      final resolution = await rawEvent(
++        admin,
++        w.id('s1'),
++        'quarantine.resolved',
++      );
++      await admin.execute(
++        Sql.named('''
++          insert into public.quarantine_outcome
++            (event_id, resolution_event_id, tournament_id, org_id, outcome)
++          values (@e::uuid, @r::uuid, @t::uuid, @org::uuid, 'accept')
++        '''),
++        parameters: {
++          'e': released,
++          'r': resolution,
++          't': w.id('t'),
++          'org': orgId,
++        },
++      );
++
++      final (events, _) = await store.readAbove(w.id('t'), null);
++      final byId = {for (final e in events) e.eventId: e};
++
++      expect(byId[accepted]!.admitted, isTrue);
++      expect(byId[released]!.admitted, isTrue);
++      expect(byId[stillQuarantined]!.admitted, isFalse);
++    },
++  );
++
++  test(
++    'admittedEventsOfStage returns only that stage\'s admitted events, in order',
++    () async {
++      final w = await newWorld(admin);
++      final worker = await openAsWorker();
++      addTearDown(worker.close);
++      final store = PgStore(worker);
++
++      final e1 = await rawEvent(admin, w.id('s1'), 'score.entered');
++      await rawEvent(
++        admin,
++        w.id('s1'),
++        'score.entered',
++        extra: {'ingest_status': 'quarantined'},
++      );
++      final e3 = await rawEvent(admin, w.id('s1'), 'score.entered');
++      await rawEvent(admin, w.id('s2'), 'score.entered');
++
++      final events = await store.admittedEventsOfStage(w.id('s1'));
++
++      expect(events.map((e) => e.eventId).toList(), [e1, e3]);
++    },
++  );
++
++  test('an open transaction holds the horizon: its own row and rows committed '
++      'after it stay hidden until it commits', () async {
++    final w = await newWorld(admin);
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    final before = await insertEventBypassingTrigger(admin, w, w.id('s1'));
++
++    final b = await open();
++    addTearDown(b.close);
++    final holderReady = Completer<void>();
++    final releaseHolder = Completer<void>();
++    late String held;
++    final holderDone = b.runTx((s) async {
++      held = await insertEventBypassingTrigger(s, w, w.id('s1'));
++      holderReady.complete();
++      await releaseHolder.future;
++    });
++    await holderReady.future;
++
++    final after = await insertEventBypassingTrigger(admin, w, w.id('s1'));
++
++    final (visibleWhileOpen, _) = await store.readAbove(w.id('t'), null);
++    expect(visibleWhileOpen.map((e) => e.eventId).toList(), [before]);
++
++    releaseHolder.complete();
++    await holderDone;
++
++    final (visibleAfterCommit, _) = await store.readAbove(w.id('t'), null);
++    expect(visibleAfterCommit.map((e) => e.eventId).toSet(), {
++      before,
++      held,
++      after,
++    });
++  });
++
++  test(
++    'stageInputs is null for a stage without an active stage.started',
++    () async {
++      final w = await newWorld(admin);
++      final worker = await openAsWorker();
++      addTearDown(worker.close);
++      final store = PgStore(worker);
++
++      expect(await store.stageInputs(w.id('s1')), isNull);
++    },
++  );
++
++  test('stageInputs is populated once the stage has started', () async {
++    final w = await newWorld(admin);
++    await admin.execute(
++      Sql.named('select tests.force_start(@s::uuid)'),
++      parameters: {'s': w.id('s2')},
++    );
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    final inputs = await store.stageInputs(w.id('s2'));
++
++    expect(inputs, isNotNull);
++    expect(inputs!.stageId, w.id('s2'));
++    expect(inputs.tournamentId, w.id('t'));
++    expect(inputs.stageKind, 'elimination');
++    expect(inputs.fieldEntryIds.toSet(), {
++      w.id('e1'),
++      w.id('e2'),
++      w.id('e3'),
++      w.id('e4'),
++    });
++    expect(inputs.matches, hasLength(4));
++  });
++}
+diff --git a/server/worker/test/it/placeholder_test.dart b/server/worker/test/it/placeholder_test.dart
+deleted file mode 100644
+index e52efbc..0000000
+--- a/server/worker/test/it/placeholder_test.dart
++++ /dev/null
+@@ -1,10 +0,0 @@
+-// Заглушка: делает `dart test test/it` (CI, задача с Supabase) успешным до
+-// того, как более поздняя задача добавит сюда настоящие интеграционные
+-// тесты воркера против локальной БД.
+-import 'package:test/test.dart';
+-
+-void main() {
+-  test('test/it is wired into CI', () {
+-    expect(true, isTrue);
+-  });
+-}
+diff --git a/server/worker/test/it/support/db.dart b/server/worker/test/it/support/db.dart
+new file mode 100644
+index 0000000..8504019
+--- /dev/null
++++ b/server/worker/test/it/support/db.dart
+@@ -0,0 +1,165 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:math';
++
++import 'package:postgres/postgres.dart';
++
++final _rnd = Random.secure();
++
++/// Случайный uuid v4 для event_id.
++String uuid() {
++  final b = List<int>.generate(16, (_) => _rnd.nextInt(256));
++  b[6] = (b[6] & 0x0f) | 0x40;
++  b[8] = (b[8] & 0x3f) | 0x80;
++  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
++  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
++      '${h.substring(16, 20)}-${h.substring(20)}';
++}
++
++/// Подключение от имени `postgres` (админ): создание мира, помощники pgTAP,
++/// `submit_events` от имени пользователей турнира (`actAs`).
++Future<Connection> open() => Connection.open(
++  Endpoint(
++    host: Platform.environment['NYSANA_DB_HOST'] ?? '127.0.0.1',
++    port: int.parse(Platform.environment['NYSANA_DB_PORT'] ?? '54322'),
++    database: 'postgres',
++    username: 'postgres',
++    password: Platform.environment['NYSANA_DB_PASSWORD'] ?? 'postgres',
++  ),
++  settings: const ConnectionSettings(sslMode: SslMode.disable),
++);
++
++/// Отдельная сессия от имени воркера (§5.1): `nysana_worker_login` без
++/// пароля локально — здесь просто `set role nysana_worker` поверх
++/// `postgres`, как указано в задании (в проде — отдельная роль `LOGIN`).
++Future<Connection> openAsWorker() async {
++  final c = await open();
++  await c.execute('set role nysana_worker');
++  return c;
++}
++
++Future<void> installHelpers(Connection c) async {
++  final sql = File(
++    '../../supabase/tests/_support/helpers.psql',
++  ).readAsStringSync();
++  await c.execute(sql, queryMode: QueryMode.simple);
++}
++
++Future<void> dropHelpers(Connection c) async {
++  await c.execute('drop schema if exists tests cascade');
++}
++
++final class World {
++  World(this.ids);
++  final Map<String, Object?> ids;
++  String id(String key) => ids[key]! as String;
++}
++
++Future<World> newWorld(Connection admin) async {
++  final r = await admin.execute("select tests.world('it')::text");
++  return World(jsonDecode(r.first.first! as String) as Map<String, Object?>);
++}
++
++/// Сессия от имени пользователя: claims на уровне сессии и роль authenticated.
++Future<void> actAs(Connection c, String user) async {
++  await c.execute('reset role');
++  await c.execute(
++    Sql.named("select set_config('request.jwt.claims', @c, false)"),
++    parameters: {
++      'c': jsonEncode({
++        'sub': user,
++        'role': 'authenticated',
++        'session_id': user,
++      }),
++    },
++  );
++  await c.execute('set role authenticated');
++}
++
++/// submit_events возвращает jsonb-массив ответов (по одному на событие);
++/// для одиночного события в тестах берём первый элемент. [c] — `Session`
++/// (не только `Connection`), чтобы submit работал и внутри `runTx`.
++Future<Map<String, Object?>> submit(
++  Session c,
++  Map<String, Object?> event,
++) async {
++  final r = await c.execute(
++    Sql.named('select public.submit_events(@b::jsonb)::text'),
++    parameters: {
++      'b': jsonEncode([event]),
++    },
++  );
++  final list = jsonDecode(r.first.first! as String) as List<Object?>;
++  return list.first! as Map<String, Object?>;
++}
++
++Map<String, Object?> ev(
++  World w,
++  String type,
++  String stage,
++  Map<String, Object?> payload,
++) => {
++  'event_id': uuid(),
++  'tournament_id': w.id('t'),
++  'stage_id': w.id(stage),
++  'type': type,
++  'source': 'device',
++  'payload': payload,
++};
++
++Map<String, Object?> endScore(String entry, int end) => {
++  'subject': {'subject': 'end', 'entry_id': entry, 'end': end},
++  'value': {'kind': 'total', 'total': 5},
++};
++
++Map<String, Object?> endSubject(String entry, int end) => {
++  'subject': {'subject': 'end', 'entry_id': entry, 'end': end},
++};
++
++/// `tests.raw_event` (helpers.psql): строка журнала мимо триггера приёма —
++/// прямой контроль над `ingest_status` для тестов store. Автор всегда
++/// `u_hj` мира `a` (см. helpers.psql); `tests.world('a')` должен быть вызван
++/// один раз в сессии [c] раньше.
++Future<String> rawEvent(
++  Connection c,
++  String stageId,
++  String type, {
++  Map<String, Object?> extra = const {},
++}) async {
++  final r = await c.execute(
++    Sql.named('select tests.raw_event(@type, @s::uuid, @extra::jsonb)::text'),
++    parameters: {'type': type, 's': stageId, 'extra': jsonEncode(extra)},
++  );
++  return r.first.first! as String;
++}
++
++/// Строка журнала мимо триггера приёма, для держателя открытой транзакции
++/// (§14 «падение посреди записи» — сценарий с горизонтом): в отличие от
++/// [rawEvent] (`tests.raw_event`, который `alter table ... disable trigger`
++/// — берёт ACCESS EXCLUSIVE на `event_log` до конца транзакции и блокирует
++/// все остальные сессии), здесь — `set local session_replication_role`
++/// (действует только на текущую транзакцию/сессию, без блокировки таблицы).
++/// Автор — `u_hj` мира [w] (не завязано на мир `a`). Только для
++/// суперпользователя (`open()`).
++Future<String> insertEventBypassingTrigger(
++  Session c,
++  World w,
++  String stageId, {
++  String ingestStatus = 'accepted',
++}) async {
++  final id = uuid();
++  await c.execute('''
++    set local session_replication_role = replica;
++    insert into public.event_log (
++      event_id, tournament_id, org_id, stage_id, author_user_id, author_person_id,
++      source, type, payload, payload_hash, effective_at, server_received_at,
++      ingest_status, level, seq, tx_id)
++    select '$id'::uuid, t.id, t.org_id, '$stageId'::uuid, u.id, u.person_id,
++           'device', 'score.entered', '{}'::jsonb, '\\x00'::bytea, now(), now(),
++           '$ingestStatus'::public.ingest_status, 'unit',
++           nextval('public.event_log_seq_seq'), pg_current_xact_id()
++    from public.tournament t, public.app_user u
++    where t.id = '${w.id('t')}'::uuid and u.id = '${w.id('u_hj')}'::uuid;
++  ''', queryMode: QueryMode.simple);
++  return id;
++}
+diff --git a/server/worker/test/support/memory_store.dart b/server/worker/test/support/memory_store.dart
+new file mode 100644
+index 0000000..cc6d225
+--- /dev/null
++++ b/server/worker/test/support/memory_store.dart
+@@ -0,0 +1,97 @@
++import 'package:nysana_worker/src/model.dart';
++import 'package:nysana_worker/src/store.dart';
++
++/// [WorkerStore] поверх списков в памяти, для модульных тестов (§14): без
++/// Postgres, детерминированная, с ручным управлением горизонтом видимости.
++final class MemoryStore implements WorkerStore {
++  final Map<String, List<StoredEvent>> _events = {};
++  final Map<String, Cursor> _cursors = {};
++  final Map<String, String> _coreVersions = {};
++
++  /// Заранее заданные ответы `stageInputs`/`currentProjections` — тест кладёт
++  /// сюда то, что должно быть видно этапу; по умолчанию `null`/пусто.
++  final Map<String, StageInputs?> stageInputsByStage = {};
++  final Map<String, ProjectionSet> projectionsByStage = {};
++
++  /// Всё, что записал `writeStage`, по порядку вызовов — для проверки в
++  /// тестах.
++  final List<(int epoch, StageWrite write)> writes = [];
++
++  /// Верхняя граница видимости, исключая её саму (аналог `tx_id <
++  /// pg_snapshot_xmin(...)` в БД): курсоры `>= horizon` ещё не отдаются.
++  /// `null` — горизонта нет, видно всё добавленное.
++  Cursor? horizon;
++
++  void addEvent(StoredEvent e) {
++    (_events[e.tournamentId] ??= []).add(e);
++  }
++
++  bool _visible(Cursor c) => horizon == null || c < horizon!;
++
++  @override
++  Future<List<String>> tournamentsWithWork() async => [
++    for (final t in _events.keys)
++      if (_hasWork(t)) t,
++  ];
++
++  bool _hasWork(String tournamentId) {
++    final cursor = _cursors[tournamentId];
++    final events = _events[tournamentId] ?? const [];
++    return events.any((e) {
++      final c = e.cursor;
++      if (!_visible(c)) return false;
++      return cursor == null || c > cursor;
++    });
++  }
++
++  @override
++  Future<(List<StoredEvent>, Cursor?)> readAbove(
++    String tournamentId,
++    Cursor? after, {
++    int limit = 500,
++  }) async {
++    final events = _events[tournamentId] ?? const [];
++    final visible = events.where((e) {
++      final c = e.cursor;
++      if (!_visible(c)) return false;
++      if (after != null && c <= after) return false;
++      return true;
++    }).toList()..sort((a, b) => a.cursor.compareTo(b.cursor));
++    final page = visible.take(limit).toList();
++    return (page, page.isEmpty ? null : page.last.cursor);
++  }
++
++  @override
++  Future<List<StoredEvent>> admittedEventsOfStage(String stageId) async {
++    final all = [for (final list in _events.values) ...list]
++      ..sort((a, b) => a.cursor.compareTo(b.cursor));
++    return [
++      for (final e in all)
++        if (e.stageId == stageId && e.admitted) e,
++    ];
++  }
++
++  @override
++  Future<StageInputs?> stageInputs(String stageId) async =>
++      stageInputsByStage[stageId];
++
++  @override
++  Future<ProjectionSet> currentProjections(String stageId) async =>
++      projectionsByStage[stageId] ?? const ProjectionSet();
++
++  @override
++  Future<void> writeStage(int epoch, StageWrite w) async {
++    writes.add((epoch, w));
++  }
++
++  @override
++  Future<void> advanceCursor(
++    int epoch,
++    String tournamentId,
++    Cursor c,
++    String coreVersion,
++  ) async {
++    _cursors[tournamentId] = c;
++    _coreVersions[tournamentId] = coreVersion;
++  }
++}
+diff --git a/server/worker/test/unit/model_test.dart b/server/worker/test/unit/model_test.dart
+new file mode 100644
+index 0000000..e9bf85e
+--- /dev/null
++++ b/server/worker/test/unit/model_test.dart
+@@ -0,0 +1,163 @@
++import 'package:nysana_worker/src/model.dart';
++import 'package:test/test.dart';
++
++import '../support/memory_store.dart';
++
++StoredEvent _event({
++  int seq = 1,
++  String txId = '100',
++  String? stageId = 'stage-1',
++  String? unitId,
++  String type = 'end.recorded',
++  String level = 'unit',
++  Map<String, Object?> payload = const {'value': 1},
++  String? supersedesEventId,
++  String? authorityRef,
++  String authorPersonId = 'person-1',
++  String? onBehalfOfPersonId,
++  String source = 'device',
++  int? unitEventNo = 3,
++  int? stageEventNo,
++  int? stageEventNoSeen,
++  DateTime? effectiveAt,
++  String ingestStatus = 'accepted',
++  bool admitted = true,
++}) => StoredEvent(
++  seq: seq,
++  txId: txId,
++  eventId: 'event-$seq',
++  tournamentId: 't-1',
++  stageId: stageId,
++  unitId: unitId,
++  type: type,
++  level: level,
++  payload: payload,
++  supersedesEventId: supersedesEventId,
++  authorityRef: authorityRef,
++  authorPersonId: authorPersonId,
++  onBehalfOfPersonId: onBehalfOfPersonId,
++  source: source,
++  unitEventNo: unitEventNo,
++  stageEventNo: stageEventNo,
++  stageEventNoSeen: stageEventNoSeen,
++  effectiveAt: effectiveAt ?? DateTime.utc(2026, 9, 25, 12, 0, 0),
++  ingestStatus: ingestStatus,
++  admitted: admitted,
++);
++
++void main() {
++  group('StoredEvent.toCoreEvent', () {
++    test('carries every field through to the core event', () {
++      final e = _event(
++        seq: 42,
++        stageId: 'stage-7',
++        unitId: 'unit-3',
++        type: 'end.recorded',
++        payload: {'subject': 'end'},
++        supersedesEventId: 'event-old',
++        authorityRef: 'authority-1',
++        authorPersonId: 'person-9',
++        onBehalfOfPersonId: 'person-10',
++        source: 'paper',
++        unitEventNo: 5,
++        stageEventNo: 6,
++        stageEventNoSeen: 4,
++      );
++
++      final core = e.toCoreEvent();
++
++      expect(core.eventId, e.eventId);
++      expect(core.type, e.type);
++      expect(core.stageId, 'stage-7');
++      expect(core.unitId, 'unit-3');
++      expect(core.authorPersonId, 'person-9');
++      expect(core.onBehalfOfPersonId, 'person-10');
++      expect(core.source, 'paper');
++      expect(core.supersedesEventId, 'event-old');
++      expect(core.authorityRef, 'authority-1');
++      expect(core.unitEventNo, 5);
++      expect(core.stageEventNo, 6);
++      expect(core.stageEventNoSeen, 4);
++      expect(core.seq, 42);
++      expect(core.payload, {'subject': 'end'});
++    });
++
++    test('effectiveAtMs is the UTC millisecond timestamp', () {
++      // Local (non-UTC) DateTime that names the same instant as the UTC one
++      // below — toCoreEvent must convert through UTC, not read wall-clock
++      // fields directly.
++      final local = DateTime.utc(2026, 9, 25, 8, 30, 15, 250).toLocal();
++      final e = _event(effectiveAt: local);
++
++      expect(
++        e.toCoreEvent().effectiveAtMs,
++        DateTime.utc(2026, 9, 25, 8, 30, 15, 250).millisecondsSinceEpoch,
++      );
++    });
++  });
++
++  group('Cursor', () {
++    test('orders by tx_id first, then by seq', () {
++      const a = Cursor('99', 1000);
++      const b = Cursor('100', 1);
++      const c = Cursor('100', 2);
++
++      expect(a.compareTo(b), lessThan(0));
++      expect(b.compareTo(c), lessThan(0));
++      expect(c.compareTo(a), greaterThan(0));
++      expect(const Cursor('100', 5).compareTo(const Cursor('100', 5)), 0);
++    });
++
++    test('equality and hashCode are structural', () {
++      expect(const Cursor('100', 5), const Cursor('100', 5));
++      expect(const Cursor('100', 5).hashCode, const Cursor('100', 5).hashCode);
++      expect(const Cursor('100', 5), isNot(const Cursor('100', 6)));
++    });
++  });
++
++  group('MemoryStore.readAbove', () {
++    test(
++      'withholds events at or above the horizon and returns the rest in order',
++      () async {
++        final store = MemoryStore()
++          ..addEvent(_event(seq: 3, txId: '100'))
++          ..addEvent(_event(seq: 1, txId: '100'))
++          ..addEvent(_event(seq: 1, txId: '101'))
++          ..addEvent(_event(seq: 1, txId: '102'));
++        store.horizon = const Cursor('101', 1);
++
++        final (events, cursor) = await store.readAbove('t-1', null);
++
++        expect(events.map((e) => e.cursor).toList(), [
++          const Cursor('100', 1),
++          const Cursor('100', 3),
++        ]);
++        expect(cursor, const Cursor('100', 3));
++      },
++    );
++
++    test('only returns events strictly after the given cursor', () async {
++      final store = MemoryStore()
++        ..addEvent(_event(seq: 1, txId: '100'))
++        ..addEvent(_event(seq: 2, txId: '100'))
++        ..addEvent(_event(seq: 3, txId: '100'));
++
++      final (events, cursor) = await store.readAbove(
++        't-1',
++        const Cursor('100', 1),
++      );
++
++      expect(events.map((e) => e.seq).toList(), [2, 3]);
++      expect(cursor, const Cursor('100', 3));
++    });
++
++    test('an empty result carries a null cursor', () async {
++      final store = MemoryStore();
++
++      final (events, cursor) = await store.readAbove('t-1', null);
++
++      expect(events, isEmpty);
++      expect(cursor, isNull);
++    });
++  });
++}

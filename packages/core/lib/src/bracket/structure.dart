@@ -11,9 +11,16 @@ final class MatchSlot {
 
   String get key => third ? 'third' : 'r$round:p$position';
 
+  // Слоты сравнивают по [key]: `==` без `hashCode` недопустим, а `hashCode`
+  // в ядре запрещён (§4.5).
+  static final RegExp _keyPattern = RegExp(r'^r(\d+):p(\d+)$');
+
+  /// Слот по ключу `r<круг>:p<позиция>` или `third`; иначе
+  /// [FormatException].
   static MatchSlot parse(String key) {
     if (key == 'third') return thirdPlace;
-    final m = RegExp(r'^r(\d+):p(\d+)$').firstMatch(key)!;
+    final m = _keyPattern.firstMatch(key);
+    if (m == null) throw FormatException('not a match slot key', key);
     return MatchSlot(int.parse(m.group(1)!), int.parse(m.group(2)!));
   }
 }
@@ -39,19 +46,47 @@ final class LoserFeed extends Feed {
 
 final class BracketStructure {
   BracketStructure(this.size, {required this.thirdPlace})
-    : assert(size >= 2 && (size & (size - 1)) == 0),
-      _pairs = seedPairs(size);
+    : _pairs = _checkedPairs(size),
+      rounds = _roundsOf(size);
 
   final int size;
   final bool thirdPlace;
   final List<(int, int)> _pairs;
 
-  int get rounds {
+  /// Число кругов: log2([size]).
+  final int rounds;
+
+  static List<(int, int)> _checkedPairs(int size) {
+    if (size < 2 || (size & (size - 1)) != 0) {
+      throw ArgumentError.value(size, 'size', 'must be a power of two >= 2');
+    }
+    return seedPairs(size);
+  }
+
+  static int _roundsOf(int size) {
     var r = 0;
     for (var n = size; n > 1; n >>= 1) {
       r++;
     }
     return r;
+  }
+
+  /// [slot] существует в этой сетке, [side] — 1 или 2; иначе
+  /// [ArgumentError] (раньше — только `assert`, и в релизе неверный слот
+  /// молча давал чужой источник).
+  void _check(MatchSlot slot, [int side = 1]) {
+    if (side != 1 && side != 2) {
+      throw ArgumentError.value(side, 'side', 'must be 1 or 2');
+    }
+    final ok = slot.third
+        ? thirdPlace && rounds >= 2
+        : slot.round >= 1 &&
+              slot.round <= rounds &&
+              slot.position >= 1 &&
+              slot.position <= matchesInRound(slot.round);
+    if (!ok) {
+      throw ArgumentError.value(slot.key, 'slot', 'not in a bracket of $size');
+    }
   }
 
   int matchesInRound(int round) => size >> round;
@@ -63,6 +98,7 @@ final class BracketStructure {
   ];
 
   Feed feed(MatchSlot slot, int side) {
+    _check(slot, side);
     if (slot.third) return LoserFeed(MatchSlot(rounds - 1, side));
     if (slot.round == 1) {
       final (a, b) = _pairs[slot.position - 1];
@@ -73,6 +109,7 @@ final class BracketStructure {
 
   /// Куда уходит победитель [slot]: матч следующего круга и сторона.
   (MatchSlot, int)? promotion(MatchSlot slot) {
+    _check(slot);
     if (slot.third || slot.round >= rounds) return null;
     return (
       MatchSlot(slot.round + 1, (slot.position + 1) ~/ 2),

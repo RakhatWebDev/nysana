@@ -135,17 +135,35 @@ final class QualificationParams {
         ),
       );
     }
+    final arrowsPerEnd = j['arrows_per_end'] as int;
+    final maxEndTotal = arrowsPerEnd * arrowValues.last;
+    final seen = <String>[];
+    var afterMarker = false;
     for (var i = 0; i < tiebreak.length; i++) {
       final t = tiebreak[i];
-      if (t is CountArrowValueTb && !arrowValues.contains(t.value)) {
-        out.add(
-          ParamError(
-            '$path.tiebreak[$i]',
-            'semantic',
-            'value is not an allowed arrow value',
-          ),
-        );
+      void semantic(String message) =>
+          out.add(ParamError('$path.tiebreak[$i]', 'semantic', message));
+      if (afterMarker) {
+        semantic('nothing after a shootoff/tie marker is ever applied');
       }
+      if (t is MarkerTb) afterMarker = true;
+      if (t is TotalTb && i > 0) semantic('total may only come first');
+      if (t is CountArrowValueTb && !arrowValues.contains(t.value)) {
+        semantic('value is not an allowed arrow value');
+      }
+      if (t is CountEndValueTb && t.value > maxEndTotal) {
+        semantic('value exceeds the largest possible end total');
+      }
+      final key = switch (t) {
+        TotalTb() => 'total',
+        CountEndValueTb(:final value) => 'count_end_value:$value',
+        CountArrowValueTb(:final value) => 'count_arrow_value:$value',
+        MarkerTb(:final kind) => kind,
+      };
+      if (seen.contains(key) && t is! TotalTb) {
+        semantic('repeats an earlier tiebreak');
+      }
+      seen.add(key);
     }
     final ends = j['ends'] as int;
     final schedule = (j['end_schedule'] as List?)?.cast<String>();
@@ -161,7 +179,7 @@ final class QualificationParams {
     final pw = j['protest_window'] as Map<String, Object?>?;
     return QualificationParams(
       ends: ends,
-      arrowsPerEnd: j['arrows_per_end'] as int,
+      arrowsPerEnd: arrowsPerEnd,
       arrowValues: arrowValues,
       input: j['input'] as String,
       entryMode: j['entry_mode'] as String,

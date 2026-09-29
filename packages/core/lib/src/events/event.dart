@@ -1,3 +1,5 @@
+import '../util/safe_int.dart';
+
 /// Событие журнала, как его видит ядро. Поля — подмножество колонок
 /// `event_log` (§3.6), ключи JSON совпадают с именами колонок.
 final class Event {
@@ -49,23 +51,36 @@ final class Event {
   /// Событие уровня этапа (lifecycle), упорядочивается по stage_event_no.
   bool get isStageEvent => stageEventNo != null;
 
-  factory Event.fromJson(Map<String, Object?> j) => Event(
-    eventId: j['event_id'] as String,
-    type: j['type'] as String,
-    stageId: j['stage_id'] as String,
-    unitId: j['unit_id'] as String?,
-    authorPersonId: j['author_person_id'] as String,
-    onBehalfOfPersonId: j['on_behalf_of_person_id'] as String?,
-    source: j['source'] as String,
-    supersedesEventId: j['supersedes_event_id'] as String?,
-    authorityRef: j['authority_ref'] as String?,
-    unitEventNo: j['unit_event_no'] as int?,
-    stageEventNo: j['stage_event_no'] as int?,
-    stageEventNoSeen: j['stage_event_no_seen'] as int?,
-    seq: j['seq'] as int?,
-    effectiveAtMs: j['effective_at_ms'] as int,
-    payload: Map<String, Object?>.from(j['payload'] as Map),
-  );
+  /// Событие из JSON. Некорректный вход — [FormatException] с именем поля,
+  /// а не голый `TypeError`. `payload` копируется целиком
+  /// ([normalizeJson]): событие не делит вложенные списки и map с
+  /// вызывающим, а `1.0` становится `1` одинаково на VM и JS.
+  factory Event.fromJson(Map<String, Object?> j) {
+    T field<T>(String key) {
+      final v = normalizeJson(j[key]);
+      if (v is T) return v;
+      throw FormatException('Event.$key: expected $T, got ${v.runtimeType}', j);
+    }
+
+    final payload = field<Map<String, Object?>>('payload');
+    return Event(
+      eventId: field<String>('event_id'),
+      type: field<String>('type'),
+      stageId: field<String>('stage_id'),
+      unitId: field<String?>('unit_id'),
+      authorPersonId: field<String>('author_person_id'),
+      onBehalfOfPersonId: field<String?>('on_behalf_of_person_id'),
+      source: field<String>('source'),
+      supersedesEventId: field<String?>('supersedes_event_id'),
+      authorityRef: field<String?>('authority_ref'),
+      unitEventNo: field<int?>('unit_event_no'),
+      stageEventNo: field<int?>('stage_event_no'),
+      stageEventNoSeen: field<int?>('stage_event_no_seen'),
+      seq: field<int?>('seq'),
+      effectiveAtMs: field<int>('effective_at_ms'),
+      payload: payload,
+    );
+  }
 
   Map<String, Object?> toJson() => {
     'event_id': eventId,

@@ -42,4 +42,43 @@ void main() {
       'r3:p1',
     ]);
   });
+
+  test('a bracket of 2: one round, a final only, no third place even if '
+      'asked', () {
+    final s2 = BracketStructure(2, thirdPlace: true);
+    expect(s2.rounds, 1);
+    expect(s2.slots.map((s) => s.key), ['r1:p1']);
+    expect((s2.feed(const MatchSlot(1, 1), 2) as SeedFeed).seed, 2);
+    expect(s2.promotion(const MatchSlot(1, 1)), isNull);
+    expect(() => s2.feed(MatchSlot.thirdPlace, 1), throwsArgumentError);
+  });
+
+  test('invalid sizes, slots and sides are errors, not silent answers', () {
+    expect(() => BracketStructure(24, thirdPlace: false), throwsArgumentError);
+    expect(() => BracketStructure(1, thirdPlace: false), throwsArgumentError);
+    expect(() => s32.feed(const MatchSlot(1, 17), 1), throwsArgumentError);
+    expect(() => s32.feed(const MatchSlot(6, 1), 1), throwsArgumentError);
+    expect(() => s32.feed(const MatchSlot(1, 1), 3), throwsArgumentError);
+    expect(() => s32.promotion(const MatchSlot(0, 1)), throwsArgumentError);
+    final s8 = BracketStructure(8, thirdPlace: false);
+    expect(() => s8.feed(MatchSlot.thirdPlace, 1), throwsArgumentError);
+  });
+
+  test('feed and promotion are inverse for every non-final slot', () {
+    for (final slot in s32.slots) {
+      final next = s32.promotion(slot);
+      if (next == null) continue;
+      final (to, side) = next;
+      final back = s32.feed(to, side) as WinnerFeed;
+      expect(back.from.key, slot.key);
+    }
+  });
+
+  test('MatchSlot.parse round-trips keys and refuses garbage', () {
+    for (final slot in s32.slots) {
+      expect(MatchSlot.parse(slot.key).key, slot.key);
+    }
+    expect(() => MatchSlot.parse('r1p1'), throwsFormatException);
+    expect(() => MatchSlot.parse('final'), throwsFormatException);
+  });
 }

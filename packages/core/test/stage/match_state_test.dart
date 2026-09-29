@@ -284,4 +284,101 @@ void main() {
       reason: 'walkover needs no completion',
     );
   });
+
+  group('decideMatch branches (polish debt)', () {
+    List<Event> tiedThroughArrows(EventBuilder b) => [
+      ...rounds(
+        b,
+        [
+          [1, 0, 0],
+          [0, 0, 0],
+        ],
+        [
+          [0, 0, 1],
+          [0, 0, 0],
+        ],
+      ),
+      ...b.shootoff('m', 1, 'x', 1, [1, 1, 1]),
+      ...b.shootoff('m', 2, 'y', 1, [1, 1, 1]),
+      ...b.shootoff('m', 1, 'x', 2, [1]),
+      ...b.shootoff('m', 2, 'y', 2, [1]),
+    ];
+
+    test('the judge overrides the measurement', () {
+      final r = decide(
+        tiedThroughArrows(EventBuilder()),
+        mm: {1: 40, 2: 12},
+        judged: 1,
+        completed: true,
+      );
+      expect([r.method, r.winnerSide], ['judged', 1]);
+    });
+
+    test('measure: judged waits for the judge without a flag', () {
+      const judgedPhase = MatchCumulativeParams(
+        rounds: 2,
+        arrowsPerRound: 3,
+        arrowValues: [0, 1],
+        input: 'per_arrow',
+        entryMode: 'single',
+        shootoff: [
+          ArrowsPhase(arrows: 3, arrowValues: [0, 1]),
+          ArrowsPhase(arrows: 1, arrowValues: [0, 1]),
+          ClosestToCenterPhase(measure: 'judged'),
+        ],
+      );
+      final events = tiedThroughArrows(EventBuilder());
+      final waiting = decide(events, p: judgedPhase, mm: {1: 5, 2: 50});
+      expect([waiting.status, waiting.winnerSide], ['in_progress', null]);
+      expect(waiting.flags, isEmpty, reason: 'mm is ignored when judged');
+      final judged = decide(events, p: judgedPhase, judged: 2, completed: true);
+      expect([judged.method, judged.winnerSide], ['judged', 2]);
+    });
+
+    test('a judge decision is ignored while an earlier phase awaits input', () {
+      final b = EventBuilder();
+      final r = decide([
+        ...rounds(
+          b,
+          [
+            [1, 0, 0],
+            [0, 0, 0],
+          ],
+          [
+            [0, 0, 1],
+            [0, 0, 0],
+          ],
+        ),
+      ], judged: 1);
+      expect([r.status, r.winnerSide], ['in_progress', null]);
+    });
+
+    test('a side that becomes unavailable mid-match loses by walkover', () {
+      final b = EventBuilder();
+      final r = decide([
+        ...b.round('m', 1, 1, 'x', [1, 1, 0]),
+        ...b.round('m', 1, 2, 'y', [1, 1, 1]),
+      ], a2: false);
+      expect([r.status, r.method, r.winnerSide], ['decided', 'walkover', 1]);
+    });
+  });
+
+  test('matchValueValidator checks match, round, phase and input mode', () {
+    final v = matchValueValidator(puta, {'m'});
+    const ok = ArrowsValue([1, 0, 1]);
+    expect(v(const RoundSubject('m', 1, 1, 'x'), ok), isNull);
+    expect(v(const RoundSubject('zz', 1, 1, 'x'), ok), 'unknown_subject');
+    expect(v(const RoundSubject('m', 3, 1, 'x'), ok), 'unknown_subject');
+    expect(
+      v(const RoundSubject('m', 1, 1, 'x'), const TotalValue(2)),
+      'input_mode_mismatch',
+    );
+    expect(v(const ShootoffSubject('m', 1, 'x', 1), ok), isNull);
+    expect(v(const ShootoffSubject('m', 1, 'x', 4), ok), 'unknown_subject');
+    expect(
+      v(const ShootoffSubject('m', 1, 'x', 3), const ArrowsValue([1])),
+      'not_a_scoring_phase',
+    );
+    expect(v(const EndSubject('x', 1), ok), 'unknown_subject');
+  });
 }

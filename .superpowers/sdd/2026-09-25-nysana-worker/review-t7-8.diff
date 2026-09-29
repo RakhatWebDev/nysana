@@ -1,0 +1,1286 @@
+diff --git a/server/worker/lib/src/fold.dart b/server/worker/lib/src/fold.dart
+new file mode 100644
+index 0000000..15e0568
+--- /dev/null
++++ b/server/worker/lib/src/fold.dart
+@@ -0,0 +1,393 @@
++import 'package:nysana_core/nysana_core.dart';
++
++import 'model.dart';
++import 'snapshot.dart';
++import 'store.dart';
++
++/// Полная свёртка этапа [snap] ядром по его действующим событиям [admitted]
++/// (§5.2 шаг 5, §7) и сборка строк проекций. Исключение ядра не роняет цикл
++/// (§5.5, §12): этап получает `error` — единственная строка
++/// `proj_stage_status`, без строк остальных таблиц.
++ProjectionSet foldStage(
++  StageSnapshot snap,
++  List<StoredEvent> admitted, {
++  required String coreVersion,
++}) {
++  try {
++    return switch (snap) {
++      QualSnap() => _foldQualification(snap, admitted, coreVersion),
++      ElimSnap() => _foldElimination(snap, admitted, coreVersion),
++      AggregateSnap() => _foldAggregate(snap, admitted, coreVersion),
++    };
++  } on Object catch (error, stack) {
++    return ProjectionSet.error(snap.stageId, error.toString(), stack);
++  }
++}
++
++ProjectionSet _foldQualification(
++  QualSnap snap,
++  List<StoredEvent> admitted,
++  String coreVersion,
++) {
++  final own = _ownEvents(admitted, snap.stageId);
++  final state = foldQualification(snap.core, [
++    for (final e in own) e.toCoreEvent(),
++  ]);
++  final computedAtSeq = _computedAtSeq(own);
++  return ProjectionSet(
++    tables: {
++      'proj_stage_status': [
++        _stageStatusRow(
++          stageId: snap.stageId,
++          flags: state.flags,
++          error: null,
++          computedAtSeq: computedAtSeq,
++          computedAtStageEventNo: _computedAtStageEventNo(own),
++          coreVersion: coreVersion,
++        ),
++      ],
++      'proj_unit_score': _unitScoreRows(
++        subjects: state.ledger.subjects,
++        flags: state.flags,
++        unitIds: _unitIdsBySubject(own),
++        computedAtSeq: computedAtSeq,
++        coreVersion: coreVersion,
++      ),
++      'proj_standing': _standingRows(
++        stageId: snap.stageId,
++        state: state,
++        computedAtSeq: computedAtSeq,
++        coreVersion: coreVersion,
++      ),
++    },
++  );
++}
++
++ProjectionSet _foldElimination(
++  ElimSnap snap,
++  List<StoredEvent> admitted,
++  String coreVersion,
++) {
++  final own = _ownEvents(admitted, snap.stageId);
++  final state = foldElimination(snap.core, [
++    for (final e in own) e.toCoreEvent(),
++  ]);
++  final computedAtSeq = _computedAtSeq(own);
++
++  final tables = <String, List<Map<String, Object?>>>{
++    'proj_stage_status': [
++      _stageStatusRow(
++        stageId: snap.stageId,
++        flags: state.flags,
++        error: null,
++        computedAtSeq: computedAtSeq,
++        computedAtStageEventNo: _computedAtStageEventNo(own),
++        coreVersion: coreVersion,
++      ),
++    ],
++    'proj_unit_score': _unitScoreRows(
++      subjects: state.ledger.subjects,
++      flags: state.flags,
++      unitIds: _unitIdsBySubject(own),
++      computedAtSeq: computedAtSeq,
++      coreVersion: coreVersion,
++    ),
++    'proj_match': _matchRows(state, computedAtSeq, coreVersion),
++    'proj_bracket_slot': _bracketSlotRows(
++      snap.core.stageId,
++      state,
++      computedAtSeq,
++      coreVersion,
++    ),
++  };
++
++  final feeding = snap.feeding;
++  if (feeding != null) {
++    final qualification = foldQualification(feeding.snapshot, [
++      for (final e in feeding.events) e.toCoreEvent(),
++    ]);
++    final ranking = finalRanking(
++      qualification: qualification,
++      elimination: state,
++      dsqEffect: snap.core.params.dsqEffect,
++    );
++    tables['proj_final_ranking'] = ranking == null
++        ? const []
++        : [
++            for (final p in ranking)
++              if (p.place != null)
++                {
++                  'competition_id': snap.competitionId,
++                  'entry_id': p.entryId,
++                  'place': p.place,
++                  'computed_at_seq': computedAtSeq,
++                  'core_version': coreVersion,
++                },
++          ];
++  }
++
++  return ProjectionSet(tables: tables);
++}
++
++ProjectionSet _foldAggregate(
++  AggregateSnap snap,
++  List<StoredEvent> admitted,
++  String coreVersion,
++) {
++  final own = _ownEvents(admitted, snap.stageId);
++  final computedAtSeq = _computedAtSeq(own);
++
++  final competitions = <List<FinalPlace>>[];
++  final groupOfEntry = <String, String>{};
++  for (final source in snap.sources) {
++    final qualification = foldQualification(source.qualification.snapshot, [
++      for (final e in source.qualification.events) e.toCoreEvent(),
++    ]);
++    final elimination = source.elimination == null
++        ? null
++        : foldElimination(source.elimination!, [
++            for (final e in source.eliminationEvents) e.toCoreEvent(),
++          ]);
++    final ranking = finalRanking(
++      qualification: qualification,
++      elimination: elimination,
++      dsqEffect: source.dsqEffect,
++    );
++    if (ranking != null) competitions.add(ranking);
++    groupOfEntry.addAll(source.groupOfEntry);
++  }
++  final rows = teamStanding(
++    params: snap.params,
++    competitions: competitions,
++    groupOfEntry: groupOfEntry,
++  );
++
++  return ProjectionSet(
++    tables: {
++      'proj_stage_status': [
++        _stageStatusRow(
++          stageId: snap.stageId,
++          flags: const [],
++          error: null,
++          computedAtSeq: computedAtSeq,
++          computedAtStageEventNo: _computedAtStageEventNo(own),
++          coreVersion: coreVersion,
++        ),
++      ],
++      'proj_team_standing': [
++        for (final r in rows)
++          {
++            'stage_id': snap.stageId,
++            'group_key': r.groupKey,
++            'rank': r.rank,
++            'points': r.points,
++            'breakdown': {'medals': r.medals},
++            'computed_at_seq': computedAtSeq,
++            'core_version': coreVersion,
++          },
++      ],
++    },
++  );
++}
++
++List<StoredEvent> _ownEvents(List<StoredEvent> admitted, String stageId) => [
++  for (final e in admitted)
++    if (e.stageId == stageId) e,
++];
++
++int _computedAtSeq(List<StoredEvent> events) {
++  var max = 0;
++  for (final e in events) {
++    if (e.seq > max) max = e.seq;
++  }
++  return max;
++}
++
++int _computedAtStageEventNo(List<StoredEvent> events) {
++  var max = 0;
++  for (final e in events) {
++    final no = e.stageEventNo;
++    if (no != null && no > max) max = no;
++  }
++  return max;
++}
++
++Map<String, Object?> _stageStatusRow({
++  required String stageId,
++  required List<StageFlag> flags,
++  required String? error,
++  required int computedAtSeq,
++  required int computedAtStageEventNo,
++  required String coreVersion,
++}) => {
++  'stage_id': stageId,
++  'flags': [for (final f in flags) '${f.code}:${f.ref}'],
++  'error': error,
++  'computed_at_seq': computedAtSeq,
++  'computed_at_stage_event_no': computedAtStageEventNo,
++  'core_version': coreVersion,
++};
++
++/// Ключ единицы (§13 доп. подпроекта 2: `result_unit`), без стороны —
++/// одна и та же единица (`unit_id`) обслуживает обе стороны дуэльного
++/// раунда/перестрелки, а не только одну. Совпадает с [SubjectKey.key] для
++/// квалификации (там сторон нет).
++String _unitGroupKey(SubjectKey s) => switch (s) {
++  EndSubject(:final entryId, :final end) => 'end:$entryId:$end',
++  RoundSubject(:final matchId, :final round) => 'round:$matchId:$round',
++  ShootoffSubject(:final matchId, :final phase) => 'so:$matchId:$phase',
++};
++
++int _sideOf(SubjectKey s) => switch (s) {
++  EndSubject() => 1,
++  RoundSubject(:final side) => side,
++  ShootoffSubject(:final side) => side,
++};
++
++/// Единица (`result_unit.id`, `StoredEvent.unitId`) по субъекту ядра: берём
++/// её с любого `score.entered`/`score.submitted`, несущего `subject` в
++/// payload — БД ставит один и тот же `unit_id` на все события одной единицы
++/// (§13 доп. подпроекта 2), так что `score.corrected`/`score.voided` той же
++/// единицы можно не разбирать.
++Map<String, String> _unitIdsBySubject(List<StoredEvent> events) {
++  final out = <String, String>{};
++  for (final e in events) {
++    final unitId = e.unitId;
++    if (unitId == null) continue;
++    if (e.type != 'score.entered' && e.type != 'score.submitted') continue;
++    final subjectJson = e.payload['subject'];
++    if (subjectJson is! Map<String, Object?>) continue;
++    out[_unitGroupKey(parseSubject(subjectJson))] = unitId;
++  }
++  return out;
++}
++
++List<Map<String, Object?>> _unitScoreRows({
++  required Iterable<SubjectEntry> subjects,
++  required List<StageFlag> flags,
++  required Map<String, String> unitIds,
++  required int computedAtSeq,
++  required String coreVersion,
++}) {
++  final rows = <Map<String, Object?>>[];
++  for (final s in subjects) {
++    // Нет ставившего события с payload.subject (только corrected/voided на
++    // ещё не виденный ядром субъект) — сирота ядра, единицы для неё нет.
++    final unitId = unitIds[_unitGroupKey(s.subject)];
++    if (unitId == null) continue;
++    final value = s.value;
++    rows.add({
++      'unit_id': unitId,
++      'side': _sideOf(s.subject),
++      'arrows': value is ArrowsValue ? value.arrows : null,
++      'total': value?.total,
++      'flags': [
++        for (final f in flags)
++          if (f.ref == s.subject.key) f.toJson(),
++      ],
++      'computed_at_seq': computedAtSeq,
++      'core_version': coreVersion,
++    });
++  }
++  return rows;
++}
++
++List<Map<String, Object?>> _standingRows({
++  required String stageId,
++  required QualificationState state,
++  required int computedAtSeq,
++  required String coreVersion,
++}) {
++  final seeds = state.seeds;
++  return [
++    for (final r in state.standings)
++      {
++        'stage_id': stageId,
++        'entry_id': r.entryId,
++        'rank': r.position,
++        'total': r.total,
++        'tiebreak': r.tiebreak,
++        'tie_group': r.tieGroupKey,
++        'qualified': r.qualified,
++        'seed': seeds != null && seeds.contains(r.entryId)
++            ? seeds.indexOf(r.entryId) + 1
++            : null,
++        'computed_at_seq': computedAtSeq,
++        'core_version': coreVersion,
++      },
++  ];
++}
++
++List<Map<String, Object?>> _matchRows(
++  EliminationState state,
++  int computedAtSeq,
++  String coreVersion,
++) => [
++  for (final m in state.matches)
++    {
++      'match_id': m.matchId,
++      'entry1': m.entry1,
++      'entry2': m.entry2,
++      'state': m.result.toJson(),
++      'status': m.result.status,
++      'winner_entry': m.winner,
++      'live': _liveRound(m),
++      'computed_at_seq': computedAtSeq,
++      'core_version': coreVersion,
++    },
++];
++
++/// Текущий (ещё не завершённый) раунд матча в игре — сколько раундов уже
++/// сыграно с обеих сторон, плюс один; `null`, если матч не идёт прямо сейчас.
++Map<String, Object?>? _liveRound(BracketMatch m) {
++  if (m.result.status != 'in_progress') return null;
++  var done = 0;
++  final r1 = m.result.rounds1;
++  final r2 = m.result.rounds2;
++  for (var i = 0; i < r1.length; i++) {
++    if (r1[i] != null && r2[i] != null) done++;
++  }
++  return {'round': done + 1};
++}
++
++List<Map<String, Object?>> _bracketSlotRows(
++  String stageId,
++  EliminationState state,
++  int computedAtSeq,
++  String coreVersion,
++) {
++  final structure = state.structure;
++  final rows = <Map<String, Object?>>[];
++  for (final slot in structure.slots) {
++    final m = state.bySlot(slot.key);
++    final kind = slot.third ? 'third' : 'main';
++    final round = slot.third ? structure.rounds : slot.round;
++    for (final side in const [1, 2]) {
++      final entryId = side == 1 ? m.entry1 : m.entry2;
++      final conflict = state.flags.any(
++        (f) =>
++            f.code == FlagCode.bracketConflict && f.ref == '${m.matchId}:$side',
++      );
++      rows.add({
++        'stage_id': stageId,
++        'kind': kind,
++        'round': round,
++        // Круг r несёт size>>(r-1) входящих линий — по две на матч, по одной
++        // на сторону; третье место делит нумерацию с финалом через `kind`.
++        'position': 2 * slot.position - 2 + side,
++        'entry_id': entryId,
++        'source': _feedSource(structure.feed(slot, side)),
++        'conflict': conflict,
++        'computed_at_seq': computedAtSeq,
++        'core_version': coreVersion,
++      });
++    }
++  }
++  return rows;
++}
++
++String _feedSource(Feed f) => switch (f) {
++  SeedFeed(:final seed) => 'seed:$seed',
++  WinnerFeed(:final from) => 'winner:${from.key}',
++  LoserFeed(:final from) => 'loser:${from.key}',
++};
+diff --git a/server/worker/lib/src/snapshot.dart b/server/worker/lib/src/snapshot.dart
+new file mode 100644
+index 0000000..bc89407
+--- /dev/null
++++ b/server/worker/lib/src/snapshot.dart
+@@ -0,0 +1,200 @@
++import 'package:nysana_core/nysana_core.dart';
++
++import 'model.dart';
++import 'store.dart';
++
++/// Параметры дисциплины или командного зачёта не проходят проверку ядра
++/// (§6, §12): этап получает `error` в `proj_stage_status`, но цикл не падает
++/// — вызывающая сторона (`fold`/`loop`) ловит это исключение как обычную
++/// ошибку свёртки этапа.
++final class SnapshotError implements Exception {
++  const SnapshotError(this.stageId, this.message);
++
++  final String stageId;
++  final String message;
++
++  @override
++  String toString() => 'SnapshotError($stageId): $message';
++}
++
++/// Всё, что нужно, чтобы свернуть квалификацию другого этапа той же
++/// программы ради `finalRanking` (§7: `proj_final_ranking` сетки нуждается в
++/// местах квалификации). Не сама свёртка — только сырьё для неё: `fold`
++/// вызывает `foldQualification` сам, `snapshot` считает только из ядра.
++final class QualificationStateRef {
++  const QualificationStateRef({required this.snapshot, required this.events});
++
++  final QualificationSnapshot snapshot;
++  final List<StoredEvent> events;
++}
++
++/// Одна программа турнира для командного зачёта (§6: «источники — итоговые
++/// места программ турнира»): сырьё, из которого `fold` получает
++/// `finalRanking` той программы, и её деление на группы.
++final class FinalRankingSource {
++  const FinalRankingSource({
++    required this.qualification,
++    this.elimination,
++    this.eliminationEvents = const [],
++    required this.dsqEffect,
++    required this.groupOfEntry,
++  });
++
++  final QualificationStateRef qualification;
++
++  /// `null` — у программы нет сетки (только квалификация).
++  final EliminationSnapshot? elimination;
++  final List<StoredEvent> eliminationEvents;
++  final String dsqEffect;
++
++  /// entry_id → ключ группы (`group_by`: делегация или страна).
++  final Map<String, String> groupOfEntry;
++}
++
++/// Снимок этапа для ядра (§6): один из трёх видов этапа, готовый для
++/// `fold.foldStage`. Сборка — только из [StageInputs], без обращения к ядру
++/// для счёта (это работа `fold`).
++sealed class StageSnapshot {
++  const StageSnapshot();
++
++  String get stageId;
++}
++
++final class QualSnap extends StageSnapshot {
++  const QualSnap(this.core);
++
++  final QualificationSnapshot core;
++
++  @override
++  String get stageId => core.stageId;
++}
++
++final class ElimSnap extends StageSnapshot {
++  const ElimSnap(this.core, this.feeding, {required this.competitionId});
++
++  final EliminationSnapshot core;
++
++  /// `proj_final_ranking.competition_id` (§7): не часть ядра, но нужен, чтобы
++  /// записать места программы, а не только этапа.
++  final String competitionId;
++
++  /// Квалификация, из которой этот этап отбирал (§6, §7): заполняется
++  /// оркестратором, у которого есть входные данные обоих этапов —
++  /// [buildSnapshot] видит только один этап за раз и оставляет `null`.
++  final QualificationStateRef? feeding;
++
++  @override
++  String get stageId => core.stageId;
++}
++
++final class AggregateSnap extends StageSnapshot {
++  const AggregateSnap(this.stageId, this.params, this.sources);
++
++  @override
++  final String stageId;
++  final TeamStandingParams params;
++
++  /// Итоговые места программ турнира (§6) — как и [ElimSnap.feeding],
++  /// собираются оркестратором из нескольких этапов; [buildSnapshot] отдаёт
++  /// пустой список.
++  final List<FinalRankingSource> sources;
++}
++
++/// Снимок этапа [inputs] для ядра (§6). `null` — этап неизвестного вида
++/// (ни один из трёх текущих `stage.kind`); параметры дисциплины/зачёта, не
++/// прошедшие проверку ядра, — [SnapshotError], не падение.
++StageSnapshot? buildSnapshot(StageInputs inputs) {
++  switch (inputs.stageKind) {
++    case 'qualification':
++      return QualSnap(_qualificationSnapshot(inputs));
++    case 'elimination':
++      return ElimSnap(
++        _eliminationSnapshot(inputs),
++        null,
++        competitionId: inputs.competitionId,
++      );
++    case 'aggregate':
++      return AggregateSnap(
++        inputs.stageId,
++        _teamStandingParams(inputs),
++        const [],
++      );
++    default:
++      return null;
++  }
++}
++
++DisciplineParams _disciplineParams(StageInputs inputs) {
++  final result = parseDisciplineParams(inputs.disciplineParams);
++  return switch (result) {
++    ParamsOk<DisciplineParams>(:final value) => value,
++    ParamsInvalid<DisciplineParams>(:final errors) => throw SnapshotError(
++      inputs.stageId,
++      errors.join('; '),
++    ),
++  };
++}
++
++TeamStandingParams _teamStandingParams(StageInputs inputs) {
++  final result = parseTeamStandingParams(inputs.stageParams);
++  return switch (result) {
++    ParamsOk<TeamStandingParams>(:final value) => value,
++    ParamsInvalid<TeamStandingParams>(:final errors) => throw SnapshotError(
++      inputs.stageId,
++      errors.join('; '),
++    ),
++  };
++}
++
++QualificationSnapshot _qualificationSnapshot(StageInputs inputs) {
++  final discipline = _disciplineParams(inputs);
++  final bracket = discipline.bracket;
++  return QualificationSnapshot(
++    stageId: inputs.stageId,
++    params: discipline.qualification,
++    entryIds: inputs.fieldEntryIds,
++    advanceCount: bracket?.size.resolve(inputs.fieldEntryIds.length),
++    dsqEffect: bracket?.dsqEffect ?? 'annul_all',
++  );
++}
++
++EliminationSnapshot _eliminationSnapshot(StageInputs inputs) {
++  final discipline = _disciplineParams(inputs);
++  final bracket = discipline.bracket;
++  if (bracket == null) {
++    throw SnapshotError(
++      inputs.stageId,
++      'discipline params have no bracket stage',
++    );
++  }
++  // Круг 1 несёт ровно size/2 основных матчей — размер сетки читается из
++  // самой сетки (§6: «matchSlots — из … таблицы match»), а не пересчитан из
++  // числа участников: сетка уже построена на stage.started и не меняется.
++  final round1 = inputs.matches
++      .where((m) => m.kind == 'main' && m.round == 1)
++      .length;
++  final size = round1 * 2;
++  return EliminationSnapshot(
++    stageId: inputs.stageId,
++    params: bracket,
++    size: size,
++    seeds: _startedSeeds(inputs),
++    matchSlots: {for (final m in inputs.matches) m.matchId: _slotKey(m)},
++  );
++}
++
++String _slotKey(StageMatch m) =>
++    m.kind == 'third' ? 'third' : 'r${m.round}:p${m.position}';
++
++/// `seeds` действующего `stage.started` этапа (§6). Пусто, если событие ещё
++/// не найдено среди действующих событий этапа — `foldElimination` считает
++/// недостающие места непосеянными (`null`).
++List<String?> _startedSeeds(StageInputs inputs) {
++  for (final e in inputs.events) {
++    if (e.type == 'stage.started') {
++      final seeds = e.payload['seeds'] as List?;
++      return seeds == null ? const [] : seeds.cast<String?>();
++    }
++  }
++  return const [];
++}
+diff --git a/server/worker/lib/src/store.dart b/server/worker/lib/src/store.dart
+index db4c431..2dfec62 100644
+--- a/server/worker/lib/src/store.dart
++++ b/server/worker/lib/src/store.dart
+@@ -66,6 +66,22 @@ final class StageInputs {
+ final class ProjectionSet {
+   const ProjectionSet({this.tables = const {}});
+ 
++  /// Свёртка этапа упала (§5.5, §12): единственная строка `proj_stage_status`
++  /// с текстом исключения и без строк остальных таблиц — `fold.foldStage`
++  /// ловит исключение ядра, а не роняет цикл.
++  factory ProjectionSet.error(String stageId, String message, StackTrace st) =>
++      ProjectionSet(
++        tables: {
++          'proj_stage_status': [
++            {
++              'stage_id': stageId,
++              'flags': const <String>[],
++              'error': '$message\n$st',
++            },
++          ],
++        },
++      );
++
+   final Map<String, List<Map<String, Object?>>> tables;
+ 
+   List<Map<String, Object?>> operator [](String table) =>
+diff --git a/server/worker/test/it/pg_store_read_test.dart b/server/worker/test/it/pg_store_read_test.dart
+index a9c3ac0..923dc37 100644
+--- a/server/worker/test/it/pg_store_read_test.dart
++++ b/server/worker/test/it/pg_store_read_test.dart
+@@ -194,6 +194,30 @@ void main() {
+     },
+   );
+ 
++  test('stageInputs for a qualification stage has an empty matches list and '
++      'the frozen field entries', () async {
++    final w = await newWorld(admin);
++    await admin.execute(
++      Sql.named('select tests.force_start(@s::uuid)'),
++      parameters: {'s': w.id('s1')},
++    );
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    final inputs = await store.stageInputs(w.id('s1'));
++
++    expect(inputs, isNotNull);
++    expect(inputs!.stageKind, 'qualification');
++    expect(inputs.matches, isEmpty);
++    expect(inputs.fieldEntryIds.toSet(), {
++      w.id('e1'),
++      w.id('e2'),
++      w.id('e3'),
++      w.id('e4'),
++    });
++  });
++
+   test('stageInputs is populated once the stage has started', () async {
+     final w = await newWorld(admin);
+     await admin.execute(
+diff --git a/server/worker/test/unit/fold_test.dart b/server/worker/test/unit/fold_test.dart
+new file mode 100644
+index 0000000..03655d2
+--- /dev/null
++++ b/server/worker/test/unit/fold_test.dart
+@@ -0,0 +1,353 @@
++import 'package:nysana_core/nysana_core.dart';
++import 'package:nysana_worker/src/fold.dart';
++import 'package:nysana_worker/src/model.dart';
++import 'package:nysana_worker/src/snapshot.dart';
++import 'package:nysana_worker/src/store.dart';
++import 'package:test/test.dart';
++
++// Инфраструктура тестов ядра (§14 задания: «можно импортировать через
++// path») — строит события с корректными счётчиками и доигрывает сетку по
++// очкам, не дублируя эту логику здесь.
++import '../../../../packages/core/test/support/event_builder.dart';
++import '../../../../packages/core/test/support/scenarios.dart'
++    show uuidN, generatedMatchSlots, simulateBracket;
++
++/// Оборачивает события ядра в [StoredEvent] в порядке [events] (свой
++/// монотонный `seq` — порядковый номер здесь роли не играет, порядок
++/// свёртки ядро строит само по `unit_event_no`/`stage_event_no`).
++List<StoredEvent> wrapAll(List<Event> events, {String tournamentId = 't-1'}) {
++  var seq = 0;
++  return [
++    for (final e in events)
++      StoredEvent(
++        seq: ++seq,
++        txId: '1',
++        eventId: e.eventId,
++        tournamentId: tournamentId,
++        stageId: e.stageId,
++        unitId: e.unitId,
++        type: e.type,
++        level: e.unitId != null ? 'unit' : 'stage',
++        payload: e.payload,
++        supersedesEventId: e.supersedesEventId,
++        authorityRef: e.authorityRef,
++        authorPersonId: e.authorPersonId,
++        onBehalfOfPersonId: e.onBehalfOfPersonId,
++        source: e.source,
++        unitEventNo: e.unitEventNo,
++        stageEventNo: e.stageEventNo,
++        stageEventNoSeen: e.stageEventNoSeen,
++        effectiveAt: DateTime.fromMillisecondsSinceEpoch(
++          e.effectiveAtMs,
++          isUtc: true,
++        ),
++        ingestStatus: 'accepted',
++        admitted: true,
++      ),
++  ];
++}
++
++const _cv = 'core-test-1';
++
++Map<String, Object?> _byEntry(
++  List<Map<String, Object?>> rows,
++  String entryId,
++) => rows.singleWhere((r) => r['entry_id'] == entryId);
++
++void main() {
++  group('foldStage: qualification', () {
++    const params = QualificationParams(
++      ends: 1,
++      arrowsPerEnd: 1,
++      arrowValues: [0, 1, 2, 3],
++      input: 'end_total',
++      entryMode: 'single',
++      tiebreak: [TotalTb()],
++    );
++    final snap = QualSnap(
++      const QualificationSnapshot(
++        stageId: 'q',
++        params: params,
++        entryIds: ['e1', 'e2', 'e3', 'e4'],
++        advanceCount: 2,
++        dsqEffect: 'annul_all',
++      ),
++    );
++    final b = EventBuilder(stageId: 'q');
++    // e1 в отрыве; e2/e3 делят 2–3 место (входят в границу отбора n=2 —
++    // без разрешения ни один не проходит); e4 — вне отбора.
++    final baseEvents = [
++      b.endTotal('e1', 1, 3),
++      b.endTotal('e2', 1, 2),
++      b.endTotal('e3', 1, 2),
++      b.endTotal('e4', 1, 1),
++    ];
++
++    test('an unresolved boundary tie is a flag in code:ref form and blocks '
++        'the seed list', () {
++      final result = foldStage(snap, wrapAll(baseEvents), coreVersion: _cv);
++
++      final status = result.tables['proj_stage_status']!.single;
++      expect(status['flags'], ['tie_unresolved:tb:2']);
++      expect(status['error'], isNull);
++
++      final standings = result.tables['proj_standing']!;
++      for (final row in standings) {
++        expect(row['seed'], isNull);
++      }
++      expect(_byEntry(standings, 'e2')['tie_group'], 'tb:2');
++      expect(_byEntry(standings, 'e3')['tie_group'], 'tb:2');
++      expect(_byEntry(standings, 'e1')['tie_group'], isNull);
++    });
++
++    test('resolving the tie fills seed only for the entries who passed', () {
++      final events = [
++        ...baseEvents,
++        b.tieResolved([
++          tieGroup('tb:2', ['e2', 'e3'], ['e3', 'e2']),
++        ]),
++      ];
++
++      final result = foldStage(snap, wrapAll(events), coreVersion: _cv);
++
++      expect(result.tables['proj_stage_status']!.single['flags'], isEmpty);
++      final standings = result.tables['proj_standing']!;
++      expect(_byEntry(standings, 'e1')['seed'], 1);
++      expect(_byEntry(standings, 'e3')['seed'], 2);
++      expect(_byEntry(standings, 'e2')['seed'], isNull);
++      expect(_byEntry(standings, 'e4')['seed'], isNull);
++      // Группа переживает разрешение — ссылка на неё не меняется.
++      expect(_byEntry(standings, 'e2')['tie_group'], 'tb:2');
++      expect(_byEntry(standings, 'e3')['tie_group'], 'tb:2');
++    });
++
++    test('unit scores carry arrows/total and per-subject flags', () {
++      final result = foldStage(snap, wrapAll(baseEvents), coreVersion: _cv);
++
++      final scores = result.tables['proj_unit_score']!;
++      expect(scores, hasLength(4));
++      final e1 = scores.singleWhere((r) => r['unit_id'] == 'u:end:e1:1');
++      expect(e1['side'], 1);
++      expect(e1['total'], 3);
++      expect(e1['arrows'], isNull); // input: end_total — не постреловой ввод.
++      expect(e1['flags'], isEmpty);
++    });
++
++    test(
++      'reordering events across different units does not change the rows',
++      () {
++        final forward = foldStage(snap, wrapAll(baseEvents), coreVersion: _cv);
++        final shuffled = foldStage(
++          snap,
++          wrapAll(baseEvents.reversed.toList()),
++          coreVersion: _cv,
++        );
++
++        List<Map<String, Object?>> sorted(ProjectionSet p) =>
++            [...p.tables['proj_standing']!]..sort(
++              (a, b) => (a['entry_id']! as String).compareTo(
++                b['entry_id']! as String,
++              ),
++            );
++
++        expect(sorted(shuffled), sorted(forward));
++        expect(
++          shuffled.tables['proj_stage_status'],
++          forward.tables['proj_stage_status'],
++        );
++      },
++    );
++  });
++
++  group('foldStage: exceptions become an error-only ProjectionSet', () {
++    test('a broken elimination snapshot yields only proj_stage_status', () {
++      const badSnap = ElimSnap(
++        EliminationSnapshot(
++          stageId: 'e',
++          params: BracketParams(
++            size: FixedBracketSize(4),
++            thirdPlace: false,
++            dsqEffect: 'annul_all',
++            match: MatchCumulativeParams(
++              rounds: 1,
++              arrowsPerRound: 1,
++              arrowValues: [0, 1],
++              input: 'end_total',
++              entryMode: 'single',
++              shootoff: [],
++            ),
++          ),
++          size: 4,
++          seeds: [],
++          matchSlots: {}, // сетка на 4 требует 3 слота — ни одного нет.
++        ),
++        null,
++        competitionId: 'c-1',
++      );
++
++      final result = foldStage(badSnap, const [], coreVersion: _cv);
++
++      expect(result.tables.keys, ['proj_stage_status']);
++      final status = result.tables['proj_stage_status']!.single;
++      expect(status['stage_id'], 'e');
++      expect(status['error'], contains('snapshot has no match for slot'));
++    });
++  });
++
++  group(
++    'foldStage: a full qualification-into-bracket program (ALTYN ORDA)',
++    () {
++      test('standings, matches, bracket slots and final ranking match a plain '
++          'core fold of the same events', () {
++        final discipline =
++            (parseDisciplineParams(
++                      altynOrdaPresetDrafts
++                          .firstWhere((d) => d.key == 'puta')
++                          .params,
++                    )
++                    as ParamsOk<DisciplineParams>)
++                .value;
++        final entries = [for (var i = 1; i <= 12; i++) uuidN(i)];
++
++        final qb = EventBuilder(stageId: 'q');
++        final qEvents = <Event>[
++          for (var i = 0; i < entries.length; i++)
++            for (var end = 1; end <= 7; end++)
++              ...qb.end(entries[i], end, [
++                for (var a = 0; a < 9; a++)
++                  (i * 7 + end * 3 + a) % 5 == 0 ? 0 : 1,
++              ]),
++        ];
++        final qSnap = QualificationSnapshot(
++          stageId: 'q',
++          params: discipline.qualification,
++          entryIds: entries,
++          advanceCount: 32,
++          dsqEffect: discipline.bracket!.dsqEffect,
++        );
++        var q = foldQualification(qSnap, qEvents);
++        final pending = [
++          for (final g in q.tieGroups)
++            if (g.needsResolution && g.state != 'resolved')
++              {
++                'group_key': g.key,
++                'members': g.members,
++                'order': g.members.reversed.toList(),
++                'method': 'protocol',
++                'reason_code': 'scenario',
++              },
++        ];
++        if (pending.isNotEmpty) {
++          qEvents.add(qb.tieResolved(pending));
++          q = foldQualification(qSnap, qEvents);
++        }
++
++        final structure = BracketStructure(32, thirdPlace: true);
++        final eSnap = EliminationSnapshot(
++          stageId: 'e',
++          params: discipline.bracket!,
++          size: 32,
++          seeds: q.seeds!,
++          matchSlots: generatedMatchSlots(structure),
++        );
++        final eb = EventBuilder(stageId: 'e');
++        final eEvents = simulateBracket(
++          eSnap,
++          eb,
++          (id) => id.codeUnits.fold(0, (a, c) => a + c).isEven ? 1 : 2,
++        );
++        final e = foldElimination(eSnap, eEvents);
++        final expectedRanking = finalRanking(
++          qualification: q,
++          elimination: e,
++          dsqEffect: 'annul_all',
++        )!;
++
++        final qResult = foldStage(
++          QualSnap(qSnap),
++          wrapAll(qEvents),
++          coreVersion: _cv,
++        );
++        final elimSnap = ElimSnap(
++          eSnap,
++          QualificationStateRef(snapshot: qSnap, events: wrapAll(qEvents)),
++          competitionId: 'comp-1',
++        );
++        final eResult = foldStage(elimSnap, wrapAll(eEvents), coreVersion: _cv);
++
++        // proj_standing совпадает построчно с QualificationState напрямую.
++        for (final row in q.standings) {
++          final actual = _byEntry(
++            qResult.tables['proj_standing']!,
++            row.entryId,
++          );
++          expect(actual['rank'], row.position);
++          expect(actual['total'], row.total);
++          expect(actual['tiebreak'], row.tiebreak);
++          expect(actual['tie_group'], row.tieGroupKey);
++          expect(actual['qualified'], row.qualified);
++          expect(
++            actual['seed'],
++            q.seeds!.contains(row.entryId)
++                ? q.seeds!.indexOf(row.entryId) + 1
++                : null,
++          );
++        }
++
++        // proj_match совпадает с BracketMatch напрямую.
++        expect(eResult.tables['proj_match'], hasLength(e.matches.length));
++        for (final m in e.matches) {
++          final actual = eResult.tables['proj_match']!.singleWhere(
++            (r) => r['match_id'] == m.matchId,
++          );
++          expect(actual['entry1'], m.entry1);
++          expect(actual['entry2'], m.entry2);
++          expect(actual['status'], m.result.status);
++          expect(actual['winner_entry'], m.winner);
++        }
++
++        // proj_bracket_slot: ровно 2 строки на слот (по стороне), сторона и
++        // позиция в слоте кодируют друг друга — обратное преобразование
++        // должно вернуть тот же участник и тот же conflict, что в BracketMatch.
++        expect(
++          eResult.tables['proj_bracket_slot'],
++          hasLength(structure.slots.length * 2),
++        );
++        for (final row in eResult.tables['proj_bracket_slot']!) {
++          final pos = row['position']! as int;
++          final side = pos.isOdd ? 1 : 2;
++          final slotPosition = (pos + 1) ~/ 2;
++          final slot = row['kind'] == 'third'
++              ? MatchSlot.thirdPlace
++              : MatchSlot(row['round']! as int, slotPosition);
++          final match = e.bySlot(slot.key);
++          expect(row['entry_id'], side == 1 ? match.entry1 : match.entry2);
++          final expectedConflict = e.flags.any(
++            (f) =>
++                f.code == FlagCode.bracketConflict &&
++                f.ref == '${match.matchId}:$side',
++          );
++          expect(row['conflict'], expectedConflict);
++        }
++
++        // proj_final_ranking: как finalRanking, минус исключённые (без места).
++        final placedExpected = [
++          for (final p in expectedRanking)
++            if (p.place != null) p,
++        ];
++        expect(
++          eResult.tables['proj_final_ranking'],
++          hasLength(placedExpected.length),
++        );
++        for (final p in placedExpected) {
++          final actual = _byEntry(
++            eResult.tables['proj_final_ranking']!,
++            p.entryId,
++          );
++          expect(actual['place'], p.place);
++          expect(actual['competition_id'], 'comp-1');
++        }
++      });
++    },
++  );
++}
+diff --git a/server/worker/test/unit/model_test.dart b/server/worker/test/unit/model_test.dart
+index e9bf85e..9f8dc0e 100644
+--- a/server/worker/test/unit/model_test.dart
++++ b/server/worker/test/unit/model_test.dart
+@@ -82,6 +82,12 @@ void main() {
+       expect(core.payload, {'subject': 'end'});
+     });
+ 
++    test('a null stageId becomes the empty string on the core event', () {
++      final e = _event(stageId: null);
++
++      expect(e.toCoreEvent().stageId, '');
++    });
++
+     test('effectiveAtMs is the UTC millisecond timestamp', () {
+       // Local (non-UTC) DateTime that names the same instant as the UTC one
+       // below — toCoreEvent must convert through UTC, not read wall-clock
+diff --git a/server/worker/test/unit/snapshot_test.dart b/server/worker/test/unit/snapshot_test.dart
+new file mode 100644
+index 0000000..213621c
+--- /dev/null
++++ b/server/worker/test/unit/snapshot_test.dart
+@@ -0,0 +1,237 @@
++import 'package:nysana_core/nysana_core.dart';
++import 'package:nysana_worker/src/model.dart';
++import 'package:nysana_worker/src/snapshot.dart';
++import 'package:nysana_worker/src/store.dart';
++import 'package:test/test.dart';
++
++Map<String, Object?> _putaParams() =>
++    altynOrdaPresetDrafts.firstWhere((d) => d.key == 'puta').params;
++
++/// Дисциплина с одной только квалификацией (без сетки): убирает сам этап
++/// сетки и ссылку на неё в `advance`, иначе разбор параметров упадёт раньше
++/// (`advance without a bracket stage`) — не то, что проверяют эти тесты.
++Map<String, Object?> _withoutBracket(Map<String, Object?> params) {
++  final stages = (params['stages'] as List).cast<Map<String, Object?>>();
++  return {
++    ...params,
++    'stages': [
++      {...stages.first}..remove('advance'),
++    ],
++  };
++}
++
++StoredEvent _stageStarted(
++  String stageId, {
++  required List<String?> seeds,
++  int seq = 1,
++}) => StoredEvent(
++  seq: seq,
++  txId: '1',
++  eventId: 'started-$stageId',
++  tournamentId: 't-1',
++  stageId: stageId,
++  type: 'stage.started',
++  level: 'stage',
++  payload: {
++    'entries': [
++      for (final s in seeds)
++        if (s != null) {'entry_id': s},
++    ],
++    'seeds': seeds,
++  },
++  authorPersonId: 'person-1',
++  source: 'device',
++  stageEventNo: 1,
++  effectiveAt: DateTime.utc(2026, 9, 25),
++  ingestStatus: 'accepted',
++  admitted: true,
++);
++
++StageInputs _qualificationInputs({
++  required List<String> entryIds,
++  Map<String, Object?>? disciplineParams,
++}) => StageInputs(
++  stageId: 'q',
++  tournamentId: 't-1',
++  competitionId: 'c-1',
++  stageKind: 'qualification',
++  stageSeq: 1,
++  stageParams: const {},
++  disciplineParams: disciplineParams ?? _putaParams(),
++  fieldEntryIds: entryIds,
++  matches: const [],
++  events: const [],
++);
++
++void main() {
++  group('buildSnapshot: qualification', () {
++    test('carries params, field and advance/dsq from the bracket stage', () {
++      final entries = [for (var i = 1; i <= 12; i++) 'e$i'];
++      final inputs = _qualificationInputs(entryIds: entries);
++
++      final snap = buildSnapshot(inputs);
++
++      expect(snap, isA<QualSnap>());
++      final q = (snap as QualSnap).core;
++      expect(q.stageId, 'q');
++      expect(q.entryIds, entries);
++      expect(q.params.ends, 7);
++      expect(q.params.arrowsPerEnd, 9);
++      expect(q.advanceCount, 32);
++      expect(q.dsqEffect, 'annul_all');
++    });
++
++    test('a discipline without a bracket has no advance count', () {
++      final params = _withoutBracket(_putaParams());
++      final inputs = _qualificationInputs(
++        entryIds: ['e1'],
++        disciplineParams: params,
++      );
++
++      final q = (buildSnapshot(inputs)! as QualSnap).core;
++
++      expect(q.advanceCount, isNull);
++    });
++
++    test('invalid discipline params throw SnapshotError, not the loop', () {
++      final inputs = _qualificationInputs(
++        entryIds: ['e1'],
++        disciplineParams: const {},
++      );
++
++      expect(
++        () => buildSnapshot(inputs),
++        throwsA(isA<SnapshotError>().having((e) => e.stageId, 'stageId', 'q')),
++      );
++    });
++  });
++
++  group('buildSnapshot: elimination', () {
++    test(
++      'size, seeds and matchSlots come from stage.started and match rows',
++      () {
++        final structure = BracketStructure(32, thirdPlace: true);
++        final seeds = [for (var i = 1; i <= 32; i++) 'e$i'];
++        final matches = [
++          for (final slot in structure.slots)
++            StageMatch(
++              matchId: 'm-${slot.key}',
++              kind: slot.third ? 'third' : 'main',
++              round: slot.third ? structure.rounds : slot.round,
++              position: slot.position,
++            ),
++        ];
++        final inputs = StageInputs(
++          stageId: 'e',
++          tournamentId: 't-1',
++          competitionId: 'c-1',
++          stageKind: 'elimination',
++          stageSeq: 2,
++          stageParams: const {},
++          disciplineParams: _putaParams(),
++          fieldEntryIds: seeds,
++          matches: matches,
++          events: [_stageStarted('e', seeds: seeds)],
++        );
++
++        final snap = buildSnapshot(inputs);
++
++        expect(snap, isA<ElimSnap>());
++        final e = snap as ElimSnap;
++        expect(e.core.stageId, 'e');
++        expect(e.core.size, 32);
++        expect(e.core.seeds, seeds);
++        expect(e.core.matchSlots, hasLength(32));
++        for (final slot in structure.slots) {
++          expect(e.core.matchSlots['m-${slot.key}'], slot.key);
++        }
++        // 31 обычных матча (rounds 1..5) плюс матч за 3-е место.
++        expect(
++          e.core.matchSlots.values.where((k) => k != 'third'),
++          hasLength(31),
++        );
++        expect(e.feeding, isNull);
++      },
++    );
++
++    test('no bracket stage in discipline params is a SnapshotError', () {
++      final params = _withoutBracket(_putaParams());
++      final inputs = StageInputs(
++        stageId: 'e',
++        tournamentId: 't-1',
++        competitionId: 'c-1',
++        stageKind: 'elimination',
++        stageSeq: 2,
++        stageParams: const {},
++        disciplineParams: params,
++        fieldEntryIds: const [],
++        matches: const [],
++        events: const [],
++      );
++
++      expect(() => buildSnapshot(inputs), throwsA(isA<SnapshotError>()));
++    });
++  });
++
++  group('buildSnapshot: aggregate', () {
++    test('parses the team-standing params from the stage\'s own params', () {
++      final inputs = StageInputs(
++        stageId: 'agg',
++        tournamentId: 't-1',
++        competitionId: 'c-1',
++        stageKind: 'aggregate',
++        stageSeq: 1,
++        stageParams: const {'group_by': 'delegation', 'mode': 'medals'},
++        disciplineParams: const {},
++        fieldEntryIds: const [],
++        matches: const [],
++        events: const [],
++      );
++
++      final snap = buildSnapshot(inputs);
++
++      expect(snap, isA<AggregateSnap>());
++      final a = snap as AggregateSnap;
++      expect(a.params.groupBy, 'delegation');
++      expect(a.params.mode, 'medals');
++      expect(a.sources, isEmpty);
++    });
++
++    test('invalid team-standing params throw SnapshotError', () {
++      final inputs = StageInputs(
++        stageId: 'agg',
++        tournamentId: 't-1',
++        competitionId: 'c-1',
++        stageKind: 'aggregate',
++        stageSeq: 1,
++        stageParams: const {
++          'group_by': 'delegation',
++          'mode': 'points_by_place',
++        },
++        disciplineParams: const {},
++        fieldEntryIds: const [],
++        matches: const [],
++        events: const [],
++      );
++
++      expect(() => buildSnapshot(inputs), throwsA(isA<SnapshotError>()));
++    });
++  });
++
++  test('an unknown stage kind has no snapshot', () {
++    final inputs = StageInputs(
++      stageId: 's',
++      tournamentId: 't-1',
++      competitionId: 'c-1',
++      stageKind: 'something_else',
++      stageSeq: 1,
++      stageParams: const {},
++      disciplineParams: const {},
++      fieldEntryIds: const [],
++      matches: const [],
++      events: const [],
++    );
++
++    expect(buildSnapshot(inputs), isNull);
++  });
++}

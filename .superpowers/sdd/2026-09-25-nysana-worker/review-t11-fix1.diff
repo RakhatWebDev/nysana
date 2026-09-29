@@ -1,0 +1,1035 @@
+diff --git a/server/worker/lib/src/pg_store.dart b/server/worker/lib/src/pg_store.dart
+index 4b404bb..7891445 100644
+--- a/server/worker/lib/src/pg_store.dart
++++ b/server/worker/lib/src/pg_store.dart
+@@ -503,7 +503,7 @@ where id = (
+   for update skip locked
+   limit 1
+ )
+-returning id::text, scope, reason
++returning id::text, scope, reason, priority
+ ''');
+     if (result.isEmpty) return null;
+     final row = result.first.toColumnMap();
+@@ -511,6 +511,7 @@ returning id::text, scope, reason
+       id: row['id'] as String,
+       scope: _asMap(row['scope']),
+       reason: row['reason'] as String,
++      priority: row['priority'] as int,
+     );
+   }
+ 
+@@ -529,27 +530,32 @@ where id = @id::uuid
+   }
+ 
+   @override
+-  Future<void> failRecomputeJob(String jobId, String error) async {
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  }) async {
+     await _connection.execute(
+       Sql.named('''
+ update public.recompute_job set status = 'failed',
+-  report = jsonb_build_object('error', @error)
++  report = jsonb_build_object('error', @error, 'changes', @changes::jsonb)
+ where id = @id::uuid
+ '''),
+-      parameters: {'id': jobId, 'error': error},
++      parameters: {'id': jobId, 'error': error, 'changes': jsonEncode(changes)},
+     );
+   }
+ 
+   @override
+-  Future<void> enqueueRecomputeJob({
++  Future<String> enqueueRecomputeJob({
+     required Map<String, Object?> scope,
+     required String reason,
+     int priority = 0,
+   }) async {
+-    await _connection.execute(
++    final result = await _connection.execute(
+       Sql.named('''
+ insert into public.recompute_job (scope, reason, priority)
+ values (@scope::jsonb, @reason, @priority)
++returning id::text
+ '''),
+       parameters: {
+         'scope': jsonEncode(scope),
+@@ -557,6 +563,17 @@ values (@scope::jsonb, @reason, @priority)
+         'priority': priority,
+       },
+     );
++    return result.first.first! as String;
++  }
++
++  @override
++  Future<int> requeueRunningJobs() async {
++    final result = await _connection.execute('''
++update public.recompute_job set status = 'queued'
++where status = 'running'
++returning id
++''');
++    return result.length;
+   }
+ 
+   @override
+diff --git a/server/worker/lib/src/recompute.dart b/server/worker/lib/src/recompute.dart
+index 812fef2..650b67d 100644
+--- a/server/worker/lib/src/recompute.dart
++++ b/server/worker/lib/src/recompute.dart
+@@ -39,7 +39,9 @@ final class RecomputeQueue {
+     required this.epoch,
+     required this.coreVersion,
+     Log? log,
+-  }) : _log = log;
++    Stopwatch Function()? stopwatch,
++  }) : _log = log,
++       _newStopwatch = stopwatch ?? Stopwatch.new;
+ 
+   final WorkerStore _store;
+ 
+@@ -49,42 +51,70 @@ final class RecomputeQueue {
+   final String coreVersion;
+   final Log? _log;
+ 
++  /// Фабрика секундомера для [recomputeStep]'s бюджета (fix round 1, п.2) —
++  /// по умолчанию настоящий `Stopwatch.new`; юнит-тесты подменяют её
++  /// поддельным секундомером (без реальных `sleep`), чтобы детерминированно
++  /// проверить разрез задания по бюджету.
++  final Stopwatch Function() _newStopwatch;
++
+   /// Один шаг очереди (§5.2 п.7, §9): живые события — вперёд, очередь — после
+   /// них и не более одного задания за вызов, чтобы длинная очередь не
+   /// задерживала живой ввод (Review Focus #5 доп. подпроекта 3: «пересчёт не
+   /// тормозит живой ввод»); порядок вызова (`WorkerLoop.iterate()`, затем
+-  /// [recomputeStep]) и учёт [budget] между вызовами — забота вызывающей
+-  /// стороны (`main`, задача 14), не этого класса — [budget] сам по себе
+-  /// сейчас не прерывает уже начатое задание на середине (см. концерн в
+-  /// отчёте задачи): `recompute_job` не хранит прогресс по отдельным этапам
+-  /// одного задания, а `claimRecomputeJob` берёт только `queued` — задание,
+-  /// прерванное на середине `running`, не подхватил бы уже никто.
++  /// [recomputeStep]) — забота вызывающей стороны (`main`, задача 14), не
++  /// этого класса.
+   ///
+-  /// Берёт одно задание `status = 'queued'`, сворачивает каждый этап его
+-  /// `scope`, сравнивает официальные итоги старых и новых проекций (только
+-  /// поля [_officialColumns] — §5 п.7), пишет изменившиеся строки (если
+-  /// разрешено — см. архив ниже), помечает задание `done` с отчётом
+-  /// `{'changes': [...]}` (непустой список — строка лога `level=alarm`, это и
+-  /// есть `recompute_report`) или, при исключении, `failed` с
+-  /// `report.error`.
++  /// Берёт одно задание `status = 'queued'`, сворачивает этапы его `scope`
++  /// один за другим, сравнивая официальные итоги старых и новых проекций
++  /// (только поля [_officialColumns] — §5 п.7) и записывая изменившиеся
++  /// строки (если разрешено — см. архив ниже). [budget] ограничивает, сколько
++  /// времени это задание может занять за один вызов (fix round 1, п.2):
++  /// после каждого этапа, если этапов ещё остаётся и время вышло, оставшиеся
++  /// этапы не трогаются в этом вызове — задание завершается `done` с уже
++  /// накопленным отчётом плюс `report.continued_as`, а новое задание с тем
++  /// же `reason`/`priority` (и тем же `scope`, кроме `stages` — там только
++  /// оставшиеся) занимает его место в очереди. Непустой список изменений —
++  /// строка лога `level=alarm` (это и есть `recompute_report`); при
++  /// исключении — `failed` с `report.error` (плюс `report.changes`,
++  /// накопленные до сбоя — те этапы реально записаны, отчёт не должен их
++  /// прятать) — исключение `StaleEpoch`, которое не заворачивается в
++  /// `report.error`, см. ниже.
+   ///
+   /// `false` — очередь пуста, шагу нечего делать; `true` — задание найдено
+-  /// (и обработано, успехом или неудачей).
++  /// (и обработано — полностью, частично с продолжением, или неудачей).
+   Future<bool> recomputeStep(Duration budget) async {
+     final job = await _store.claimRecomputeJob();
+     if (job == null) return false;
+ 
++    final stageIds = _stageIdsOf(job.scope);
++    final changes = <Map<String, Object?>>[];
+     try {
+       // §9: «архив — свёртка в памяти и сравнение, без записи. Запись
+       // архивных проекций — только если в scope задания force: true и
+       // указан reason» (это поле scope, не одноимённая колонка
+       // recompute_job.reason — см. RecomputeJob.scope).
+       final force = job.scope['force'] == true && job.scope['reason'] is String;
++      final sw = _newStopwatch()..start();
+ 
+-      final changes = <Map<String, Object?>>[];
+-      for (final stageId in _stageIdsOf(job.scope)) {
+-        final change = await _recomputeStage(stageId, force: force);
++      for (var i = 0; i < stageIds.length; i++) {
++        final change = await _recomputeStage(stageIds[i], force: force);
+         if (change != null) changes.add(change);
++
++        final stagesLeft = stageIds.length - (i + 1);
++        if (stagesLeft > 0 && sw.elapsed > budget) {
++          final continuedAs = await _continueJob(job, i + 1);
++          await _store.completeRecomputeJob(job.id, {
++            'changes': changes,
++            'continued_as': continuedAs,
++          });
++          if (changes.isNotEmpty) {
++            _log?.alarm(
++              'recompute_report: official results changed',
++              error: changes,
++            );
++          }
++          return true;
++        }
+       }
+ 
+       await _store.completeRecomputeJob(job.id, {'changes': changes});
+@@ -105,12 +135,39 @@ final class RecomputeQueue {
+       // концерн в отчёте задачи).
+       rethrow;
+     } on Object catch (error, stack) {
+-      await _store.failRecomputeJob(job.id, error.toString());
++      // Fix round 1, Minor: этапы, успевшие записаться до сбоя, — реальные
++      // строки в БД, не выдумка — отчёт проваленного задания не должен их
++      // прятать, а лог алярма о них должен прозвучать, даже раз всё задание
++      // в целом провалилось.
++      await _store.failRecomputeJob(job.id, error.toString(), changes: changes);
++      if (changes.isNotEmpty) {
++        _log?.alarm(
++          'recompute_report: official results changed before the job failed',
++          error: changes,
++        );
++      }
+       _log?.alarm('recompute job failed', error: error, stack: stack);
+       return true;
+     }
+   }
+ 
++  /// Продолжение задания [job], бюджет которого исчерпался после этапа с
++  /// индексом [fromIndex] - 1 (fix round 1, п.2): новое задание с тем же
++  /// `reason`/`priority` и тем же `scope`, кроме `stages` — там только
++  /// оставшиеся этапы, в исходной форме (строка либо `{'stage_id': …}` —
++  /// `rules_reapproved`'s собственная форма переживает разрез задания
++  /// нетронутой). `force`/`reason` внутри `scope` тоже переживают —
++  /// `{...job.scope, 'stages': …}` меняет только один ключ. Возвращает id
++  /// новой строки — для `report.continued_as`.
++  Future<String> _continueJob(RecomputeJob job, int fromIndex) {
++    final remainingStages = (job.scope['stages']! as List).sublist(fromIndex);
++    return _store.enqueueRecomputeJob(
++      scope: {...job.scope, 'stages': remainingStages},
++      reason: job.reason,
++      priority: job.priority,
++    );
++  }
++
+   /// §3: `worker_cursor.core_version` турнира [tournamentId] не совпадает с
+   /// версией ядра этого процесса — задание `core_version` на все открытые
+   /// этапы турнира, затем `worker_cursor.core_version` обновляется до
+@@ -189,9 +246,21 @@ final class RecomputeQueue {
+     final status = await _store.tournamentStatus(inputs.tournamentId);
+     final archived = _archivedStatuses.contains(status);
+     if (!archived || force) {
+-      final cursor =
+-          await _store.currentCursor(inputs.tournamentId) ??
+-          const Cursor('0', 0);
++      // Fix round 1, п.1: `proj_stage_status.cursor_tx/cursor_seq` не может
++      // просто echo-ить `worker_cursor` (может быть absent — тогда `Cursor
++      // ('0', 0)` делал бы `stage_fresh` (`20260924001500_ingest_lifecycle
++      // .sql`) ложно false: любое реальное событие этапа имеет `(tx_id, seq)
++      // ) > (0, 0)`) и не может просто echo-ить максимум по [inputs.events]
++      // либо (турнирный курсор мог уйти дальше по событиям других этапов,
++      // а запись назад откатила бы то, что уже отметил обычный проход
++      // `WorkerLoop`). Ставим максимум из двух — «не хуже», чем оба:
++      // не хуже уже известной турниру позиции, и не хуже того, что этот
++      // пересчёт реально прочитал.
++      final tournamentCursor = await _store.currentCursor(inputs.tournamentId);
++      final stageCursor = _maxCursorOf(inputs.events);
++      final cursor = tournamentCursor != null && tournamentCursor > stageCursor
++          ? tournamentCursor
++          : stageCursor;
+       final write = diffStage(
+         fresh,
+         current,
+@@ -309,6 +378,20 @@ Map<String, Object?>? _rowChange(
+   };
+ }
+ 
++/// Максимальная позиция (`tx_id`, `seq`) среди [events] (§5.2: тот же
++/// порядок, что и всюду в журнале) — «докуда фактически дочитал» этот
++/// пересчёт, когда своего турнирного курсора ещё нет вовсе (fix round 1,
++/// п.1). `Cursor('0', 0)` только если [events] пуст — на практике не
++/// бывает: у этапа со `stageInputs != null` есть хотя бы `stage.started`.
++Cursor _maxCursorOf(List<StoredEvent> events) {
++  Cursor? max;
++  for (final e in events) {
++    final c = e.cursor;
++    if (max == null || c > max) max = c;
++  }
++  return max ?? const Cursor('0', 0);
++}
++
+ Map<String, Object?> _pkValues(Map<String, Object?> row, List<String> pk) => {
+   for (final c in pk) c: row[c],
+ };
+diff --git a/server/worker/lib/src/store.dart b/server/worker/lib/src/store.dart
+index cbe4e43..9638358 100644
+--- a/server/worker/lib/src/store.dart
++++ b/server/worker/lib/src/store.dart
+@@ -97,6 +97,7 @@ final class RecomputeJob {
+     required this.id,
+     required this.scope,
+     required this.reason,
++    required this.priority,
+   });
+ 
+   final String id;
+@@ -114,6 +115,12 @@ final class RecomputeJob {
+ 
+   /// rules_reapproved | core_version | operator | self_check.
+   final String reason;
++
++  /// `recompute_job.priority` — a continuation job spawned by a budget-cut
++  /// [WorkerStore] job (§5.2 п.7, `recompute.RecomputeQueue.recomputeStep`
++  /// fix round 1) carries the same priority as the job it continues, so it
++  /// does not lose its place in the queue.
++  final int priority;
+ }
+ 
+ /// Текущие строки проекций этапа (§7) — снимок, записанный предыдущей
+@@ -322,19 +329,37 @@ abstract interface class WorkerStore {
+   /// официальных изменений (`{'changes': [...]}`, пусто — изменений не было).
+   Future<void> completeRecomputeJob(String jobId, Map<String, Object?> report);
+ 
+-  /// Задание пересчёта упало (§9): `status = 'failed'`, `report.error` —
+-  /// текст исключения.
+-  Future<void> failRecomputeJob(String jobId, String error);
++  /// Задание пересчёта упало (§9): `status = 'failed'`, `report =
++  /// {'error': error, 'changes': changes}` — [changes] несёт официальные
++  /// изменения этапов, уже успевших записаться до сбоя (fix round 1,
++  /// Minor): те строки реально записаны в БД, отчёт не должен их скрывать,
++  /// даже если задание в целом провалилось.
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  });
+ 
+   /// Новое задание пересчёта: `core_version`/`self_check` ставит сам воркер
+   /// (§3, §9) — задания `rules_reapproved`/`operator` ставит только БД
+-  /// (триггер приёма/оператор), воркер их сам не вставляет.
+-  Future<void> enqueueRecomputeJob({
++  /// (триггер приёма/оператор), воркер их сам не вставляет. Возвращает id
++  /// новой строки — нужен продолжению бюджетно прерванного задания (fix
++  /// round 1, п.2), чтобы записать `report.continued_as`.
++  Future<String> enqueueRecomputeJob({
+     required Map<String, Object?> scope,
+     required String reason,
+     int priority = 0,
+   });
+ 
++  /// Задания `status = 'running'`, оставшиеся от предыдущего главного
++  /// экземпляра (смена лидерства/падение процесса — fix round 1, п.3):
++  /// возвращает их в очередь (`status = 'queued'`), возвращает число строк.
++  /// `main` (задача 14) вызывает это сразу после захвата аренды (смены
++  /// эпохи), до первого `checkCoreVersion`/`recomputeStep` — иначе задание,
++  /// прерванное сменой лидерства, зависло бы в `running` навсегда:
++  /// `claimRecomputeJob` берёт только `queued`.
++  Future<int> requeueRunningJobs();
++
+   /// `tournament.status` (§9: «архив» — `closed`/`archived`, свёртка при
+   /// пересчёте без записи, если не задано `scope.force`).
+   Future<String> tournamentStatus(String tournamentId);
+diff --git a/server/worker/test/it/loop_test.dart b/server/worker/test/it/loop_test.dart
+index 8400ce0..8fb65a4 100644
+--- a/server/worker/test/it/loop_test.dart
++++ b/server/worker/test/it/loop_test.dart
+@@ -340,11 +340,14 @@ final class _CloseMidWriteStore implements WorkerStore {
+   ) => _inner.completeRecomputeJob(jobId, report);
+ 
+   @override
+-  Future<void> failRecomputeJob(String jobId, String error) =>
+-      _inner.failRecomputeJob(jobId, error);
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  }) => _inner.failRecomputeJob(jobId, error, changes: changes);
+ 
+   @override
+-  Future<void> enqueueRecomputeJob({
++  Future<String> enqueueRecomputeJob({
+     required Map<String, Object?> scope,
+     required String reason,
+     int priority = 0,
+@@ -354,6 +357,9 @@ final class _CloseMidWriteStore implements WorkerStore {
+     priority: priority,
+   );
+ 
++  @override
++  Future<int> requeueRunningJobs() => _inner.requeueRunningJobs();
++
+   @override
+   Future<String> tournamentStatus(String tournamentId) =>
+       _inner.tournamentStatus(tournamentId);
+diff --git a/server/worker/test/it/recompute_test.dart b/server/worker/test/it/recompute_test.dart
+index 711eddd..311b0fb 100644
+--- a/server/worker/test/it/recompute_test.dart
++++ b/server/worker/test/it/recompute_test.dart
+@@ -280,4 +280,89 @@ where ru.stage_id = @s::uuid
+     // live work either.
+     expect(await totalQueued(), queuedBefore - 1);
+   });
++
++  test('stage_fresh is true for a stage recomputed without ever going '
++      'through WorkerLoop.iterate() — fix round 1, п.1: no worker_cursor row '
++      'for the tournament must not leave proj_stage_status.cursor_tx/'
++      'cursor_seq at (0, 0), which would make every real event look '
++      'unfolded', () async {
++    final w = await newWorld(admin);
++    await _setDiscipline(admin, w.id('td'), _qualOnlyDiscipline());
++    await admin.execute(
++      Sql.named('select tests.force_start(@s::uuid)'),
++      parameters: {'s': w.id('s1')},
++    );
++
++    final judge = await open();
++    addTearDown(judge.close);
++    await actAs(judge, w.id('u_j1'));
++    final result = await submit(
++      judge,
++      ev(w, 'score.entered', 's1', endScore(w.id('e1'), 1)),
++    );
++    expect(result['status'], 'accepted');
++
++    // No WorkerLoop.iterate() at all — this tournament has no
++    // worker_cursor row when the recompute below runs.
++    final cursorRow = await admin.execute(
++      Sql.named(
++        'select 1 from public.worker_cursor where tournament_id = @t::uuid',
++      ),
++      parameters: {'t': w.id('t')},
++    );
++    expect(cursorRow, isEmpty);
++
++    await admin.execute(
++      Sql.named('''
++insert into public.recompute_job (scope, reason, priority)
++values (jsonb_build_object('stages', jsonb_build_array(@s::text)), 'operator', 0)
++'''),
++      parameters: {'s': w.id('s1')},
++    );
++
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++    final queue = RecomputeQueue(store, epoch: epoch, coreVersion: 'rc-it');
++
++    final handled = await queue.recomputeStep(
++      const Duration(milliseconds: 500),
++    );
++    expect(handled, isTrue);
++
++    final fresh = await admin.execute(
++      Sql.named('select nysana_private.stage_fresh(@s::uuid)'),
++      parameters: {'s': w.id('s1')},
++    );
++    expect(fresh.first.first, isTrue);
++  });
++
++  test('requeueRunningJobs (fix round 1, п.3) returns a running job to '
++      'queued and reports the count, through a real PgStore', () async {
++    final rows = await admin.execute('''
++insert into public.recompute_job (scope, reason, priority, status)
++values ('{"stages": []}'::jsonb, 'operator', 0, 'running')
++returning id::text
++''');
++    final jobId = rows.first.first! as String;
++    addTearDown(
++      () => admin.execute(
++        Sql.named('delete from public.recompute_job where id = @id::uuid'),
++        parameters: {'id': jobId},
++      ),
++    );
++
++    final worker = await openAsWorker();
++    addTearDown(worker.close);
++    final store = PgStore(worker);
++
++    final count = await store.requeueRunningJobs();
++
++    expect(count, greaterThanOrEqualTo(1));
++    final status = await admin.execute(
++      Sql.named('select status from public.recompute_job where id = @id::uuid'),
++      parameters: {'id': jobId},
++    );
++    expect(status.first.first, 'queued');
++  });
+ }
+diff --git a/server/worker/test/support/memory_store.dart b/server/worker/test/support/memory_store.dart
+index 88416fc..2226f33 100644
+--- a/server/worker/test/support/memory_store.dart
++++ b/server/worker/test/support/memory_store.dart
+@@ -161,6 +161,7 @@ final class MemoryStore implements WorkerStore {
+       id: job['id']! as String,
+       scope: job['scope']! as Map<String, Object?>,
+       reason: job['reason']! as String,
++      priority: job['priority']! as int,
+     );
+   }
+ 
+@@ -175,20 +176,25 @@ final class MemoryStore implements WorkerStore {
+   }
+ 
+   @override
+-  Future<void> failRecomputeJob(String jobId, String error) async {
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  }) async {
+     final job = jobs.firstWhere((j) => j['id'] == jobId);
+     job['status'] = 'failed';
+-    job['report'] = {'error': error};
++    job['report'] = {'error': error, 'changes': changes};
+   }
+ 
+   @override
+-  Future<void> enqueueRecomputeJob({
++  Future<String> enqueueRecomputeJob({
+     required Map<String, Object?> scope,
+     required String reason,
+     int priority = 0,
+   }) async {
++    final id = 'job-${_jobSeq++}';
+     jobs.add({
+-      'id': 'job-${_jobSeq++}',
++      'id': id,
+       'scope': scope,
+       'reason': reason,
+       'priority': priority,
+@@ -196,6 +202,19 @@ final class MemoryStore implements WorkerStore {
+       'report': null,
+       'createdAt': _jobSeq,
+     });
++    return id;
++  }
++
++  @override
++  Future<int> requeueRunningJobs() async {
++    var count = 0;
++    for (final job in jobs) {
++      if (job['status'] == 'running') {
++        job['status'] = 'queued';
++        count++;
++      }
++    }
++    return count;
+   }
+ 
+   @override
+diff --git a/server/worker/test/unit/loop_test.dart b/server/worker/test/unit/loop_test.dart
+index 8342201..1e43337 100644
+--- a/server/worker/test/unit/loop_test.dart
++++ b/server/worker/test/unit/loop_test.dart
+@@ -710,11 +710,14 @@ final class _FlakyStore implements WorkerStore {
+   ) => inner.completeRecomputeJob(jobId, report);
+ 
+   @override
+-  Future<void> failRecomputeJob(String jobId, String error) =>
+-      inner.failRecomputeJob(jobId, error);
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  }) => inner.failRecomputeJob(jobId, error, changes: changes);
+ 
+   @override
+-  Future<void> enqueueRecomputeJob({
++  Future<String> enqueueRecomputeJob({
+     required Map<String, Object?> scope,
+     required String reason,
+     int priority = 0,
+@@ -724,6 +727,9 @@ final class _FlakyStore implements WorkerStore {
+     priority: priority,
+   );
+ 
++  @override
++  Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
++
+   @override
+   Future<String> tournamentStatus(String tournamentId) =>
+       inner.tournamentStatus(tournamentId);
+@@ -834,11 +840,14 @@ final class _FlakyCrossStageStore implements WorkerStore {
+   ) => inner.completeRecomputeJob(jobId, report);
+ 
+   @override
+-  Future<void> failRecomputeJob(String jobId, String error) =>
+-      inner.failRecomputeJob(jobId, error);
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  }) => inner.failRecomputeJob(jobId, error, changes: changes);
+ 
+   @override
+-  Future<void> enqueueRecomputeJob({
++  Future<String> enqueueRecomputeJob({
+     required Map<String, Object?> scope,
+     required String reason,
+     int priority = 0,
+@@ -848,6 +857,9 @@ final class _FlakyCrossStageStore implements WorkerStore {
+     priority: priority,
+   );
+ 
++  @override
++  Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
++
+   @override
+   Future<String> tournamentStatus(String tournamentId) =>
+       inner.tournamentStatus(tournamentId);
+diff --git a/server/worker/test/unit/recompute_test.dart b/server/worker/test/unit/recompute_test.dart
+index 485ff8a..b7a5ecf 100644
+--- a/server/worker/test/unit/recompute_test.dart
++++ b/server/worker/test/unit/recompute_test.dart
+@@ -115,6 +115,66 @@ MemoryStore _worldWithJob({
+   return store;
+ }
+ 
++/// Как [_worldWithJob], но два независимых квалификационных этапа ('q1',
++/// 'q2') того же турнира, оба со своими двумя заявками, и одно задание
++/// `reason: 'operator'`, `priority: [priority]`, `scope.stages: ['q1', 'q2']`
++/// — для тестов бюджета/частичного провала, которым нужно больше одного
++/// этапа в scope.
++MemoryStore _worldWithTwoStageJob({required int priority}) {
++  final store = MemoryStore();
++  store.stagesByTournament['t1'] = const [
++    StageMeta(
++      stageId: 'q1',
++      competitionId: 'c1',
++      tournamentDisciplineId: 'd1',
++      seq: 1,
++      kind: 'qualification',
++    ),
++    StageMeta(
++      stageId: 'q2',
++      competitionId: 'c2',
++      tournamentDisciplineId: 'd1',
++      seq: 1,
++      kind: 'qualification',
++    ),
++  ];
++  for (final stageId in ['q1', 'q2']) {
++    final b = EventBuilder(stageId: stageId);
++    final events = _wrap([
++      b.endTotal('e1', 1, 2),
++      b.endTotal('e2', 1, 1),
++    ], tournamentId: 't1');
++    for (final e in events) {
++      store.addEvent(e);
++    }
++    store.stageInputsByStage[stageId] = StageInputs(
++      stageId: stageId,
++      tournamentId: 't1',
++      competitionId: stageId == 'q1' ? 'c1' : 'c2',
++      stageKind: 'qualification',
++      stageSeq: 1,
++      stageParams: const {},
++      disciplineParams: _qualOnlyDiscipline(),
++      fieldEntryIds: const ['e1', 'e2'],
++      matches: const [],
++      events: events,
++    );
++  }
++  store.tournamentStatuses['t1'] = 'running';
++  store.jobs.add({
++    'id': 'job-1',
++    'scope': {
++      'stages': ['q1', 'q2'],
++    },
++    'reason': 'operator',
++    'priority': priority,
++    'status': 'queued',
++    'report': null,
++    'createdAt': 0,
++  });
++  return store;
++}
++
+ Map<String, Object?> _standingRow({
+   required String entryId,
+   required int rank,
+@@ -317,6 +377,197 @@ void main() {
+     );
+   });
+ 
++  group('RecomputeQueue.recomputeStep: proj_stage_status cursor '
++      '(fix round 1, п.1)', () {
++    test('with no worker_cursor row for the tournament, the written cursor is '
++        "the max (tx_id, seq) among the stage's own events, not Cursor(0, 0) "
++        '— nysana_private.stage_fresh (20260924001500_ingest_lifecycle.sql) '
++        'would read a freshly recomputed stage as stale forever otherwise: '
++        'any real event has (tx_id, seq) > (0, 0)', () async {
++      final store = _worldWithJob(
++        reason: 'operator',
++        scope: {
++          'stages': ['q'],
++        },
++      );
++      expect(await store.currentCursor('t1'), isNull);
++
++      final queue = RecomputeQueue(store, epoch: 1, coreVersion: _cv);
++      await queue.recomputeStep(const Duration(milliseconds: 200));
++
++      expect(store.writes, hasLength(1));
++      // _worldWithJob's two endTotal events get seq 1 and 2 on tx '1'.
++      expect(store.writes.single.$2.cursor, const Cursor('1', 2));
++    });
++
++    test(
++      'a worker_cursor ahead of the stage\'s own events (other stages moved '
++      "it further) is not moved backwards by the stage's own, smaller max",
++      () async {
++        final store = _worldWithJob(
++          reason: 'operator',
++          scope: {
++            'stages': ['q'],
++          },
++        );
++        await store.advanceCursor(1, 't1', const Cursor('9', 99), _cv);
++
++        final queue = RecomputeQueue(store, epoch: 1, coreVersion: _cv);
++        await queue.recomputeStep(const Duration(milliseconds: 200));
++
++        expect(store.writes.single.$2.cursor, const Cursor('9', 99));
++      },
++    );
++  });
++
++  group('RecomputeQueue.recomputeStep: budget (fix round 1, п.2)', () {
++    test('a budget exceeded after the first of two stages completes the job '
++        'with a partial report and spawns a continuation job for the rest, '
++        'with the same reason/priority', () async {
++      final store = _worldWithTwoStageJob(priority: 5);
++      final fakeSw = _FakeStopwatch(const Duration(seconds: 1));
++      final queue = RecomputeQueue(
++        store,
++        epoch: 1,
++        coreVersion: _cv,
++        stopwatch: () => fakeSw,
++      );
++
++      final handled = await queue.recomputeStep(
++        const Duration(milliseconds: 1),
++      );
++
++      expect(handled, isTrue);
++      // Only the first stage was actually folded/written.
++      expect(store.writes, hasLength(1));
++      expect(store.writes.single.$2.stageId, 'q1');
++
++      final original = store.jobs.singleWhere((j) => j['id'] == 'job-1');
++      expect(original['status'], 'done');
++      final report = original['report']! as Map<String, Object?>;
++      final changes = report['changes']! as List<Object?>;
++      expect(changes, hasLength(1));
++      expect((changes.single! as Map)['stage_id'], 'q1');
++      final continuedAs = report['continued_as'];
++      expect(continuedAs, isNotNull);
++
++      final continuation = store.jobs.singleWhere(
++        (j) => j['id'] == continuedAs,
++      );
++      expect(continuation['status'], 'queued');
++      expect(continuation['reason'], 'operator');
++      expect(continuation['priority'], 5);
++      expect(continuation['scope'], {
++        'stages': ['q2'],
++      });
++    });
++
++    test('a budget that is never exceeded processes every stage in one call, '
++        'no continuation job', () async {
++      final store = _worldWithTwoStageJob(priority: 0);
++      final fakeSw = _FakeStopwatch(Duration.zero);
++      final queue = RecomputeQueue(
++        store,
++        epoch: 1,
++        coreVersion: _cv,
++        stopwatch: () => fakeSw,
++      );
++
++      await queue.recomputeStep(const Duration(seconds: 10));
++
++      expect(store.writes, hasLength(2));
++      final original = store.jobs.singleWhere((j) => j['id'] == 'job-1');
++      expect(original['status'], 'done');
++      final report = original['report']! as Map<String, Object?>;
++      expect(report.containsKey('continued_as'), isFalse);
++      expect((report['changes']! as List).length, 2);
++      expect(store.jobs, hasLength(1)); // no continuation job was created.
++    });
++  });
++
++  group('RecomputeQueue.recomputeStep: partial failure keeps prior changes '
++      '(fix round 1, Minor)', () {
++    test('a job that fails on its second stage keeps the first stage\'s '
++        'already-written official change in report.changes', () async {
++      final inner = _worldWithTwoStageJob(priority: 0);
++      final store = _FailOnNthWriteStore(inner, failOn: 2);
++      final queue = RecomputeQueue(store, epoch: 1, coreVersion: _cv);
++
++      final handled = await queue.recomputeStep(
++        const Duration(milliseconds: 200),
++      );
++
++      expect(handled, isTrue);
++      // The first stage's write went through before the second failed.
++      expect(inner.writes, hasLength(1));
++      expect(inner.writes.single.$2.stageId, 'q1');
++
++      final job = inner.jobs.single;
++      expect(job['status'], 'failed');
++      final report = job['report']! as Map<String, Object?>;
++      expect(report['error'], isNotNull);
++      final changes = report['changes']! as List<Object?>;
++      expect(changes, hasLength(1));
++      expect((changes.single! as Map)['stage_id'], 'q1');
++    });
++  });
++
++  group('WorkerStore.requeueRunningJobs (fix round 1, п.3)', () {
++    test('returns running jobs to queued and reports how many, leaving '
++        'queued/done/failed jobs alone', () async {
++      final store = MemoryStore();
++      store.jobs.addAll([
++        {
++          'id': 'r1',
++          'scope': <String, Object?>{},
++          'reason': 'operator',
++          'priority': 0,
++          'status': 'running',
++          'report': null,
++          'createdAt': 0,
++        },
++        {
++          'id': 'r2',
++          'scope': <String, Object?>{},
++          'reason': 'operator',
++          'priority': 0,
++          'status': 'running',
++          'report': null,
++          'createdAt': 1,
++        },
++        {
++          'id': 'q1',
++          'scope': <String, Object?>{},
++          'reason': 'operator',
++          'priority': 0,
++          'status': 'queued',
++          'report': null,
++          'createdAt': 2,
++        },
++        {
++          'id': 'd1',
++          'scope': <String, Object?>{},
++          'reason': 'operator',
++          'priority': 0,
++          'status': 'done',
++          'report': null,
++          'createdAt': 3,
++        },
++      ]);
++
++      final count = await store.requeueRunningJobs();
++
++      expect(count, 2);
++      final byId = {for (final j in store.jobs) j['id']: j['status']};
++      expect(byId, {
++        'r1': 'queued',
++        'r2': 'queued',
++        'q1': 'queued',
++        'd1': 'done',
++      });
++    });
++  });
++
+   group('RecomputeQueue.checkCoreVersion', () {
+     test('a stale worker_cursor.core_version enqueues a core_version job for '
+         'the tournament\'s open stages and bumps the cursor version', () async {
+@@ -513,11 +764,169 @@ final class _StaleEpochOnWriteStore implements WorkerStore {
+   ) => inner.completeRecomputeJob(jobId, report);
+ 
+   @override
+-  Future<void> failRecomputeJob(String jobId, String error) =>
+-      inner.failRecomputeJob(jobId, error);
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  }) => inner.failRecomputeJob(jobId, error, changes: changes);
++
++  @override
++  Future<String> enqueueRecomputeJob({
++    required Map<String, Object?> scope,
++    required String reason,
++    int priority = 0,
++  }) => inner.enqueueRecomputeJob(
++    scope: scope,
++    reason: reason,
++    priority: priority,
++  );
++
++  @override
++  Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
++
++  @override
++  Future<String> tournamentStatus(String tournamentId) =>
++      inner.tournamentStatus(tournamentId);
++
++  @override
++  Future<String?> cursorCoreVersion(String tournamentId) =>
++      inner.cursorCoreVersion(tournamentId);
++
++  @override
++  Future<void> setCursorCoreVersion(
++    int epoch,
++    String tournamentId,
++    String coreVersion,
++  ) => inner.setCursorCoreVersion(epoch, tournamentId, coreVersion);
++
++  @override
++  Future<List<String>> openStagesOf(String tournamentId) =>
++      inner.openStagesOf(tournamentId);
++
++  @override
++  Future<String?> randomOpenStage() => inner.randomOpenStage();
++
++  @override
++  Future<List<String>> tournamentsWithWork() => inner.tournamentsWithWork();
++
++  @override
++  Future<Cursor?> currentCursor(String tournamentId) =>
++      inner.currentCursor(tournamentId);
++
++  @override
++  Future<(List<StoredEvent>, Cursor?)> readAbove(
++    String tournamentId,
++    Cursor? after, {
++    int limit = 500,
++  }) => inner.readAbove(tournamentId, after, limit: limit);
++
++  @override
++  Future<List<StoredEvent>> admittedEventsOfStage(String stageId) =>
++      inner.admittedEventsOfStage(stageId);
++
++  @override
++  Future<StageInputs?> stageInputs(String stageId) =>
++      inner.stageInputs(stageId);
++
++  @override
++  Future<ProjectionSet> currentProjections(String stageId) =>
++      inner.currentProjections(stageId);
++
++  @override
++  Future<void> advanceCursor(
++    int epoch,
++    String tournamentId,
++    Cursor c,
++    String coreVersion,
++  ) => inner.advanceCursor(epoch, tournamentId, c, coreVersion);
++
++  @override
++  Future<List<StageMeta>> stagesOfTournament(String tournamentId) =>
++      inner.stagesOfTournament(tournamentId);
++
++  @override
++  Future<List<String>> releasedStagesOf(String resolutionEventId) =>
++      inner.releasedStagesOf(resolutionEventId);
++
++  @override
++  Future<Map<String, String>> entryGroups(
++    String tournamentId,
++    String groupBy,
++  ) => inner.entryGroups(tournamentId, groupBy);
++}
++
++/// A [Stopwatch] whose [elapsed] is a fixed value the test controls
++/// directly — no real time ever passes, so budget tests are deterministic
++/// and need no `sleep` (fix round 1, п.2's own requirement).
++final class _FakeStopwatch implements Stopwatch {
++  _FakeStopwatch(this.elapsed);
++
++  @override
++  final Duration elapsed;
++
++  @override
++  bool get isRunning => true;
++
++  @override
++  void start() {}
++
++  @override
++  void stop() {}
++
++  @override
++  void reset() {}
++
++  @override
++  int get elapsedMicroseconds => elapsed.inMicroseconds;
++
++  @override
++  int get elapsedMilliseconds => elapsed.inMilliseconds;
++
++  @override
++  int get elapsedTicks => elapsed.inMicroseconds;
++
++  @override
++  int get frequency => 1000000;
++}
++
++/// Оборачивает [MemoryStore] и бросает обычное `Exception` из `writeStage`
++/// на [failOn]-й по счёту вызов (1-based) — раньше успевшие записи
++/// (`inner.writes`) остаются реальными, ровно как и посмотрел бы
++/// `RecomputeQueue.recomputeStep`'s catch (fix round 1, Minor).
++final class _FailOnNthWriteStore implements WorkerStore {
++  _FailOnNthWriteStore(this.inner, {required this.failOn});
++
++  final MemoryStore inner;
++  final int failOn;
++  int _writeCount = 0;
++
++  @override
++  Future<void> writeStage(int epoch, StageWrite w) async {
++    _writeCount++;
++    if (_writeCount == failOn) {
++      throw Exception('simulated write failure on stage ${w.stageId}');
++    }
++    return inner.writeStage(epoch, w);
++  }
++
++  @override
++  Future<RecomputeJob?> claimRecomputeJob() => inner.claimRecomputeJob();
++
++  @override
++  Future<void> completeRecomputeJob(
++    String jobId,
++    Map<String, Object?> report,
++  ) => inner.completeRecomputeJob(jobId, report);
++
++  @override
++  Future<void> failRecomputeJob(
++    String jobId,
++    String error, {
++    List<Map<String, Object?>> changes = const [],
++  }) => inner.failRecomputeJob(jobId, error, changes: changes);
+ 
+   @override
+-  Future<void> enqueueRecomputeJob({
++  Future<String> enqueueRecomputeJob({
+     required Map<String, Object?> scope,
+     required String reason,
+     int priority = 0,
+@@ -527,6 +936,9 @@ final class _StaleEpochOnWriteStore implements WorkerStore {
+     priority: priority,
+   );
+ 
++  @override
++  Future<int> requeueRunningJobs() => inner.requeueRunningJobs();
++
+   @override
+   Future<String> tournamentStatus(String tournamentId) =>
+       inner.tournamentStatus(tournamentId);

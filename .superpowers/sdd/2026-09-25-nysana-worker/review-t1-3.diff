@@ -1,0 +1,590 @@
+## Commits
+755da85 feat(worker): package scaffold, config, json logs, ci
+b4dbf26 feat(db): worker login role, schema_version, worker read grants
+fbc29e2 feat(core): coreVersion
+## Stat
+ .github/workflows/db.yml                      |  3 +
+ .github/workflows/worker.yml                  | 18 ++++++
+ packages/core/lib/nysana_core.dart            |  1 +
+ packages/core/lib/src/version.dart            |  5 ++
+ packages/core/test/version_test.dart          |  8 +++
+ server/worker/analysis_options.yaml           |  1 +
+ server/worker/dart_test.yaml                  |  2 +
+ server/worker/lib/src/config.dart             | 90 +++++++++++++++++++++++++++
+ server/worker/lib/src/log.dart                | 81 ++++++++++++++++++++++++
+ server/worker/pubspec.yaml                    | 15 +++++
+ server/worker/test/it/placeholder_test.dart   | 10 +++
+ server/worker/test/unit/config_test.dart      | 76 ++++++++++++++++++++++
+ server/worker/test/unit/log_test.dart         | 77 +++++++++++++++++++++++
+ supabase/migrations/20260925000100_worker.sql | 30 +++++++++
+ supabase/tests/worker_role.test.sql           | 37 +++++++++++
+ 15 files changed, 454 insertions(+)
+## Diff
+diff --git a/.github/workflows/db.yml b/.github/workflows/db.yml
+index ed643cc..0f90177 100644
+--- a/.github/workflows/db.yml
++++ b/.github/workflows/db.yml
+@@ -28,15 +28,18 @@ jobs:
+         run: for f in ~/docker-images/*.tar; do docker load -i "$f"; done
+       - name: Start Supabase
+         run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta
+       - name: pgTAP
+         run: npx supabase test db
+       - name: db_it
+         working-directory: server/db_it
+         run: dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test
++      - name: worker_it
++        working-directory: server/worker
++        run: dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test test/it
+       - name: Save Docker images for the cache
+         if: steps.images.outputs.cache-hit != 'true'
+         run: |
+           mkdir -p ~/docker-images
+           docker images --format '{{.Repository}}:{{.Tag}}' | grep supabase | while read -r img; do
+             docker save "$img" -o ~/docker-images/"$(echo "$img" | tr '/:' '__')".tar
+           done
+diff --git a/.github/workflows/worker.yml b/.github/workflows/worker.yml
+new file mode 100644
+index 0000000..768752b
+--- /dev/null
++++ b/.github/workflows/worker.yml
+@@ -0,0 +1,18 @@
++name: worker
++on: push
++
++jobs:
++  worker:
++    runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: server/worker
++    steps:
++      - uses: actions/checkout@v4
++      - uses: dart-lang/setup-dart@v1
++        with:
++          sdk: 3.10.7
++      - run: dart pub get
++      - run: dart format --output=none --set-exit-if-changed .
++      - run: dart analyze --fatal-infos
++      - run: dart test test/unit
+diff --git a/packages/core/lib/nysana_core.dart b/packages/core/lib/nysana_core.dart
+index 9e0ccf1..df8444a 100644
+--- a/packages/core/lib/nysana_core.dart
++++ b/packages/core/lib/nysana_core.dart
+@@ -1,11 +1,12 @@
+ /// NysanaLive rules and scoring core.
+ library;
+ 
++export 'src/version.dart';
+ export 'src/util/stable_sort.dart';
+ export 'src/util/safe_int.dart';
+ export 'src/util/canonical_json.dart';
+ export 'src/schema/field_spec.dart';
+ export 'src/events/event.dart';
+ export 'src/events/payloads.dart';
+ export 'src/events/catalog.dart';
+ export 'src/formats/param_error.dart';
+diff --git a/packages/core/lib/src/version.dart b/packages/core/lib/src/version.dart
+new file mode 100644
+index 0000000..8de2299
+--- /dev/null
++++ b/packages/core/lib/src/version.dart
+@@ -0,0 +1,5 @@
++/// Версия ядра (семвер). Меняется при любом изменении результатов свёртки:
++/// новая формула подсчёта, изменение порядка/состава выходных строк или
++/// золотых дайджестов ядра (`test/golden/digests.g.dart`) — сигнал к её
++/// увеличению.
++const String coreVersion = '1.0.0';
+diff --git a/packages/core/test/version_test.dart b/packages/core/test/version_test.dart
+new file mode 100644
+index 0000000..4c83a6a
+--- /dev/null
++++ b/packages/core/test/version_test.dart
+@@ -0,0 +1,8 @@
++import 'package:nysana_core/nysana_core.dart';
++import 'package:test/test.dart';
++
++void main() {
++  test('coreVersion is a semver string', () {
++    expect(coreVersion, matches(RegExp(r'^\d+\.\d+\.\d+$')));
++  });
++}
+diff --git a/server/worker/analysis_options.yaml b/server/worker/analysis_options.yaml
+new file mode 100644
+index 0000000..572dd23
+--- /dev/null
++++ b/server/worker/analysis_options.yaml
+@@ -0,0 +1 @@
++include: package:lints/recommended.yaml
+diff --git a/server/worker/dart_test.yaml b/server/worker/dart_test.yaml
+new file mode 100644
+index 0000000..b686ea9
+--- /dev/null
++++ b/server/worker/dart_test.yaml
+@@ -0,0 +1,2 @@
++concurrency: 1
++timeout: 2x
+diff --git a/server/worker/lib/src/config.dart b/server/worker/lib/src/config.dart
+new file mode 100644
+index 0000000..401bbe9
+--- /dev/null
++++ b/server/worker/lib/src/config.dart
+@@ -0,0 +1,90 @@
++/// Ошибка конфигурации воркера: переменная окружения [variable] отсутствует
++/// или не может быть разобрана; [reason], если задан, уточняет, почему.
++final class ConfigError extends Error {
++  ConfigError(this.variable, [this.reason]);
++
++  final String variable;
++  final String? reason;
++
++  @override
++  String toString() => reason == null
++      ? 'ConfigError: $variable'
++      : 'ConfigError: $variable ($reason)';
++}
++
++/// Конфигурация процесса воркера (§2 доп. подпроекта 3): читается из
++/// переменных окружения один раз при старте.
++final class WorkerConfig {
++  const WorkerConfig({
++    required this.dbUrl,
++    required this.holder,
++    required this.httpPort,
++    required this.pollMs,
++    required this.recomputeBudgetMs,
++    required this.selfCheckEvery,
++  });
++
++  /// `NYSANA_DB_URL` — прямое подключение к Postgres, порт 5432, без пулера.
++  /// Обязательна: без неё [ConfigError] с именем этой переменной.
++  final String dbUrl;
++
++  /// `NYSANA_WORKER_HOLDER` — метка процесса, пишется в `worker_lease.holder`.
++  final String holder;
++
++  /// `NYSANA_HTTP_PORT` — порт `/health`, `/metrics`.
++  final int httpPort;
++
++  /// `NYSANA_POLL_MS` — период опроса блокировки/событий, миллисекунды.
++  final int pollMs;
++
++  /// `NYSANA_RECOMPUTE_BUDGET_MS` — бюджет на шаг очереди пересчёта за один
++  /// проход цикла, миллисекунды.
++  final int recomputeBudgetMs;
++
++  /// `NYSANA_SELF_CHECK_EVERY` — самопроверка раз в столько проходов цикла.
++  final int selfCheckEvery;
++
++  static const int _defaultHttpPort = 8080;
++  static const int _defaultPollMs = 1000;
++  static const int _defaultRecomputeBudgetMs = 200;
++  static const int _defaultSelfCheckEvery = 500;
++  static const String _defaultHolder = 'worker';
++
++  /// Собирает конфигурацию из [env]. Бросает [ConfigError] на отсутствующий
++  /// `NYSANA_DB_URL` или на нечисловое значение числовой переменной.
++  factory WorkerConfig.fromEnv(Map<String, String> env) {
++    final dbUrl = env['NYSANA_DB_URL'];
++    if (dbUrl == null || dbUrl.isEmpty) {
++      throw ConfigError('NYSANA_DB_URL');
++    }
++    return WorkerConfig(
++      dbUrl: dbUrl,
++      holder: _string(env, 'NYSANA_WORKER_HOLDER', _defaultHolder),
++      httpPort: _int(env, 'NYSANA_HTTP_PORT', _defaultHttpPort),
++      pollMs: _int(env, 'NYSANA_POLL_MS', _defaultPollMs),
++      recomputeBudgetMs: _int(
++        env,
++        'NYSANA_RECOMPUTE_BUDGET_MS',
++        _defaultRecomputeBudgetMs,
++      ),
++      selfCheckEvery: _int(
++        env,
++        'NYSANA_SELF_CHECK_EVERY',
++        _defaultSelfCheckEvery,
++      ),
++    );
++  }
++
++  static String _string(Map<String, String> env, String name, String fallback) {
++    final raw = env[name];
++    return raw == null || raw.isEmpty ? fallback : raw;
++  }
++
++  static int _int(Map<String, String> env, String name, int fallback) {
++    final raw = env[name];
++    if (raw == null) return fallback;
++    final value = int.tryParse(raw);
++    if (value == null) throw ConfigError(name, 'not an integer: $raw');
++    return value;
++  }
++}
+diff --git a/server/worker/lib/src/log.dart b/server/worker/lib/src/log.dart
+new file mode 100644
+index 0000000..1e9ff7c
+--- /dev/null
++++ b/server/worker/lib/src/log.dart
+@@ -0,0 +1,81 @@
++import 'dart:convert';
++
++/// Уровень строки лога.
++enum LogLevel { info, warn, error, alarm }
++
++/// Структурные JSON-логи воркера (§1: сигналы тревоги в v1 — только они,
++/// `/health` и `recompute_report`). Каждый вызов пишет ровно одну строку в
++/// [_sink] (`stdout` в проде, буфер в тестах); поля со значением `null`
++/// опускаются, а не пишутся как `null`.
++final class Log {
++  Log(this._sink, {DateTime Function()? clock})
++    : _clock = clock ?? DateTime.now;
++
++  final StringSink _sink;
++  final DateTime Function() _clock;
++
++  /// Эпоха текущей аренды блокировки (§4). Устанавливается воркером один
++  /// раз при её получении и с этого момента сопровождает каждую строку —
++  /// метод логирования эпоху не принимает, так как она не относится к
++  /// одному вызову, а к процессу в целом.
++  int? epoch;
++
++  void info(
++    String msg, {
++    String? tournamentId,
++    String? stageId,
++    int? seq,
++    Object? error,
++    StackTrace? stack,
++  }) => _write(LogLevel.info, msg, tournamentId, stageId, seq, error, stack);
++
++  void warn(
++    String msg, {
++    String? tournamentId,
++    String? stageId,
++    int? seq,
++    Object? error,
++    StackTrace? stack,
++  }) => _write(LogLevel.warn, msg, tournamentId, stageId, seq, error, stack);
++
++  void error(
++    String msg, {
++    String? tournamentId,
++    String? stageId,
++    int? seq,
++    Object? error,
++    StackTrace? stack,
++  }) => _write(LogLevel.error, msg, tournamentId, stageId, seq, error, stack);
++
++  void alarm(
++    String msg, {
++    String? tournamentId,
++    String? stageId,
++    int? seq,
++    Object? error,
++    StackTrace? stack,
++  }) => _write(LogLevel.alarm, msg, tournamentId, stageId, seq, error, stack);
++
++  void _write(
++    LogLevel level,
++    String msg,
++    String? tournamentId,
++    String? stageId,
++    int? seq,
++    Object? error,
++    StackTrace? stack,
++  ) {
++    final line = <String, Object?>{
++      'ts': _clock().toIso8601String(),
++      'level': level.name,
++      'msg': msg,
++      if (tournamentId != null) 'tournament_id': tournamentId,
++      if (stageId != null) 'stage_id': stageId,
++      if (seq != null) 'seq': seq,
++      if (epoch != null) 'epoch': epoch,
++      if (error != null) 'error': error.toString(),
++      if (stack != null) 'stack': stack.toString(),
++    };
++    _sink.writeln(jsonEncode(line));
++  }
++}
+diff --git a/server/worker/pubspec.yaml b/server/worker/pubspec.yaml
+new file mode 100644
+index 0000000..b4d2dc3
+--- /dev/null
++++ b/server/worker/pubspec.yaml
+@@ -0,0 +1,15 @@
++name: nysana_worker
++description: NysanaLive tournament worker (cursor, fold, projections, broadcast).
++publish_to: none
++
++environment:
++  sdk: ^3.10.0
++
++dependencies:
++  nysana_core:
++    path: ../../packages/core
++  postgres: ^3.5.0
++
++dev_dependencies:
++  lints: ^5.0.0
++  test: ^1.25.0
+diff --git a/server/worker/test/it/placeholder_test.dart b/server/worker/test/it/placeholder_test.dart
+new file mode 100644
+index 0000000..e52efbc
+--- /dev/null
++++ b/server/worker/test/it/placeholder_test.dart
+@@ -0,0 +1,10 @@
++// Заглушка: делает `dart test test/it` (CI, задача с Supabase) успешным до
++// того, как более поздняя задача добавит сюда настоящие интеграционные
++// тесты воркера против локальной БД.
++import 'package:test/test.dart';
++
++void main() {
++  test('test/it is wired into CI', () {
++    expect(true, isTrue);
++  });
++}
+diff --git a/server/worker/test/unit/config_test.dart b/server/worker/test/unit/config_test.dart
+new file mode 100644
+index 0000000..88bb5bb
+--- /dev/null
++++ b/server/worker/test/unit/config_test.dart
+@@ -0,0 +1,76 @@
++import 'package:nysana_worker/src/config.dart';
++import 'package:test/test.dart';
++
++void main() {
++  group('WorkerConfig.fromEnv', () {
++    test('a minimal environment fills in the defaults', () {
++      final config = WorkerConfig.fromEnv({'NYSANA_DB_URL': 'postgres://h/db'});
++
++      expect(config.dbUrl, 'postgres://h/db');
++      expect(config.holder, isNotEmpty);
++      expect(config.httpPort, greaterThan(0));
++      expect(config.pollMs, 1000);
++      expect(config.recomputeBudgetMs, 200);
++      expect(config.selfCheckEvery, greaterThan(0));
++    });
++
++    test('every value can be overridden', () {
++      final config = WorkerConfig.fromEnv({
++        'NYSANA_DB_URL': 'postgres://h/db',
++        'NYSANA_WORKER_HOLDER': 'worker-1',
++        'NYSANA_HTTP_PORT': '9090',
++        'NYSANA_POLL_MS': '500',
++        'NYSANA_RECOMPUTE_BUDGET_MS': '50',
++        'NYSANA_SELF_CHECK_EVERY': '10',
++      });
++
++      expect(config.holder, 'worker-1');
++      expect(config.httpPort, 9090);
++      expect(config.pollMs, 500);
++      expect(config.recomputeBudgetMs, 50);
++      expect(config.selfCheckEvery, 10);
++    });
++
++    test('a missing NYSANA_DB_URL throws ConfigError(NYSANA_DB_URL)', () {
++      expect(
++        () => WorkerConfig.fromEnv({}),
++        throwsA(
++          isA<ConfigError>().having(
++            (e) => e.variable,
++            'variable',
++            'NYSANA_DB_URL',
++          ),
++        ),
++      );
++    });
++
++    test('an empty NYSANA_DB_URL is treated as missing', () {
++      expect(
++        () => WorkerConfig.fromEnv({'NYSANA_DB_URL': ''}),
++        throwsA(
++          isA<ConfigError>().having(
++            (e) => e.variable,
++            'variable',
++            'NYSANA_DB_URL',
++          ),
++        ),
++      );
++    });
++
++    test('a non-numeric NYSANA_POLL_MS throws ConfigError(NYSANA_POLL_MS)', () {
++      expect(
++        () => WorkerConfig.fromEnv({
++          'NYSANA_DB_URL': 'postgres://h/db',
++          'NYSANA_POLL_MS': 'soon',
++        }),
++        throwsA(
++          isA<ConfigError>().having(
++            (e) => e.variable,
++            'variable',
++            'NYSANA_POLL_MS',
++          ),
++        ),
++      );
++    });
++  });
++}
+diff --git a/server/worker/test/unit/log_test.dart b/server/worker/test/unit/log_test.dart
+new file mode 100644
+index 0000000..b3a008b
+--- /dev/null
++++ b/server/worker/test/unit/log_test.dart
+@@ -0,0 +1,77 @@
++import 'dart:convert';
++
++import 'package:nysana_worker/src/log.dart';
++import 'package:test/test.dart';
++
++void main() {
++  late StringBuffer buffer;
++  late Log log;
++
++  setUp(() {
++    buffer = StringBuffer();
++    log = Log(buffer, clock: () => DateTime.utc(2026, 9, 25, 12, 0, 0));
++  });
++
++  Map<String, Object?> writtenLine() {
++    final text = buffer.toString();
++    expect(
++      text.split('\n').where((l) => l.isNotEmpty),
++      hasLength(1),
++      reason: 'each call writes exactly one line',
++    );
++    return jsonDecode(text.trim()) as Map<String, Object?>;
++  }
++
++  test('info writes one valid JSON line with the base fields', () {
++    log.info('hello');
++    final line = writtenLine();
++
++    expect(line['level'], 'info');
++    expect(line['msg'], 'hello');
++    expect(line['ts'], '2026-09-25T12:00:00.000Z');
++  });
++
++  test('alarm carries level=alarm', () {
++    log.alarm('mismatch');
++    expect(writtenLine()['level'], 'alarm');
++  });
++
++  test('warn and error carry their own level', () {
++    log = Log(buffer, clock: () => DateTime.utc(2026, 9, 25));
++    log.warn('w');
++    expect(writtenLine()['level'], 'warn');
++
++    buffer.clear();
++    log.error('e');
++    expect(writtenLine()['level'], 'error');
++  });
++
++  test('null fields are omitted, not written as null', () {
++    log.info('hello');
++    final line = writtenLine();
++
++    expect(line.containsKey('tournament_id'), isFalse);
++    expect(line.containsKey('stage_id'), isFalse);
++    expect(line.containsKey('seq'), isFalse);
++    expect(line.containsKey('epoch'), isFalse);
++  });
++
++  test('tournamentId, stageId and seq are included when given', () {
++    log.info('hello', tournamentId: 't1', stageId: 's1', seq: 42);
++    final line = writtenLine();
++
++    expect(line['tournament_id'], 't1');
++    expect(line['stage_id'], 's1');
++    expect(line['seq'], 42);
++  });
++
++  test('epoch, once set on the logger, is included on every later line', () {
++    log.info('before');
++    expect(writtenLine().containsKey('epoch'), isFalse);
++
++    buffer.clear();
++    log.epoch = 7;
++    log.info('after');
++    expect(writtenLine()['epoch'], 7);
++  });
++}
+diff --git a/supabase/migrations/20260925000100_worker.sql b/supabase/migrations/20260925000100_worker.sql
+new file mode 100644
+index 0000000..f4d6c1e
+--- /dev/null
++++ b/supabase/migrations/20260925000100_worker.sql
+@@ -0,0 +1,30 @@
++-- nysana:migration expand
++-- Роль входа воркера, версия схемы, доступ на чтение (§2 доп. подпроекта 3, §5.1).
++
++do $$
++begin
++  if not exists (select 1 from pg_roles where rolname = 'nysana_worker_login') then
++    create role nysana_worker_login login noinherit;
++  end if;
++end $$;
++grant nysana_worker to nysana_worker_login;
++
++insert into public.platform_setting (key, value) values ('schema_version', '"3.1"')
++  on conflict (key) do update set value = excluded.value;
++
++-- Все текущие таблицы public уже читаются nysana_worker (задача 22
++-- подпроекта 2, 20260924002300_final_review_fixes.sql); цикл ниже —
++-- защита на будущее для таблиц, которые появятся без такого гранта.
++do $$
++declare t text;
++begin
++  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
++           where n.nspname = 'public' and c.relkind = 'r'
++             and not has_table_privilege('nysana_worker', n.nspname || '.' || c.relname, 'select')
++  loop
++    execute format('grant select on public.%I to nysana_worker', t);
++    execute format('create policy worker_read on public.%I for select to nysana_worker using (true)', t);
++  end loop;
++end $$;
++
++grant execute on function nysana_private.admitted(public.event_log) to nysana_worker;
+diff --git a/supabase/tests/worker_role.test.sql b/supabase/tests/worker_role.test.sql
+new file mode 100644
+index 0000000..a4287c7
+--- /dev/null
++++ b/supabase/tests/worker_role.test.sql
+@@ -0,0 +1,37 @@
++begin;
++\ir _support/helpers.psql
++select plan(6);
++
++select ok(
++  (select rolcanlogin from pg_roles where rolname = 'nysana_worker_login'),
++  'nysana_worker_login exists and can log in');
++select ok(
++  pg_has_role('nysana_worker_login', 'nysana_worker', 'member'),
++  'nysana_worker_login is a member of nysana_worker');
++
++select is(
++  (select value from public.platform_setting where key = 'schema_version'),
++  '"3.1"'::jsonb,
++  'schema_version is set for this subproject');
++
++select is(
++  (select count(*)::int from pg_tables t
++    where t.schemaname = 'public'
++      and not has_table_privilege('nysana_worker', t.schemaname || '.' || t.tablename, 'select')),
++  0,
++  'nysana_worker can select from every table in public');
++
++set local role nysana_worker;
++select lives_ok(
++  $$ select nysana_private.admitted(l) from public.event_log l limit 1 $$,
++  'nysana_worker can call nysana_private.admitted');
++select throws_ok(
++  $f$insert into public.event_log (event_id, tournament_id, org_id, author_user_id,
++      author_person_id, source, type, payload, payload_hash, effective_at, ingest_status)
++      values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
++      gen_random_uuid(), 'device', 'timer.stopped', '{}', '\x00', now(), 'accepted')$f$,
++  '42501', null, 'nysana_worker never writes the event log');
++reset role;
++
++select * from finish();
++rollback;

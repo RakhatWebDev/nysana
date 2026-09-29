@@ -1,0 +1,762 @@
+diff --git a/server/worker/lib/src/fold.dart b/server/worker/lib/src/fold.dart
+index 15e0568..ff9e0f0 100644
+--- a/server/worker/lib/src/fold.dart
++++ b/server/worker/lib/src/fold.dart
+@@ -5,35 +5,67 @@ import 'snapshot.dart';
+ import 'store.dart';
+ 
+ /// Полная свёртка этапа [snap] ядром по его действующим событиям [admitted]
+-/// (§5.2 шаг 5, §7) и сборка строк проекций. Исключение ядра не роняет цикл
+-/// (§5.5, §12): этап получает `error` — единственная строка
+-/// `proj_stage_status`, без строк остальных таблиц.
++/// (§5.2 шаг 5, §7) и сборка строк проекций. `own`/`computedAtSeq`/
++/// `computedAtStageEventNo` считаются один раз, до `try` — они не зависят от
++/// ядра (чистая работа со списком [StoredEvent]) и нужны в обеих ветках:
++/// исключение ядра не роняет цикл (§5.5, §12), но `proj_stage_status`
++/// получает ровно те же `computed_at_seq`/`computed_at_stage_event_no`/
++/// `core_version`, что получила бы успешная свёртка тех же событий — иначе
++/// строка не пройдёт `not null` (`journal.sql`) и вообще не вставится.
+ ProjectionSet foldStage(
+   StageSnapshot snap,
+   List<StoredEvent> admitted, {
+   required String coreVersion,
+ }) {
++  final own = _ownEvents(admitted, snap.stageId);
++  final computedAtSeq = _computedAtSeq(own);
++  final computedAtStageEventNo = _computedAtStageEventNo(own);
+   try {
+     return switch (snap) {
+-      QualSnap() => _foldQualification(snap, admitted, coreVersion),
+-      ElimSnap() => _foldElimination(snap, admitted, coreVersion),
+-      AggregateSnap() => _foldAggregate(snap, admitted, coreVersion),
++      QualSnap() => _foldQualification(
++        snap,
++        own,
++        computedAtSeq,
++        computedAtStageEventNo,
++        coreVersion,
++      ),
++      ElimSnap() => _foldElimination(
++        snap,
++        own,
++        computedAtSeq,
++        computedAtStageEventNo,
++        coreVersion,
++      ),
++      AggregateSnap() => _foldAggregate(
++        snap,
++        own,
++        computedAtSeq,
++        computedAtStageEventNo,
++        coreVersion,
++      ),
+     };
+   } on Object catch (error, stack) {
+-    return ProjectionSet.error(snap.stageId, error.toString(), stack);
++    return ProjectionSet.error(
++      snap.stageId,
++      error.toString(),
++      stack,
++      computedAtSeq: computedAtSeq,
++      computedAtStageEventNo: computedAtStageEventNo,
++      coreVersion: coreVersion,
++    );
+   }
+ }
+ 
+ ProjectionSet _foldQualification(
+   QualSnap snap,
+-  List<StoredEvent> admitted,
++  List<StoredEvent> own,
++  int computedAtSeq,
++  int computedAtStageEventNo,
+   String coreVersion,
+ ) {
+-  final own = _ownEvents(admitted, snap.stageId);
+   final state = foldQualification(snap.core, [
+     for (final e in own) e.toCoreEvent(),
+   ]);
+-  final computedAtSeq = _computedAtSeq(own);
+   return ProjectionSet(
+     tables: {
+       'proj_stage_status': [
+@@ -42,7 +74,7 @@ ProjectionSet _foldQualification(
+           flags: state.flags,
+           error: null,
+           computedAtSeq: computedAtSeq,
+-          computedAtStageEventNo: _computedAtStageEventNo(own),
++          computedAtStageEventNo: computedAtStageEventNo,
+           coreVersion: coreVersion,
+         ),
+       ],
+@@ -65,14 +97,14 @@ ProjectionSet _foldQualification(
+ 
+ ProjectionSet _foldElimination(
+   ElimSnap snap,
+-  List<StoredEvent> admitted,
++  List<StoredEvent> own,
++  int computedAtSeq,
++  int computedAtStageEventNo,
+   String coreVersion,
+ ) {
+-  final own = _ownEvents(admitted, snap.stageId);
+   final state = foldElimination(snap.core, [
+     for (final e in own) e.toCoreEvent(),
+   ]);
+-  final computedAtSeq = _computedAtSeq(own);
+ 
+   final tables = <String, List<Map<String, Object?>>>{
+     'proj_stage_status': [
+@@ -81,7 +113,7 @@ ProjectionSet _foldElimination(
+         flags: state.flags,
+         error: null,
+         computedAtSeq: computedAtSeq,
+-        computedAtStageEventNo: _computedAtStageEventNo(own),
++        computedAtStageEventNo: computedAtStageEventNo,
+         coreVersion: coreVersion,
+       ),
+     ],
+@@ -101,6 +133,10 @@ ProjectionSet _foldElimination(
+     ),
+   };
+ 
++  // proj_final_ranking входит в результат, только когда есть с чем считать
++  // finalRanking (§7): без feeding таблица отсутствует ключом — эта свёртка
++  // её не ведёт, диф не должен стирать то, что записал кто-то другой
++  // (Task 9: отсутствие ключа ≠ пустой список).
+   final feeding = snap.feeding;
+   if (feeding != null) {
+     final qualification = foldQualification(feeding.snapshot, [
+@@ -131,12 +167,11 @@ ProjectionSet _foldElimination(
+ 
+ ProjectionSet _foldAggregate(
+   AggregateSnap snap,
+-  List<StoredEvent> admitted,
++  List<StoredEvent> own,
++  int computedAtSeq,
++  int computedAtStageEventNo,
+   String coreVersion,
+ ) {
+-  final own = _ownEvents(admitted, snap.stageId);
+-  final computedAtSeq = _computedAtSeq(own);
+-
+   final competitions = <List<FinalPlace>>[];
+   final groupOfEntry = <String, String>{};
+   for (final source in snap.sources) {
+@@ -162,32 +197,37 @@ ProjectionSet _foldAggregate(
+     groupOfEntry: groupOfEntry,
+   );
+ 
+-  return ProjectionSet(
+-    tables: {
+-      'proj_stage_status': [
+-        _stageStatusRow(
+-          stageId: snap.stageId,
+-          flags: const [],
+-          error: null,
+-          computedAtSeq: computedAtSeq,
+-          computedAtStageEventNo: _computedAtStageEventNo(own),
+-          coreVersion: coreVersion,
+-        ),
+-      ],
+-      'proj_team_standing': [
+-        for (final r in rows)
+-          {
+-            'stage_id': snap.stageId,
+-            'group_key': r.groupKey,
+-            'rank': r.rank,
+-            'points': r.points,
+-            'breakdown': {'medals': r.medals},
+-            'computed_at_seq': computedAtSeq,
+-            'core_version': coreVersion,
+-          },
+-      ],
+-    },
+-  );
++  final tables = <String, List<Map<String, Object?>>>{
++    'proj_stage_status': [
++      _stageStatusRow(
++        stageId: snap.stageId,
++        flags: const [],
++        error: null,
++        computedAtSeq: computedAtSeq,
++        computedAtStageEventNo: computedAtStageEventNo,
++        coreVersion: coreVersion,
++      ),
++    ],
++  };
++  // Как proj_final_ranking у ElimSnap: без источников эта свёртка не ведёт
++  // proj_team_standing вовсе (ключ отсутствует), а не «ведёт и строк нет» —
++  // buildSnapshot сегодня всегда отдаёт sources пустым (см. отчёт задачи 7),
++  // так что различие пока чисто содержательное, но важно для diffStage.
++  if (snap.sources.isNotEmpty) {
++    tables['proj_team_standing'] = [
++      for (final r in rows)
++        {
++          'stage_id': snap.stageId,
++          'group_key': r.groupKey,
++          'rank': r.rank,
++          'points': r.points,
++          'breakdown': {'medals': r.medals},
++          'computed_at_seq': computedAtSeq,
++          'core_version': coreVersion,
++        },
++    ];
++  }
++  return ProjectionSet(tables: tables);
+ }
+ 
+ List<StoredEvent> _ownEvents(List<StoredEvent> admitted, String stageId) => [
+@@ -364,9 +404,16 @@ List<Map<String, Object?>> _bracketSlotRows(
+     final round = slot.third ? structure.rounds : slot.round;
+     for (final side in const [1, 2]) {
+       final entryId = side == 1 ? m.entry1 : m.entry2;
++      // bracket_conflict помечает либо сторону матча ('matchId:side' — очки
++      // конфликтуют со слотом), либо участника напрямую ('entry:id' — один
++      // и тот же участник занял два живых слота, elimination.dart §строки
++      // «Один участник не может занимать два живых слота»); слот-строка
++      // отражает конфликт своего участника в любом из этих видов.
+       final conflict = state.flags.any(
+         (f) =>
+-            f.code == FlagCode.bracketConflict && f.ref == '${m.matchId}:$side',
++            f.code == FlagCode.bracketConflict &&
++            (f.ref == '${m.matchId}:$side' ||
++                (entryId != null && f.ref == 'entry:$entryId')),
+       );
+       rows.add({
+         'stage_id': stageId,
+diff --git a/server/worker/lib/src/snapshot.dart b/server/worker/lib/src/snapshot.dart
+index bc89407..4464785 100644
+--- a/server/worker/lib/src/snapshot.dart
++++ b/server/worker/lib/src/snapshot.dart
+@@ -173,7 +173,23 @@ EliminationSnapshot _eliminationSnapshot(StageInputs inputs) {
+   final round1 = inputs.matches
+       .where((m) => m.kind == 'main' && m.round == 1)
+       .length;
++  if (round1 <= 0) {
++    throw SnapshotError(
++      inputs.stageId,
++      'no round-1 matches found for elimination stage',
++    );
++  }
+   final size = round1 * 2;
++  // BracketStructure's own assert (power of two, >= 2) is stripped in
++  // release builds — a corrupt match table must not silently build a
++  // nonsensical bracket, so this is checked explicitly here.
++  if (size < 2 || (size & (size - 1)) != 0) {
++    throw SnapshotError(
++      inputs.stageId,
++      'bracket size $size (from $round1 round-1 matches) is not a power of '
++      'two',
++    );
++  }
+   return EliminationSnapshot(
+     stageId: inputs.stageId,
+     params: bracket,
+diff --git a/server/worker/lib/src/store.dart b/server/worker/lib/src/store.dart
+index 2dfec62..f1be886 100644
+--- a/server/worker/lib/src/store.dart
++++ b/server/worker/lib/src/store.dart
+@@ -63,27 +63,50 @@ final class StageInputs {
+ /// сверткой, для сравнения с новой при записи (`writeStage`). Ключ — имя
+ /// таблицы (`proj_unit_score`, `proj_standing`, …), значение — её строки как
+ /// в БД. Сборка дифа — забота модуля `projection` (последующая задача).
++/// Строки проекций одной свёртки этапа, по таблице (§7). Ключ, которого нет
++/// в [tables], означает «эта свёртка таблицу не ведёт» — диф (`projection.
++/// diffStage`, Task 9) её не трогает, ни upsert, ни delete; пустой список —
++/// «строк больше нет», диф удаляет всё, что было записано для этапа раньше
++/// (решение контролёра после ревью задач 7–8, см. `task-9-brief.md`).
++/// [has] различает эти два случая; `tables[x]`/`operator []` — нет
++/// (`null`/`[]` выглядят одинаково пусто), так что дифу нужен именно [has].
+ final class ProjectionSet {
+   const ProjectionSet({this.tables = const {}});
+ 
+   /// Свёртка этапа упала (§5.5, §12): единственная строка `proj_stage_status`
+-  /// с текстом исключения и без строк остальных таблиц — `fold.foldStage`
+-  /// ловит исключение ядра, а не роняет цикл.
+-  factory ProjectionSet.error(String stageId, String message, StackTrace st) =>
+-      ProjectionSet(
+-        tables: {
+-          'proj_stage_status': [
+-            {
+-              'stage_id': stageId,
+-              'flags': const <String>[],
+-              'error': '$message\n$st',
+-            },
+-          ],
++  /// с текстом исключения и без строк остальных таблиц (только эта таблица
++  /// входит в [tables]) — `fold.foldStage` ловит исключение ядра, а не роняет
++  /// цикл. Несёт все свои `not null`-колонки (`journal.sql`), иначе строка
++  /// не вставится: `computedAtSeq`/`computedAtStageEventNo`/`coreVersion` —
++  /// те же значения, что были бы у успешной свёртки этих же событий.
++  factory ProjectionSet.error(
++    String stageId,
++    String message,
++    StackTrace st, {
++    required int computedAtSeq,
++    required int computedAtStageEventNo,
++    required String coreVersion,
++  }) => ProjectionSet(
++    tables: {
++      'proj_stage_status': [
++        {
++          'stage_id': stageId,
++          'flags': const <String>[],
++          'error': '$message\n$st',
++          'computed_at_seq': computedAtSeq,
++          'computed_at_stage_event_no': computedAtStageEventNo,
++          'core_version': coreVersion,
+         },
+-      );
++      ],
++    },
++  );
+ 
+   final Map<String, List<Map<String, Object?>>> tables;
+ 
++  /// `true` — эта свёртка ведёт [table] (даже если сейчас в ней нет строк);
++  /// `false` — таблица вообще не часть этого результата, диф её не трогает.
++  bool has(String table) => tables.containsKey(table);
++
+   List<Map<String, Object?>> operator [](String table) =>
+       tables[table] ?? const [];
+ }
+diff --git a/server/worker/test/it/fold_error_row_test.dart b/server/worker/test/it/fold_error_row_test.dart
+new file mode 100644
+index 0000000..bef573f
+--- /dev/null
++++ b/server/worker/test/it/fold_error_row_test.dart
+@@ -0,0 +1,80 @@
++import 'package:nysana_worker/src/store.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++
++/// Item 1 of the Tasks 7-8 review fix round: `ProjectionSet.error`'s row
++/// must carry every `not null` column of `proj_stage_status`
++/// (`journal.sql`) it is responsible for, or the row can never be inserted.
++/// `tournament_id`/`cursor_tx`/`cursor_seq` are outside `foldStage`'s scope
++/// (the write layer, Task 9, supplies them from the tournament's cursor and
++/// the stage's own row) — this test stands in for that layer with plain
++/// values, inside a transaction it rolls back, to prove the row `foldStage`
++/// itself is responsible for has nothing missing on its side.
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++    await installHelpers(admin);
++  });
++
++  tearDownAll(() async {
++    await dropHelpers(admin);
++    await admin.close();
++  });
++
++  test(
++    'a ProjectionSet.error row is insertable into proj_stage_status',
++    () async {
++      final w = await newWorld(admin);
++      final row = ProjectionSet.error(
++        w.id('s1'),
++        'boom: core exception',
++        StackTrace.fromString('#0 test'),
++        computedAtSeq: 42,
++        computedAtStageEventNo: 3,
++        coreVersion: '1.0.0',
++      ).tables['proj_stage_status']!.single;
++
++      await admin.execute('begin');
++      addTearDown(() => admin.execute('rollback'));
++
++      await admin.execute(
++        Sql.named('''
++          insert into public.proj_stage_status
++            (stage_id, tournament_id, cursor_tx, cursor_seq,
++             computed_at_stage_event_no, flags, error, computed_at_seq,
++             core_version)
++          values (@stage::uuid, @t::uuid, pg_current_xact_id(), 0,
++                  @stageEventNo, @flags::text[], @error, @seq, @cv)
++        '''),
++        parameters: {
++          'stage': row['stage_id'],
++          't': w.id('t'),
++          'stageEventNo': row['computed_at_stage_event_no'],
++          'flags': row['flags'],
++          'error': row['error'],
++          'seq': row['computed_at_seq'],
++          'cv': row['core_version'],
++        },
++      );
++
++      final stored = await admin.execute(
++        Sql.named('''
++          select error, computed_at_seq, computed_at_stage_event_no,
++                 core_version, flags
++          from public.proj_stage_status where stage_id = @s::uuid
++        '''),
++        parameters: {'s': w.id('s1')},
++      );
++      final m = stored.first.toColumnMap();
++      expect(m['error'], row['error']);
++      expect(m['computed_at_seq'], 42);
++      expect(m['computed_at_stage_event_no'], 3);
++      expect(m['core_version'], '1.0.0');
++      expect(m['flags'], isEmpty);
++    },
++  );
++}
+diff --git a/server/worker/test/unit/fold_test.dart b/server/worker/test/unit/fold_test.dart
+index 03655d2..14e0286 100644
+--- a/server/worker/test/unit/fold_test.dart
++++ b/server/worker/test/unit/fold_test.dart
+@@ -159,6 +159,158 @@ void main() {
+     );
+   });
+ 
++  group('foldStage: absent table key vs empty list', () {
++    // Task 9's controller ruling: a table key ABSENT from ProjectionSet.
++    // tables means "this fold doesn't manage the table" (diff must not
++    // touch it); an EMPTY list means "no rows" (diff deletes what's there).
++    test('proj_final_ranking is absent (not just empty) without feeding', () {
++      const bracketParams = BracketParams(
++        size: FixedBracketSize(2),
++        thirdPlace: false,
++        dsqEffect: 'annul_all',
++        match: MatchCumulativeParams(
++          rounds: 1,
++          arrowsPerRound: 1,
++          arrowValues: [0, 1],
++          input: 'end_total',
++          entryMode: 'single',
++          shootoff: [],
++        ),
++      );
++      final snap = ElimSnap(
++        const EliminationSnapshot(
++          stageId: 'e',
++          params: bracketParams,
++          size: 2,
++          seeds: ['e1', 'e2'],
++          matchSlots: {'m1': 'r1:p1'},
++        ),
++        null, // без feeding
++        competitionId: 'c-1',
++      );
++
++      final result = foldStage(snap, const [], coreVersion: _cv);
++
++      expect(result.has('proj_final_ranking'), isFalse);
++      expect(result.tables.containsKey('proj_final_ranking'), isFalse);
++    });
++
++    test('proj_team_standing is absent (not just empty) with no sources', () {
++      final snap = AggregateSnap(
++        'agg',
++        const TeamStandingParams(groupBy: 'delegation', mode: 'medals'),
++        const [],
++      );
++
++      final result = foldStage(snap, const [], coreVersion: _cv);
++
++      expect(result.has('proj_team_standing'), isFalse);
++    });
++
++    test('proj_team_standing is present once there is at least one source', () {
++      const params = QualificationParams(
++        ends: 1,
++        arrowsPerEnd: 1,
++        arrowValues: [0, 1, 2, 3],
++        input: 'end_total',
++        entryMode: 'single',
++        tiebreak: [TotalTb()],
++      );
++      const qSnap = QualificationSnapshot(
++        stageId: 'q',
++        params: params,
++        entryIds: ['e1', 'e2'],
++        advanceCount: null,
++        dsqEffect: 'annul_all',
++      );
++      final b = EventBuilder(stageId: 'q');
++      final qEvents = [b.endTotal('e1', 1, 2), b.endTotal('e2', 1, 1)];
++      final source = FinalRankingSource(
++        qualification: QualificationStateRef(
++          snapshot: qSnap,
++          events: wrapAll(qEvents),
++        ),
++        dsqEffect: 'annul_all',
++        groupOfEntry: const {'e1': 'G1', 'e2': 'G2'},
++      );
++      final snap = AggregateSnap(
++        'agg',
++        const TeamStandingParams(groupBy: 'delegation', mode: 'medals'),
++        [source],
++      );
++
++      final result = foldStage(snap, const [], coreVersion: _cv);
++
++      expect(result.has('proj_team_standing'), isTrue);
++      final rows = result.tables['proj_team_standing']!;
++      expect(rows, isNotEmpty);
++      // e1 total(2) > e2 total(1), so e1/G1 places first without a
++      // bracket — one gold medal for its group in `medals` mode.
++      final g1 = rows.singleWhere((r) => r['group_key'] == 'G1');
++      expect(g1['rank'], 1);
++    });
++  });
++
++  group('foldStage: elimination bracket_slot conflict', () {
++    const matchParams = MatchCumulativeParams(
++      rounds: 1,
++      arrowsPerRound: 1,
++      arrowValues: [0, 1],
++      input: 'end_total',
++      entryMode: 'single',
++      shootoff: [],
++    );
++    const bracketParams = BracketParams(
++      size: FixedBracketSize(4),
++      thirdPlace: false,
++      dsqEffect: 'annul_all',
++      match: matchParams,
++    );
++    final snap = ElimSnap(
++      const EliminationSnapshot(
++        stageId: 'e',
++        params: bracketParams,
++        size: 4,
++        seeds: ['e1', 'e2', 'e3', 'e4'],
++        matchSlots: {'m1': 'r1:p1', 'm2': 'r1:p2', 'm3': 'r2:p1'},
++      ),
++      null,
++      competitionId: 'c-1',
++    );
++
++    test("an 'entry:<id>' flag (same entrant, two live slots) marks every "
++        'slot row that entrant occupies as conflict, not just the '
++        "'matchId:side' pair", () {
++      // e1 (seed 1) already occupies r1:p1 side1; override forces it into
++      // r1:p2 side1 too — elimination.dart flags this as bracket_conflict
++      // with ref 'entry:e1' (no match/side in the ref at all).
++      final eb = EventBuilder(stageId: 'e');
++      final result = foldStage(
++        snap,
++        wrapAll([eb.override('m2', 1, 'e1')]),
++        coreVersion: _cv,
++      );
++
++      final rows = result.tables['proj_bracket_slot']!;
++      Map<String, Object?> at(int round, int position) => rows.singleWhere(
++        (r) => r['round'] == round && r['position'] == position,
++      );
++
++      final m1Side1 = at(1, 1); // r1:p1, side 1 → position 1
++      final m2Side1 = at(1, 3); // r1:p2, side 1 → position 3
++      final m1Side2 = at(1, 2); // r1:p1, side 2 → position 2
++      final m2Side2 = at(1, 4); // r1:p2, side 2 → position 4
++
++      expect(m1Side1['entry_id'], 'e1');
++      expect(m2Side1['entry_id'], 'e1');
++      expect(m1Side1['conflict'], isTrue);
++      expect(m2Side1['conflict'], isTrue);
++      // Стороны без e1 не задеты этим флагом.
++      expect(m1Side2['conflict'], isFalse);
++      expect(m2Side2['conflict'], isFalse);
++    });
++  });
++
+   group('foldStage: exceptions become an error-only ProjectionSet', () {
+     test('a broken elimination snapshot yields only proj_stage_status', () {
+       const badSnap = ElimSnap(
+@@ -185,12 +337,58 @@ void main() {
+         competitionId: 'c-1',
+       );
+ 
+-      final result = foldStage(badSnap, const [], coreVersion: _cv);
++      // Пара событий этапа с известными seq/stage_event_no — чтобы проверить,
++      // что error-строка несёт ровно то же computed_at_seq/computed_at_stage
++      // _event_no, что получила бы успешная свёртка тех же событий.
++      final admitted = [
++        StoredEvent(
++          seq: 5,
++          txId: '1',
++          eventId: 'ev-1',
++          tournamentId: 't-1',
++          stageId: 'e',
++          type: 'stage.started',
++          level: 'stage',
++          payload: const {},
++          authorPersonId: 'p1',
++          source: 'device',
++          stageEventNo: 2,
++          effectiveAt: DateTime.utc(2026),
++          ingestStatus: 'accepted',
++          admitted: true,
++        ),
++        StoredEvent(
++          seq: 9,
++          txId: '1',
++          eventId: 'ev-2',
++          tournamentId: 't-1',
++          stageId: 'e',
++          type: 'entry.status_changed',
++          level: 'stage',
++          payload: const {},
++          authorPersonId: 'p1',
++          source: 'device',
++          stageEventNo: 3,
++          effectiveAt: DateTime.utc(2026),
++          ingestStatus: 'accepted',
++          admitted: true,
++        ),
++      ];
++
++      final result = foldStage(badSnap, admitted, coreVersion: _cv);
+ 
+       expect(result.tables.keys, ['proj_stage_status']);
++      expect(result.has('proj_stage_status'), isTrue);
++      expect(result.has('proj_unit_score'), isFalse);
+       final status = result.tables['proj_stage_status']!.single;
+       expect(status['stage_id'], 'e');
+       expect(status['error'], contains('snapshot has no match for slot'));
++      // §5.5/§12: не только текст, но и все not-null колонки
++      // proj_stage_status (journal.sql) — иначе строка не вставится.
++      expect(status['computed_at_seq'], 9);
++      expect(status['computed_at_stage_event_no'], 3);
++      expect(status['core_version'], _cv);
++      expect(status['flags'], isEmpty);
+     });
+   });
+ 
+diff --git a/server/worker/test/unit/snapshot_test.dart b/server/worker/test/unit/snapshot_test.dart
+index 213621c..08f74c2 100644
+--- a/server/worker/test/unit/snapshot_test.dart
++++ b/server/worker/test/unit/snapshot_test.dart
+@@ -20,6 +20,27 @@ Map<String, Object?> _withoutBracket(Map<String, Object?> params) {
+   };
+ }
+ 
++/// Заменяет `bracket_size` в параметрах сетки дисциплины [params], не трогая
++/// общий (переиспользуемый в других тестах) объект `altynOrdaPresetDrafts`.
++Map<String, Object?> _withBracketSize(
++  Map<String, Object?> params,
++  Object? bracketSize,
++) {
++  final stages = (params['stages'] as List).cast<Map<String, Object?>>();
++  final bracketStage = stages[1];
++  final bracketParams = Map<String, Object?>.from(
++    bracketStage['params']! as Map,
++  );
++  bracketParams['bracket_size'] = bracketSize;
++  return {
++    ...params,
++    'stages': [
++      stages[0],
++      {...bracketStage, 'params': bracketParams},
++    ],
++  };
++}
++
+ StoredEvent _stageStarted(
+   String stageId, {
+   required List<String?> seeds,
+@@ -104,6 +125,31 @@ void main() {
+         throwsA(isA<SnapshotError>().having((e) => e.stageId, 'stageId', 'q')),
+       );
+     });
++
++    test(
++      'a rule-based bracket size resolves against the qualification field',
++      () {
++        final params = _withBracketSize(_putaParams(), {
++          'kind': 'rule',
++          'rule': [
++            {'size': 16, 'lte': 8},
++            {'size': 32},
++          ],
++        });
++
++        final small = _qualificationInputs(
++          entryIds: [for (var i = 1; i <= 6; i++) 'e$i'],
++          disciplineParams: params,
++        );
++        final big = _qualificationInputs(
++          entryIds: [for (var i = 1; i <= 12; i++) 'e$i'],
++          disciplineParams: params,
++        );
++
++        expect((buildSnapshot(small)! as QualSnap).core.advanceCount, 16);
++        expect((buildSnapshot(big)! as QualSnap).core.advanceCount, 32);
++      },
++    );
+   });
+ 
+   group('buildSnapshot: elimination', () {
+@@ -171,6 +217,65 @@ void main() {
+ 
+       expect(() => buildSnapshot(inputs), throwsA(isA<SnapshotError>()));
+     });
++
++    test('no round-1 matches is a SnapshotError, not a bad assert', () {
++      final inputs = StageInputs(
++        stageId: 'e',
++        tournamentId: 't-1',
++        competitionId: 'c-1',
++        stageKind: 'elimination',
++        stageSeq: 2,
++        stageParams: const {},
++        disciplineParams: _putaParams(),
++        fieldEntryIds: const [],
++        matches: const [],
++        events: const [],
++      );
++
++      expect(
++        () => buildSnapshot(inputs),
++        throwsA(
++          isA<SnapshotError>().having(
++            (e) => e.message,
++            'message',
++            contains('no round-1 matches'),
++          ),
++        ),
++      );
++    });
++
++    test(
++      'a round-1 match count that is not a power of two is a SnapshotError',
++      () {
++        final matches = [
++          for (var p = 1; p <= 3; p++)
++            StageMatch(matchId: 'm$p', kind: 'main', round: 1, position: p),
++        ];
++        final inputs = StageInputs(
++          stageId: 'e',
++          tournamentId: 't-1',
++          competitionId: 'c-1',
++          stageKind: 'elimination',
++          stageSeq: 2,
++          stageParams: const {},
++          disciplineParams: _putaParams(),
++          fieldEntryIds: const [],
++          matches: matches,
++          events: const [],
++        );
++
++        expect(
++          () => buildSnapshot(inputs),
++          throwsA(
++            isA<SnapshotError>().having(
++              (e) => e.message,
++              'message',
++              contains('not a power of two'),
++            ),
++          ),
++        );
++      },
++    );
+   });
+ 
+   group('buildSnapshot: aggregate', () {

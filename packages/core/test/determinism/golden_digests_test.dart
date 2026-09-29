@@ -13,6 +13,12 @@ void main() {
     expect(q['flags'], isEmpty);
     expect(e['flags'], isEmpty);
     expect(outputs['final_ranking'], hasLength(12));
+    final matches = (e['matches']! as List).cast<Map<String, Object?>>();
+    expect(matches, isNotEmpty);
+    for (final m in matches) {
+      final status = (m['result']! as Map<String, Object?>)['status'];
+      expect(status, anyOf('decided', 'void'), reason: '${m['slot']}');
+    }
   });
 
   test('digests on this platform equal the VM golden', () {

@@ -18,7 +18,7 @@ const qp = QualificationParams(
 const bp = BracketParams(
   size: FixedBracketSize(8),
   thirdPlace: true,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: MatchCumulativeParams(
     rounds: 2,
     arrowsPerRound: 3,
@@ -34,7 +34,7 @@ const bp = BracketParams(
 const bpMeasured = BracketParams(
   size: FixedBracketSize(8),
   thirdPlace: true,
-  dsqEffect: 'annul_all',
+  dsqEffect: DsqEffect.annulAll,
   match: MatchCumulativeParams(
     rounds: 1,
     arrowsPerRound: 1,
@@ -184,11 +184,70 @@ List<Event> randomQualification(
       if (r.nextInt(8) == 0) {
         events.add(b.correct(first, {'kind': 'arrows', 'arrows': arrows()}));
       }
+      if (r.nextInt(10) == 0) {
+        // Ошибочный ввод аннулирован и введён заново.
+        events
+          ..add(b.voidEvent(first))
+          ..add(b.endArrows(e, end, arrows()));
+      }
       events.add(b.endSubmit(e, end));
     }
   }
   if (r.nextBool()) {
     events.add(b.statusChanged(entries[r.nextInt(entries.length)], 'dns'));
+  }
+  return events;
+}
+
+/// Сетка, где часть матчей идёт в перестрелку (равенство по раундам), а
+/// часть раундов исправлена или аннулирована и введена заново.
+List<Event> randomBracketWithShootoffs(
+  Random r,
+  EliminationSnapshot snap,
+  EventBuilder b,
+) {
+  final events = <Event>[];
+  for (var guard = 0; guard < 64; guard++) {
+    final state = foldElimination(snap, events);
+    final playable = [
+      for (final x in state.matches)
+        if (x.result.status == 'pending' &&
+            x.entry1 != null &&
+            x.entry2 != null)
+          x,
+    ];
+    if (playable.isEmpty) break;
+    for (final x in playable) {
+      final m = x.matchId;
+      final w = r.nextInt(2) + 1;
+      final tie = r.nextInt(3) == 0;
+      for (var round = 1; round <= 2; round++) {
+        final a1 = [1, 1, if (tie || w == 1) 1 else 0];
+        final a2 = [1, 1, if (tie || w == 2) 1 else 0];
+        final first1 = b.roundArrows(m, round, 1, x.entry1!, [0, 0, 0]);
+        if (r.nextInt(4) == 0) {
+          events
+            ..add(first1)
+            ..add(b.correct(first1, {'kind': 'arrows', 'arrows': a1}));
+        } else if (r.nextInt(6) == 0) {
+          events
+            ..add(first1)
+            ..add(b.voidEvent(first1))
+            ..add(b.roundArrows(m, round, 1, x.entry1!, a1));
+        } else {
+          events.add(b.roundArrows(m, round, 1, x.entry1!, a1));
+        }
+        events
+          ..add(b.roundSubmit(m, round, 1, x.entry1!))
+          ..addAll(b.round(m, round, 2, x.entry2!, a2));
+      }
+      if (tie) {
+        events
+          ..addAll(b.shootoff(m, 1, x.entry1!, 1, [if (w == 1) 1 else 0]))
+          ..addAll(b.shootoff(m, 2, x.entry2!, 1, [if (w == 2) 1 else 0]));
+      }
+      events.add(b.matchCompleted(m));
+    }
   }
   return events;
 }
@@ -296,6 +355,37 @@ void main() {
       );
       final state = foldElimination(snap, events);
       expect(state.flags, isEmpty, reason: 'seed $seed');
+      checkProperties(
+        r,
+        events,
+        (es) => digestOf(foldElimination(snap, es).toJson()),
+      );
+    }
+  });
+
+  test('corrections, voids and shoot-offs keep the fold order-, duplicate- '
+      'and unit-order-independent, and every match is resolved', () {
+    final structure = BracketStructure(8, thirdPlace: true);
+    for (var seed = 0; seed < 100; seed++) {
+      final r = Random(seed);
+      final seeds = [...entries.take(8)]..shuffle(r);
+      final snap = EliminationSnapshot(
+        stageId: 'e',
+        params: bp,
+        size: 8,
+        seeds: seeds,
+        matchSlots: generatedMatchSlots(structure),
+      );
+      final events = randomBracketWithShootoffs(
+        r,
+        snap,
+        EventBuilder(stageId: 'e'),
+      );
+      final state = foldElimination(snap, events);
+      expect(state.flags, isEmpty, reason: 'seed $seed');
+      expect(state.matches.map((m) => m.result.status).toSet(), {
+        'decided',
+      }, reason: 'seed $seed');
       checkProperties(
         r,
         events,

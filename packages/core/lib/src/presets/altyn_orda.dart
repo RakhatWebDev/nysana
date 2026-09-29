@@ -6,14 +6,30 @@ final class PresetDraft {
   final Map<String, Object?> params;
   final bool frozen;
   final List<String> openQuestions;
-  const PresetDraft({
+
+  /// Черновик неизменяем целиком: [params], [name] и [openQuestions]
+  /// копируются в неизменяемые коллекции, чтобы общий глобальный список не
+  /// правили на месте.
+  PresetDraft({
     required this.key,
-    required this.name,
-    required this.params,
-    required this.openQuestions,
+    required Map<String, String> name,
+    required Map<String, Object?> params,
+    required List<String> openQuestions,
     this.frozen = false,
-  });
+  }) : name = Map.unmodifiable(name),
+       params = _deepFrozen(params)! as Map<String, Object?>,
+       openQuestions = List.unmodifiable(openQuestions);
 }
+
+Object? _deepFrozen(Object? v) => switch (v) {
+  final Map<String, Object?> m => Map<String, Object?>.unmodifiable({
+    for (final e in m.entries) e.key: _deepFrozen(e.value),
+  }),
+  final List<Object?> l => List<Object?>.unmodifiable([
+    for (final x in l) _deepFrozen(x),
+  ]),
+  _ => v,
+};
 
 const List<int> _binary = [0, 1];
 
@@ -70,7 +86,7 @@ Map<String, Object?> _discipline({
 
 const List<String> _common = ['10.1', '10.3', '10.4', '10.5a', 'input_mode'];
 
-final List<PresetDraft> altynOrdaPresetDrafts = [
+final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
   PresetDraft(
     key: 'puta',
     name: const {'kk': 'Пута', 'ru': 'Пута', 'en': 'Puta'},
@@ -125,4 +141,4 @@ final List<PresetDraft> altynOrdaPresetDrafts = [
     ),
     openQuestions: [..._common, '10.2'],
   ),
-];
+]);

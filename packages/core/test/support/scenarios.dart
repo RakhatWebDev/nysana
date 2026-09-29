@@ -109,7 +109,7 @@ Map<String, Object?> scenarioOutputs() {
   final ranking = finalRanking(
     qualification: q,
     elimination: e,
-    dsqEffect: 'annul_all',
+    dsqEffect: DsqEffect.annulAll,
   )!;
   final groups = {
     for (var i = 0; i < entries.length; i++) entries[i]: 'G${i % 3}',
