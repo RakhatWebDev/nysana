@@ -130,6 +130,11 @@ void main() {
     server.revokedDevices[server.devices.keys.single] = 'hj';
     final r = await engine.runOnce();
     expect(r.revocation, {'u1': RevocationStep.wiped});
+    expect(
+      await store.meta(LeaseManager.signingKeyMeta('u1')),
+      isNull,
+      reason: 'the private signing key of a wiped device is gone',
+    );
 
     // Приложение всё ещё держит ту же сессию — вход без нового ввода
     // учётных данных.
@@ -149,7 +154,21 @@ void main() {
     final device = (await engine.leases.device('u1'))!;
     expect(device.revokedAt, isNull);
     expect(device.deviceId, server.devices.keys.last);
-    await engine.record(stageId: 's', type: 'timer.stopped', payload: const {});
+    // Новое устройство подписывает новым ключом, известным серверу (I5).
+    final e = await engine.record(
+      stageId: 's',
+      type: 'timer.stopped',
+      payload: const {},
+    );
+    expect(e.envelope['device_id'], device.deviceId);
+    expect(
+      await verifyEnvelope(e.envelope, server.deviceKeys[device.deviceId]!),
+      isTrue,
+    );
+    expect(
+      await verifyEnvelope(e.envelope, server.deviceKeys['dev-1']!),
+      isFalse,
+    );
   });
 
   test(
