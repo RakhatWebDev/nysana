@@ -125,15 +125,22 @@ final class FakeServer implements SyncTransport {
   }
 
   /// Журнал для `events_since`: строки по возрастанию курсора; `null` —
-  /// строка, невидимая этому клиенту (чужая область).
-  final List<(SyncCursor, ServerEvent?)> feed = [];
+  /// строка, невидимая никому (чужая область для всех, `publishHidden`).
+  /// [visibleTo], если не `null`, ограничивает видимость события этими
+  /// пользователями (§10: разная область видимости у разных судей, C2) —
+  /// курсор двигается для всех до этой строки одинаково, а сама строка
+  /// приходит только тем, кому видна, как и делает настоящий `events_since`.
+  final List<(SyncCursor, ServerEvent?, Set<String>?)> feed = [];
   int _tx = 100;
 
-  /// Добавляет видимое событие в журнал новой транзакцией и возвращает его.
-  ServerEvent publish(ServerEvent Function(SyncCursor cursor) build) {
+  /// Добавляет событие в журнал новой транзакцией и возвращает его.
+  ServerEvent publish(
+    ServerEvent Function(SyncCursor cursor) build, {
+    Set<String>? visibleTo,
+  }) {
     final c = SyncCursor('${++_tx}', 1, 1);
     final e = build(c);
-    feed.add((c, e));
+    feed.add((c, e, visibleTo));
     return e;
   }
 
@@ -189,10 +196,10 @@ final class FakeServer implements SyncTransport {
     );
   }
 
-  /// Строка журнала, невидимая клиенту.
+  /// Строка журнала, невидимая никому.
   void publishHidden() {
     final c = SyncCursor('${++_tx}', 1, 1);
-    feed.add((c, null));
+    feed.add((c, null, null));
   }
 
   /// Все вызовы `events_since`: курсор запроса.
@@ -217,7 +224,7 @@ final class FakeServer implements SyncTransport {
     if (candidates.isEmpty) return EventsPage.empty;
     return EventsPage([
       for (final r in candidates)
-        if (r.$2 != null) r.$2!,
+        if (r.$2 != null && (r.$3 == null || r.$3!.contains(userId))) r.$2!,
     ], candidates.last.$1);
   }
 
