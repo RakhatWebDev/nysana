@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:nysana_sync/nysana_sync.dart';
@@ -85,5 +86,20 @@ void main() {
       isA<TransportUnavailable>(),
     );
     expect(await failWith(StateError('bug')), isA<StateError>());
+  });
+
+  test('the session of a JWT is read from its payload (I4)', () {
+    String jwt(Map<String, Object?> payload) => [
+      'eyJhbGciOiJIUzI1NiJ9',
+      base64Url.encode(utf8.encode(jsonEncode(payload))).replaceAll('=', ''),
+      'sig',
+    ].join('.');
+    expect(
+      SupabaseTransport.sessionIdOfJwt(jwt({'sub': 'u', 'session_id': 's1'})),
+      's1',
+    );
+    expect(SupabaseTransport.sessionIdOfJwt(jwt({'sub': 'u'})), isNull);
+    expect(SupabaseTransport.sessionIdOfJwt('not a jwt'), isNull);
+    expect(SupabaseTransport.sessionIdOfJwt('a.%%%.c'), isNull);
   });
 }

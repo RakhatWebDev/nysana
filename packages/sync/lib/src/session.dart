@@ -77,7 +77,7 @@ final class Sessions {
       );
     }
     // Вошедший снова автор работает сам — его сохранённая сессия не нужна.
-    await _forget(userId);
+    await forget(userId);
     await _store.putMeta(_currentUserKey, userId);
   }
 
@@ -94,14 +94,15 @@ final class Sessions {
     final dropped = <String>[];
     for (final s in await _store.sessions()) {
       if (!await _hasQueue(s.userId)) {
-        await _forget(s.userId);
+        await forget(s.userId);
         dropped.add(s.userId);
       }
     }
     return dropped;
   }
 
-  Future<void> _forget(String userId) async {
+  /// Стирает сохранённую сессию автора: строку в хранилище и секрет.
+  Future<void> forget(String userId) async {
     await _store.removeSession(userId);
     await _vault.remove(userId);
   }

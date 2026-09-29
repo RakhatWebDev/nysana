@@ -406,4 +406,19 @@ final class FakeServer implements SyncTransport {
     expired.remove(userId);
     return true;
   }
+
+  /// Номер текущей сессии Auth пользователя: новый вход с учётными данными
+  /// ([freshSignIn]) даёт новую, обновление сохраняет прежнюю.
+  final Map<String, int> _session = {};
+
+  String sessionOf(String userId) => 's-$userId-${_session[userId] ?? 1}';
+
+  /// Новый вход с учётными данными: новая сессия, живой токен.
+  void freshSignIn(String userId) {
+    _session[userId] = (_session[userId] ?? 1) + 1;
+    expired.remove(userId);
+  }
+
+  @override
+  Future<String?> sessionId(String userId) async => sessionOf(userId);
 }

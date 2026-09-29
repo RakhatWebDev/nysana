@@ -325,6 +325,9 @@ final class SyncEngine {
       if (step != RevocationStep.none) report.revocation[a] = step;
       // Досылка отозванного устройства — следующим циклом.
       if (step == RevocationStep.drain) _again = true;
+      // Стирание снимает и секрет сохранённой сессии автора (§12): строку
+      // сессии стёр purgeAuthor, секрет в SessionVault — здесь (I4).
+      if (step == RevocationStep.wiped) await sessions.forget(a);
     }
     await sessions.dropDrained();
     return report;

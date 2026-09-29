@@ -157,7 +157,13 @@ void main() {
     expect(await store.outbox(), isEmpty);
     // единственный автор на планшете — стёрто и общее
     expect(await store.scope('t'), isNull);
-    // новый вход регистрирует новое устройство
+    // с прежней сессией новое устройство не регистрируется (I4)...
+    await expectLater(
+      leases.ensureDevice('u1', label: 'T1', platform: 'android'),
+      throwsA(isA<FreshSignInRequired>()),
+    );
+    // ...новый вход с учётными данными регистрирует новое устройство
+    server.freshSignIn('u1');
     final fresh = await leases.ensureDevice(
       'u1',
       label: 'T1',

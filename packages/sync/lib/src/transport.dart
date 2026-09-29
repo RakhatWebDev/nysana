@@ -29,6 +29,16 @@ final class StartWorkRefused implements Exception {
   String toString() => 'StartWorkRefused($code)';
 }
 
+/// Устройство автора отозвано, а приложение держит ту же сессию, что была
+/// при отзыве (I4): новое устройство регистрируется только после нового
+/// входа с учётными данными — сервер эту сессию уже не принимает.
+final class FreshSignInRequired implements Exception {
+  const FreshSignInRequired(this.userId);
+  final String userId;
+  @override
+  String toString() => 'FreshSignInRequired($userId)';
+}
+
 /// Права автора на устройстве в турнире, перечитанные после сигнала
 /// `lease`/`assignment` или ответа `not_authorized`/`out_of_scope` (§6).
 final class AccessSnapshot {
@@ -104,6 +114,12 @@ abstract interface class SyncTransport {
 
   /// Обновляет сессию автора. `false` — обновить нельзя, нужен вход.
   Future<bool> refreshSession(String userId);
+
+  /// Сессия Auth, от имени которой транспорт сейчас работает за [userId]
+  /// (`session_id` токена): обновление её сохраняет, новый вход с учётными
+  /// данными даёт новую. `null` — неизвестна (нет сессии, токен без неё).
+  /// Не ходит в сеть.
+  Future<String?> sessionId(String userId);
 
   /// `events_since` от имени [userId] после [after], не больше [limit] строк.
   /// Бросает [TransportUnavailable] или [SessionExpired].

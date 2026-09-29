@@ -450,6 +450,7 @@ final class DeviceMeta {
     required this.label,
     required this.platform,
     this.revokedAt,
+    this.revokedSession,
   });
 
   final String deviceId;
@@ -459,11 +460,16 @@ final class DeviceMeta {
   /// Когда клиент узнал об отзыве устройства: отсчёт `device_revoke_grace`.
   final DateTime? revokedAt;
 
-  DeviceMeta withRevokedAt(DateTime at) => DeviceMeta(
+  /// Сессия Auth автора в момент, когда клиент узнал об отзыве (I4): с ней
+  /// новое устройство не регистрируется — нужен новый вход.
+  final String? revokedSession;
+
+  DeviceMeta withRevokedAt(DateTime at, {String? session}) => DeviceMeta(
     deviceId: deviceId,
     label: label,
     platform: platform,
     revokedAt: at,
+    revokedSession: session,
   );
 
   Map<String, Object?> toJson() => {
@@ -471,6 +477,7 @@ final class DeviceMeta {
     'label': label,
     'platform': platform,
     'revoked_at': revokedAt?.toUtc().toIso8601String(),
+    'revoked_session': ?revokedSession,
   };
 
   static DeviceMeta fromJson(Map<String, Object?> j) => DeviceMeta(
@@ -480,6 +487,7 @@ final class DeviceMeta {
     revokedAt: j['revoked_at'] == null
         ? null
         : DateTime.parse(j['revoked_at']! as String).toUtc(),
+    revokedSession: j['revoked_session'] as String?,
   );
 
   @override
@@ -488,10 +496,12 @@ final class DeviceMeta {
       other.deviceId == deviceId &&
       other.label == label &&
       other.platform == platform &&
-      other.revokedAt == revokedAt;
+      other.revokedAt == revokedAt &&
+      other.revokedSession == revokedSession;
 
   @override
-  int get hashCode => Object.hash(deviceId, label, platform, revokedAt);
+  int get hashCode =>
+      Object.hash(deviceId, label, platform, revokedAt, revokedSession);
 
   @override
   String toString() => 'DeviceMeta(${toJson()})';

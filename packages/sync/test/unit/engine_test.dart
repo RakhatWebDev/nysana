@@ -122,6 +122,61 @@ void main() {
     expect(await store.outbox(), isEmpty);
   });
 
+  test('I4: after revocation, drain and wipe, the same session registers no '
+      'new device; a fresh sign-in does', () async {
+    await signIn(engine, 'u1');
+    await engine.record(stageId: 's', type: 'timer.stopped', payload: const {});
+    // Отзыв при живом JWT: очередь досылается, затем данные стираются.
+    server.revokedDevices[server.devices.keys.single] = 'hj';
+    final r = await engine.runOnce();
+    expect(r.revocation, {'u1': RevocationStep.wiped});
+
+    // Приложение всё ещё держит ту же сессию — вход без нового ввода
+    // учётных данных.
+    await expectLater(
+      signIn(engine, 'u1'),
+      throwsA(isA<FreshSignInRequired>()),
+    );
+    expect(server.devices, hasLength(1), reason: 'no register_device call');
+    await expectLater(
+      engine.record(stageId: 's', type: 'timer.stopped', payload: const {}),
+      throwsA(isA<InputClosed>()),
+    );
+
+    server.freshSignIn('u1');
+    await signIn(engine, 'u1');
+    expect(server.devices, hasLength(2));
+    final device = (await engine.leases.device('u1'))!;
+    expect(device.revokedAt, isNull);
+    expect(device.deviceId, server.devices.keys.last);
+    await engine.record(stageId: 's', type: 'timer.stopped', payload: const {});
+  });
+
+  test(
+    'I4: the wiped author\'s saved session secret leaves the vault',
+    () async {
+      await signIn(engine, 'u1');
+      await engine.record(
+        stageId: 's',
+        type: 'timer.stopped',
+        payload: const {},
+      );
+      server.offline = true;
+      await engine.runOnce();
+      server.offline = false;
+      await signIn(engine, 'u2', previous: 'jwt-u1');
+      expect(vault.secrets.keys, ['u1']);
+      // Устройство u1 отозвано, его сессия ещё жива: досылка в карантин,
+      // затем стирание — сохранённая сессия u1 не должна остаться.
+      server.revokedDevices[server.devices.keys.first] = 'hj';
+      clock.advance(Sender.maxDelay);
+      final r = await engine.runOnce();
+      expect(r.revocation['u1'], RevocationStep.wiped);
+      expect(await store.sessions(), isEmpty);
+      expect(vault.secrets, isEmpty);
+    },
+  );
+
   test('C2: a widened area backfills older events of the new area on the '
       'next cycle', () async {
     server.assignments['u1'] = [

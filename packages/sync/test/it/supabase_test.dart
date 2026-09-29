@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:nysana_core/nysana_core.dart' as core;
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:postgres/postgres.dart';
+import 'package:supabase/supabase.dart' show PostgrestException;
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -95,6 +96,56 @@ void main() {
     expect(r.acked.single.serverStatus!.reason, 'device_revoked');
     expect(r.revocation[w.timer.id], RevocationStep.wiped);
     expect(await store.outbox(), isEmpty);
+    await hj.dispose();
+    await d.close();
+  });
+
+  test('after revocation only a fresh credential sign-in registers a new '
+      'device (I4)', () async {
+    await w.forceStart();
+    final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+    final engine = d.engine;
+    await stopTimer(engine);
+    final device = (await engine.leases.device(w.timer.id))!.deviceId;
+    final hj = await sb.signIn(w.headJudge);
+    await hj.rpc<void>('revoke_device', params: {'p_device': device});
+    final r = await engine.runOnce();
+    expect(r.revocation[w.timer.id], RevocationStep.wiped);
+
+    // Клиент держит ту же сессию (её JWT ещё жив): движок не пытается...
+    Future<Lease> again() => engine.signIn(
+      w.timer.id,
+      scope: w.timerScope,
+      deviceLabel: 'IT tablet',
+      platform: 'android',
+    );
+    await expectLater(again(), throwsA(isA<FreshSignInRequired>()));
+    // ...а сервер и не позволил бы.
+    await expectLater(
+      d.transport.registerDevice(w.timer.id, 'bypass', 'android'),
+      throwsA(
+        isA<PostgrestException>()
+            .having((e) => e.code, 'code', '42501')
+            .having((e) => e.message, 'message', 'not_authorized'),
+      ),
+    );
+    final devices = await sb.rows(
+      'select count(*)::int as n from public.device where user_id = @u::uuid',
+      {'u': w.timer.id},
+    );
+    expect(devices.single['n'], 1, reason: 'no device from the old session');
+
+    // Новый вход с учётными данными — новая сессия.
+    await d.client.auth.signInWithPassword(
+      email: w.timer.email,
+      password: w.timer.password,
+    );
+    d.transport.attach(w.timer.id, d.client);
+    final lease = await again();
+    expect(lease.deviceId, isNot(device));
+    await stopTimer(engine);
+    final r2 = await engine.runOnce();
+    expect(r2.acked.single.serverStatus!.status, IngestStatus.accepted);
     await hj.dispose();
     await d.close();
   });

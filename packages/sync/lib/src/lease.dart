@@ -40,12 +40,18 @@ final class LeaseManager {
     final known = await device(userId);
     if (known != null && known.revokedAt == null) return known;
     // Отозванное устройство служит только досылке своей очереди; когда она
-    // пуста (данные стёрты), вход регистрирует новое.
+    // пуста (данные стёрты), новое регистрируется — но только после нового
+    // входа с учётными данными (I4): сессия, бывшая при отзыве, удалена
+    // сервером, а её ещё живой JWT сервер для register_device не примет.
     if (known != null &&
         (await _store.outbox(
           authorUserId: userId,
         )).any((e) => e.sendState != SendState.acked)) {
       return known;
+    }
+    final stale = known?.revokedSession;
+    if (stale != null && await _transport.sessionId(userId) == stale) {
+      throw FreshSignInRequired(userId);
     }
     final id = await _transport.registerDevice(userId, label, platform);
     final meta = DeviceMeta(deviceId: id, label: label, platform: platform);
@@ -59,11 +65,21 @@ final class LeaseManager {
         _ => null,
       };
 
-  /// Отметка об отзыве устройства (отсчёт `device_revoke_grace`, §6).
+  /// Отметка об отзыве устройства (отсчёт `device_revoke_grace`, §6) и
+  /// сессия автора в этот момент (I4).
   Future<void> markDeviceRevoked(String userId, DateTime at) async {
     final d = await device(userId);
     if (d == null || d.revokedAt != null) return;
-    await _store.putMeta(_deviceKey(userId), d.withRevokedAt(at).toJson());
+    String? session;
+    try {
+      session = await _transport.sessionId(userId);
+    } on Object {
+      session = null; // неизвестна — решит сервер
+    }
+    await _store.putMeta(
+      _deviceKey(userId),
+      d.withRevokedAt(at, session: session).toJson(),
+    );
   }
 
   /// «Начать работу» (§5): аренда и снимок области для работы без сети.

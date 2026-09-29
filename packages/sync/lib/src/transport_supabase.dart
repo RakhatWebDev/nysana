@@ -123,6 +123,45 @@ final class SupabaseTransport implements SyncTransport {
   static String? _sessionUserId(SupabaseClient c) =>
       c.auth.currentSession?.user.id;
 
+  @override
+  Future<String?> sessionId(String userId) async {
+    final known = _clients[userId];
+    String? token;
+    if (known != null && _sessionUserId(known) == userId) {
+      token = known.auth.currentSession?.accessToken;
+    } else {
+      final secret = await _vault.load(userId);
+      if (secret != null) {
+        try {
+          token =
+              (jsonDecode(secret) as Map<String, dynamic>)['access_token']
+                  as String?;
+        } on Object {
+          token = null;
+        }
+      }
+    }
+    return token == null ? null : sessionIdOfJwt(token);
+  }
+
+  /// `session_id` из полезной нагрузки JWT (без проверки подписи — только
+  /// чтобы узнать сессию; проверяет сервер). `null` — нет или не читается.
+  static String? sessionIdOfJwt(String jwt) {
+    final parts = jwt.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      return switch (payload) {
+        {'session_id': final String s} when s.isNotEmpty => s,
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
+
   static TransportUnavailable? _network(Object e) => switch (e) {
     SocketException() ||
     ClientException() ||
