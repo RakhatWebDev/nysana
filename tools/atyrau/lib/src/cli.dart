@@ -44,11 +44,33 @@ class ImportArgs extends CommandArgs {
     required this.exportDir,
     required this.dbUrl,
     required this.report,
+    required this.operator,
+    this.decisions = 'precheck_decisions.yaml',
+    this.registry = 'registry_decisions.yaml',
+    this.expectedDir,
+    this.slug = 'altyn-orda-atyrau-2026',
   });
 
   final String exportDir;
   final String dbUrl;
   final String report;
+
+  /// `app_user` id of the operator running the import (the author of the
+  /// imported events and registry claims; it needs a linked person).
+  final String operator;
+
+  /// `precheck_decisions.yaml` (protest outcomes, decided issues).
+  final String decisions;
+
+  /// `registry_decisions.yaml` (read and written back).
+  final String registry;
+
+  /// Reconciled protocols (`acceptance/atyrau/expected`): the order of ties
+  /// within the top N and the printed shoot-offs. Null: none.
+  final String? expectedDir;
+
+  /// Slug of the imported tournament (all ids derive from it).
+  final String slug;
 }
 
 class RecomputeArgs extends CommandArgs {
@@ -181,6 +203,26 @@ String _required(ArgResults r, String name) {
   return v;
 }
 
+final _uuidPattern = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+);
+
+String _uuidOption(ArgResults r, String name) {
+  final v = _required(r, name);
+  if (!_uuidPattern.hasMatch(v)) {
+    throw UsageError('--$name must be a lowercase uuid, got "$v"');
+  }
+  return v;
+}
+
+String _slugOption(ArgResults r) {
+  final v = r.option('slug')!;
+  if (!RegExp(r'^[a-z0-9-]{1,64}$').hasMatch(v)) {
+    throw UsageError('--slug must match [a-z0-9-]{1,64}, got "$v"');
+  }
+  return v;
+}
+
 int _seed(ArgResults r) {
   final raw = _required(r, 'seed');
   final v = int.tryParse(raw);
@@ -227,14 +269,44 @@ List<CommandSpec> buildCommands() => [
     parser: ArgParser()
       ..addOption('db', help: 'Database URL (required).')
       ..addOption(
+        'operator',
+        help:
+            'app_user id of the operator running the import (required; '
+            'needs a linked person).',
+      )
+      ..addOption(
         'report',
         defaultsTo: 'import_report.md',
         help: 'Report file.',
+      )
+      ..addOption(
+        'decisions',
+        defaultsTo: 'precheck_decisions.yaml',
+        help: "The owner's precheck decisions and protest outcomes.",
+      )
+      ..addOption(
+        'registry',
+        defaultsTo: 'registry_decisions.yaml',
+        help: 'Registry decisions (link/create), read and written back.',
+      )
+      ..addOption(
+        'expected',
+        help: 'Reconciled protocols (order of ties, printed shoot-offs).',
+      )
+      ..addOption(
+        'slug',
+        defaultsTo: 'altyn-orda-atyrau-2026',
+        help: 'Slug of the imported tournament (ids derive from it).',
       ),
     build: (r) => ImportArgs(
       exportDir: r.rest[0],
       dbUrl: _required(r, 'db'),
+      operator: _uuidOption(r, 'operator'),
       report: r.option('report')!,
+      decisions: r.option('decisions')!,
+      registry: r.option('registry')!,
+      expectedDir: r.option('expected'),
+      slug: _slugOption(r),
     ),
   ),
   CommandSpec(

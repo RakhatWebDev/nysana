@@ -86,25 +86,88 @@ void main() {
   });
 
   group('import', () {
-    test('parses export, db and report', () async {
+    const op = '11111111-2222-3333-4444-555555555555';
+    test('parses export, db, operator and report', () async {
       final r = await run([
         'import',
         'exp',
         '--db',
         'postgres://x',
+        '--operator',
+        op,
         '--report',
         'r.md',
       ]);
       final a = r.seen.single as ImportArgs;
       expect(a.exportDir, 'exp');
       expect(a.dbUrl, 'postgres://x');
+      expect(a.operator, op);
       expect(a.report, 'r.md');
+      expect(a.decisions, 'precheck_decisions.yaml');
+      expect(a.registry, 'registry_decisions.yaml');
+      expect(a.expectedDir, isNull);
+      expect(a.slug, 'altyn-orda-atyrau-2026');
+    });
+
+    test('parses decisions, registry, expected and slug', () async {
+      final r = await run([
+        'import',
+        'exp',
+        '--db',
+        'postgres://x',
+        '--operator',
+        op,
+        '--decisions',
+        'd.yaml',
+        '--registry',
+        'reg.yaml',
+        '--expected',
+        'expected',
+        '--slug',
+        'another-slug',
+      ]);
+      final a = r.seen.single as ImportArgs;
+      expect(a.decisions, 'd.yaml');
+      expect(a.registry, 'reg.yaml');
+      expect(a.expectedDir, 'expected');
+      expect(a.slug, 'another-slug');
     });
 
     test('--db is required', () async {
-      final r = await run(['import', 'exp']);
+      final r = await run(['import', 'exp', '--operator', op]);
       expect(r.code, ExitCodes.error);
       expect(r.err, contains('missing required option --db'));
+    });
+
+    test('--operator is required and is a uuid', () async {
+      final r = await run(['import', 'exp', '--db', 'postgres://x']);
+      expect(r.code, ExitCodes.error);
+      expect(r.err, contains('missing required option --operator'));
+      final bad = await run([
+        'import',
+        'exp',
+        '--db',
+        'postgres://x',
+        '--operator',
+        'someone',
+      ]);
+      expect(bad.code, ExitCodes.error);
+      expect(bad.err, contains('--operator must be'));
+    });
+
+    test('--slug must be a tournament slug', () async {
+      final r = await run([
+        'import',
+        'exp',
+        '--db',
+        'postgres://x',
+        '--operator',
+        op,
+        '--slug',
+        'Bad Slug',
+      ]);
+      expect(r.code, ExitCodes.error);
+      expect(r.err, contains('--slug'));
     });
   });
 
