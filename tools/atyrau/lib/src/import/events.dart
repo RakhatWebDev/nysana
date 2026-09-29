@@ -75,6 +75,25 @@ class _Pending {
   final Map<String, Object?> envelope;
 }
 
+/// The payload of an imported `entry.status_changed`. The import records
+/// one thing with it only: an unplayed final (owner answer 5c), both
+/// finalists `dns` on the bracket stage. Any other status throws — it would
+/// be a bug of this tool (the import role's rights allow the type, not the
+/// use).
+Map<String, Object?> legacyStatusPayload(String entry, String status) {
+  if (status != 'dns') {
+    throw ImportException(
+      'internal: the import sends entry.status_changed only with status dns '
+      '(an unplayed final), not $status',
+    );
+  }
+  return {
+    'entry_id': entry,
+    'status': status,
+    'reason_code': 'legacy_final_not_played',
+  };
+}
+
 class _Ctx {
   _Ctx(this.s, this.worker, this.plan, this.st, this.decisions, this.expected);
 
@@ -880,11 +899,42 @@ class _Bracket {
       final finished =
           doc.status == MatchStatus.finished && doc.winnerId != null;
       if (!finished) {
-        x.log.note(
-          'not_played',
-          path,
-          'status ${doc.status?.wire ?? '?'} without a winner: nothing imported',
-        );
+        final finalNotPlayed =
+            m.kind == 'main' &&
+            m.round == this.rounds &&
+            doc.winnerId == null &&
+            doc.roundScores.isEmpty &&
+            e1 != null &&
+            e2 != null;
+        if (finalNotPlayed) {
+          // Owner answer 5c: both finalists dns on the bracket stage; the
+          // core makes the final void (no 1st place, both 2nd, the bronze
+          // match 4th and 5th). Their qualification is untouched.
+          x.log.note(
+            'not_played',
+            path,
+            'the final did not take place (5c): both finalists dns on the '
+                'bracket stage',
+          );
+          final at = timeOf(m);
+          for (final (side, entry) in [(1, e1), (2, e2)]) {
+            out.add(
+              _statusChanged(
+                'match/${m.id}/final_not_played/$side',
+                entry,
+                'dns',
+                at,
+              ),
+            );
+          }
+        } else {
+          x.log.note(
+            'not_played',
+            path,
+            'status ${doc.status?.wire ?? '?'} without a winner: nothing '
+                'imported',
+          );
+        }
         x.unplayed.add((path, core));
         continue;
       }
@@ -988,6 +1038,19 @@ class _Bracket {
     }
     return out;
   }
+
+  _Pending _statusChanged(
+    String key,
+    String entry,
+    String status,
+    DateTime at,
+  ) => x.ev(
+    key,
+    'entry.status_changed',
+    stage,
+    legacyStatusPayload(entry, status),
+    at,
+  );
 
   List<_Pending> _unit(
     String key,

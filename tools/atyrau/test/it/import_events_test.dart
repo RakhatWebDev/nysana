@@ -267,6 +267,7 @@ where tournament_id = @t::uuid and (source <> 'legacy_import' or device_id is no
         'tie.resolved',
         'match.completed',
         'match.legacy_result',
+        'entry.status_changed',
         'protest.filed',
         'protest.legacy_decided',
         'stage.legacy_certified',
@@ -334,13 +335,50 @@ where u.tournament_id = @t::uuid
       12,
     );
     expect(result.events.flags, isEmpty, reason: report);
-    // 5c: the final never played stays pending in the core, without a flag,
-    // so its bracket is certified with the others (12 above).
+    // 5c: the final never played — both finalists dns on the bracket
+    // stage; the core makes it void, without a flag, so its bracket is
+    // certified with the others (12 above): no 1st place, both finalists
+    // 2nd, the bronze match 4th and 5th. Their qualification is untouched.
     final unplayed = casesOf(bundle, 'final_not_played').single['path'];
     expect(
       report,
-      contains('- `$unplayed`: the core leaves it pending without a winner'),
+      contains('- `$unplayed`: the core leaves it void without a winner'),
     );
+    final jw = result.structure;
+    final dns = await admin.execute(
+      Sql.named('''
+select l.payload ->> 'entry_id', l.payload ->> 'status', l.stage_id::text
+from public.event_log l
+where l.tournament_id = @t::uuid and l.type = 'entry.status_changed'
+order by 1'''),
+      parameters: p,
+    );
+    expect(dns, hasLength(2));
+    for (final r in dns) {
+      expect(r[1], 'dns');
+      expect(r[2], jw.bracketStage(Discipline.jamby, Category.womens));
+    }
+    final places = await admin.execute(
+      Sql.named('''
+select place, count(*)::int from public.proj_final_ranking
+where competition_id = @c::uuid and place <= 5 group by 1 order by 1'''),
+      parameters: {'c': jw.competition(Discipline.jamby, Category.womens)},
+    );
+    expect([for (final r in places) '${r[0]}x${r[1]}'], ['2x2', '4x1', '5x1']);
+    final qual = await admin.execute(
+      Sql.named('''
+select s.total, s.qualified from public.proj_standing s
+where s.stage_id = @s::uuid and s.entry_id = any(@e::uuid[])'''),
+      parameters: {
+        's': jw.qualificationStage(Discipline.jamby, Category.womens),
+        'e': [for (final r in dns) r[0]],
+      },
+    );
+    expect(qual, hasLength(2));
+    for (final r in qual) {
+      expect(r[1], isTrue, reason: 'still qualified');
+      expect(r[0], greaterThan(0));
+    }
     expect(report, isNot(contains('## Stages not certified')));
     expect(
       await count(

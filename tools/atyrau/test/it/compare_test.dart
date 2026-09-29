@@ -196,7 +196,6 @@ from public.organization limit 1'''),
       'countback-below-the-cut',
       'jamby-mens-stored-total',
       'puta-womens-1-8-transcription',
-      'jamby-womens-final-not-held',
     ]) {
       expect(report, contains('`$id`'));
     }

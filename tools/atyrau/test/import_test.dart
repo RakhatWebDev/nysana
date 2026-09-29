@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:atyrau/src/firestore/model.dart';
 import 'package:atyrau/src/firestore/reader.dart';
 import 'package:atyrau/src/import/command.dart';
+import 'package:atyrau/src/import/events.dart' show legacyStatusPayload;
 import 'package:atyrau/src/import/registry.dart';
 import 'package:atyrau/src/import/session.dart';
 import 'package:atyrau/src/import/structure.dart';
@@ -188,6 +189,21 @@ void main() {
       expect(parseMatchId('puta_juniors_final_1'), isNull);
       expect(parseMatchId('archery_mens_final_1'), isNull);
     });
+  });
+
+  test('entry.status_changed only with status dns (an unplayed final)', () {
+    expect(legacyStatusPayload('e', 'dns'), {
+      'entry_id': 'e',
+      'status': 'dns',
+      'reason_code': 'legacy_final_not_played',
+    });
+    for (final other in ['withdrawn', 'dsq', 'active']) {
+      expect(
+        () => legacyStatusPayload('e', other),
+        throwsA(isA<ImportException>()),
+        reason: other,
+      );
+    }
   });
 
   group('registry decisions', () {

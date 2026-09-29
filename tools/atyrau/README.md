@@ -98,7 +98,12 @@ Structure, registry (`person_claim`, decisions kept in
 `nysana_import` (`source: legacy_import`). Refuses to start while an in-scope
 unknown value or a resolved protest lacks a decision. A repeat run gives
 `duplicate` only. Exit 2 when an event is not accepted or a stage has core
-flags (all listed in `import_report.md`).
+flags (all listed in `import_report.md`). A final that did not take place (no
+round scores and no winner after the semifinals) is imported as both
+finalists `dns` on the bracket stage — the only `entry.status_changed` the
+import sends: the core makes the final void (owner answer 5c: no 1st place,
+both finalists 2nd, the bronze match 4th and 5th); their qualification is
+untouched.
 
 ## Recompute
 

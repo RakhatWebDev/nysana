@@ -1523,7 +1523,6 @@ class _Builder {
     final teKey = te['key']! as Map<String, Object?>;
     final teBase =
         'bracket/Puta/Womens/1_8/${teKey['match']}/slot${teKey['slot']}';
-    final jw = 'bracket/Jamby/Womens';
     return [
       if (countback.isNotEmpty)
         KnownCorrection(
@@ -1563,25 +1562,6 @@ class _Builder {
             'the printed protocol differs from what was recorded.',
         approvedBy: approved,
         items: ['$teBase/${te['column']}', '$teBase/total'],
-      ),
-      KnownCorrection(
-        id: 'jamby-womens-final-not-held',
-        category: CorrectionCategory.protocolEdit,
-        what:
-            'The Jamby Womens final did not take place: the protocol places '
-            'both finalists 2nd and the third-place match 4th and 5th.',
-        why:
-            'Owner answer 5c, placed by hand in the protocol. The old app '
-            'derives no place from an unplayed final; the core leaves the '
-            'final pending (the import has no event for the finalists\' '
-            'absence), so it has no final places for the programme.',
-        approvedBy: approved,
-        items: [
-          '$jw/final/1/slot1/place',
-          '$jw/final/1/slot2/place',
-          '$jw/third/1/slot1/place',
-          '$jw/third/1/slot2/place',
-        ],
       ),
     ];
   }

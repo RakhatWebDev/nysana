@@ -47,6 +47,7 @@ CoreData coreLikeFirestore(ImportPlan plan, StructureIds st) {
     String? e(String? id) => id == null ? null : st.entry(d, id);
     final list = <CoreMatch>[];
     final placed = <String, int>{};
+    final unplayed = <String>[];
     for (final entry in ex.matches.entries) {
       final id = parseMatchId(entry.key);
       if (id == null || id.discipline != d || id.category != c) continue;
@@ -78,6 +79,19 @@ CoreData coreLikeFirestore(ImportPlan plan, StructureIds st) {
         final loser = m.winnerId == m.athlete1Id ? m.athlete2Id : m.athlete1Id;
         placed[e(m.winnerId)!] = base;
         if (loser != null) placed[e(loser)!] = base + 1;
+      }
+      if (id.stage == MatchStage.finalStage && m.winnerId == null) {
+        unplayed.addAll([?e(m.athlete1Id), ?e(m.athlete2Id)]);
+      }
+    }
+    // 5c, as the core folds a void final: both finalists 2nd, the
+    // third-place match 4th and 5th.
+    if (unplayed.length == 2) {
+      for (final f in unplayed) {
+        placed[f] = 2;
+      }
+      for (final k in placed.keys.toList()) {
+        if (placed[k] == 3 || placed[k] == 4) placed[k] = placed[k]! + 1;
       }
     }
     matches[st.bracketStage(d, c)] = list;
@@ -197,6 +211,28 @@ void main() {
         ids.keys.where((k) => k.startsWith('bracket/Jamby/Womens/1_16/')),
         isEmpty,
       );
+    });
+
+    test('the unplayed final (5c) agrees with no correction: 1st empty, '
+        'both finalists 2nd, the bronze match 4th and 5th', () {
+      final r = run();
+      final ids = {for (final i in r.items) i.id: i};
+      const jw = 'bracket/Jamby/Womens';
+      for (final (id, place) in [
+        ('$jw/final/1/slot1/place', '2'),
+        ('$jw/final/1/slot2/place', '2'),
+      ]) {
+        final i = ids[id]!;
+        expect([i.core, i.firestore, i.protocol], [place, place, place]);
+      }
+      final third = [
+        for (final k in [1, 2]) ids['$jw/third/1/slot$k/place']!,
+      ];
+      for (final i in third) {
+        expect(i.agrees, isTrue, reason: i.id);
+      }
+      expect({for (final i in third) i.protocol}, {'4', '5'});
+      expect(corrections.byItem.keys.where((k) => k.startsWith(jw)), isEmpty);
     });
 
     test('a correction removed: its items are undescribed, exit 2, one '

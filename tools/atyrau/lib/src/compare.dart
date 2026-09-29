@@ -466,6 +466,14 @@ CompareResult compareSources({
         });
     final comp = st.competition(d, cat);
     final finalPlaces = core.places[comp] ?? const {};
+    // 5c: the old final not played — no result, both finalists known.
+    final oldFinal = fsMatches[('final', 1)];
+    final finalNotPlayed =
+        oldFinal != null &&
+        oldFinal.winnerId == null &&
+        oldFinal.roundScores.isEmpty &&
+        oldFinal.athlete1Id != null &&
+        oldFinal.athlete2Id != null;
     for (final (stage, number) in keys) {
       final cm = coreMatches[(stage, number)];
       final fm = fsMatches[(stage, number)];
@@ -553,13 +561,25 @@ CompareResult compareSources({
           pv?['winner'],
         );
         if (isEnd) {
-          // Final places: the core's ranking; Firestore as the old app
-          // reads a finished final / third-place match (1-2 / 3-4).
-          final fsPlace = fm == null
-              ? null
-              : fm.status != MatchStatus.finished || fm.winnerId == null
-              ? noValue
-              : '${(stage == 'final' ? 1 : 3) + (fm.winnerId == fa ? 0 : 1)}';
+          // Final places: the core's ranking; Firestore read from its
+          // final and third-place match — 1-2 and 3-4, or, when the final
+          // did not take place (owner answer 5c): no 1st place, both
+          // finalists 2nd, the third-place match 4th and 5th.
+          final String? fsPlace;
+          if (fm == null) {
+            fsPlace = null;
+          } else if (stage == 'final' && finalNotPlayed) {
+            fsPlace = fa == null ? noValue : '2';
+          } else if (fm.status != MatchStatus.finished || fm.winnerId == null) {
+            fsPlace = noValue;
+          } else {
+            final base = stage == 'final'
+                ? 1
+                : finalNotPlayed
+                ? 4
+                : 3;
+            fsPlace = '${base + (fm.winnerId == fa ? 0 : 1)}';
+          }
           add(
             '$base/place',
             cm == null ? null : _num(ce == null ? null : finalPlaces[ce]),
