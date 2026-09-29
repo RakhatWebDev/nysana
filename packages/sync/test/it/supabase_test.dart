@@ -91,6 +91,27 @@ void main() {
     await d.close();
   });
 
+  test('start_work on a revoked device is refused, not misread as offline '
+      '(I2)', () async {
+    await w.forceStart();
+    final d = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+    final device = (await d.engine.leases.device(w.timer.id))!.deviceId;
+    final hj = await sb.signIn(w.headJudge);
+    await hj.rpc<void>('revoke_device', params: {'p_device': device});
+
+    // start_work rejects a revoked device with a real Postgres error code
+    // (42501, not_authorized) — not an HTTP status. That must surface as
+    // a refusal so the engine can react to the revocation, not be
+    // misclassified as the transport being offline (which would just
+    // silently retry later and never explain the revocation).
+    await expectLater(
+      d.engine.leases.startWork(w.timer.id, w.tournamentId, w.timerScope),
+      throwsA(isA<StartWorkRefused>()),
+    );
+    await hj.dispose();
+    await d.close();
+  });
+
   test(
     'export, head-judge import into quarantine, device resend duplicate',
     () async {

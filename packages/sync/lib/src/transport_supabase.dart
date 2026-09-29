@@ -142,12 +142,24 @@ final class SupabaseTransport implements SyncTransport {
           e.message.contains('JWT expired')) {
         throw SessionExpired(userId);
       }
-      final status = int.tryParse(e.code ?? '');
-      if ((status != null && status >= 500) ||
-          e.code == '57014' ||
-          e.code == '55P03' ||
-          e.code == '40P01') {
-        throw TransportUnavailable('${e.code}: ${e.message}');
+      // `e.code` is the *database* error code for a structured
+      // Postgrest/Postgres error (`42501`, `23505`, `55P03`, a 5-character
+      // SQLSTATE) — never an HTTP status, and most of them parse as numbers
+      // well past 500 by coincidence (I2). Only when Postgrest itself could
+      // not produce that structured body does the client library fall back
+      // to the raw HTTP status as `code`, always a bare 3-digit number — that
+      // is the one numeric case that really means "server/network trouble".
+      // Contention codes that make the whole call safe to retry are named
+      // explicitly, not guessed by parsing digits.
+      final code = e.code;
+      final httpStatus = code != null && code.length == 3
+          ? int.tryParse(code)
+          : null;
+      if ((httpStatus != null && httpStatus >= 500) ||
+          code == '57014' ||
+          code == '55P03' ||
+          code == '40P01') {
+        throw TransportUnavailable('$code: ${e.message}');
       }
       rethrow;
     } on AuthException {
