@@ -1,0 +1,4500 @@
+diff --git a/tools/atyrau/bin/atyrau.dart b/tools/atyrau/bin/atyrau.dart
+index 04bc0c8..d718222 100644
+--- a/tools/atyrau/bin/atyrau.dart
++++ b/tools/atyrau/bin/atyrau.dart
+@@ -1,9 +1,15 @@
+ import 'dart:io';
+ 
+ import 'package:atyrau/src/cli.dart';
++import 'package:atyrau/src/commands.dart';
+ 
+ Future<void> main(List<String> args) async {
+-  final code = await runCli(args, out: stdout, err: stderr);
++  final code = await runCli(
++    args,
++    out: stdout,
++    err: stderr,
++    handlers: commandHandlers,
++  );
+   await stdout.flush();
+   await stderr.flush();
+   exit(code);
+diff --git a/tools/atyrau/lib/src/cli.dart b/tools/atyrau/lib/src/cli.dart
+index 80115f3..10f09e0 100644
+--- a/tools/atyrau/lib/src/cli.dart
++++ b/tools/atyrau/lib/src/cli.dart
+@@ -8,7 +8,8 @@ abstract final class ExitCodes {
+   /// Error: bad usage, unreadable input, failed step.
+   static const error = 1;
+ 
+-  /// Undescribed discrepancies (compare) or unresolved precheck items.
++  /// Undescribed discrepancies (compare), unresolved precheck items or
++  /// disagreeing protocol copies (reconcile).
+   static const unresolved = 2;
+ }
+ 
+@@ -21,10 +22,17 @@ sealed class CommandArgs {
+ }
+ 
+ class PrecheckArgs extends CommandArgs {
+-  const PrecheckArgs({required this.exportDir, required this.report});
++  const PrecheckArgs({
++    required this.exportDir,
++    required this.report,
++    required this.decisions,
++  });
+ 
+   final String exportDir;
+   final String report;
++
++  /// `precheck_decisions.yaml`; a missing file means no decisions yet.
++  final String decisions;
+ }
+ 
+ class ImportArgs extends CommandArgs {
+@@ -81,6 +89,23 @@ class RunArgs extends CommandArgs {
+   final String outDir;
+ }
+ 
++class ReconcileArgs extends CommandArgs {
++  const ReconcileArgs({
++    required this.copyA,
++    required this.copyB,
++    required this.outDir,
++    required this.report,
++  });
++
++  /// Directories with protocol_qualification.csv and protocol_bracket.csv.
++  final String copyA;
++  final String copyB;
++
++  /// Receives the rows both copies agree on.
++  final String outDir;
++  final String report;
++}
++
+ class SynthArgs extends CommandArgs {
+   const SynthArgs({required this.seed, required this.outDir});
+ 
+@@ -171,9 +196,17 @@ List<CommandSpec> buildCommands() => [
+         'report',
+         defaultsTo: 'precheck_report.md',
+         help: 'Report file.',
++      )
++      ..addOption(
++        'decisions',
++        defaultsTo: 'precheck_decisions.yaml',
++        help: "The owner's decisions (missing file: none yet).",
+       ),
+-    build: (r) =>
+-        PrecheckArgs(exportDir: r.rest[0], report: r.option('report')!),
++    build: (r) => PrecheckArgs(
++      exportDir: r.rest[0],
++      report: r.option('report')!,
++      decisions: r.option('decisions')!,
++    ),
+   ),
+   CommandSpec(
+     name: 'import',
+@@ -237,6 +270,30 @@ List<CommandSpec> buildCommands() => [
+       outDir: r.option('out')!,
+     ),
+   ),
++  CommandSpec(
++    name: 'reconcile',
++    summary:
++        'Reconcile two protocol copies; matching rows go to expected, exit 2 '
++        'on discrepancies.',
++    positionals: ['copyA', 'copyB'],
++    parser: ArgParser()
++      ..addOption(
++        'out',
++        defaultsTo: 'acceptance/atyrau/expected',
++        help: 'Directory for the matching rows.',
++      )
++      ..addOption(
++        'report',
++        defaultsTo: 'reconcile_report.md',
++        help: 'Report file.',
++      ),
++    build: (r) => ReconcileArgs(
++      copyA: r.rest[0],
++      copyB: r.rest[1],
++      outDir: r.option('out')!,
++      report: r.option('report')!,
++    ),
++  ),
+   CommandSpec(
+     name: 'synth',
+     summary: 'Write a synthetic export of the same shape (for CI and tests).',
+diff --git a/tools/atyrau/lib/src/commands.dart b/tools/atyrau/lib/src/commands.dart
+new file mode 100644
+index 0000000..e0305aa
+--- /dev/null
++++ b/tools/atyrau/lib/src/commands.dart
+@@ -0,0 +1,11 @@
++import 'cli.dart';
++import 'precheck.dart';
++import 'protocols.dart';
++import 'synth.dart';
++
++/// The implemented commands, as the binary runs them.
++final Map<String, CommandHandler> commandHandlers = {
++  'precheck': precheckCommand,
++  'reconcile': reconcileCommand,
++  'synth': synthCommand,
++};
+diff --git a/tools/atyrau/lib/src/firestore/reader.dart b/tools/atyrau/lib/src/firestore/reader.dart
+index 100ab3d..dade4a0 100644
+--- a/tools/atyrau/lib/src/firestore/reader.dart
++++ b/tools/atyrau/lib/src/firestore/reader.dart
+@@ -346,8 +346,9 @@ FirestoreExport readExport(String dir) {
+         entry.errorKinds.every((k) => k == 'permission-denied')) {
+       // The old app's firestore.rules have no read rule for this
+       // subcollection, and the old app never writes it (only the retired
+-      // generic scoring screen did), so every real export reports this.
+-      warnings.add(
++      // generic scoring screen did), so every real export reports this:
++      // info level, expected, no action.
++      warnings.info(
+         _subFile(p, n),
+         'the export could not read ${entry.errors} parent(s): '
+         'permission-denied — the old firestore.rules have no read rule for '
+diff --git a/tools/atyrau/lib/src/precheck.dart b/tools/atyrau/lib/src/precheck.dart
+new file mode 100644
+index 0000000..c4762f7
+--- /dev/null
++++ b/tools/atyrau/lib/src/precheck.dart
+@@ -0,0 +1,947 @@
++/// `precheck`: the checks of core spec §7.2 on a Firestore export, with a
++/// stable id per finding and the owner's decisions from
++/// `precheck_decisions.yaml`.
++///
++/// Rulings applied (see the task-5 brief):
++/// - qualification is stored as one integer per end, so "shots are 0/1" and
++///   "sum of shots = stored total" apply to duels (`arrowsByRound`) only; the
++///   qualification format is one `format_param` item per discipline
++///   (proposed: import qualification with `input: end_total`);
++/// - every resolved protest needs `protest_outcomes: {<id>: upheld|rejected}`;
++/// - arrows that disagree with the current round after a reopen, or that
++///   have no current round score, are stale: info, not a discrepancy;
++/// - every [ExportIssue] (unknown value) is an unresolved item; info-level
++///   warnings and warnings inside archives (never imported) do not block.
++///
++/// The report never prints names: only document paths (ids), numbers and
++/// enum values.
++library;
++
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:crypto/crypto.dart';
++import 'package:yaml/yaml.dart';
++
++import 'cli.dart';
++import 'firestore/model.dart';
++import 'firestore/reader.dart';
++
++/// The owner's decision on a finding.
++enum Resolution {
++  /// A data error of the old system, imported with a mark.
++  dataError('data_error'),
++
++  /// A format parameter of the tournament (e.g. end-total input).
++  formatParam('format_param'),
++
++  /// Fixed before import (in the export or by a correction).
++  fix('fix');
++
++  const Resolution(this.wire);
++  final String wire;
++}
++
++/// The outcome of a resolved protest (the old app stores none).
++enum ProtestOutcome {
++  upheld,
++  rejected;
++
++  String get wire => name;
++}
++
++/// What a finding needs.
++enum ItemLevel {
++  /// An entry under `decisions:`.
++  decision,
++
++  /// An entry under `protest_outcomes:`.
++  protest,
++
++  /// Nothing: recorded so that nothing is dropped silently.
++  info,
++}
++
++/// One finding of the precheck.
++class PrecheckItem {
++  PrecheckItem({
++    required this.kind,
++    required this.path,
++    this.detail,
++    required this.level,
++    required this.message,
++    this.suggested,
++    this.protestId,
++  });
++
++  /// Check name, e.g. `shots_sum`.
++  final String kind;
++
++  /// Document path (or export file / discipline for global items).
++  final String path;
++
++  /// Where inside the document, e.g. `round_2/athlete_1`.
++  final String? detail;
++  final ItemLevel level;
++
++  /// Without names: ids, numbers and enum values only.
++  final String message;
++
++  /// The proposed decision, if any.
++  final Resolution? suggested;
++
++  /// For [ItemLevel.protest]: the protest document id.
++  final String? protestId;
++
++  /// Stable id: `<kind>/<path>[/<detail>]`.
++  String get id => detail == null ? '$kind/$path' : '$kind/$path/$detail';
++}
++
++class Decision {
++  const Decision(this.resolution, {this.note});
++
++  final Resolution resolution;
++
++  /// The owner's remark; not printed (it may contain anything).
++  final String? note;
++}
++
++/// A malformed `precheck_decisions.yaml`.
++class DecisionsFormatException implements Exception {
++  const DecisionsFormatException(this.message);
++
++  final String message;
++
++  @override
++  String toString() => 'precheck decisions: $message';
++}
++
++/// The owner's decisions (`precheck_decisions.yaml`):
++///
++/// ```yaml
++/// decisions:
++///   "<item id>": data_error | format_param | fix
++///   "<item id>": {decision: fix, note: "..."}
++/// protest_outcomes:
++///   <protest id>: upheld | rejected
++/// ```
++class PrecheckDecisions {
++  const PrecheckDecisions({
++    this.decisions = const {},
++    this.protestOutcomes = const {},
++  });
++
++  static const empty = PrecheckDecisions();
++
++  final Map<String, Decision> decisions;
++  final Map<String, ProtestOutcome> protestOutcomes;
++
++  static PrecheckDecisions parse(String text) {
++    final Object? doc;
++    try {
++      doc = loadYaml(text);
++    } on YamlException catch (e) {
++      throw DecisionsFormatException('invalid YAML: ${e.message}');
++    }
++    if (doc == null) return empty;
++    if (doc is! YamlMap) {
++      throw const DecisionsFormatException('the file must be a map');
++    }
++    final root = doc;
++    for (final k in root.keys) {
++      if (k != 'decisions' && k != 'protest_outcomes') {
++        throw DecisionsFormatException(
++          'unknown key "$k" (expected decisions, protest_outcomes)',
++        );
++      }
++    }
++    Map<String, Object?> section(String key) {
++      final v = root[key];
++      if (v == null) return const {};
++      if (v is! YamlMap) throw DecisionsFormatException('$key must be a map');
++      return {for (final e in v.entries) '${e.key}': e.value};
++    }
++
++    T wireOf<T>(
++      List<T> values,
++      String Function(T) wire,
++      Object? raw,
++      String at,
++    ) {
++      for (final v in values) {
++        if (wire(v) == raw) return v;
++      }
++      throw DecisionsFormatException(
++        '$at: unknown value "$raw" (expected ${values.map(wire).join(' | ')})',
++      );
++    }
++
++    final decisions = <String, Decision>{};
++    section('decisions').forEach((id, raw) {
++      if (raw is YamlMap) {
++        for (final k in raw.keys) {
++          if (k != 'decision' && k != 'note') {
++            throw DecisionsFormatException(
++              'decisions.$id: unknown key "$k" (expected decision, note)',
++            );
++          }
++        }
++        final note = raw['note'];
++        if (note != null && note is! String) {
++          throw DecisionsFormatException('decisions.$id: note must be text');
++        }
++        decisions[id] = Decision(
++          wireOf(Resolution.values, (r) => r.wire, raw['decision'], id),
++          note: note as String?,
++        );
++      } else {
++        decisions[id] = Decision(
++          wireOf(Resolution.values, (r) => r.wire, raw, id),
++        );
++      }
++    });
++    final outcomes = <String, ProtestOutcome>{
++      for (final e in section('protest_outcomes').entries)
++        e.key: wireOf(ProtestOutcome.values, (o) => o.wire, e.value, e.key),
++    };
++    return PrecheckDecisions(decisions: decisions, protestOutcomes: outcomes);
++  }
++}
++
++// ---------------------------------------------------------------------------
++// Checks
++
++String _hash8(String s) =>
++    sha256.convert(utf8.encode(s)).toString().substring(0, 8);
++
++/// The item id of an unknown value found by the reader.
++String issueItemId(ExportIssue i) =>
++    'unknown_value/${i.path}/${i.field}/${_hash8('${i.rawValue}')}';
++
++/// Qualification format of a discipline in the old app.
++class _QualFormat {
++  const _QualFormat(this.ends, this.maxPerEnd);
++  final int ends;
++  final int maxPerEnd;
++}
++
++const _qualFormats = {
++  Discipline.puta: _QualFormat(7, 9),
++  Discipline.qalqan: _QualFormat(7, 9),
++  Discipline.jamby: _QualFormat(5, 5),
++};
++
++/// Imported disciplines (Orta Azia is hidden and not imported).
++const _imported = [Discipline.puta, Discipline.jamby, Discipline.qalqan];
++
++Map<int, int> _rounds(AthleteDoc a, Discipline d) => switch (d) {
++  Discipline.puta => a.putaRounds,
++  Discipline.jamby => a.jambyRounds,
++  Discipline.qalqan => a.qalqanRounds,
++  Discipline.ortaAzia => a.ortaAziaRounds,
++};
++
++int _total(AthleteDoc a, Discipline d) => switch (d) {
++  Discipline.puta => a.totalPuta,
++  Discipline.jamby => a.totalJamby,
++  Discipline.qalqan => a.totalQalqan,
++  Discipline.ortaAzia => a.totalOrtaAzia,
++};
++
++int? _ownShootOff(AthleteDoc a, Discipline d) => switch (d) {
++  Discipline.puta => a.shootOffScorePuta,
++  Discipline.jamby => a.shootOffScoreJamby,
++  Discipline.qalqan => a.shootOffScoreQalqan,
++  Discipline.ortaAzia => null,
++};
++
++int _sum(Iterable<int> xs) => xs.fold(0, (a, b) => a + b);
++
++List<String> _sortedKeys(Map<String, Object?> m) => m.keys.toList()..sort();
++
++/// Qualification checks over all athletes (keyed by document id).
++List<PrecheckItem> qualificationItems(Map<String, AthleteDoc> athletes) {
++  final items = <PrecheckItem>[];
++  final ids = _sortedKeys(athletes);
++  for (final id in ids) {
++    final a = athletes[id]!;
++    final path = 'athletes/$id';
++    if (a.isTestData == true) {
++      items.add(
++        PrecheckItem(
++          kind: 'test_athlete',
++          path: path,
++          level: ItemLevel.decision,
++          message: 'athlete marked isTestData',
++          suggested: Resolution.fix,
++        ),
++      );
++    }
++    for (final d in _imported) {
++      final f = _qualFormats[d]!;
++      final rounds = _rounds(a, d);
++      final total = _total(a, d);
++      if (rounds.isEmpty) {
++        if (total != 0) {
++          items.add(
++            PrecheckItem(
++              kind: 'total_mismatch',
++              path: path,
++              detail: d.wire,
++              level: ItemLevel.decision,
++              message: '${d.wire}: stored total $total, no ends entered',
++            ),
++          );
++        }
++        continue;
++      }
++      if (!a.disciplines.contains(d)) {
++        items.add(
++          PrecheckItem(
++            kind: 'unregistered_results',
++            path: path,
++            detail: d.wire,
++            level: ItemLevel.decision,
++            message: '${d.wire}: ends entered, athlete not registered in it',
++          ),
++        );
++      }
++      final outside = [
++        for (final n in rounds.keys)
++          if (n < 1 || n > f.ends) n,
++      ];
++      final inside = rounds.length - outside.length;
++      if (outside.isNotEmpty || inside != f.ends) {
++        items.add(
++          PrecheckItem(
++            kind: 'end_count',
++            path: path,
++            detail: d.wire,
++            level: ItemLevel.decision,
++            message:
++                '${d.wire}: $inside of ${f.ends} ends entered'
++                '${outside.isEmpty ? '' : '; ends outside 1..${f.ends}: '
++                          '${outside.join(', ')}'}',
++          ),
++        );
++      }
++      for (final e in rounds.entries) {
++        if (e.value < 0 || e.value > f.maxPerEnd) {
++          items.add(
++            PrecheckItem(
++              kind: 'end_range',
++              path: path,
++              detail: '${d.wire}/end_${e.key}',
++              level: ItemLevel.decision,
++              message:
++                  '${d.wire} end ${e.key}: ${e.value} is outside '
++                  '0..${f.maxPerEnd}',
++            ),
++          );
++        }
++      }
++      final sum = _sum(rounds.values);
++      if (sum != total) {
++        items.add(
++          PrecheckItem(
++            kind: 'total_mismatch',
++            path: path,
++            detail: d.wire,
++            level: ItemLevel.decision,
++            message: '${d.wire}: ends sum to $sum, stored total is $total',
++          ),
++        );
++      }
++    }
++    if (a.ortaAziaRounds.isNotEmpty || a.totalOrtaAzia != 0) {
++      items.add(
++        PrecheckItem(
++          kind: 'orta_azia',
++          path: path,
++          level: ItemLevel.info,
++          message: 'Orta Azia results (hidden discipline, not imported)',
++        ),
++      );
++    }
++    if (a.shootOffScore != null) {
++      items.add(
++        PrecheckItem(
++          kind: 'legacy_shootoff',
++          path: path,
++          level: ItemLevel.info,
++          message:
++              'legacy shared shootOffScore ${a.shootOffScore} (the '
++              'per-discipline fields win over it)',
++        ),
++      );
++    }
++  }
++
++  // Qualification shoot-offs: a value must separate athletes with the same
++  // total in the same discipline and category, and be unique among them.
++  for (final d in _imported) {
++    for (final id in ids) {
++      final a = athletes[id]!;
++      final so = _ownShootOff(a, d);
++      if (so == null) continue;
++      final peers = [
++        for (final o in ids)
++          if (o != id &&
++              athletes[o]!.category == a.category &&
++              _rounds(athletes[o]!, d).isNotEmpty &&
++              _total(athletes[o]!, d) == _total(a, d))
++            o,
++      ];
++      final String? problem;
++      if (peers.isEmpty) {
++        problem = 'no other athlete of the category has the same total';
++      } else if (peers.any((o) => _ownShootOff(athletes[o]!, d) == so)) {
++        problem = 'another athlete with the same total has the same value';
++      } else {
++        problem = null;
++      }
++      if (problem != null) {
++        items.add(
++          PrecheckItem(
++            kind: 'qual_shootoff',
++            path: 'athletes/$id',
++            detail: d.wire,
++            level: ItemLevel.decision,
++            message:
++                '${d.wire}: shoot-off value $so at total ${_total(a, d)}: '
++                '$problem',
++          ),
++        );
++      }
++    }
++  }
++  return items;
++}
++
++/// Discipline and stage from a match id (`puta_mens_1_16_3`,
++/// `orta_azia_womens_final_1`).
++(Discipline?, String?) _fromMatchId(String id) {
++  for (final d in Discipline.values) {
++    final prefix = '${d.wire.toLowerCase().replaceAll(' ', '_')}_';
++    if (!id.startsWith(prefix)) continue;
++    final parts = id.substring(prefix.length).split('_');
++    if (parts.length < 3) return (d, null);
++    final rest = parts.sublist(1);
++    final stage = (rest.first == 'final' || rest.first == 'third')
++        ? rest.first
++        : '${rest[0]}_${rest[1]}';
++    return (d, stage);
++  }
++  return (null, null);
++}
++
++/// Duel checks of one match document.
++List<PrecheckItem> duelItems(String id, MatchDoc m) {
++  final items = <PrecheckItem>[];
++  final path = 'matches/$id';
++  final (idDiscipline, stage) = _fromMatchId(id);
++  final discipline = m.discipline ?? idDiscipline;
++  final n = discipline == Discipline.jamby ? 5 : 9;
++  final reopened = m.reopenedAt != null;
++  void add(
++    String kind,
++    String message, {
++    String? detail,
++    ItemLevel level = ItemLevel.decision,
++  }) => items.add(
++    PrecheckItem(
++      kind: kind,
++      path: path,
++      detail: detail,
++      level: level,
++      message: message,
++    ),
++  );
++
++  final roundNumbers = m.roundScores.keys.toList()..sort();
++  for (final r in roundNumbers) {
++    if (r < 1 || r > 3) {
++      add('round_count', 'round $r outside 1..3', detail: 'round_$r');
++    }
++    final s = m.roundScores[r]!;
++    for (final (k, v) in [(1, s.athlete1), (2, s.athlete2)]) {
++      if (v != null && (v < 0 || v > n)) {
++        add(
++          'round_range',
++          'round $r, athlete $k: $v is outside 0..$n',
++          detail: 'round_$r/athlete_$k',
++        );
++      }
++    }
++  }
++  if (m.status == MatchStatus.finished && m.roundScores.isNotEmpty) {
++    final missing = [
++      for (final r in [1, 2, 3])
++        if (m.roundScores[r]?.athlete1 == null ||
++            m.roundScores[r]?.athlete2 == null)
++          r,
++    ];
++    if (missing.isNotEmpty) {
++      add(
++        'rounds_missing',
++        'finished with round(s) ${missing.join(', ')} not entered',
++      );
++    }
++  }
++
++  final arrowRounds = m.arrowsByRound.keys.toList()..sort();
++  for (final r in arrowRounds) {
++    final a = m.arrowsByRound[r]!;
++    for (final (k, shots) in [(1, a.athlete1), (2, a.athlete2)]) {
++      final detail = 'round_$r/athlete_$k';
++      if (shots.any((s) => s != 0 && s != 1)) {
++        add(
++          'shots_value',
++          'round $r, athlete $k: shots must be 0 or 1, found '
++              '${shots.where((s) => s != 0 && s != 1).toSet().join(', ')}',
++          detail: detail,
++        );
++      }
++      final current = k == 1
++          ? m.roundScores[r]?.athlete1
++          : m.roundScores[r]?.athlete2;
++      if (current == null) {
++        add(
++          'stale_arrows',
++          'round $r, athlete $k: ${shots.length} arrows but no current round '
++              'score (left over from before a reopen)',
++          detail: detail,
++          level: ItemLevel.info,
++        );
++        continue;
++      }
++      final sum = _sum(shots);
++      if (reopened && (shots.length != n || sum != current)) {
++        add(
++          'stale_arrows',
++          'round $r, athlete $k: arrows (sum $sum) disagree with the round '
++              'total $current re-entered after the reopen',
++          detail: detail,
++          level: ItemLevel.info,
++        );
++        continue;
++      }
++      if (shots.length != n) {
++        add(
++          'shots_length',
++          'round $r, athlete $k: ${shots.length} arrows, the round has $n',
++          detail: detail,
++        );
++      }
++      if (sum != current) {
++        add(
++          'shots_sum',
++          'round $r, athlete $k: shots sum to $sum, stored round total is '
++              '$current',
++          detail: detail,
++        );
++      }
++    }
++  }
++
++  if (m.roundScores.isNotEmpty) {
++    for (final (k, stored) in [(1, m.score1), (2, m.score2)]) {
++      final sum = _sum([
++        for (final s in m.roundScores.values)
++          ?(k == 1 ? s.athlete1 : s.athlete2),
++      ]);
++      if (sum != stored) {
++        add(
++          'score_sum',
++          'athlete $k: rounds sum to $sum, stored score is $stored',
++          detail: 'athlete_$k',
++        );
++      }
++    }
++  }
++
++  final isEnd = stage == 'final' || stage == 'third';
++  switch (m.status) {
++    case MatchStatus.finished:
++      final w = m.winnerId;
++      if (w == null) {
++        add('winner', 'finished without a winner');
++      } else if (w != m.athlete1Id && w != m.athlete2Id) {
++        add('winner', 'the winner is neither athlete of the match');
++      } else if (m.roundScores.isEmpty && m.score1 == 0 && m.score2 == 0) {
++        add(
++          'winner_without_score',
++          'winner without a score (imported as legacy_no_score)',
++          level: ItemLevel.info,
++        );
++      } else if (m.score1 != m.score2) {
++        final expected = m.score1 > m.score2 ? m.athlete1Id : m.athlete2Id;
++        if (w != expected) {
++          add(
++            'winner',
++            'score ${m.score1}:${m.score2}, the winner is the lower one',
++          );
++        } else if (m.shootOff1 != null || m.shootOff2 != null) {
++          add(
++            'winner',
++            'score ${m.score1}:${m.score2} decided the match, but a '
++                'shoot-off is stored',
++          );
++        }
++      } else {
++        final s1 = m.shootOff1;
++        final s2 = m.shootOff2;
++        if (s1 == null || s2 == null || s1 == s2) {
++          add(
++            'winner',
++            'score ${m.score1}:${m.score2} and the shoot-off '
++                '(${s1 ?? '-'}:${s2 ?? '-'}) does not decide the winner',
++          );
++        } else if (w != (s1 > s2 ? m.athlete1Id : m.athlete2Id)) {
++          add('winner', 'shoot-off $s1:$s2, the winner is the lower one');
++        }
++      }
++    case MatchStatus.pending || MatchStatus.inProgress:
++      if (isEnd && m.roundScores.isEmpty) {
++        add(
++          'match_not_played',
++          '$stage did not take place (status ${m.status!.wire})',
++          level: ItemLevel.info,
++        );
++      } else {
++        add('match_unfinished', 'match not finished (${m.status!.wire})');
++      }
++    case null:
++      break; // an unknown status is already an issue
++  }
++  if (m.liveRound != null) {
++    add(
++      'live_round',
++      'a live round in progress was left in the document',
++      level: ItemLevel.info,
++    );
++  }
++  return items;
++}
++
++/// All findings for an export, in a stable order.
++List<PrecheckItem> precheckItems(FirestoreExport ex) {
++  final items = <PrecheckItem>[];
++
++  // Format: qualification is stored as end totals.
++  for (final d in _imported) {
++    if (ex.athletes.values.any((a) => _rounds(a, d).isNotEmpty)) {
++      final f = _qualFormats[d]!;
++      items.add(
++        PrecheckItem(
++          kind: 'format_param',
++          path: 'qualification_input',
++          detail: d.wire,
++          level: ItemLevel.decision,
++          message:
++              '${d.wire} qualification is stored as one end total per end '
++              '(${f.ends} ends, 0..${f.maxPerEnd}), no arrows. Proposed: '
++              'import qualification with input end_total',
++          suggested: Resolution.formatParam,
++        ),
++      );
++    }
++  }
++
++  items.addAll(qualificationItems(ex.athletes));
++  for (final id in _sortedKeys(ex.matches)) {
++    items.addAll(duelItems(id, ex.matches[id]!));
++  }
++
++  for (final id in _sortedKeys(ex.protests)) {
++    final p = ex.protests[id]!;
++    final what =
++        '${p.recordType?.wire ?? '?'} protest '
++        '(${p.discipline?.wire ?? '?'} ${p.category?.wire ?? '?'}, '
++        'record ${p.recordType == ProtestRecordType.match ? 'matches' : 'athletes'}'
++        '/${p.recordId})';
++    switch (p.status) {
++      case ProtestStatus.resolved:
++        items.add(
++          PrecheckItem(
++            kind: 'protest_outcome',
++            path: 'protests/$id',
++            level: ItemLevel.protest,
++            message:
++                'resolved $what; the old app stores no outcome: set '
++                'protest_outcomes.$id',
++            protestId: id,
++          ),
++        );
++      case ProtestStatus.pending:
++        items.add(
++          PrecheckItem(
++            kind: 'protest_pending',
++            path: 'protests/$id',
++            level: ItemLevel.decision,
++            message: 'pending $what, never resolved',
++          ),
++        );
++      case null:
++        break; // an issue
++    }
++  }
++
++  for (final i in ex.issues) {
++    items.add(
++      PrecheckItem(
++        kind: 'unknown_value',
++        path: i.path,
++        detail: '${i.field}/${_hash8('${i.rawValue}')}',
++        level: ItemLevel.decision,
++        message: 'field ${i.field}: ${i.message}',
++      ),
++    );
++  }
++
++  for (final w in ex.warnings) {
++    final expected =
++        w.level == WarningLevel.info || w.path.startsWith('archives/');
++    items.add(
++      PrecheckItem(
++        kind: 'warning',
++        path: w.path,
++        detail: _hash8(w.message),
++        level: expected ? ItemLevel.info : ItemLevel.decision,
++        message: w.message,
++      ),
++    );
++  }
++
++  for (final id in _sortedKeys(ex.archives)) {
++    items.add(
++      PrecheckItem(
++        kind: 'archive',
++        path: 'archives/$id',
++        level: ItemLevel.info,
++        message:
++            'archive with ${ex.archiveResults[id]?.length ?? 0} result(s); '
++            'not imported',
++      ),
++    );
++  }
++  return items;
++}
++
++// ---------------------------------------------------------------------------
++// Decisions and report
++
++class PrecheckResult {
++  PrecheckResult({
++    required this.items,
++    required this.decisions,
++    required this.unresolved,
++    required this.staleDecisions,
++    required this.staleProtestOutcomes,
++  });
++
++  final List<PrecheckItem> items;
++  final PrecheckDecisions decisions;
++
++  /// Items that still need a decision or a protest outcome.
++  final List<PrecheckItem> unresolved;
++
++  /// Decision ids that match no item needing a decision.
++  final List<String> staleDecisions;
++
++  /// Protest ids with an outcome that match no resolved protest.
++  final List<String> staleProtestOutcomes;
++
++  int get exitCode => unresolved.isEmpty ? ExitCodes.ok : ExitCodes.unresolved;
++}
++
++PrecheckResult evaluate(List<PrecheckItem> items, PrecheckDecisions d) {
++  final decisionIds = {
++    for (final i in items)
++      if (i.level == ItemLevel.decision) i.id,
++  };
++  final protestIds = {
++    for (final i in items)
++      if (i.level == ItemLevel.protest) i.protestId!,
++  };
++  return PrecheckResult(
++    items: items,
++    decisions: d,
++    unresolved: [
++      for (final i in items)
++        if ((i.level == ItemLevel.decision && !d.decisions.containsKey(i.id)) ||
++            (i.level == ItemLevel.protest &&
++                !d.protestOutcomes.containsKey(i.protestId)))
++          i,
++    ],
++    staleDecisions: [
++      for (final k in d.decisions.keys.toList()..sort())
++        if (!decisionIds.contains(k)) k,
++    ],
++    staleProtestOutcomes: [
++      for (final k in d.protestOutcomes.keys.toList()..sort())
++        if (!protestIds.contains(k)) k,
++    ],
++  );
++}
++
++String _cell(String s) => s.replaceAll('|', r'\|').replaceAll('\n', ' ');
++
++/// `precheck_report.md`. Names never appear: only ids, numbers and enums.
++String renderReport(
++  PrecheckResult r,
++  FirestoreExport ex, {
++  required String decisionsSource,
++}) {
++  final b = StringBuffer()
++    ..writeln('# Precheck report')
++    ..writeln()
++    ..writeln(
++      'Export: manifest verified — ${ex.manifest.files.length} files, '
++      'SHA-256 of every file matches; documents: '
++      '${ex.manifest.collections.entries.map((e) => '${e.key} ${e.value.documents}').join(', ')}.',
++    )
++    ..writeln()
++    ..writeln('Decisions: $decisionsSource.')
++    ..writeln();
++  final pendingDecisions = r.unresolved
++      .where((i) => i.level == ItemLevel.decision)
++      .toList();
++  final pendingProtests = r.unresolved
++      .where((i) => i.level == ItemLevel.protest)
++      .toList();
++  if (r.unresolved.isEmpty) {
++    b.writeln('**Status: all items decided (exit 0).**');
++  } else {
++    b.writeln(
++      '**Status: UNRESOLVED — ${pendingDecisions.length} item(s) need a '
++      'decision, ${pendingProtests.length} protest(s) need an outcome '
++      '(exit 2).**',
++    );
++  }
++  b.writeln();
++
++  b
++    ..writeln('## Needs a decision (${pendingDecisions.length})')
++    ..writeln();
++  if (pendingDecisions.isNotEmpty) {
++    b
++      ..writeln('| id | finding | proposed |')
++      ..writeln('|---|---|---|');
++    for (final i in pendingDecisions) {
++      b.writeln(
++        '| `${i.id}` | ${_cell(i.message)} | ${i.suggested?.wire ?? ''} |',
++      );
++    }
++    b.writeln();
++  }
++
++  b
++    ..writeln('## Protest outcomes needed (${pendingProtests.length})')
++    ..writeln();
++  for (final i in pendingProtests) {
++    b.writeln('- `${i.id}`: ${_cell(i.message)}');
++  }
++  if (pendingProtests.isNotEmpty) b.writeln();
++
++  final decided = [
++    for (final i in r.items)
++      if (!r.unresolved.contains(i) && i.level != ItemLevel.info) i,
++  ];
++  b
++    ..writeln('## Decided (${decided.length})')
++    ..writeln();
++  for (final i in decided) {
++    final String what;
++    if (i.level == ItemLevel.protest) {
++      what = 'outcome ${r.decisions.protestOutcomes[i.protestId]!.wire}';
++    } else {
++      final d = r.decisions.decisions[i.id]!;
++      what = '${d.resolution.wire}${d.note == null ? '' : ' (with a note)'}';
++    }
++    b.writeln('- `${i.id}`: $what — ${_cell(i.message)}');
++  }
++  if (decided.isNotEmpty) b.writeln();
++
++  final info = r.items.where((i) => i.level == ItemLevel.info).toList();
++  b
++    ..writeln('## Info, no action (${info.length})')
++    ..writeln();
++  for (final i in info) {
++    b.writeln('- `${i.id}`: ${_cell(i.message)}');
++  }
++  if (info.isNotEmpty) b.writeln();
++
++  if (r.staleDecisions.isNotEmpty || r.staleProtestOutcomes.isNotEmpty) {
++    b
++      ..writeln('## Decisions matching no item')
++      ..writeln();
++    for (final k in r.staleDecisions) {
++      b.writeln('- decisions: `$k`');
++    }
++    for (final k in r.staleProtestOutcomes) {
++      b.writeln('- protest_outcomes: `$k`');
++    }
++    b.writeln();
++  }
++
++  if (r.unresolved.isNotEmpty) {
++    b
++      ..writeln('## Template for precheck_decisions.yaml')
++      ..writeln()
++      ..writeln(
++        'Uncomment each line, choose the decision, add it to the decisions '
++        'file and run precheck again. Nothing is pre-decided.',
++      )
++      ..writeln()
++      ..writeln('```yaml');
++    if (pendingDecisions.isNotEmpty) {
++      b.writeln('decisions:');
++      for (final i in pendingDecisions) {
++        final proposed = i.suggested == null
++            ? ''
++            : '  (proposed: ${i.suggested!.wire})';
++        b.writeln('  # "${i.id}": data_error | format_param | fix$proposed');
++      }
++    }
++    if (pendingProtests.isNotEmpty) {
++      b.writeln('protest_outcomes:');
++      for (final i in pendingProtests) {
++        b.writeln('  # "${i.protestId}": upheld | rejected');
++      }
++    }
++    b.writeln('```');
++  }
++  return b.toString();
++}
++
++/// `atyrau precheck <export> [--report] [--decisions]`.
++Future<int> precheckCommand(CommandArgs args, StringSink out) async {
++  final a = args as PrecheckArgs;
++  final ex = readExport(a.exportDir);
++  final file = File(a.decisions);
++  final PrecheckDecisions decisions;
++  final String source;
++  if (file.existsSync()) {
++    decisions = PrecheckDecisions.parse(file.readAsStringSync());
++    source =
++        '${a.decisions} (${decisions.decisions.length} decision(s), '
++        '${decisions.protestOutcomes.length} protest outcome(s))';
++  } else {
++    decisions = PrecheckDecisions.empty;
++    source = '${a.decisions} (not found: no decisions yet)';
++  }
++  final result = evaluate(precheckItems(ex), decisions);
++  File(
++    a.report,
++  ).writeAsStringSync(renderReport(result, ex, decisionsSource: source));
++  final info = result.items.where((i) => i.level == ItemLevel.info).length;
++  out.writeln(
++    result.unresolved.isEmpty
++        ? 'precheck: all ${result.items.length - info} item(s) decided, '
++              '$info info; report ${a.report}'
++        : 'precheck: ${result.unresolved.length} unresolved item(s) of '
++              '${result.items.length - info}, $info info; report ${a.report}',
++  );
++  return result.exitCode;
++}
+diff --git a/tools/atyrau/lib/src/protocols.dart b/tools/atyrau/lib/src/protocols.dart
+new file mode 100644
+index 0000000..9d88162
+--- /dev/null
++++ b/tools/atyrau/lib/src/protocols.dart
+@@ -0,0 +1,484 @@
++/// Protocols transcribed by hand (keys only, no names) and the
++/// reconciliation of two independent copies.
++///
++/// Two people transfer the organisers' PDF protocols into the CSV templates
++/// (`templates/protocol_qualification.csv`, `templates/protocol_bracket.csv`).
++/// [reconcile] keeps only the rows both copies agree on (they go to
++/// `acceptance/atyrau/expected/`) and lists every disagreement with the line
++/// of each copy, for a second look at the PDF.
++///
++/// Parsing is strict: an unknown, missing or duplicate column, an empty key,
++/// a value that is not a number, a key seen twice — each is a
++/// [ProtocolFormatException] naming the file and line.
++library;
++
++import 'dart:io';
++
++import 'cli.dart';
++import 'firestore/model.dart' show Category, Discipline;
++
++/// The two protocol files.
++enum ProtocolKind {
++  qualification(
++    'protocol_qualification.csv',
++    ['discipline', 'category', 'target', 'position'],
++    [
++      'end_1',
++      'end_2',
++      'end_3',
++      'end_4',
++      'end_5',
++      'end_6',
++      'end_7',
++      'total',
++      'place',
++    ],
++  ),
++  bracket(
++    'protocol_bracket.csv',
++    ['discipline', 'category', 'stage', 'match', 'slot'],
++    [
++      'target',
++      'position',
++      'round_1',
++      'round_2',
++      'round_3',
++      'shoot_off',
++      'total',
++      'winner',
++      'place',
++    ],
++  );
++
++  const ProtocolKind(this.fileName, this.keyColumns, this.valueColumns);
++
++  final String fileName;
++
++  /// Columns that identify a row (never empty).
++  final List<String> keyColumns;
++
++  /// The other columns. In the bracket, `target` and `position` name the
++  /// athlete of the slot and must not be empty either.
++  final List<String> valueColumns;
++
++  List<String> get columns => [...keyColumns, ...valueColumns];
++}
++
++/// A malformed protocol file.
++class ProtocolFormatException implements Exception {
++  const ProtocolFormatException(this.source, this.line, this.message);
++
++  final String source;
++  final int line;
++  final String message;
++
++  @override
++  String toString() => '$source:$line: $message';
++}
++
++/// One data row. [values] are normalised (trimmed, numbers without leading
++/// zeros) and cover every column of the kind.
++class ProtocolRow {
++  const ProtocolRow(this.line, this.values, this.key);
++
++  /// 1-based line in the source file.
++  final int line;
++  final Map<String, String> values;
++
++  /// The key columns joined with `|`.
++  final String key;
++}
++
++class ProtocolFile {
++  const ProtocolFile(this.kind, this.source, this.rows);
++
++  final ProtocolKind kind;
++  final String source;
++  final List<ProtocolRow> rows;
++}
++
++/// Both protocol files of one copy.
++typedef ProtocolSet = Map<ProtocolKind, ProtocolFile>;
++
++// ---------------------------------------------------------------------------
++// CSV
++
++/// Splits CSV text into records with the line each starts on. Quoted cells
++/// (`"a,b"`, `""` for a quote) are allowed; a line break inside a quote is
++/// not (keys and numbers never need one).
++List<(int, List<String>)> _records(String text, String source) {
++  var t = text;
++  if (t.startsWith('﻿')) t = t.substring(1);
++  final lines = t.split('\n');
++  final out = <(int, List<String>)>[];
++  for (var i = 0; i < lines.length; i++) {
++    var line = lines[i];
++    if (line.endsWith('\r')) line = line.substring(0, line.length - 1);
++    if (line.trim().isEmpty) continue;
++    final cells = <String>[];
++    final cell = StringBuffer();
++    var quoted = false;
++    var j = 0;
++    while (j < line.length) {
++      final ch = line[j];
++      if (quoted) {
++        if (ch == '"') {
++          if (j + 1 < line.length && line[j + 1] == '"') {
++            cell.write('"');
++            j++;
++          } else {
++            quoted = false;
++          }
++        } else {
++          cell.write(ch);
++        }
++      } else if (ch == '"') {
++        quoted = true;
++      } else if (ch == ',') {
++        cells.add(cell.toString());
++        cell.clear();
++      } else {
++        cell.write(ch);
++      }
++      j++;
++    }
++    if (quoted) {
++      throw ProtocolFormatException(source, i + 1, 'unterminated quote');
++    }
++    cells.add(cell.toString());
++    out.add((i + 1, cells));
++  }
++  return out;
++}
++
++String _csvCell(String v) =>
++    v.contains(',') || v.contains('"') ? '"${v.replaceAll('"', '""')}"' : v;
++
++/// CSV text of [rows] in canonical order, with the template header.
++String protocolCsv(ProtocolKind kind, List<ProtocolRow> rows) {
++  final b = StringBuffer()..writeln(kind.columns.join(','));
++  for (final r in sortRows(kind, rows)) {
++    b.writeln([for (final c in kind.columns) _csvCell(r.values[c]!)].join(','));
++  }
++  return b.toString();
++}
++
++// ---------------------------------------------------------------------------
++// Parsing
++
++final _number = RegExp(r'^[0-9]+$');
++final _position = RegExp(r'^[A-Z]$');
++const _stages = ['1_32', '1_16', '1_8', '1_4', '1_2', 'final', 'third'];
++
++final _disciplines = [for (final d in Discipline.values) d.wire];
++final _categories = [for (final c in Category.values) c.wire];
++
++/// Parses one protocol file.
++ProtocolFile parseProtocol(
++  ProtocolKind kind,
++  String text, {
++  required String source,
++}) {
++  final records = _records(text, source);
++  if (records.isEmpty) {
++    throw ProtocolFormatException(source, 1, 'no header line');
++  }
++  final (headerLine, header) = records.first;
++  final columns = [for (final h in header) h.trim()];
++  final seen = <String>{};
++  for (final c in columns) {
++    if (!kind.columns.contains(c)) {
++      throw ProtocolFormatException(
++        source,
++        headerLine,
++        'unknown column "$c" (expected ${kind.columns.join(', ')})',
++      );
++    }
++    if (!seen.add(c)) {
++      throw ProtocolFormatException(
++        source,
++        headerLine,
++        'duplicate column "$c"',
++      );
++    }
++  }
++  final missing = [
++    for (final c in kind.columns)
++      if (!seen.contains(c)) c,
++  ];
++  if (missing.isNotEmpty) {
++    throw ProtocolFormatException(
++      source,
++      headerLine,
++      'missing column(s) ${missing.join(', ')}',
++    );
++  }
++
++  final rows = <ProtocolRow>[];
++  final byKey = <String, int>{};
++  for (final (line, cells) in records.skip(1)) {
++    if (cells.length != columns.length) {
++      throw ProtocolFormatException(
++        source,
++        line,
++        '${cells.length} cells, the header has ${columns.length}',
++      );
++    }
++    final raw = {
++      for (var i = 0; i < columns.length; i++) columns[i]: cells[i].trim(),
++    };
++    final values = <String, String>{};
++    for (final c in kind.columns) {
++      values[c] = _value(kind, c, raw[c]!, source, line);
++    }
++    final key = [for (final c in kind.keyColumns) values[c]].join('|');
++    final before = byKey[key];
++    if (before != null) {
++      throw ProtocolFormatException(
++        source,
++        line,
++        'key ${key.replaceAll('|', ' / ')} already on line $before',
++      );
++    }
++    byKey[key] = line;
++    rows.add(ProtocolRow(line, Map.unmodifiable(values), key));
++  }
++  return ProtocolFile(kind, source, List.unmodifiable(rows));
++}
++
++String _value(
++  ProtocolKind kind,
++  String column,
++  String v,
++  String source,
++  int line,
++) {
++  Never bad(String why) =>
++      throw ProtocolFormatException(source, line, 'column "$column": $why');
++  final isKey =
++      kind.keyColumns.contains(column) ||
++      column == 'target' ||
++      column == 'position';
++  if (v.isEmpty) {
++    if (isKey) {
++      throw ProtocolFormatException(source, line, 'empty key column "$column"');
++    }
++    return '';
++  }
++  String number() {
++    if (!_number.hasMatch(v)) bad('"$v" is not a number');
++    return '${int.parse(v)}';
++  }
++
++  switch (column) {
++    case 'discipline':
++      if (!_disciplines.contains(v)) {
++        bad('"$v" is not one of ${_disciplines.join(', ')}');
++      }
++      return v;
++    case 'category':
++      if (!_categories.contains(v)) {
++        bad('"$v" is not one of ${_categories.join(', ')}');
++      }
++      return v;
++    case 'stage':
++      if (!_stages.contains(v)) bad('"$v" is not one of ${_stages.join(', ')}');
++      return v;
++    case 'position':
++      if (!_position.hasMatch(v)) bad('"$v" is not one letter A-Z');
++      return v;
++    case 'target' || 'match':
++      final n = number();
++      if (n == '0') bad('must be 1 or more');
++      return n;
++    case 'slot':
++      final n = number();
++      if (n != '1' && n != '2') bad('"$v" is not 1 or 2');
++      return n;
++    case 'winner':
++      final n = number();
++      if (n != '0' && n != '1') bad('"$v" is not 0 or 1');
++      return n;
++    default:
++      return number();
++  }
++}
++
++/// Reads both protocol files of a copy from [dir].
++ProtocolSet readProtocolDir(String dir) => {
++  for (final k in ProtocolKind.values)
++    k: () {
++      final f = File('$dir/${k.fileName}');
++      if (!f.existsSync()) {
++        throw ProtocolFormatException(f.path, 0, 'file is missing');
++      }
++      return parseProtocol(k, f.readAsStringSync(), source: f.path);
++    }(),
++};
++
++// ---------------------------------------------------------------------------
++// Reconciliation
++
++/// Rows sorted by key: discipline, category and stage in their fixed order,
++/// numbers numerically.
++List<ProtocolRow> sortRows(ProtocolKind kind, List<ProtocolRow> rows) {
++  int part(String column, String v) => switch (column) {
++    'discipline' => _disciplines.indexOf(v),
++    'category' => _categories.indexOf(v),
++    'stage' => _stages.indexOf(v),
++    'position' => v.codeUnitAt(0),
++    _ => int.parse(v),
++  };
++  int compare(ProtocolRow a, ProtocolRow b) {
++    for (final c in kind.keyColumns) {
++      final d = part(c, a.values[c]!) - part(c, b.values[c]!);
++      if (d != 0) return d;
++    }
++    return 0;
++  }
++
++  return [...rows]..sort(compare);
++}
++
++/// A row the two copies do not agree on.
++class ProtocolDiscrepancy {
++  const ProtocolDiscrepancy({
++    required this.kind,
++    required this.key,
++    required this.lineA,
++    required this.lineB,
++    required this.columns,
++  });
++
++  final ProtocolKind kind;
++
++  /// Key columns joined with `|`.
++  final String key;
++
++  /// Line in copy A / copy B; null when the row is missing in that copy.
++  final int? lineA;
++  final int? lineB;
++
++  /// Columns that differ (empty when a copy lacks the row).
++  final List<({String column, String a, String b})> columns;
++}
++
++class ReconcileResult {
++  const ReconcileResult(this.matched, this.discrepancies, this.sources);
++
++  /// Rows both copies agree on, in canonical order.
++  final Map<ProtocolKind, List<ProtocolRow>> matched;
++  final List<ProtocolDiscrepancy> discrepancies;
++
++  /// File of copy A and copy B per kind.
++  final Map<ProtocolKind, (String, String)> sources;
++}
++
++/// Compares two copies row by row by key; the order of rows does not matter.
++ReconcileResult reconcile(ProtocolSet copyA, ProtocolSet copyB) {
++  final matched = <ProtocolKind, List<ProtocolRow>>{};
++  final discrepancies = <ProtocolDiscrepancy>[];
++  final sources = <ProtocolKind, (String, String)>{};
++  for (final kind in ProtocolKind.values) {
++    final a = copyA[kind]!;
++    final b = copyB[kind]!;
++    sources[kind] = (a.source, b.source);
++    final rowsA = {for (final r in a.rows) r.key: r};
++    final rowsB = {for (final r in b.rows) r.key: r};
++    final keys = {...rowsA.keys, ...rowsB.keys};
++    final agree = <ProtocolRow>[];
++    final differ = <ProtocolRow>[];
++    for (final k in keys) {
++      final ra = rowsA[k];
++      final rb = rowsB[k];
++      final same =
++          ra != null &&
++          rb != null &&
++          kind.columns.every((c) => ra.values[c] == rb.values[c]);
++      if (same) {
++        agree.add(ra);
++      } else {
++        differ.add((ra ?? rb)!);
++      }
++    }
++    matched[kind] = sortRows(kind, agree);
++    for (final r in sortRows(kind, differ)) {
++      final ra = rowsA[r.key];
++      final rb = rowsB[r.key];
++      discrepancies.add(
++        ProtocolDiscrepancy(
++          kind: kind,
++          key: r.key,
++          lineA: ra?.line,
++          lineB: rb?.line,
++          columns: ra == null || rb == null
++              ? const []
++              : [
++                  for (final c in kind.columns)
++                    if (ra.values[c] != rb.values[c])
++                      (column: c, a: ra.values[c]!, b: rb.values[c]!),
++                ],
++        ),
++      );
++    }
++  }
++  return ReconcileResult(matched, discrepancies, sources);
++}
++
++/// Markdown report of a reconciliation (keys and numbers only).
++String renderReconcileReport(ReconcileResult r) {
++  final n = r.discrepancies.length;
++  final b = StringBuffer()
++    ..writeln('# Protocol reconciliation')
++    ..writeln();
++  for (final k in ProtocolKind.values) {
++    final (a, c) = r.sources[k]!;
++    b.writeln(
++      '- ${k.fileName}: ${r.matched[k]!.length} matching row(s) → expected '
++      '(copy A: `$a`, copy B: `$c`)',
++    );
++  }
++  b
++    ..writeln()
++    ..writeln(
++      n == 0
++          ? '**No discrepancies: the copies agree.**'
++          : '**$n discrepanc${n == 1 ? 'y' : 'ies'}: check these rows against '
++                'the PDF and correct the copy that is wrong.**',
++    )
++    ..writeln();
++  for (final d in r.discrepancies) {
++    final where = [
++      d.lineA == null ? 'missing in copy A' : 'copy A line ${d.lineA}',
++      d.lineB == null ? 'missing in copy B' : 'copy B line ${d.lineB}',
++    ].join(', ');
++    final what = d.columns
++        .map((c) => '${c.column}: A "${c.a}", B "${c.b}"')
++        .join('; ');
++    b.writeln(
++      '- ${d.kind.fileName} — ${d.key.replaceAll('|', ' / ')} — $where'
++      '${what.isEmpty ? '' : ' — $what'}',
++    );
++  }
++  return b.toString();
++}
++
++/// `atyrau reconcile <copyA> <copyB> [--out] [--report]`.
++Future<int> reconcileCommand(CommandArgs args, StringSink out) async {
++  final a = args as ReconcileArgs;
++  final result = reconcile(readProtocolDir(a.copyA), readProtocolDir(a.copyB));
++  Directory(a.outDir).createSync(recursive: true);
++  for (final k in ProtocolKind.values) {
++    File(
++      '${a.outDir}/${k.fileName}',
++    ).writeAsStringSync(protocolCsv(k, result.matched[k]!));
++  }
++  File(a.report).writeAsStringSync(renderReconcileReport(result));
++  final n = result.discrepancies.length;
++  out.writeln(
++    'reconcile: ${ProtocolKind.values.map((k) => '${result.matched[k]!.length} ${k.name}').join(', ')} '
++    'row(s) to ${a.outDir}; $n discrepanc${n == 1 ? 'y' : 'ies'}; report '
++    '${a.report}',
++  );
++  return n == 0 ? ExitCodes.ok : ExitCodes.unresolved;
++}
+diff --git a/tools/atyrau/lib/src/synth.dart b/tools/atyrau/lib/src/synth.dart
+new file mode 100644
+index 0000000..b639265
+--- /dev/null
++++ b/tools/atyrau/lib/src/synth.dart
+@@ -0,0 +1,1349 @@
++/// A deterministic synthetic export in the exact shape of
++/// `backup_firestore.mjs --full`, plus two transcribed protocol copies.
++///
++/// Everything is invented: athletes are pseudonyms (`Synth M07 Karabek`),
++/// judges use `@example.test` addresses, countries are fictional. The same
++/// seed gives byte-identical files. Every planted case is listed in
++/// `synth_manifest.json` so tests know what to expect.
++///
++/// Output layout of [SynthBundle.writeTo]:
++///
++/// ```
++/// <out>/export/                 the Firestore export (+ manifest.json)
++/// <out>/protocols/copy_a/       protocol_qualification.csv, protocol_bracket.csv
++/// <out>/protocols/copy_b/       the second, independent copy
++/// <out>/synth_manifest.json     the planted cases
++/// ```
++library;
++
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:crypto/crypto.dart';
++
++import 'cli.dart';
++import 'firestore/model.dart' show Category, Discipline;
++import 'protocols.dart' show ProtocolKind;
++
++// ---------------------------------------------------------------------------
++// Randomness
++
++/// mulberry32: a small, platform-independent 32-bit generator.
++class SynthRandom {
++  SynthRandom(int seed) : _state = seed & 0xFFFFFFFF;
++
++  int _state;
++
++  static int _imul(int a, int b) => (a * b) & 0xFFFFFFFF;
++
++  int nextUint32() {
++    _state = (_state + 0x6D2B79F5) & 0xFFFFFFFF;
++    var t = _state;
++    t = _imul(t ^ (t >> 15), t | 1);
++    t = (t ^ ((t + _imul(t ^ (t >> 7), t | 61)) & 0xFFFFFFFF)) & 0xFFFFFFFF;
++    return (t ^ (t >> 14)) & 0xFFFFFFFF;
++  }
++
++  /// 0 <= x < n.
++  int nextInt(int n) => nextUint32() % n;
++
++  /// lo <= x <= hi.
++  int range(int lo, int hi) => lo + nextInt(hi - lo + 1);
++
++  T pick<T>(List<T> xs) => xs[nextInt(xs.length)];
++
++  void shuffle<T>(List<T> xs) {
++    for (var i = xs.length - 1; i > 0; i--) {
++      final j = nextInt(i + 1);
++      final t = xs[i];
++      xs[i] = xs[j];
++      xs[j] = t;
++    }
++  }
++}
++
++// ---------------------------------------------------------------------------
++// JSON exactly as the export script writes it
++
++/// A Firestore timestamp; serialised as the JS SDK's `Timestamp.toJSON()`.
++class SynthTimestamp {
++  const SynthTimestamp(this.seconds, this.nanoseconds);
++
++  final int seconds;
++  final int nanoseconds;
++
++  SynthTimestamp plus(int s) => SynthTimestamp(seconds + s, nanoseconds);
++
++  Map<String, Object?> toJson() => {
++    'seconds': seconds,
++    'nanoseconds': nanoseconds,
++    'type': 'firestore/timestamp/1.0',
++  };
++}
++
++final _arrayIndex = RegExp(r'^(0|[1-9][0-9]*)$');
++
++bool _isArrayIndex(String k) =>
++    _arrayIndex.hasMatch(k) && k.length <= 10 && int.parse(k) < 4294967295;
++
++Object? _jsOrder(Object? v) {
++  if (v is SynthTimestamp) return _jsOrder(v.toJson());
++  if (v is List) return [for (final e in v) _jsOrder(e)];
++  if (v is Map) {
++    final keys = v.keys.cast<String>().toList();
++    final indices = keys.where(_isArrayIndex).toList()
++      ..sort((a, b) => int.parse(a) - int.parse(b));
++    return {
++      for (final k in indices) k: _jsOrder(v[k]),
++      for (final k in keys)
++        if (!_isArrayIndex(k)) k: _jsOrder(v[k]),
++    };
++  }
++  return v;
++}
++
++/// `JSON.stringify(value, null, 2)`: two-space indent, and object keys that
++/// are array indices first in ascending order, the rest in insertion order.
++String jsStringify(Object? value) =>
++    const JsonEncoder.withIndent('  ').convert(_jsOrder(value));
++
++/// Document fields in code-unit order (as Firestore returns map fields);
++/// timestamps stay leaves.
++Object? _fsOrder(Object? v) {
++  if (v is SynthTimestamp) return v;
++  if (v is List) return [for (final e in v) _fsOrder(e)];
++  if (v is Map) {
++    final keys = v.keys.cast<String>().toList()..sort();
++    return {for (final k in keys) k: _fsOrder(v[k])};
++  }
++  return v;
++}
++
++// ---------------------------------------------------------------------------
++// Protocol CSV (keys only)
++
++String _csv(List<String> header, List<List<String>> rows) {
++  final b = StringBuffer()..writeln(header.join(','));
++  for (final r in rows) {
++    b.writeln(r.join(','));
++  }
++  return b.toString();
++}
++
++// ---------------------------------------------------------------------------
++// Disciplines as the old app stores them
++
++class _Disc {
++  const _Disc({
++    required this.discipline,
++    required this.ends,
++    required this.maxPerEnd,
++    required this.roundsField,
++    required this.roundKeyPrefix,
++    required this.totalField,
++    required this.lastRoundField,
++    required this.finishedField,
++    required this.shootOffField,
++    required this.targetField,
++  });
++
++  final Discipline discipline;
++  final int ends;
++  final int maxPerEnd;
++  final String roundsField;
++  final String roundKeyPrefix;
++  final String totalField;
++  final String lastRoundField;
++
++  /// Puta's scoring screen never writes its finished flag.
++  final String? finishedField;
++  final String shootOffField;
++  final String targetField;
++
++  String get wire => discipline.wire;
++  String get key => discipline.wire.toLowerCase();
++
++  /// Arrows per duel round (3 rounds).
++  int get duelArrows => discipline == Discipline.jamby ? 5 : 9;
++}
++
++const _puta = _Disc(
++  discipline: Discipline.puta,
++  ends: 7,
++  maxPerEnd: 9,
++  roundsField: 'puta_rounds',
++  roundKeyPrefix: 'r',
++  totalField: 'total_puta',
++  lastRoundField: 'last_completed_round',
++  finishedField: null,
++  shootOffField: 'shootOffScore_puta',
++  targetField: 'target_puta',
++);
++const _jamby = _Disc(
++  discipline: Discipline.jamby,
++  ends: 5,
++  maxPerEnd: 5,
++  roundsField: 'jamby_rounds',
++  roundKeyPrefix: 'round_',
++  totalField: 'total_jamby',
++  lastRoundField: 'last_completed_round_jamby',
++  finishedField: 'isFinishedJamby',
++  shootOffField: 'shootOffScore_jamby',
++  targetField: 'target_jamby',
++);
++const _qalqan = _Disc(
++  discipline: Discipline.qalqan,
++  ends: 7,
++  maxPerEnd: 9,
++  roundsField: 'qalqan_rounds',
++  roundKeyPrefix: 'round_',
++  totalField: 'total_qalqan',
++  lastRoundField: 'last_completed_round_qalqan',
++  finishedField: 'isFinishedQalqan',
++  shootOffField: 'shootOffScore_qalqan',
++  targetField: 'target_qalqan',
++);
++const _discs = [_puta, _jamby, _qalqan];
++const _cats = [Category.mens, Category.womens];
++
++/// Seeding of a bracket of 32 (tools/generate_bracket.mjs pairSeeds32).
++const pairSeeds32 = [
++  [1, 32], [17, 16], [9, 24], [25, 8], [5, 28], [21, 12], [13, 20], //
++  [29, 4], [3, 30], [19, 14], [11, 22], [27, 6], [7, 26], [23, 10],
++  [15, 18], [31, 2],
++];
++
++const _stages = ['1_16', '1_8', '1_4', '1_2', 'final', 'third'];
++const _stageMatches = {
++  '1_16': 16,
++  '1_8': 8,
++  '1_4': 4,
++  '1_2': 2,
++  'final': 1,
++  'third': 1,
++};
++
++const _countries = [
++  'Aurelia',
++  'Borduria',
++  'Carpania',
++  'Dravia',
++  'Elbonia',
++  'Freedonia',
++];
++const _syllables = [
++  'ka',
++  'ra',
++  'bek',
++  'tol',
++  'nur',
++  'sa',
++  'mi',
++  'den',
++  'ar',
++  'zhan',
++  'ly',
++  'tai',
++];
++const _idAlphabet =
++    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
++
++/// Registered athletes per category; index sets that skip a discipline.
++const _perCategory = 38;
++const _skip = {
++  Discipline.puta: {3, 17},
++  Discipline.jamby: {8, 25},
++  Discipline.qalqan: {12},
++};
++
++/// Fixed times (UTC): registration, qualification day, bracket day.
++final _registration =
++    DateTime.utc(2026, 9, 3, 5).millisecondsSinceEpoch ~/ 1000;
++final _qualificationDay =
++    DateTime.utc(2026, 9, 5, 4).millisecondsSinceEpoch ~/ 1000;
++final _bracketDay = DateTime.utc(2026, 9, 6, 4).millisecondsSinceEpoch ~/ 1000;
++
++// ---------------------------------------------------------------------------
++// Model
++
++class _Athlete {
++  _Athlete({
++    required this.id,
++    required this.name,
++    required this.country,
++    required this.category,
++    required this.disciplines,
++    required this.createdAt,
++  });
++
++  final String id;
++  final String name;
++  final String country;
++  final Category category;
++  final List<Discipline> disciplines;
++
++  /// Extra raw values in `disciplines` (planted unknown value).
++  final List<String> extraDisciplines = [];
++  final SynthTimestamp createdAt;
++  final Map<Discipline, String> target = {};
++  String targetAssignment = '';
++
++  /// Store no discipline target field for these (legacy targetAssignment).
++  final Set<Discipline> legacyTarget = {};
++  final Map<Discipline, List<int>> ends = {};
++  final Map<Discipline, int> storedTotal = {};
++  final Map<Discipline, int> shootOff = {};
++  SynthTimestamp? lastEnteredAt;
++  String? lastEnteredBy;
++  bool isTestData = false;
++
++  int endsSum(Discipline d) => ends[d]!.fold(0, (a, b) => a + b);
++
++  Map<String, Object?> toFirestore() {
++    final m = <String, Object?>{
++      'fullName': name,
++      'country': country,
++      'category': category.wire,
++      'disciplines': [for (final d in disciplines) d.wire, ...extraDisciplines],
++      'targetAssignment': targetAssignment,
++      'createdAt': createdAt,
++      'total_puta': storedTotal[Discipline.puta] ?? 0,
++      'total_jamby': storedTotal[Discipline.jamby] ?? 0,
++      'total_qalqan': storedTotal[Discipline.qalqan] ?? 0,
++      'total_orta_azia': 0,
++      'last_completed_round': 0,
++      if (isTestData) 'isTestData': true,
++    };
++    for (final ds in _discs) {
++      final d = ds.discipline;
++      if (target.containsKey(d) && !legacyTarget.contains(d)) {
++        m[ds.targetField] = target[d];
++      }
++      final e = ends[d];
++      if (e == null) continue;
++      m[ds.roundsField] = {
++        for (var i = 0; i < e.length; i++) '${ds.roundKeyPrefix}${i + 1}': e[i],
++      };
++      m[ds.lastRoundField] = ds.ends;
++      if (ds.finishedField != null) m[ds.finishedField!] = true;
++      if (shootOff.containsKey(d)) m[ds.shootOffField] = shootOff[d];
++    }
++    if (lastEnteredBy != null) {
++      m['lastEnteredBy'] = lastEnteredBy;
++      m['lastEnteredAt'] = lastEnteredAt;
++    }
++    return m;
++  }
++}
++
++class _Match {
++  _Match(this.ds, this.category, this.stage, this.number);
++
++  final _Disc ds;
++  final Category category;
++  final String stage;
++  final int number;
++  _Athlete? a1;
++  _Athlete? a2;
++  int? rank1;
++  int? rank2;
++  final Map<int, (int, int)> rounds = {};
++  final Map<int, (List<int>, List<int>)> arrows = {};
++  int? shootOff1;
++  int? shootOff2;
++  _Athlete? winner;
++  bool played = true;
++  bool audited = true;
++  SynthTimestamp? reopenedAt;
++  String? reopenedBy;
++  SynthTimestamp at = const SynthTimestamp(0, 0);
++  String judge = '';
++
++  String get id => '${ds.key}_${category.wire.toLowerCase()}_${stage}_$number';
++  int get score1 => rounds.values.fold(0, (a, r) => a + r.$1);
++  int get score2 => rounds.values.fold(0, (a, r) => a + r.$2);
++  _Athlete? get loser => winner == null ? null : (winner == a1 ? a2 : a1);
++}
++
++// ---------------------------------------------------------------------------
++// Output
++
++/// A synthetic export with its protocols and planted-case manifest.
++class SynthBundle {
++  SynthBundle({
++    required this.exportFiles,
++    required this.protocolsA,
++    required this.protocolsB,
++    required this.manifest,
++  });
++
++  /// File name to text, as backup_firestore.mjs --full writes them
++  /// (including `manifest.json`).
++  final Map<String, String> exportFiles;
++
++  /// Protocol file name to CSV text: first and second transcription.
++  final Map<String, String> protocolsA;
++  final Map<String, String> protocolsB;
++
++  /// Contents of `synth_manifest.json`.
++  final Map<String, Object?> manifest;
++
++  String get manifestText =>
++      const JsonEncoder.withIndent('  ').convert(manifest);
++
++  /// Writes the layout described in the library comment under [dir].
++  void writeTo(String dir) {
++    void put(String path, String text) {
++      final f = File('$dir/$path');
++      f.parent.createSync(recursive: true);
++      f.writeAsStringSync(text);
++    }
++
++    exportFiles.forEach((n, t) => put('export/$n', t));
++    protocolsA.forEach((n, t) => put('protocols/copy_a/$n', t));
++    protocolsB.forEach((n, t) => put('protocols/copy_b/$n', t));
++    put('synth_manifest.json', '$manifestText\n');
++  }
++}
++
++/// `atyrau synth --seed N --out DIR`.
++Future<int> synthCommand(CommandArgs args, StringSink out) async {
++  final a = args as SynthArgs;
++  synth(a.seed).writeTo(a.outDir);
++  out.writeln(
++    'Synthetic export (seed ${a.seed}) written to ${a.outDir}: export/, '
++    'protocols/copy_a, protocols/copy_b, synth_manifest.json.',
++  );
++  return ExitCodes.ok;
++}
++
++/// Builds the synthetic export for [seed].
++SynthBundle synth(int seed) => _Builder(seed).build();
++
++class _Builder {
++  _Builder(this.seed) : rng = SynthRandom(seed ^ 0x5EED1234);
++
++  final int seed;
++  final SynthRandom rng;
++  final List<Map<String, Object?>> cases = [];
++  final Set<String> usedIds = {};
++  final List<_Athlete> athletes = [];
++  final List<String> judges = [
++    for (var i = 1; i <= 6; i++)
++      'judge${i.toString().padLeft(2, '0')}@example.test',
++  ];
++  final String admin = 'admin01@example.test';
++
++  /// (discipline, category) -> athletes in the old app's ranking order.
++  final Map<(Discipline, Category), List<_Athlete>> order = {};
++  final Map<(Discipline, Category), List<_Match>> brackets = {};
++
++  String autoId() {
++    while (true) {
++      final id = String.fromCharCodes([
++        for (var i = 0; i < 20; i++)
++          _idAlphabet.codeUnitAt(rng.nextInt(_idAlphabet.length)),
++      ]);
++      if (usedIds.add(id)) return id;
++    }
++  }
++
++  SynthTimestamp ts(int seconds) =>
++      SynthTimestamp(seconds, rng.nextInt(1000) * 1000000);
++
++  String surname() {
++    final n = rng.range(2, 3);
++    final s = [for (var i = 0; i < n; i++) rng.pick(_syllables)].join();
++    return s[0].toUpperCase() + s.substring(1);
++  }
++
++  _Athlete newAthlete(Category c, String tag, List<Discipline> ds) {
++    final a = _Athlete(
++      id: autoId(),
++      name: 'Synth $tag ${surname()}',
++      country: _countries[athletes.length % _countries.length],
++      category: c,
++      disciplines: ds,
++      createdAt: ts(_registration + athletes.length * 97),
++    );
++    athletes.add(a);
++    return a;
++  }
++
++  SynthBundle build() {
++    // Registration.
++    final regular = <Category, List<_Athlete>>{};
++    for (final c in _cats) {
++      final letter = c == Category.mens ? 'M' : 'W';
++      regular[c] = [
++        for (var i = 0; i < _perCategory; i++)
++          newAthlete(c, '$letter${(i + 1).toString().padLeft(2, '0')}', [
++            for (final ds in _discs)
++              if (!_skip[ds.discipline]!.contains(i)) ds.discipline,
++          ]),
++      ];
++    }
++    // Late registrants (below the cut by construction).
++    final unknownDiscipline = newAthlete(Category.mens, 'M39', [
++      Discipline.puta,
++    ])..extraDisciplines.add('Kishi Fetih');
++    final totalMismatch = newAthlete(Category.mens, 'M40', [Discipline.jamby]);
++    final forcedLast = {
++      (Discipline.puta, Category.mens): unknownDiscipline,
++      (Discipline.jamby, Category.mens): totalMismatch,
++    };
++
++    // Targets: 4 positions per target; women from target 13.
++    for (final ds in _discs) {
++      for (final c in _cats) {
++        final entrants = athletes.where(
++          (a) => a.category == c && a.disciplines.contains(ds.discipline),
++        );
++        var i = 0;
++        for (final a in entrants) {
++          final t = (c == Category.mens ? 1 : 13) + i ~/ 4;
++          a.target[ds.discipline] = '$t${'ABCD'[i % 4]}';
++          i++;
++        }
++      }
++    }
++    final legacy = regular[Category.womens]![30];
++    legacy.legacyTarget.add(Discipline.qalqan);
++    legacy.targetAssignment = legacy.target[Discipline.qalqan]!;
++    cases.add({
++      'case': 'legacy_target_assignment',
++      'path': 'athletes/${legacy.id}',
++      'discipline': 'Qalqan',
++      'target': legacy.targetAssignment,
++    });
++
++    // Qualification.
++    for (final ds in _discs) {
++      for (final c in _cats) {
++        qualify(ds, c, forcedLast[(ds.discipline, c)]);
++      }
++    }
++    cases.add({
++      'case': 'end_total_input',
++      'disciplines': [for (final ds in _discs) ds.wire],
++      'note':
++          'qualification stores one integer per end (no arrows); duels have '
++          'arrows only in finals judged shot by shot',
++    });
++    cases.add({
++      'case': 'unknown_value_current_athlete',
++      'path': 'athletes/${unknownDiscipline.id}',
++      'field': 'disciplines',
++      'value': 'Kishi Fetih',
++    });
++    final stored = totalMismatch.endsSum(Discipline.jamby) - 1;
++    totalMismatch.storedTotal[Discipline.jamby] = stored;
++    cases.add({
++      'case': 'qualification_total_mismatch',
++      'path': 'athletes/${totalMismatch.id}',
++      'discipline': 'Jamby',
++      'stored': stored,
++      'ends_sum': totalMismatch.endsSum(Discipline.jamby),
++    });
++
++    // Brackets.
++    for (final ds in _discs) {
++      for (final c in _cats) {
++        bracket(ds, c);
++      }
++    }
++
++    final protests = buildProtests();
++    final archive = buildArchive();
++
++    final files = exportFiles(protests, archive);
++    final (protocolsA, protocolsB) = buildProtocols();
++
++    cases.add({
++      'case': 'denied_subcollection',
++      'path': 'athletes/*/results',
++      'errors': athletes.length,
++      'error_kinds': ['permission-denied'],
++    });
++
++    return SynthBundle(
++      exportFiles: files,
++      protocolsA: protocolsA,
++      protocolsB: protocolsB,
++      manifest: {
++        'seed': seed,
++        'layout': {
++          'export': 'export',
++          'protocols': ['protocols/copy_a', 'protocols/copy_b'],
++        },
++        'counts': {
++          'athletes': athletes.length,
++          'matches': brackets.values.fold<int>(0, (n, l) => n + l.length),
++          'protests': protests.length,
++        },
++        'cases': cases,
++      },
++    );
++  }
++
++  // --- qualification -------------------------------------------------------
++
++  void qualify(_Disc ds, Category c, _Athlete? last) {
++    final d = ds.discipline;
++    final entrants = [
++      for (final a in athletes)
++        if (a.category == c && a.disciplines.contains(d) && a != last) a,
++    ];
++    rng.shuffle(entrants);
++    if (last != null) entrants.add(last);
++    final n = entrants.length;
++    final max = ds.ends * ds.maxPerEnd;
++    final lo = max * 45 ~/ 100;
++    final lo2 = max * 20 ~/ 100;
++    final boundary = d == Discipline.qalqan && c == Category.womens;
++    final plantedTie = d == Discipline.puta && c == Category.mens;
++
++    /// [count] totals in [from..max], descending; distinct when the range
++    /// allows (Puta, Qalqan), with natural ties otherwise (Jamby: max 25).
++    List<int> draw(int count, int from) {
++      final pool = [for (var v = from; v <= max; v++) v];
++      if (pool.length < count) {
++        return [for (var i = 0; i < count; i++) rng.pick(pool)]
++          ..sort((a, b) => b - a);
++      }
++      rng.shuffle(pool);
++      return pool.take(count).toList()..sort((a, b) => b - a);
++    }
++
++    final List<int> totals;
++    if (boundary) {
++      // Exactly two athletes share the total of ranks 32 and 33.
++      final top = draw(31, lo + 2);
++      final rest = [for (var i = 33; i < n; i++) rng.range(lo2, lo)]
++        ..sort((a, b) => b - a);
++      totals = [...top, lo + 1, lo + 1, ...rest];
++    } else {
++      final top = draw(32, lo);
++      final rest = [for (var i = 32; i < n; i++) rng.range(lo2, top[31] - 1)]
++        ..sort((a, b) => b - a);
++      totals = [...top, ...rest];
++    }
++    if (plantedTie) totals[5] = totals[4];
++    if (last != null) {
++      // Strictly lowest, and the stored total may be one less still.
++      totals[n - 1] = lo2 - 2;
++    }
++
++    for (var i = 0; i < n; i++) {
++      final a = entrants[i];
++      a.ends[d] = spread(totals[i], ds.ends, ds.maxPerEnd);
++      a.storedTotal[d] = totals[i];
++      a.lastEnteredBy = rng.pick(judges);
++      a.lastEnteredAt = ts(
++        _qualificationDay + _discs.indexOf(ds) * 7200 + i * 61,
++      );
++    }
++
++    if (boundary) {
++      final group = [
++        for (final a in entrants)
++          if (a.storedTotal[d] == totals[31]) a,
++      ];
++      rng.shuffle(group);
++      for (var i = 0; i < group.length; i++) {
++        group[i].shootOff[d] = group.length - i;
++      }
++    }
++
++    final ranked = [...entrants]..sort((a, b) => compareOld(a, b, ds));
++    order[(d, c)] = ranked;
++
++    // Tie groups entirely within the top 32.
++    for (var i = 0; i < 32;) {
++      var j = i;
++      while (j + 1 < n &&
++          ranked[j + 1].storedTotal[d] == ranked[i].storedTotal[d]) {
++        j++;
++      }
++      if (j > i && j < 32) {
++        cases.add({
++          'case': 'tie_within_top_n',
++          'planted': plantedTie && i <= 4 && j >= 5,
++          'discipline': ds.wire,
++          'category': c.wire,
++          'total': ranked[i].storedTotal[d],
++          'ranks': [for (var k = i; k <= j; k++) k + 1],
++          'athletes': [for (var k = i; k <= j; k++) ranked[k].id],
++        });
++      }
++      i = j + 1;
++    }
++    if (boundary) {
++      final t = totals[31];
++      final group = [
++        for (final a in ranked)
++          if (a.storedTotal[d] == t) a,
++      ];
++      cases.add({
++        'case': 'boundary_shootoff',
++        'discipline': ds.wire,
++        'category': c.wire,
++        'total': t,
++        'ranks': [for (final a in group) ranked.indexOf(a) + 1],
++        'athletes': [for (final a in group) a.id],
++        'field': ds.shootOffField,
++      });
++    }
++  }
++
++  /// Splits [total] into [ends] values of at most [max].
++  List<int> spread(int total, int ends, int max) {
++    final e = List.filled(ends, 0);
++    for (var left = total; left > 0; left--) {
++      final open = [
++        for (var i = 0; i < ends; i++)
++          if (e[i] < max) i,
++      ];
++      e[rng.pick(open)]++;
++    }
++    return e;
++  }
++
++  /// utils/qualification_ranking.dart compareByQualification.
++  int compareOld(_Athlete a, _Athlete b, _Disc ds) {
++    final d = ds.discipline;
++    final sa = a.storedTotal[d]!;
++    final sb = b.storedTotal[d]!;
++    if (sa != sb) return sb - sa;
++    final soa = a.shootOff[d] ?? 0;
++    final sob = b.shootOff[d] ?? 0;
++    if (soa != sob) return sob - soa;
++    int maxRounds(_Athlete x) =>
++        x.ends[d]!.where((v) => v == ds.maxPerEnd).length;
++    final ca = maxRounds(a);
++    final cb = maxRounds(b);
++    if (ca != cb) return cb - ca;
++    return a.name.toUpperCase().compareTo(b.name.toUpperCase());
++  }
++
++  // --- bracket -------------------------------------------------------------
++
++  void bracket(_Disc ds, Category c) {
++    final d = ds.discipline;
++    final seeds = order[(d, c)]!.take(32).toList();
++    final matches = <String, List<_Match>>{
++      for (final s in _stages)
++        s: [for (var i = 1; i <= _stageMatches[s]!; i++) _Match(ds, c, s, i)],
++    };
++    for (var i = 0; i < 16; i++) {
++      final m = matches['1_16']![i];
++      m.rank1 = pairSeeds32[i][0];
++      m.rank2 = pairSeeds32[i][1];
++      m.a1 = seeds[m.rank1! - 1];
++      m.a2 = seeds[m.rank2! - 1];
++    }
++    final key = '${ds.key}_${c.wire.toLowerCase()}';
++    var clock =
++        _bracketDay + _discs.indexOf(ds) * 3600 + _cats.indexOf(c) * 900;
++    for (final s in _stages) {
++      for (final m in matches[s]!) {
++        clock += 600;
++        m.at = ts(clock);
++        m.judge = rng.pick(judges);
++        final id = m.id;
++        final isFinal = s == 'final';
++        if (id == '${key}_1_16_5' && key == 'jamby_mens') {
++          m.audited = false;
++          m.winner = rng.nextInt(2) == 0 ? m.a1 : m.a2;
++          cases.add({'case': 'winner_without_score', 'path': 'matches/$id'});
++          cases.add({
++            'case': 'time_inferred',
++            'path': 'matches/$id',
++            'note': 'no lastEnteredAt / openedAt',
++          });
++        } else if (isFinal && key == 'jamby_womens') {
++          m.played = false;
++          cases.add({
++            'case': 'final_not_played',
++            'path': 'matches/$id',
++            'third': 'matches/${key}_third_1',
++          });
++        } else {
++          play(m, shotByShot: isFinal);
++        }
++        if (isFinal && key == 'puta_mens') plantInvalidShot(m);
++        if (isFinal && key == 'qalqan_mens') plantSumMismatch(m);
++        if (isFinal && key == 'puta_womens') plantReopened(m);
++        promote(m, matches);
++      }
++    }
++    brackets[(d, c)] = [for (final s in _stages) ...matches[s]!];
++  }
++
++  List<int> arrowsFor(int n) => [
++    for (var i = 0; i < n; i++) rng.nextInt(10) < 6 ? 1 : 0,
++  ];
++
++  void play(_Match m, {required bool shotByShot}) {
++    final n = m.ds.duelArrows;
++    m.rounds.clear();
++    m.arrows.clear();
++    for (var r = 1; r <= 3; r++) {
++      if (shotByShot) {
++        final x1 = arrowsFor(n);
++        final x2 = arrowsFor(n);
++        m.arrows[r] = (x1, x2);
++        m.rounds[r] = (
++          x1.fold(0, (a, b) => a + b),
++          x2.fold(0, (a, b) => a + b),
++        );
++      } else {
++        m.rounds[r] = (rng.range(n * 3 ~/ 10, n), rng.range(n * 3 ~/ 10, n));
++      }
++    }
++    decide(m);
++  }
++
++  void decide(_Match m) {
++    if (m.score1 != m.score2) {
++      m.shootOff1 = null;
++      m.shootOff2 = null;
++      m.winner = m.score1 > m.score2 ? m.a1 : m.a2;
++    } else {
++      final first = rng.nextInt(2);
++      m.shootOff1 = first;
++      m.shootOff2 = 1 - first;
++      m.winner = first == 1 ? m.a1 : m.a2;
++    }
++  }
++
++  void plantInvalidShot(_Match m) {
++    // Round 1, athlete 1: two hits become a 2 and a 0 (the sum is kept).
++    var (x1, x2) = m.arrows[1]!;
++    while (x1.where((v) => v == 1).length < 2) {
++      x1 = arrowsFor(m.ds.duelArrows);
++      m.arrows[1] = (x1, x2);
++      m.rounds[1] = (x1.fold(0, (a, b) => a + b), m.rounds[1]!.$2);
++      decide(m);
++    }
++    final i = x1.indexOf(1);
++    final j = x1.indexOf(1, i + 1);
++    x1[i] = 2;
++    x1[j] = 0;
++    cases.add({
++      'case': 'shot_invalid_value',
++      'path': 'matches/${m.id}',
++      'round': 1,
++      'athlete': 1,
++      'value': 2,
++    });
++  }
++
++  void plantSumMismatch(_Match m) {
++    // Round 2, athlete 2: one arrow flipped after the round total was saved.
++    final x2 = m.arrows[2]!.$2;
++    x2[0] = 1 - x2[0];
++    cases.add({
++      'case': 'shots_sum_mismatch',
++      'path': 'matches/${m.id}',
++      'round': 2,
++      'athlete': 2,
++      'stored': m.rounds[2]!.$2,
++      'shots_sum': x2.fold<int>(0, (a, b) => a + b),
++    });
++  }
++
++  void plantReopened(_Match m) {
++    // Reopened, then re-entered by round totals: round 2 of athlete 1 was
++    // corrected, the arrows of the first entry stayed behind.
++    final (s1, s2) = m.rounds[2]!;
++    final n = m.ds.duelArrows;
++    m.rounds[2] = (s1 == n ? s1 - 1 : s1 + 1, s2);
++    decide(m);
++    m.reopenedAt = m.at.plus(-300);
++    m.reopenedBy = admin;
++    cases.add({
++      'case': 'reopened_stale_arrows',
++      'path': 'matches/${m.id}',
++      'round': 2,
++      'athlete': 1,
++      'shots_sum': m.arrows[2]!.$1.fold<int>(0, (a, b) => a + b),
++      'stored': m.rounds[2]!.$1,
++    });
++  }
++
++  /// bracket_progression.dart computePromotion.
++  void promote(_Match m, Map<String, List<_Match>> matches) {
++    if (!m.played || m.winner == null) return;
++    final next = switch (m.stage) {
++      '1_16' => '1_8',
++      '1_8' => '1_4',
++      '1_4' => '1_2',
++      '1_2' => 'final',
++      _ => null,
++    };
++    if (next == null) return;
++    final target = matches[next]![(m.number - 1) ~/ 2];
++    final rank = m.winner == m.a1 ? m.rank1 : m.rank2;
++    if (m.number.isOdd) {
++      target.a1 = m.winner;
++      target.rank1 = rank;
++    } else {
++      target.a2 = m.winner;
++      target.rank2 = rank;
++    }
++    if (m.stage == '1_2') {
++      final third = matches['third']!.single;
++      final lrank = m.loser == m.a1 ? m.rank1 : m.rank2;
++      if (m.number.isOdd) {
++        third.a1 = m.loser;
++        third.rank1 = lrank;
++      } else {
++        third.a2 = m.loser;
++        third.rank2 = lrank;
++      }
++    }
++  }
++
++  // --- protests and archive ------------------------------------------------
++
++  Map<String, Map<String, Object?>> buildProtests() {
++    final out = <String, Map<String, Object?>>{};
++    // A qualification protest (Qalqan, Mens), resolved.
++    final qa = order[(Discipline.qalqan, Category.mens)]![9];
++    final qid = autoId();
++    final qat = qa.lastEnteredAt!.plus(120);
++    out[qid] = {
++      'discipline': 'Qalqan',
++      'category': 'Mens',
++      'recordId': qa.id,
++      'recordType': 'qualification',
++      'disputedByAthleteId': qa.id,
++      'disputedByAthleteName': qa.name,
++      'scoresAtDispute': {qa.id: '${qa.storedTotal[Discipline.qalqan]}'},
++      'reportedByJudge': qa.lastEnteredBy,
++      'status': 'resolved',
++      'createdAt': qat,
++      'resolvedBy': admin,
++      'resolvedAt': qat.plus(900),
++      'resolutionNote': 'Checked against the target sheet.',
++    };
++    cases.add({
++      'case': 'protest_resolved',
++      'path': 'protests/$qid',
++      'record_type': 'qualification',
++      'record': 'athletes/${qa.id}',
++      'stored_category': 'Mens',
++    });
++    // A match protest (Puta, Womens, 1/8 match 2), resolved.
++    final m = brackets[(Discipline.puta, Category.womens)]!.firstWhere(
++      (x) => x.stage == '1_8' && x.number == 2,
++    );
++    final mid = autoId();
++    final label = '${m.score1} — ${m.score2}';
++    out[mid] = {
++      'discipline': 'Puta',
++      'category': 'womens',
++      'recordId': m.id,
++      'recordType': 'match',
++      'disputedByAthleteId': m.loser!.id,
++      'disputedByAthleteName': m.loser!.name,
++      'scoresAtDispute': {m.a1!.id: label, m.a2!.id: label},
++      'reportedByJudge': m.judge,
++      'status': 'resolved',
++      'createdAt': m.at.plus(-60),
++      'resolvedBy': admin,
++      'resolvedAt': m.at.plus(-30),
++      'resolutionNote': 'Round scores confirmed.',
++    };
++    cases.add({
++      'case': 'protest_resolved',
++      'path': 'protests/$mid',
++      'record_type': 'match',
++      'record': 'matches/${m.id}',
++      'stored_category': 'womens',
++    });
++    return out;
++  }
++
++  /// A test run archived before the tournament (`Tournament_<d>_<m>_<hm>`).
++  (String, Map<String, Object?>, Map<String, Map<String, Object?>>)
++  buildArchive() {
++    const id = 'Tournament_28_8_1530';
++    final at = ts(
++      DateTime.utc(2026, 8, 28, 10, 30).millisecondsSinceEpoch ~/ 1000,
++    );
++    final results = <String, Map<String, Object?>>{};
++    for (var i = 0; i < 4; i++) {
++      final c = i.isEven ? Category.mens : Category.womens;
++      final a = _Athlete(
++        id: autoId(),
++        name: 'Synth T${i + 1} ${surname()}',
++        country: _countries[i],
++        category: c,
++        disciplines: [Discipline.puta],
++        createdAt: at.plus(-3600 + i),
++      )..isTestData = true;
++      a.ends[Discipline.puta] = spread(rng.range(20, 50), 7, 9);
++      a.storedTotal[Discipline.puta] = a.endsSum(Discipline.puta);
++      a.target[Discipline.puta] = '${i + 1}A';
++      final doc = a.toFirestore();
++      if (i == 3) {
++        doc['category'] = 'Juniors';
++        cases.add({
++          'case': 'unknown_value_archive',
++          'path': 'archives/$id/results/${a.id}',
++          'field': 'category',
++          'value': 'Juniors',
++        });
++      }
++      results[a.id] = doc;
++    }
++    cases.add({
++      'case': 'test_archive',
++      'path': 'archives/$id',
++      'results': results.length,
++    });
++    return (
++      id,
++      {
++        'createdAt': at,
++        'tournamentName': 'Test run',
++        'archiveDate': '2026-08-28 15:30:12.000',
++      },
++      results,
++    );
++  }
++
++  // --- Firestore documents -------------------------------------------------
++
++  Map<String, Object?> matchDoc(_Match m) {
++    Map<String, Object?> data(_Athlete a, int? rank) => {
++      ...a.toFirestore(),
++      'rank': rank,
++    };
++    final doc = <String, Object?>{
++      if (m.stage == '1_16') ...{
++        'matchId': m.id,
++        'discipline': m.ds.wire,
++        'category': m.category.wire,
++        'stage': m.stage,
++        'createdAt': m.at.plus(-86400),
++      },
++      'athlete1Id': m.a1!.id,
++      'athlete1Name': m.a1!.name,
++      'athlete1Data': data(m.a1!, m.rank1),
++      'athlete2Id': m.a2!.id,
++      'athlete2Name': m.a2!.name,
++      'athlete2Data': data(m.a2!, m.rank2),
++      'status': 'pending',
++      'score1': 0,
++      'score2': 0,
++      'winnerId': '',
++    };
++    if (!m.played) return doc;
++    doc['status'] = 'finished';
++    doc['winnerId'] = m.winner!.id;
++    if (m.rounds.isEmpty) return doc; // winner without a score
++    doc.addAll({
++      'discipline': m.ds.wire,
++      'roundScores': {
++        for (final e in m.rounds.entries)
++          '${e.key}': {'1': e.value.$1, '2': e.value.$2},
++      },
++      'score1': m.score1,
++      'score2': m.score2,
++      'shootOff1': m.shootOff1,
++      'shootOff2': m.shootOff2,
++    });
++    if (m.arrows.isNotEmpty) {
++      doc['arrowsByRound'] = {
++        for (final e in m.arrows.entries)
++          '${e.key}': {'1': e.value.$1, '2': e.value.$2},
++      };
++    }
++    if (m.audited) {
++      doc['openedBy'] = m.judge;
++      doc['openedAt'] = m.at.plus(-900);
++      doc['lastEnteredBy'] = m.judge;
++      doc['lastEnteredAt'] = m.at;
++    }
++    if (m.reopenedAt != null) {
++      doc['reopenedBy'] = m.reopenedBy;
++      doc['reopenedAt'] = m.reopenedAt;
++    }
++    return doc;
++  }
++
++  Map<String, String> exportFiles(
++    Map<String, Map<String, Object?>> protests,
++    (String, Map<String, Object?>, Map<String, Map<String, Object?>>) archive,
++  ) {
++    Map<String, Object?> sorted(Map<String, Object?> docs) {
++      final keys = docs.keys.toList()..sort();
++      return {for (final k in keys) k: _fsOrder(docs[k])};
++    }
++
++    final allMatches = [for (final l in brackets.values) ...l];
++    final collections = <String, Map<String, Object?>>{
++      'athletes': sorted({for (final a in athletes) a.id: a.toFirestore()}),
++      'matches': sorted({for (final m in allMatches) m.id: matchDoc(m)}),
++      'judges': sorted({
++        for (var i = 0; i < judges.length; i++)
++          judges[i]: {
++            'role': 'judge',
++            'targetStart': i * 5 + 1,
++            'targetEnd': i * 5 + 5,
++            'assignedDisciplines': [_discs[i % 3].wire],
++            'lastUpdated': ts(_registration - 86400 + i),
++          },
++        admin: {'role': 'admin', 'lastUpdated': ts(_registration - 90000)},
++      }),
++      'bracket_config': sorted({
++        for (final ds in _discs)
++          for (final c in _cats)
++            '${ds.key}_${c.wire.toLowerCase()}': {
++              'discipline': ds.wire,
++              'category': c.wire,
++              'startStage': '1_16',
++              'size': 32,
++              'updatedAt': ts(_bracketDay - 3600),
++            },
++      }),
++      'protests': sorted(protests),
++      'settings': sorted({
++        'targets': {
++          for (final ds in _discs)
++            ds.key: {'count': 30, 'perTargetMens': 4, 'perTargetWomens': 4},
++          'updatedAt': ts(_registration + 3600),
++        },
++      }),
++      'broadcast': sorted({
++        'control': {
++          'view': 'bracket',
++          'discipline': 'Puta',
++          'category': 'Mens',
++          'stage': 'final',
++          'slot': 1,
++        },
++      }),
++      'judge_feedback': sorted({
++        autoId(): {
++          'text': 'The timer beeps early on target 5.',
++          'category': 'timer',
++          'reportedBy': judges[2],
++          'status': 'open',
++          'createdAt': ts(_qualificationDay + 5000),
++        },
++      }),
++      'archives': sorted({archive.$1: archive.$2}),
++    };
++    final subs = <String, Map<String, Object?>>{
++      'archives__results.json': {archive.$1: sorted(archive.$3)},
++      // Every parent is denied under the old firestore.rules: nothing read.
++      'athletes__results.json': {},
++    };
++
++    final files = <String, String>{};
++    final hashes = <String, String>{};
++    void write(String name, Object value) {
++      final text = jsStringify(value);
++      files[name] = text;
++      hashes[name] = sha256.convert(utf8.encode(text)).toString();
++    }
++
++    final manifestCollections = <String, Object?>{};
++    collections.forEach((c, docs) {
++      write('$c.json', docs);
++      manifestCollections[c] = {'documents': docs.length, 'error': null};
++    });
++    write('archives__results.json', subs['archives__results.json']!);
++    write('athletes__results.json', subs['athletes__results.json']!);
++    final archiveResults = subs['archives__results.json']!;
++    final manifest = {
++      'project': 'synthetic-export',
++      'created_at': '2026-09-28T12:00:00.000Z',
++      'mode': 'read-only full export',
++      'collections': manifestCollections,
++      'subcollections': {
++        'archives/*/results': {
++          'documents': archiveResults.values.fold<int>(
++            0,
++            (n, m) => n + (m! as Map).length,
++          ),
++          'parents_scanned': collections['archives']!.length,
++          'parents_with_documents': archiveResults.length,
++          'errors': 0,
++          'error_kinds': <String>[],
++        },
++        'athletes/*/results': {
++          'documents': 0,
++          'parents_scanned': athletes.length,
++          'parents_with_documents': 0,
++          'errors': athletes.length,
++          'error_kinds': ['permission-denied'],
++        },
++      },
++      'files': hashes,
++    };
++    files['manifest.json'] = jsStringify(manifest);
++    return files;
++  }
++
++  // --- protocols -----------------------------------------------------------
++
++  (String, String) splitTarget(String t) =>
++      (t.substring(0, t.length - 1), t.substring(t.length - 1));
++
++  String targetOf(_Athlete a, Discipline d) =>
++      a.legacyTarget.contains(d) ? a.targetAssignment : a.target[d]!;
++
++  (Map<String, String>, Map<String, String>) buildProtocols() {
++    // Qualification: every entrant; places 1..32 in protocol order, below
++    // the cut equal totals share a place.
++    final qual = <List<String>>[];
++    for (final ds in _discs) {
++      final d = ds.discipline;
++      for (final c in _cats) {
++        final ranked = order[(d, c)]!;
++        for (var i = 0; i < ranked.length; i++) {
++          final a = ranked[i];
++          final truth = a.endsSum(d);
++          final place = i < 32
++              ? i + 1
++              : 1 + ranked.where((x) => x.endsSum(d) > truth).length;
++          final (t, p) = splitTarget(targetOf(a, d));
++          final e = a.ends[d]!;
++          qual.add([
++            ds.wire,
++            c.wire,
++            t,
++            p,
++            for (var k = 0; k < 7; k++) k < e.length ? '${e[k]}' : '',
++            '$truth',
++            '$place',
++          ]);
++        }
++      }
++    }
++
++    final bracketRows = <List<String>>[];
++    for (final ds in _discs) {
++      for (final c in _cats) {
++        final ms = brackets[(ds.discipline, c)]!;
++        final finalPlayed = ms.firstWhere((m) => m.stage == 'final').played;
++        for (final m in ms) {
++          for (final slot in [1, 2]) {
++            final a = slot == 1 ? m.a1! : m.a2!;
++            final (t, p) = splitTarget(targetOf(a, ds.discipline));
++            String? place;
++            if (m.stage == 'final') {
++              place = !m.played ? '2' : (m.winner == a ? '1' : '2');
++            } else if (m.stage == 'third') {
++              final base = finalPlayed ? 3 : 4;
++              place = '${m.winner == a ? base : base + 1}';
++            }
++            final r = m.rounds;
++            String so(int? v) => v == null ? '' : '$v';
++            bracketRows.add([
++              ds.wire,
++              c.wire,
++              m.stage,
++              '${m.number}',
++              '$slot',
++              t,
++              p,
++              for (var k = 1; k <= 3; k++)
++                r[k] == null ? '' : '${slot == 1 ? r[k]!.$1 : r[k]!.$2}',
++              so(slot == 1 ? m.shootOff1 : m.shootOff2),
++              r.isEmpty ? '' : '${slot == 1 ? m.score1 : m.score2}',
++              m.winner == null ? '' : (m.winner == a ? '1' : '0'),
++              place ?? '',
++            ]);
++          }
++        }
++      }
++    }
++
++    // Both copies carry the same transcription error (the organisers'
++    // protocol or the transfer differs from Firestore): Puta Womens 1/8
++    // match 3, the winner's round 2 is one higher.
++    final te = bracketRows.indexWhere(
++      (r) =>
++          r[0] == 'Puta' &&
++          r[1] == 'Womens' &&
++          r[2] == '1_8' &&
++          r[3] == '3' &&
++          r[12] == '1',
++    );
++    final teRow = bracketRows[te];
++    final teRound = [
++      7,
++      8,
++      9,
++    ].firstWhere((k) => int.parse(teRow[k]) < _puta.duelArrows);
++    final teBefore = teRow[teRound];
++    teRow[teRound] = '${int.parse(teBefore) + 1}';
++    teRow[11] = '${int.parse(teRow[11]) + 1}';
++    cases.add({
++      'case': 'protocol_transcription_error',
++      'file': 'protocol_bracket.csv',
++      'key': {
++        'discipline': 'Puta',
++        'category': 'Womens',
++        'stage': '1_8',
++        'match': '3',
++        'slot': teRow[4],
++      },
++      'column': ProtocolKind.bracket.columns[teRound],
++      'firestore': teBefore,
++      'protocol': teRow[teRound],
++    });
++
++    final qualA = _csv(ProtocolKind.qualification.columns, qual);
++    final bracketA = _csv(ProtocolKind.bracket.columns, bracketRows);
++
++    // Copy B: the rows in another order, and one cell mistyped.
++    final qualB = [
++      for (final r in qual) [...r],
++    ];
++    final bracketB = [
++      for (final r in bracketRows) [...r],
++    ];
++    rng
++      ..shuffle(qualB)
++      ..shuffle(bracketB);
++    final target = order[(Discipline.puta, Category.womens)]![9];
++    final (tt, tp) = splitTarget(targetOf(target, Discipline.puta));
++    final row = qualB.firstWhere(
++      (r) => r[0] == 'Puta' && r[1] == 'Womens' && r[2] == tt && r[3] == tp,
++    );
++    const col = 7; // end_4
++    final before = row[col];
++    row[col] = before == '9' ? '8' : '${int.parse(before) + 1}';
++    cases.add({
++      'case': 'protocol_copy_discrepancy',
++      'file': 'protocol_qualification.csv',
++      'key': {
++        'discipline': 'Puta',
++        'category': 'Womens',
++        'target': tt,
++        'position': tp,
++      },
++      'column': ProtocolKind.qualification.columns[col],
++      'value_a': before,
++      'value_b': row[col],
++    });
++
++    return (
++      {'protocol_qualification.csv': qualA, 'protocol_bracket.csv': bracketA},
++      {
++        'protocol_qualification.csv': _csv(
++          ProtocolKind.qualification.columns,
++          qualB,
++        ),
++        'protocol_bracket.csv': _csv(ProtocolKind.bracket.columns, bracketB),
++      },
++    );
++  }
++}
+diff --git a/tools/atyrau/templates/protocol_bracket.csv b/tools/atyrau/templates/protocol_bracket.csv
+new file mode 100644
+index 0000000..d3600ef
+--- /dev/null
++++ b/tools/atyrau/templates/protocol_bracket.csv
+@@ -0,0 +1 @@
++discipline,category,stage,match,slot,target,position,round_1,round_2,round_3,shoot_off,total,winner,place
+diff --git a/tools/atyrau/templates/protocol_qualification.csv b/tools/atyrau/templates/protocol_qualification.csv
+new file mode 100644
+index 0000000..2bfeaa1
+--- /dev/null
++++ b/tools/atyrau/templates/protocol_qualification.csv
+@@ -0,0 +1 @@
++discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,end_6,end_7,total,place
+diff --git a/tools/atyrau/test/cli_test.dart b/tools/atyrau/test/cli_test.dart
+index 12c17fa..1d5ccfe 100644
+--- a/tools/atyrau/test/cli_test.dart
++++ b/tools/atyrau/test/cli_test.dart
+@@ -63,6 +63,12 @@ void main() {
+       final a = r.seen.single as PrecheckArgs;
+       expect(a.exportDir, 'exp');
+       expect(a.report, 'precheck_report.md');
++      expect(a.decisions, 'precheck_decisions.yaml');
++    });
++
++    test('--decisions names the decisions file', () async {
++      final r = await run(['precheck', 'exp', '--decisions', 'd.yaml']);
++      expect((r.seen.single as PrecheckArgs).decisions, 'd.yaml');
+     });
+ 
+     test('missing export is an error with usage', () async {
+@@ -154,6 +160,39 @@ void main() {
+     });
+   });
+ 
++  group('reconcile', () {
++    test('two copies and the defaults', () async {
++      final r = await run(['reconcile', 'a', 'b']);
++      expect(r.code, ExitCodes.ok);
++      final a = r.seen.single as ReconcileArgs;
++      expect(a.copyA, 'a');
++      expect(a.copyB, 'b');
++      expect(a.outDir, 'acceptance/atyrau/expected');
++      expect(a.report, 'reconcile_report.md');
++    });
++
++    test('options', () async {
++      final r = await run([
++        'reconcile',
++        'a',
++        'b',
++        '--out',
++        'o',
++        '--report',
++        'r.md',
++      ]);
++      final a = r.seen.single as ReconcileArgs;
++      expect(a.outDir, 'o');
++      expect(a.report, 'r.md');
++    });
++
++    test('a missing copy is an error', () async {
++      final r = await run(['reconcile', 'a']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('missing argument <copyB>'));
++    });
++  });
++
+   group('synth', () {
+     test('parses an integer seed', () async {
+       final r = await run(['synth', '--seed', '42', '--out', 'o']);
+diff --git a/tools/atyrau/test/firestore_test.dart b/tools/atyrau/test/firestore_test.dart
+index 6a45dd3..bd43598 100644
+--- a/tools/atyrau/test/firestore_test.dart
++++ b/tools/atyrau/test/firestore_test.dart
+@@ -726,6 +726,8 @@ void main() {
+       );
+       expect(w.message, contains('firestore.rules'));
+       expect(w.message, contains('permission-denied'));
++      // Expected in every genuine export: no action needed.
++      expect(w.level, WarningLevel.info);
+     });
+ 
+     test('unknown fields and unknown files come back as warnings', () {
+diff --git a/tools/atyrau/test/precheck_test.dart b/tools/atyrau/test/precheck_test.dart
+new file mode 100644
+index 0000000..8ecdecd
+--- /dev/null
++++ b/tools/atyrau/test/precheck_test.dart
+@@ -0,0 +1,555 @@
++import 'dart:io';
++
++import 'package:atyrau/src/cli.dart';
++import 'package:atyrau/src/commands.dart';
++import 'package:atyrau/src/firestore/model.dart';
++import 'package:atyrau/src/firestore/reader.dart';
++import 'package:atyrau/src/precheck.dart';
++import 'package:atyrau/src/synth.dart';
++import 'package:test/test.dart';
++
++Directory tempDir() {
++  final d = Directory.systemTemp.createTempSync('atyrau_precheck_');
++  addTearDown(() => d.deleteSync(recursive: true));
++  return d;
++}
++
++Map<String, Object?> caseOf(SynthBundle b, String name) => [
++  for (final c in b.manifest['cases']! as List<Object?>)
++    if ((c! as Map<String, Object?>)['case'] == name) c as Map<String, Object?>,
++].single;
++
++String last(Object? path) => (path! as String).split('/').last;
++
++Future<({int code, String out, String err})> cli(List<String> args) async {
++  final out = StringBuffer();
++  final err = StringBuffer();
++  final code = await runCli(
++    args,
++    out: out,
++    err: err,
++    handlers: commandHandlers,
++  );
++  return (code: code, out: '$out', err: '$err');
++}
++
++MatchDoc duel({
++  Map<int, DuelRound> rounds = const {
++    1: DuelRound(5, 4),
++    2: DuelRound(6, 6),
++    3: DuelRound(7, 5),
++  },
++  Map<int, ({List<int> athlete1, List<int> athlete2})> arrows = const {},
++  int score1 = 18,
++  int score2 = 15,
++  String? winner = 'a1',
++  int? so1,
++  int? so2,
++  MatchStatus status = MatchStatus.finished,
++  FsTimestamp? reopenedAt,
++}) => MatchDoc(
++  status: status,
++  athlete1Id: 'a1',
++  athlete2Id: 'a2',
++  roundScores: rounds,
++  arrowsByRound: arrows,
++  score1: score1,
++  score2: score2,
++  winnerId: winner,
++  shootOff1: so1,
++  shootOff2: so2,
++  reopenedAt: reopenedAt,
++);
++
++List<int> shots(int hits, int n) => [
++  for (var i = 0; i < n; i++) i < hits ? 1 : 0,
++];
++
++AthleteDoc athlete({
++  Map<int, int> puta = const {1: 5, 2: 5, 3: 5, 4: 5, 5: 5, 6: 5, 7: 5},
++  int totalPuta = 35,
++  Map<int, int> jamby = const {},
++  int totalJamby = 0,
++  int? shootOffPuta,
++  bool? isTestData,
++  Category category = Category.mens,
++}) => AthleteDoc(
++  fullName: 'Synth X',
++  country: 'Aurelia',
++  category: category,
++  disciplines: [Discipline.puta, if (jamby.isNotEmpty) Discipline.jamby],
++  targetAssignment: '',
++  putaRounds: puta,
++  totalPuta: totalPuta,
++  jambyRounds: jamby,
++  totalJamby: totalJamby,
++  shootOffScorePuta: shootOffPuta,
++  isTestData: isTestData,
++);
++
++Set<String> ids(Iterable<PrecheckItem> items) => {for (final i in items) i.id};
++
++void main() {
++  group('on the synthetic export', () {
++    late SynthBundle bundle;
++    late Directory dir;
++    late FirestoreExport ex;
++    late List<PrecheckItem> items;
++
++    setUpAll(() {
++      bundle = synth(1);
++      dir = Directory.systemTemp.createTempSync('atyrau_precheck_');
++      bundle.writeTo(dir.path);
++      ex = readExport('${dir.path}/export');
++      items = precheckItems(ex);
++    });
++    tearDownAll(() => dir.deleteSync(recursive: true));
++
++    test('finds exactly the planted items that need a decision', () {
++      final mismatch = caseOf(bundle, 'qualification_total_mismatch');
++      final invalid = caseOf(bundle, 'shot_invalid_value');
++      final sum = caseOf(bundle, 'shots_sum_mismatch');
++      final unknown = caseOf(bundle, 'unknown_value_current_athlete');
++      final decision = items.where((i) => i.level == ItemLevel.decision);
++      expect(ids(decision), {
++        'format_param/qualification_input/Puta',
++        'format_param/qualification_input/Jamby',
++        'format_param/qualification_input/Qalqan',
++        '${'shots_value/${invalid['path']}'}'
++            '/round_${invalid['round']}/athlete_${invalid['athlete']}',
++        'shots_sum/${sum['path']}/round_${sum['round']}/athlete_${sum['athlete']}',
++        'total_mismatch/${mismatch['path']}/Jamby',
++        issueItemId(ex.issues.single),
++      });
++      expect(
++        issueItemId(ex.issues.single),
++        startsWith('unknown_value/${unknown['path']}/disciplines/'),
++      );
++      final format = decision.firstWhere(
++        (i) => i.id == 'format_param/qualification_input/Puta',
++      );
++      expect(format.suggested, Resolution.formatParam);
++      expect(format.message, contains('end total'));
++    });
++
++    test('every resolved protest waits for an outcome', () {
++      final protests = items.where((i) => i.level == ItemLevel.protest);
++      final planted = [
++        for (final c
++            in (bundle.manifest['cases']! as List<Object?>)
++                .cast<Map<String, Object?>>())
++          if (c['case'] == 'protest_resolved') last(c['path']),
++      ];
++      expect({for (final p in protests) p.protestId}, planted.toSet());
++      expect(ids(protests), {
++        for (final p in planted) 'protest_outcome/protests/$p',
++      });
++    });
++
++    test('expected findings are info and do not block', () {
++      final info = items.where((i) => i.level == ItemLevel.info).toList();
++      final byKind = {for (final i in info) i.id: i.kind};
++      final noScore = caseOf(bundle, 'winner_without_score');
++      final notPlayed = caseOf(bundle, 'final_not_played');
++      final stale = caseOf(bundle, 'reopened_stale_arrows');
++      final archive = caseOf(bundle, 'test_archive');
++      final archived = caseOf(bundle, 'unknown_value_archive');
++      expect(
++        byKind.keys,
++        containsAll([
++          'winner_without_score/${noScore['path']}',
++          'match_not_played/${notPlayed['path']}',
++          'stale_arrows/${stale['path']}/round_${stale['round']}'
++              '/athlete_${stale['athlete']}',
++          'archive/${archive['path']}',
++        ]),
++      );
++      expect(
++        info.where((i) => i.kind == 'warning').map((i) => i.path).toSet(),
++        {'athletes__results.json', archived['path']},
++      );
++      expect(info, hasLength(6));
++    });
++
++    test('the report names no one', () {
++      final result = evaluate(items, PrecheckDecisions.empty);
++      final report = renderReport(
++        result,
++        ex,
++        decisionsSource: 'precheck_decisions.yaml (not found)',
++      );
++      for (final a in ex.athletes.values) {
++        expect(report, isNot(contains(a.fullName)));
++      }
++      for (final j in ex.judges.keys) {
++        expect(report, isNot(contains(j)));
++      }
++      for (final p in ex.protests.values) {
++        expect(report, isNot(contains(p.disputedByAthleteName!)));
++        expect(report, isNot(contains(p.resolutionNote!)));
++      }
++      expect(report, isNot(contains('Synth ')));
++      expect(report, isNot(contains('@example.test')));
++      for (final i in items) {
++        expect(report, contains(i.id));
++      }
++    });
++
++    test('item ids are stable between runs', () {
++      final again = tempDir();
++      synth(1).writeTo(again.path);
++      final second = precheckItems(readExport('${again.path}/export'));
++      expect([for (final i in second) i.id], [for (final i in items) i.id]);
++    });
++  });
++
++  group('the command', () {
++    late Directory dir;
++
++    setUp(() {
++      dir = tempDir();
++      synth(2).writeTo(dir.path);
++    });
++
++    test('unresolved items: exit 2, report and a decisions template', () async {
++      final report = '${dir.path}/precheck_report.md';
++      final r = await cli([
++        'precheck',
++        '${dir.path}/export',
++        '--report',
++        report,
++        '--decisions',
++        '${dir.path}/precheck_decisions.yaml',
++      ]);
++      expect(r.code, ExitCodes.unresolved, reason: r.err);
++      final text = File(report).readAsStringSync();
++      expect(text, contains('UNRESOLVED'));
++      expect(text, contains('protest_outcomes:'));
++      // The template decides nothing by itself: pasted as is, it is empty.
++      final template = text.substring(text.indexOf('```yaml') + 7);
++      final yaml = template.substring(0, template.indexOf('```'));
++      final pasted = PrecheckDecisions.parse(yaml);
++      expect(pasted.decisions, isEmpty);
++      expect(pasted.protestOutcomes, isEmpty);
++      expect(text, contains('SHA-256'));
++      expect(r.out, contains('unresolved'));
++    });
++
++    test('with every item decided: exit 0', () async {
++      final ex = readExport('${dir.path}/export');
++      final items = precheckItems(ex);
++      final b = StringBuffer('decisions:\n');
++      for (final i in items.where((i) => i.level == ItemLevel.decision)) {
++        b.writeln('  "${i.id}": ${(i.suggested ?? Resolution.dataError).wire}');
++      }
++      b.writeln('protest_outcomes:');
++      for (final i in items.where((i) => i.level == ItemLevel.protest)) {
++        b.writeln('  ${i.protestId}: rejected');
++      }
++      File('${dir.path}/d.yaml').writeAsStringSync('$b');
++      final report = '${dir.path}/r.md';
++      final r = await cli([
++        'precheck',
++        '${dir.path}/export',
++        '--report',
++        report,
++        '--decisions',
++        '${dir.path}/d.yaml',
++      ]);
++      expect(r.code, ExitCodes.ok, reason: r.err);
++      expect(File(report).readAsStringSync(), contains('all items decided'));
++    });
++
++    test('a resolved protest without an outcome still blocks', () async {
++      final ex = readExport('${dir.path}/export');
++      final items = precheckItems(ex);
++      final decisions = PrecheckDecisions(
++        decisions: {
++          for (final i in items.where((i) => i.level == ItemLevel.decision))
++            i.id: const Decision(Resolution.dataError),
++        },
++        protestOutcomes: {
++          items.firstWhere((i) => i.level == ItemLevel.protest).protestId!:
++              ProtestOutcome.upheld,
++        },
++      );
++      final result = evaluate(items, decisions);
++      expect(result.exitCode, ExitCodes.unresolved);
++      expect(result.unresolved.single.level, ItemLevel.protest);
++    });
++
++    test('a broken export is an error (exit 1)', () async {
++      File('${dir.path}/export/athletes.json').writeAsStringSync('{}');
++      final r = await cli(['precheck', '${dir.path}/export']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('athletes.json'));
++    });
++  });
++
++  group('decisions file', () {
++    test('both forms, protest outcomes', () {
++      final d = PrecheckDecisions.parse('''
++decisions:
++  "shots_sum/matches/m/round_2/athlete_2": fix
++  total_mismatch/athletes/a/Jamby:
++    decision: data_error
++    note: stored total was stale
++protest_outcomes:
++  p1: upheld
++  p2: rejected
++''');
++      expect(
++        d.decisions['shots_sum/matches/m/round_2/athlete_2']!.resolution,
++        Resolution.fix,
++      );
++      final t = d.decisions['total_mismatch/athletes/a/Jamby']!;
++      expect(t.resolution, Resolution.dataError);
++      expect(t.note, 'stored total was stale');
++      expect(d.protestOutcomes, {
++        'p1': ProtestOutcome.upheld,
++        'p2': ProtestOutcome.rejected,
++      });
++    });
++
++    test('an empty file is no decisions', () {
++      expect(PrecheckDecisions.parse('').decisions, isEmpty);
++    });
++
++    for (final (name, text, needle) in [
++      ('unknown value', 'decisions:\n  x: maybe\n', 'x'),
++      ('unknown top-level key', 'decision:\n  x: fix\n', 'decision'),
++      ('unknown outcome', 'protest_outcomes:\n  p1: accepted\n', 'p1'),
++      (
++        'unknown key in the long form',
++        'decisions:\n  x: {decision: fix, by: me}\n',
++        'by',
++      ),
++      ('not a map', '- a\n', 'map'),
++      ('invalid yaml', 'decisions: [\n', 'YAML'),
++    ]) {
++      test('rejects: $name', () {
++        expect(
++          () => PrecheckDecisions.parse(text),
++          throwsA(
++            isA<DecisionsFormatException>().having(
++              (e) => e.toString(),
++              'message',
++              contains(needle),
++            ),
++          ),
++        );
++      });
++    }
++
++    test('decisions for no item are listed, not blocking', () {
++      final items = [
++        PrecheckItem(
++          kind: 'total_mismatch',
++          path: 'athletes/a',
++          detail: 'Puta',
++          level: ItemLevel.decision,
++          message: 'm',
++        ),
++      ];
++      final result = evaluate(
++        items,
++        PrecheckDecisions(
++          decisions: {
++            'total_mismatch/athletes/a/Puta': const Decision(Resolution.fix),
++            'gone/x': const Decision(Resolution.fix),
++          },
++          protestOutcomes: {'nope': ProtestOutcome.upheld},
++        ),
++      );
++      expect(result.exitCode, ExitCodes.ok);
++      expect(result.staleDecisions, ['gone/x']);
++      expect(result.staleProtestOutcomes, ['nope']);
++    });
++  });
++
++  group('duel checks', () {
++    test('a consistent duel has no findings', () {
++      expect(duelItems('puta_mens_1_16_1', duel()), isEmpty);
++    });
++
++    test('arrows: value, length, sum', () {
++      final items = duelItems(
++        'puta_mens_final_1',
++        duel(
++          arrows: {
++            1: (athlete1: [...shots(4, 8), 1], athlete2: shots(4, 9)),
++            2: (athlete1: shots(6, 8), athlete2: shots(6, 9)),
++            3: (athlete1: shots(7, 9), athlete2: shots(4, 9)),
++          },
++        ),
++      );
++      expect(ids(items), {
++        'shots_length/matches/puta_mens_final_1/round_2/athlete_1',
++        'shots_sum/matches/puta_mens_final_1/round_3/athlete_2',
++      });
++      final bad = duelItems(
++        'jamby_mens_final_1',
++        duel(
++          rounds: const {
++            1: DuelRound(3, 2),
++            2: DuelRound(2, 2),
++            3: DuelRound(2, 2),
++          },
++          score1: 7,
++          score2: 6,
++          arrows: {
++            1: (athlete1: [1, 2, 0, 0, 0], athlete2: shots(2, 5)),
++          },
++        ),
++      );
++      expect(ids(bad), {
++        'shots_value/matches/jamby_mens_final_1/round_1/athlete_1',
++      });
++    });
++
++    test('stale arrows are info: no current round, or after a reopen', () {
++      final noRound = duelItems(
++        'puta_mens_final_1',
++        duel(
++          rounds: const {1: DuelRound(5, 4)},
++          score1: 5,
++          score2: 4,
++          arrows: {2: (athlete1: shots(3, 9), athlete2: shots(3, 9))},
++        ),
++      );
++      final stale = noRound.where((i) => i.kind == 'stale_arrows');
++      expect(stale.map((i) => i.level).toSet(), {ItemLevel.info});
++      expect(ids(noRound.where((i) => i.kind != 'stale_arrows')), {
++        'rounds_missing/matches/puta_mens_final_1',
++      });
++      expect(ids(stale), {
++        'stale_arrows/matches/puta_mens_final_1/round_2/athlete_1',
++        'stale_arrows/matches/puta_mens_final_1/round_2/athlete_2',
++      });
++      final reopened = duelItems(
++        'puta_mens_final_1',
++        duel(
++          reopenedAt: const FsTimestamp(1, 0),
++          arrows: {1: (athlete1: shots(3, 9), athlete2: shots(4, 9))},
++        ),
++      );
++      expect(ids(reopened), {
++        'stale_arrows/matches/puta_mens_final_1/round_1/athlete_1',
++      });
++      expect(reopened.single.level, ItemLevel.info);
++    });
++
++    test('round range and count, score sums', () {
++      final items = duelItems(
++        'jamby_womens_1_8_1',
++        duel(
++          rounds: const {
++            1: DuelRound(6, 4),
++            2: DuelRound(2, 2),
++            4: DuelRound(1, 0),
++          },
++          score1: 9,
++          score2: 6,
++        ),
++      );
++      expect(ids(items), {
++        'round_range/matches/jamby_womens_1_8_1/round_1/athlete_1',
++        'round_count/matches/jamby_womens_1_8_1/round_4',
++        'rounds_missing/matches/jamby_womens_1_8_1',
++      });
++      final sums = duelItems('puta_mens_1_16_1', duel(score1: 17));
++      expect(ids(sums), {'score_sum/matches/puta_mens_1_16_1/athlete_1'});
++    });
++
++    test('winner consistency and shoot-offs', () {
++      String only(MatchDoc m) =>
++          duelItems('puta_mens_1_16_1', m).map((i) => i.id).single;
++      expect(only(duel(winner: 'a2')), 'winner/matches/puta_mens_1_16_1');
++      expect(only(duel(winner: null)), 'winner/matches/puta_mens_1_16_1');
++      expect(only(duel(winner: 'zz')), 'winner/matches/puta_mens_1_16_1');
++      expect(only(duel(so1: 1, so2: 0)), 'winner/matches/puta_mens_1_16_1');
++      const tie = {1: DuelRound(5, 5), 2: DuelRound(6, 6), 3: DuelRound(7, 7)};
++      expect(
++        duelItems(
++          'puta_mens_1_16_1',
++          duel(rounds: tie, score1: 18, score2: 18, so1: 1, so2: 0),
++        ),
++        isEmpty,
++      );
++      expect(
++        only(duel(rounds: tie, score1: 18, score2: 18, so1: 1, so2: 1)),
++        'winner/matches/puta_mens_1_16_1',
++      );
++      expect(
++        only(duel(rounds: tie, score1: 18, score2: 18, so1: 0, so2: 1)),
++        'winner/matches/puta_mens_1_16_1',
++      );
++    });
++
++    test('unfinished matches', () {
++      final pending = duel(
++        rounds: const {},
++        score1: 0,
++        score2: 0,
++        winner: null,
++        status: MatchStatus.pending,
++      );
++      expect(
++        duelItems('puta_mens_final_1', pending).single.level,
++        ItemLevel.info,
++      );
++      final open = duelItems('puta_mens_1_8_2', pending).single;
++      expect(open.id, 'match_unfinished/matches/puta_mens_1_8_2');
++      expect(open.level, ItemLevel.decision);
++    });
++  });
++
++  group('qualification checks', () {
++    test('ends, totals, test data', () {
++      final items = qualificationItems({
++        'ok': athlete(),
++        'range': athlete(
++          jamby: const {1: 6, 2: 5, 3: 5, 4: 5, 5: 5},
++          totalJamby: 26,
++        ),
++        'count': athlete(puta: const {1: 5, 2: 5}, totalPuta: 10),
++        'sum': athlete(totalPuta: 36),
++        'test': athlete(isTestData: true),
++      });
++      expect(ids(items), {
++        'end_range/athletes/range/Jamby/end_1',
++        'end_count/athletes/count/Puta',
++        'total_mismatch/athletes/sum/Puta',
++        'test_athlete/athletes/test',
++      });
++    });
++
++    test('shoot-off values must separate a tie', () {
++      final lone = qualificationItems({
++        'a': athlete(shootOffPuta: 2),
++        'b': athlete(
++          puta: const {1: 6, 2: 5, 3: 5, 4: 5, 5: 5, 6: 5, 7: 5},
++          totalPuta: 36,
++        ),
++      });
++      expect(ids(lone), {'qual_shootoff/athletes/a/Puta'});
++      final dup = qualificationItems({
++        'a': athlete(shootOffPuta: 1),
++        'b': athlete(shootOffPuta: 1),
++        'c': athlete(shootOffPuta: 1, category: Category.womens),
++      });
++      expect(ids(dup), {
++        'qual_shootoff/athletes/a/Puta',
++        'qual_shootoff/athletes/b/Puta',
++        'qual_shootoff/athletes/c/Puta',
++      });
++      expect(
++        qualificationItems({
++          'a': athlete(shootOffPuta: 2),
++          'b': athlete(shootOffPuta: 1),
++        }),
++        isEmpty,
++      );
++    });
++  });
++}
+diff --git a/tools/atyrau/test/protocols_test.dart b/tools/atyrau/test/protocols_test.dart
+new file mode 100644
+index 0000000..b45bc81
+--- /dev/null
++++ b/tools/atyrau/test/protocols_test.dart
+@@ -0,0 +1,394 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:atyrau/src/cli.dart';
++import 'package:atyrau/src/commands.dart';
++import 'package:atyrau/src/protocols.dart';
++import 'package:atyrau/src/synth.dart';
++import 'package:test/test.dart';
++
++Directory tempDir() {
++  final d = Directory.systemTemp.createTempSync('atyrau_protocols_');
++  addTearDown(() => d.deleteSync(recursive: true));
++  return d;
++}
++
++Map<String, Object?> caseOf(SynthBundle b, String name) => [
++  for (final c
++      in (b.manifest['cases']! as List<Object?>).cast<Map<String, Object?>>())
++    if (c['case'] == name) c,
++].single;
++
++ProtocolSet parseSet(Map<String, String> files, String label) => {
++  for (final k in ProtocolKind.values)
++    k: parseProtocol(k, files[k.fileName]!, source: '$label/${k.fileName}'),
++};
++
++/// The same file with its data rows in reverse order.
++String reversed(String csv) {
++  final lines = const LineSplitter().convert(csv);
++  return '${[lines.first, ...lines.skip(1).toList().reversed].join('\n')}\n';
++}
++
++const qHeader =
++    'discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,'
++    'end_6,end_7,total,place';
++const qRow = 'Puta,Mens,1,A,9,9,9,9,9,9,7,61,1';
++
++Matcher formatError(int line, String text) => throwsA(
++  isA<ProtocolFormatException>()
++      .having((e) => e.line, 'line', line)
++      .having((e) => e.toString(), 'message', contains(text)),
++);
++
++void main() {
++  group('templates', () {
++    test('headers are the protocol columns, keys only', () {
++      for (final k in ProtocolKind.values) {
++        final text = File('templates/${k.fileName}').readAsStringSync();
++        expect(text, '${k.columns.join(',')}\n');
++        final empty = parseProtocol(k, text, source: k.fileName);
++        expect(empty.rows, isEmpty);
++      }
++      expect(ProtocolKind.qualification.columns, isNot(contains('name')));
++      expect(ProtocolKind.bracket.columns, isNot(contains('name')));
++    });
++  });
++
++  group('strict parsing', () {
++    ProtocolFile q(String body) => parseProtocol(
++      ProtocolKind.qualification,
++      '$qHeader\n$body',
++      source: 'q.csv',
++    );
++
++    test('a good row', () {
++      final f = q('$qRow\nJamby,Womens,13,B,5,4,5,3,5,,,22,2\n');
++      expect(f.rows, hasLength(2));
++      expect(f.rows[1].line, 3);
++      expect(f.rows[1].values['end_6'], '');
++      expect(f.rows[1].values['total'], '22');
++    });
++
++    test('numbers are normalised, cells trimmed', () {
++      final f = q('Puta, Mens ,01,A,09,9,9,9,9,9,7,61,1\n');
++      expect(f.rows.single.values['target'], '1');
++      expect(f.rows.single.values['category'], 'Mens');
++      expect(f.rows.single.values['end_1'], '9');
++    });
++
++    test('BOM, CRLF and quoted cells are accepted', () {
++      final f = parseProtocol(
++        ProtocolKind.qualification,
++        '﻿$qHeader\r\n"Puta","Mens",1,A,9,9,9,9,9,9,7,61,1\r\n\r\n',
++        source: 'q.csv',
++      );
++      expect(f.rows.single.values['discipline'], 'Puta');
++    });
++
++    test('unknown column', () {
++      expect(
++        () => parseProtocol(
++          ProtocolKind.qualification,
++          '$qHeader,name\n$qRow,x\n',
++          source: 'q.csv',
++        ),
++        formatError(1, 'unknown column "name"'),
++      );
++    });
++
++    test('missing and duplicate columns', () {
++      expect(
++        () => parseProtocol(
++          ProtocolKind.qualification,
++          'discipline,category,target,position\n',
++          source: 'q.csv',
++        ),
++        formatError(1, 'missing column'),
++      );
++      expect(
++        () => parseProtocol(
++          ProtocolKind.qualification,
++          '$qHeader,total\n',
++          source: 'q.csv',
++        ),
++        formatError(1, 'duplicate column "total"'),
++      );
++    });
++
++    test('columns in another order are fine', () {
++      final f = parseProtocol(
++        ProtocolKind.qualification,
++        'place,total,end_7,end_6,end_5,end_4,end_3,end_2,end_1,position,'
++        'target,category,discipline\n1,61,7,9,9,9,9,9,9,A,1,Mens,Puta\n',
++        source: 'q.csv',
++      );
++      expect(f.rows.single.values['end_7'], '7');
++    });
++
++    test('empty key', () {
++      expect(
++        () => q('$qRow\nPuta,Mens,,B,1,1,1,1,1,1,1,7,2\n'),
++        formatError(3, 'empty key column "target"'),
++      );
++    });
++
++    test('non-numeric sum', () {
++      expect(
++        () => q('Puta,Mens,1,A,9,9,x,9,9,9,7,61,1\n'),
++        formatError(2, 'end_3'),
++      );
++      expect(
++        () => q('Puta,Mens,1,A,9,9,9,9,9,9,7,6 1,1\n'),
++        formatError(2, 'not a number'),
++      );
++    });
++
++    test('bad key values', () {
++      expect(
++        () => q('Kishi Fetih,Mens,1,A,9,9,9,9,9,9,7,61,1\n'),
++        formatError(2, 'discipline'),
++      );
++      expect(
++        () => q('Puta,Juniors,1,A,9,9,9,9,9,9,7,61,1\n'),
++        formatError(2, 'category'),
++      );
++      expect(
++        () => q('Puta,Mens,A1,A,9,9,9,9,9,9,7,61,1\n'),
++        formatError(2, 'target'),
++      );
++      expect(
++        () => q('Puta,Mens,1,AA,9,9,9,9,9,9,7,61,1\n'),
++        formatError(2, 'position'),
++      );
++    });
++
++    test('wrong number of cells', () {
++      expect(() => q('Puta,Mens,1,A,9\n'), formatError(2, '5 cells'));
++    });
++
++    test('the same key twice', () {
++      expect(() => q('$qRow\n$qRow\n'), formatError(3, 'line 2'));
++    });
++
++    test('bracket rows: stage, slot, winner', () {
++      const h =
++          'discipline,category,stage,match,slot,target,position,round_1,'
++          'round_2,round_3,shoot_off,total,winner,place';
++      ProtocolFile b(String row) =>
++          parseProtocol(ProtocolKind.bracket, '$h\n$row\n', source: 'b.csv');
++      expect(
++        b('Puta,Mens,1_16,1,1,7,A,3,7,9,,19,0,').rows.single.key,
++        'Puta|Mens|1_16|1|1',
++      );
++      expect(
++        () => b('Puta,Mens,1_64,1,1,7,A,3,7,9,,19,0,'),
++        formatError(2, 'stage'),
++      );
++      expect(
++        () => b('Puta,Mens,1_16,1,3,7,A,3,7,9,,19,0,'),
++        formatError(2, 'slot'),
++      );
++      expect(
++        () => b('Puta,Mens,1_16,1,1,7,A,3,7,9,,19,2,'),
++        formatError(2, 'winner'),
++      );
++    });
++
++    test('an unterminated quote', () {
++      expect(
++        () => q('"Puta,Mens,1,A,9,9,9,9,9,9,7,61,1\n'),
++        formatError(2, 'quote'),
++      );
++    });
++  });
++
++  group('reconcile', () {
++    late SynthBundle b;
++    setUpAll(() => b = synth(5));
++
++    test('matching copies give the full expected set', () {
++      final a = parseSet(b.protocolsA, 'a');
++      final again = parseSet({
++        for (final e in b.protocolsA.entries) e.key: reversed(e.value),
++      }, 'b');
++      final r = reconcile(a, again);
++      expect(r.discrepancies, isEmpty);
++      for (final k in ProtocolKind.values) {
++        expect(r.matched[k], hasLength(a[k]!.rows.length));
++      }
++    });
++
++    test('the planted difference is reported, not expected', () {
++      final a = parseSet(b.protocolsA, 'copy_a');
++      final c = parseSet(b.protocolsB, 'copy_b');
++      final r = reconcile(a, c);
++      final planted = caseOf(b, 'protocol_copy_discrepancy');
++      final key = planted['key']! as Map<String, Object?>;
++      final keyText = [
++        key['discipline'],
++        key['category'],
++        key['target'],
++        key['position'],
++      ].join('|');
++      final d = r.discrepancies.single;
++      expect(d.kind, ProtocolKind.qualification);
++      expect(d.key, keyText);
++      expect(d.columns.single, (
++        column: planted['column'],
++        a: planted['value_a'],
++        b: planted['value_b'],
++      ));
++      // The lines point at the row in each copy.
++      final linesA = const LineSplitter().convert(
++        b.protocolsA['protocol_qualification.csv']!,
++      );
++      final linesB = const LineSplitter().convert(
++        b.protocolsB['protocol_qualification.csv']!,
++      );
++      final prefix =
++          '${key['discipline']},${key['category']},'
++          '${key['target']},${key['position']},';
++      expect(linesA[d.lineA! - 1], startsWith(prefix));
++      expect(linesB[d.lineB! - 1], startsWith(prefix));
++      expect(d.lineA, isNot(d.lineB));
++      expect(
++        r.matched[ProtocolKind.qualification]!.map((row) => row.key),
++        isNot(contains(keyText)),
++      );
++      expect(
++        r.matched[ProtocolKind.qualification],
++        hasLength(a[ProtocolKind.qualification]!.rows.length - 1),
++      );
++      expect(
++        r.matched[ProtocolKind.bracket],
++        hasLength(a[ProtocolKind.bracket]!.rows.length),
++      );
++      final report = renderReconcileReport(r);
++      expect(report, contains(keyText.replaceAll('|', ' / ')));
++      expect(report, contains('copy A line ${d.lineA}'));
++      expect(report, contains('copy B line ${d.lineB}'));
++    });
++
++    test('row order in the copies does not matter', () {
++      final a = parseSet(b.protocolsA, 'a');
++      final c = parseSet(b.protocolsB, 'b');
++      final one = reconcile(a, c);
++      final two = reconcile(c, a);
++      for (final k in ProtocolKind.values) {
++        expect(
++          protocolCsv(k, one.matched[k]!),
++          protocolCsv(k, two.matched[k]!),
++        );
++      }
++    });
++
++    test('a row in only one copy', () {
++      final a = parseProtocol(
++        ProtocolKind.qualification,
++        '$qHeader\n$qRow\nPuta,Mens,1,B,1,1,1,1,1,1,1,7,2\n',
++        source: 'a',
++      );
++      final c = parseProtocol(
++        ProtocolKind.qualification,
++        '$qHeader\n$qRow\n',
++        source: 'b',
++      );
++      final empty = {
++        ProtocolKind.bracket: parseProtocol(
++          ProtocolKind.bracket,
++          '${ProtocolKind.bracket.columns.join(',')}\n',
++          source: 'x',
++        ),
++      };
++      final r = reconcile(
++        {ProtocolKind.qualification: a, ...empty},
++        {ProtocolKind.qualification: c, ...empty},
++      );
++      final d = r.discrepancies.single;
++      expect(d.lineA, 3);
++      expect(d.lineB, isNull);
++      expect(renderReconcileReport(r), contains('missing in copy B'));
++      expect(r.matched[ProtocolKind.qualification], hasLength(1));
++    });
++  });
++
++  group('the command', () {
++    test('writes expected and the report; exit 2 on a discrepancy', () async {
++      final dir = tempDir();
++      synth(5).writeTo(dir.path);
++      final out = '${dir.path}/expected';
++      final report = '${dir.path}/reconcile_report.md';
++      final err = StringBuffer();
++      final code = await runCli(
++        [
++          'reconcile',
++          '${dir.path}/protocols/copy_a',
++          '${dir.path}/protocols/copy_b',
++          '--out',
++          out,
++          '--report',
++          report,
++        ],
++        out: StringBuffer(),
++        err: err,
++        handlers: commandHandlers,
++      );
++      expect(code, ExitCodes.unresolved, reason: '$err');
++      final expected = readProtocolDir(out);
++      expect(expected[ProtocolKind.bracket]!.rows, hasLength(384));
++      expect(File(report).readAsStringSync(), contains('1 discrepancy'));
++      // Written in canonical order: parsing and writing gives the same text.
++      for (final k in ProtocolKind.values) {
++        final text = File('$out/${k.fileName}').readAsStringSync();
++        expect(protocolCsv(k, expected[k]!.rows), text);
++      }
++    });
++
++    test('identical copies: exit 0', () async {
++      final dir = tempDir();
++      synth(5).writeTo(dir.path);
++      final code = await runCli(
++        [
++          'reconcile',
++          '${dir.path}/protocols/copy_a',
++          '${dir.path}/protocols/copy_a',
++          '--out',
++          '${dir.path}/expected',
++          '--report',
++          '${dir.path}/r.md',
++        ],
++        out: StringBuffer(),
++        err: StringBuffer(),
++        handlers: commandHandlers,
++      );
++      expect(code, ExitCodes.ok);
++    });
++
++    test('a malformed copy is an error naming file and line', () async {
++      final dir = tempDir();
++      synth(5).writeTo(dir.path);
++      final f = File('${dir.path}/protocols/copy_b/protocol_bracket.csv');
++      final lines = f.readAsLinesSync();
++      final cells = lines[4].split(',');
++      cells[11] = 'x'; // total
++      lines[4] = cells.join(',');
++      f.writeAsStringSync('${lines.join('\n')}\n');
++      final err = StringBuffer();
++      final code = await runCli(
++        [
++          'reconcile',
++          '${dir.path}/protocols/copy_a',
++          '${dir.path}/protocols/copy_b',
++          '--out',
++          '${dir.path}/expected',
++        ],
++        out: StringBuffer(),
++        err: err,
++        handlers: commandHandlers,
++      );
++      expect(code, ExitCodes.error);
++      expect('$err', contains('protocol_bracket.csv:5'));
++    });
++  });
++}
+diff --git a/tools/atyrau/test/synth_test.dart b/tools/atyrau/test/synth_test.dart
+new file mode 100644
+index 0000000..ebbffb7
+--- /dev/null
++++ b/tools/atyrau/test/synth_test.dart
+@@ -0,0 +1,489 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:atyrau/src/cli.dart';
++import 'package:atyrau/src/commands.dart';
++import 'package:atyrau/src/firestore/model.dart';
++import 'package:atyrau/src/firestore/reader.dart';
++import 'package:atyrau/src/synth.dart';
++import 'package:test/test.dart';
++
++Directory tempDir() {
++  final d = Directory.systemTemp.createTempSync('atyrau_synth_');
++  addTearDown(() => d.deleteSync(recursive: true));
++  return d;
++}
++
++/// All files under [dir] as relative path -> bytes.
++Map<String, List<int>> snapshot(Directory dir) => {
++  for (final e in dir.listSync(recursive: true).whereType<File>())
++    e.path.substring(dir.path.length + 1): e.readAsBytesSync(),
++};
++
++List<Map<String, Object?>> casesOf(SynthBundle b, String name) => [
++  for (final c in b.manifest['cases']! as List<Object?>)
++    if ((c! as Map<String, Object?>)['case'] == name) c as Map<String, Object?>,
++];
++
++Map<String, Object?> caseOf(SynthBundle b, String name) {
++  final all = casesOf(b, name);
++  expect(all, hasLength(1), reason: 'case $name');
++  return all.single;
++}
++
++void main() {
++  group('js-compatible JSON', () {
++    test('integer-like keys come first, ascending, like JSON.stringify', () {
++      expect(
++        jsStringify({
++          'b': 1,
++          '10': 2,
++          '2': {'x': <Object?>[], 'a': <String, Object?>{}},
++          'a': null,
++        }),
++        '{\n'
++        '  "2": {\n'
++        '    "x": [],\n'
++        '    "a": {}\n'
++        '  },\n'
++        '  "10": 2,\n'
++        '  "b": 1,\n'
++        '  "a": null\n'
++        '}',
++      );
++    });
++
++    test('a key with a leading zero is not an index', () {
++      expect(jsStringify({'b': 1, '01': 2}), '{\n  "b": 1,\n  "01": 2\n}');
++    });
++  });
++
++  group('determinism', () {
++    test('the same seed writes byte-identical files', () {
++      final a = tempDir();
++      final b = tempDir();
++      synth(7).writeTo(a.path);
++      synth(7).writeTo(b.path);
++      final sa = snapshot(a);
++      final sb = snapshot(b);
++      expect(sa.keys.toSet(), sb.keys.toSet());
++      for (final k in sa.keys) {
++        expect(sa[k], sb[k], reason: k);
++      }
++      expect(
++        sa.keys.toSet(),
++        containsAll([
++          'export/manifest.json',
++          'export/athletes.json',
++          'export/archives__results.json',
++          'protocols/copy_a/protocol_qualification.csv',
++          'protocols/copy_b/protocol_bracket.csv',
++          'synth_manifest.json',
++        ]),
++      );
++    });
++
++    test('every seed builds and reads (planted cases hold)', () {
++      for (var seed = 0; seed < 12; seed++) {
++        final dir = tempDir();
++        final b = synth(seed)..writeTo(dir.path);
++        final ex = readExport('${dir.path}/export');
++        expect(ex.issues, hasLength(1), reason: 'seed $seed');
++        final boundary = caseOf(b, 'boundary_shootoff');
++        expect(boundary['ranks'], [32, 33], reason: 'seed $seed');
++        expect(
++          casesOf(b, 'tie_within_top_n').where((t) => t['planted'] == true),
++          hasLength(1),
++          reason: 'seed $seed',
++        );
++      }
++    });
++
++    test('atyrau synth --seed N --out DIR writes the bundle', () async {
++      final dir = tempDir();
++      final out = StringBuffer();
++      final code = await runCli(
++        ['synth', '--seed', '4', '--out', dir.path],
++        out: out,
++        err: StringBuffer(),
++        handlers: commandHandlers,
++      );
++      expect(code, ExitCodes.ok);
++      expect(
++        File('${dir.path}/export/manifest.json').readAsStringSync(),
++        synth(4).exportFiles['manifest.json'],
++      );
++      expect('$out', contains('seed 4'));
++    });
++
++    test('a different seed gives a different export', () {
++      expect(
++        synth(7).exportFiles['athletes.json'],
++        isNot(synth(8).exportFiles['athletes.json']),
++      );
++    });
++  });
++
++  group('the export reads like a genuine one', () {
++    late FirestoreExport ex;
++    late SynthBundle bundle;
++
++    setUpAll(() {
++      bundle = synth(1);
++      final dir = Directory.systemTemp.createTempSync('atyrau_synth_');
++      bundle.writeTo(dir.path);
++      ex = readExport('${dir.path}/export');
++      dir.deleteSync(recursive: true);
++    });
++
++    test('the manifest has the backup_firestore.mjs --full shape', () {
++      final m =
++          jsonDecode(bundle.exportFiles['manifest.json']!)
++              as Map<String, Object?>;
++      expect(m.keys.toList(), [
++        'project',
++        'created_at',
++        'mode',
++        'collections',
++        'subcollections',
++        'files',
++      ]);
++      expect((m['collections']! as Map).keys.toList(), [
++        'athletes',
++        'matches',
++        'judges',
++        'bracket_config',
++        'protests',
++        'settings',
++        'broadcast',
++        'judge_feedback',
++        'archives',
++      ]);
++      final subs = m['subcollections']! as Map<String, Object?>;
++      expect(subs.keys.toList(), ['archives/*/results', 'athletes/*/results']);
++      expect((subs['archives/*/results']! as Map).keys.toList(), [
++        'documents',
++        'parents_scanned',
++        'parents_with_documents',
++        'errors',
++        'error_kinds',
++      ]);
++      expect(ex.manifest.mode, 'read-only full export');
++    });
++
++    test('no issue but the planted one; warnings are the expected info', () {
++      final planted = caseOf(bundle, 'unknown_value_current_athlete');
++      expect(ex.issues, hasLength(1));
++      expect(ex.issues.single.path, planted['path']);
++      expect(ex.issues.single.field, planted['field']);
++      expect(ex.issues.single.rawValue, planted['value']);
++      final notInfo = [
++        for (final w in ex.warnings)
++          if (w.level != WarningLevel.info) w,
++      ];
++      // The archive's unknown value is reported by the reader as a plain
++      // warning on the archived document (archives are only listed).
++      final archived = caseOf(bundle, 'unknown_value_archive');
++      expect(notInfo, hasLength(1));
++      expect(notInfo.single.path, archived['path']);
++      expect(notInfo.single.message, contains('Juniors'));
++    });
++
++    test('3 disciplines x 2 categories, a bracket of 32 each', () {
++      expect(ex.bracketConfigs.keys.toSet(), {
++        'puta_mens',
++        'puta_womens',
++        'jamby_mens',
++        'jamby_womens',
++        'qalqan_mens',
++        'qalqan_womens',
++      });
++      for (final c in ex.bracketConfigs.values) {
++        expect(c.size, 32);
++        expect(c.startStage, MatchStage.r16);
++      }
++      expect(ex.matches, hasLength(6 * (16 + 8 + 4 + 2 + 1 + 1)));
++      for (final prefix in ex.bracketConfigs.keys) {
++        final ids = ex.matches.keys.where((k) => k.startsWith('${prefix}_'));
++        expect(ids, hasLength(32), reason: prefix);
++      }
++    });
++
++    test('qualification is one integer per end, no arrows', () {
++      final a = ex.athletes.values.firstWhere(
++        (a) => a.disciplines.contains(Discipline.puta) && a.totalPuta > 0,
++      );
++      expect(a.putaRounds.keys.toList(), [1, 2, 3, 4, 5, 6, 7]);
++      for (final v in a.putaRounds.values) {
++        expect(v, inInclusiveRange(0, 9));
++      }
++      final j = ex.athletes.values.firstWhere(
++        (a) => a.disciplines.contains(Discipline.jamby),
++      );
++      expect(j.jambyRounds.keys.toList(), [1, 2, 3, 4, 5]);
++      expect(j.isFinishedJamby, isTrue);
++      expect(caseOf(bundle, 'end_total_input')['disciplines'], [
++        'Puta',
++        'Jamby',
++        'Qalqan',
++      ]);
++    });
++
++    test('names are pseudonyms; delegations by country', () {
++      final names = ex.athletes.values.map((a) => a.fullName).toSet();
++      expect(names, hasLength(ex.athletes.length));
++      for (final n in names) {
++        expect(n, startsWith('Synth '));
++      }
++      expect(ex.athletes.values.map((a) => a.country).toSet().length, 6);
++      for (final j in ex.judges.values) {
++        expect(j.id, endsWith('@example.test'));
++      }
++    });
++
++    test('1/16 pairs follow the old seeding (pairSeeds32)', () {
++      final m = ex.matches['puta_mens_1_16_2']!;
++      expect(m.athlete1Data!.rank, 17);
++      expect(m.athlete2Data!.rank, 16);
++      expect(m.matchId, 'puta_mens_1_16_2');
++      // Later stages are created by promotion, without generator fields.
++      final later = ex.matches['puta_mens_1_8_1']!;
++      expect(later.matchId, isNull);
++      expect(later.stage, isNull);
++      final first = ex.matches['puta_mens_1_16_1']!;
++      final second = ex.matches['puta_mens_1_16_2']!;
++      expect(later.athlete1Id, first.winnerId);
++      expect(later.athlete2Id, second.winnerId);
++    });
++
++    test('every finished duel has a consistent winner', () {
++      for (final e in ex.matches.entries) {
++        final m = e.value;
++        if (m.status != MatchStatus.finished) continue;
++        expect([m.athlete1Id, m.athlete2Id], contains(m.winnerId));
++        if (m.roundScores.isEmpty) continue;
++        if (m.score1 != m.score2) {
++          expect(
++            m.winnerId,
++            m.score1 > m.score2 ? m.athlete1Id : m.athlete2Id,
++            reason: e.key,
++          );
++        } else {
++          expect(m.shootOff1, isNot(m.shootOff2), reason: e.key);
++          expect(
++            m.winnerId,
++            m.shootOff1! > m.shootOff2! ? m.athlete1Id : m.athlete2Id,
++            reason: e.key,
++          );
++        }
++      }
++    });
++
++    test('planted: tie within the top N', () {
++      final ties = casesOf(bundle, 'tie_within_top_n');
++      final planted = ties.where((t) => t['planted'] == true).single;
++      expect(planted['discipline'], 'Puta');
++      expect(planted['category'], 'Mens');
++      final ids = (planted['athletes']! as List).cast<String>();
++      expect(ids.length, greaterThanOrEqualTo(2));
++      final totals = ids.map((id) => ex.athletes[id]!.totalPuta).toSet();
++      expect(totals, hasLength(1));
++      for (final r in (planted['ranks']! as List).cast<int>()) {
++        expect(r, lessThanOrEqualTo(32));
++      }
++    });
++
++    test('planted: shoot-off on the qualification boundary', () {
++      final c = caseOf(bundle, 'boundary_shootoff');
++      expect(c['discipline'], 'Qalqan');
++      expect(c['category'], 'Womens');
++      final ids = (c['athletes']! as List).cast<String>();
++      final athletes = ids.map((id) => ex.athletes[id]!).toList();
++      expect(athletes.map((a) => a.totalQalqan).toSet(), hasLength(1));
++      final values = athletes.map((a) => a.shootOffScoreQalqan!).toList();
++      expect(values.toSet(), hasLength(values.length));
++      // The first one (higher priority) is seeded 32nd, the next is out.
++      expect(values.first, greaterThan(values[1]));
++      final seeded = ex.matches.values
++          .where(
++            (m) => m.athlete1Data?.rank == 32 || m.athlete2Data?.rank == 32,
++          )
++          .where((m) => m.stage == MatchStage.r16)
++          .map((m) => m.athlete1Data!.rank == 32 ? m.athlete1Id : m.athlete2Id)
++          .toSet();
++      expect(seeded, contains(ids.first));
++      expect(seeded, isNot(contains(ids[1])));
++    });
++
++    test('planted: winner without a score, with no audit time', () {
++      final c = caseOf(bundle, 'winner_without_score');
++      final m = ex.matches[(c['path']! as String).split('/').last]!;
++      expect(m.status, MatchStatus.finished);
++      expect(m.winnerId, isNotNull);
++      expect(m.roundScores, isEmpty);
++      expect(m.score1 + m.score2, 0);
++      expect(caseOf(bundle, 'time_inferred')['path'], c['path']);
++      expect(m.lastEnteredAt, isNull);
++      expect(m.openedAt, isNull);
++    });
++
++    test('planted: resolved protests without an outcome', () {
++      final cs = casesOf(bundle, 'protest_resolved');
++      expect(cs, hasLength(2));
++      final kinds = <ProtestRecordType?>{};
++      for (final c in cs) {
++        final p = ex.protests[(c['path']! as String).split('/').last]!;
++        expect(p.status, ProtestStatus.resolved);
++        expect(p.resolutionNote, isNotNull);
++        kinds.add(p.recordType);
++      }
++      expect(kinds, {ProtestRecordType.match, ProtestRecordType.qualification});
++      final match = cs.firstWhere((c) => c['record_type'] == 'match');
++      // The duel screens store the lowercase segment of the match id.
++      expect(match['stored_category'], 'womens');
++    });
++
++    test('planted: a shot outside 0/1 in a final', () {
++      final c = caseOf(bundle, 'shot_invalid_value');
++      final m = ex.matches[(c['path']! as String).split('/').last]!;
++      expect(m.stage, isNull); // promoted, no generator fields
++      final arrows = m.arrowsByRound[c['round']]!;
++      final shots = c['athlete'] == 1 ? arrows.athlete1 : arrows.athlete2;
++      expect(shots.any((s) => s != 0 && s != 1), isTrue);
++      final score = c['athlete'] == 1
++          ? m.roundScores[c['round']]!.athlete1
++          : m.roundScores[c['round']]!.athlete2;
++      // Only the value is wrong: the sum still equals the stored round.
++      expect(shots.fold<int>(0, (a, b) => a + b), score);
++    });
++
++    test('planted: shots sum differs from the stored round total', () {
++      final c = caseOf(bundle, 'shots_sum_mismatch');
++      final m = ex.matches[(c['path']! as String).split('/').last]!;
++      final r = c['round']! as int;
++      final shots = c['athlete'] == 1
++          ? m.arrowsByRound[r]!.athlete1
++          : m.arrowsByRound[r]!.athlete2;
++      final score = c['athlete'] == 1
++          ? m.roundScores[r]!.athlete1
++          : m.roundScores[r]!.athlete2;
++      expect(shots.every((s) => s == 0 || s == 1), isTrue);
++      expect(shots.fold<int>(0, (a, b) => a + b), isNot(score));
++      expect(m.reopenedAt, isNull);
++    });
++
++    test('planted: a reopened final with stale arrows', () {
++      final c = caseOf(bundle, 'reopened_stale_arrows');
++      final m = ex.matches[(c['path']! as String).split('/').last]!;
++      expect(m.reopenedAt, isNotNull);
++      final r = c['round']! as int;
++      expect(m.roundScores[r], isNotNull);
++      final a = m.arrowsByRound[r]!;
++      final s = m.roundScores[r]!;
++      expect(
++        a.athlete1.fold<int>(0, (x, y) => x + y) != s.athlete1 ||
++            a.athlete2.fold<int>(0, (x, y) => x + y) != s.athlete2,
++        isTrue,
++      );
++    });
++
++    test('planted: a final that did not take place', () {
++      final c = caseOf(bundle, 'final_not_played');
++      final m = ex.matches[(c['path']! as String).split('/').last]!;
++      expect(m.status, MatchStatus.pending);
++      expect(m.athlete1Id, isNotNull);
++      expect(m.athlete2Id, isNotNull);
++      expect(m.winnerId, isNull);
++      final third = ex.matches[(c['third']! as String).split('/').last]!;
++      expect(third.status, MatchStatus.finished);
++    });
++
++    test('planted: a test archive with an unknown value', () {
++      final c = caseOf(bundle, 'test_archive');
++      final id = (c['path']! as String).split('/').last;
++      expect(ex.archives[id]!.tournamentName, isNotNull);
++      final results = ex.archiveResults[id]!;
++      expect(results, hasLength(c['results']));
++      for (final r in results.values) {
++        expect((r.raw! as Map)['isTestData'], isTrue);
++      }
++      final bad = caseOf(bundle, 'unknown_value_archive');
++      expect(
++        (results[(bad['path']! as String).split('/').last]!.raw!
++            as Map)[bad['field']],
++        bad['value'],
++      );
++    });
++
++    test('planted: the denied athletes/*/results subcollection', () {
++      final c = caseOf(bundle, 'denied_subcollection');
++      final sub = ex.manifest.subcollections['athletes/*/results']!;
++      expect(sub.errors, ex.athletes.length);
++      expect(sub.errorKinds, ['permission-denied']);
++      expect(c['path'], 'athletes/*/results');
++      expect(ex.athleteSeries, isEmpty);
++      expect(
++        ex.warnings.where((w) => w.path == 'athletes__results.json'),
++        hasLength(1),
++      );
++    });
++
++    test('planted: stored qualification total differs from its ends', () {
++      final c = caseOf(bundle, 'qualification_total_mismatch');
++      final a = ex.athletes[(c['path']! as String).split('/').last]!;
++      expect(c['discipline'], 'Jamby');
++      final sum = a.jambyRounds.values.fold<int>(0, (x, y) => x + y);
++      expect(a.totalJamby, isNot(sum));
++      expect(a.totalJamby, c['stored']);
++      expect(sum, c['ends_sum']);
++    });
++
++    test('planted: a target from the legacy targetAssignment only', () {
++      final c = caseOf(bundle, 'legacy_target_assignment');
++      final a = ex.athletes[(c['path']! as String).split('/').last]!;
++      expect(a.targetQalqan, isNull);
++      expect(a.targetAssignment, c['target']);
++      expect(a.disciplines, contains(Discipline.qalqan));
++    });
++  });
++
++  group('protocols', () {
++    test('two copies: same rows in another order, one planted difference', () {
++      final b = synth(3);
++      for (final f in ['protocol_qualification.csv', 'protocol_bracket.csv']) {
++        final a = const LineSplitter().convert(b.protocolsA[f]!);
++        final c = const LineSplitter().convert(b.protocolsB[f]!);
++        expect(a.first, c.first, reason: '$f header');
++        expect(a.length, c.length, reason: f);
++        expect(a.skip(1).toList(), isNot(c.skip(1).toList()), reason: f);
++        final onlyA = a.toSet().difference(c.toSet());
++        final onlyB = c.toSet().difference(a.toSet());
++        if (f == 'protocol_qualification.csv') {
++          expect(onlyA, hasLength(1));
++          expect(onlyB, hasLength(1));
++        } else {
++          expect(onlyA, isEmpty);
++          expect(onlyB, isEmpty);
++        }
++      }
++      final d = caseOf(b, 'protocol_copy_discrepancy');
++      expect(d['file'], 'protocol_qualification.csv');
++      expect(d['value_a'], isNot(d['value_b']));
++      final t = caseOf(b, 'protocol_transcription_error');
++      expect(t['file'], 'protocol_bracket.csv');
++    });
++
++    test('keys only: no names in the protocols', () {
++      final b = synth(3);
++      final text = b.protocolsA.values.join() + b.protocolsB.values.join();
++      expect(text, isNot(contains('Synth')));
++      expect(
++        const LineSplitter()
++            .convert(b.protocolsA['protocol_qualification.csv']!)
++            .first,
++        'discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,'
++        'end_6,end_7,total,place',
++      );
++    });
++  });
++}

@@ -7,3 +7,6 @@
 **Tests (it):** синтетика + синтетический `known_corrections.yaml` → код 0; удаление одной записи коррекций → код 2 и строка в отчёте; заложенная ошибка переноса протокола классифицируется как «ручная правка протокола или ошибка переноса».
 
 - [ ] Commit `feat(atyrau): recompute and three-source compare`.
+
+**Note (after Tasks 4–6):** command handlers take `(args, out, err)`; raw values from source documents are never written to files — use the masking helper (`value #<hash8> (N chars)`) as precheck does.
+**From the Tasks 4–6 re-review (settle in Task 9, before the guide is confirmed with the owner):** (1) one rule for a combined printed score cell `1+33` → `total` = 33, `shootoff` = `1+33`; make templates/README.md and synth.dart agree and parse it in compare; (2) guide wording: `winner` for final and third-place rows = the athlete who won; align column naming `shootoff` (qualification) vs `shoot_off` (bracket) to one name; (3) plant one under-filled bracket (bye) in synth so byes run end to end through reconcile and compare; (4) compare must require `unreconciled.csv` to be empty (or report coverage) — expected holds only agreed rows.

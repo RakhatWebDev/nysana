@@ -1,0 +1,1393 @@
+diff --git a/tools/atyrau/lib/src/cli.dart b/tools/atyrau/lib/src/cli.dart
+index 10f09e0..5f204ea 100644
+--- a/tools/atyrau/lib/src/cli.dart
++++ b/tools/atyrau/lib/src/cli.dart
+@@ -26,11 +26,15 @@ class PrecheckArgs extends CommandArgs {
+     required this.exportDir,
+     required this.report,
+     required this.decisions,
++    this.revealValues = false,
+   });
+ 
+   final String exportDir;
+   final String report;
+ 
++  /// Print the raw unknown values to stderr (never to a file).
++  final bool revealValues;
++
+   /// `precheck_decisions.yaml`; a missing file means no decisions yet.
+   final String decisions;
+ }
+@@ -201,11 +205,19 @@ List<CommandSpec> buildCommands() => [
+         'decisions',
+         defaultsTo: 'precheck_decisions.yaml',
+         help: "The owner's decisions (missing file: none yet).",
++      )
++      ..addFlag(
++        'reveal-values',
++        negatable: false,
++        help:
++            'Print the masked unknown values in clear to stderr (never to '
++            'the report).',
+       ),
+     build: (r) => PrecheckArgs(
+       exportDir: r.rest[0],
+       report: r.option('report')!,
+       decisions: r.option('decisions')!,
++      revealValues: r.flag('reveal-values'),
+     ),
+   ),
+   CommandSpec(
+@@ -305,7 +317,8 @@ List<CommandSpec> buildCommands() => [
+ ];
+ 
+ /// A command implementation. Returns the process exit code.
+-typedef CommandHandler = Future<int> Function(CommandArgs args, StringSink out);
++typedef CommandHandler =
++    Future<int> Function(CommandArgs args, StringSink out, StringSink err);
+ 
+ /// Runs the tool. [handlers] maps a command name to its implementation; a
+ /// command without one reports that it is not implemented yet (exit 1).
+@@ -369,7 +382,7 @@ Future<int> runCli(
+     return ExitCodes.error;
+   }
+   try {
+-    return await handler(parsed, out);
++    return await handler(parsed, out, err);
+   } on Exception catch (e) {
+     err.writeln('atyrau ${command.name}: $e');
+     return ExitCodes.error;
+diff --git a/tools/atyrau/lib/src/firestore/model.dart b/tools/atyrau/lib/src/firestore/model.dart
+index 7e6bd8f..a6cb1ad 100644
+--- a/tools/atyrau/lib/src/firestore/model.dart
++++ b/tools/atyrau/lib/src/firestore/model.dart
+@@ -22,14 +22,29 @@ enum WarningLevel {
+   warning,
+ }
+ 
++/// How a raw value appears in messages, reports and files: never the value
++/// itself (an unknown value may be free text, even a name), only a stable
++/// hash and its length. `atyrau precheck --reveal-values` prints the raw
++/// values to stderr.
++String maskValue(Object? raw) {
++  final text = '$raw';
++  return 'value #${sha256.convert(utf8.encode(text)).toString().substring(0, 8)}'
++      ' (${text.length} chars)';
++}
++
+ /// A non-fatal finding while reading an export.
+ class ExportWarning {
+   const ExportWarning(
+     this.path,
+     this.message, {
+     this.level = WarningLevel.warning,
++    this.rawValue,
+   });
+ 
++  /// The raw value the warning is about, when it names one ([message] shows
++  /// it masked). Never print it.
++  final Object? rawValue;
++
+   /// Document path, e.g. `matches/puta_mens_1_16_3` or
+   /// `archives/T_1/results/abc`.
+   final String path;
+@@ -71,7 +86,9 @@ class WarningSink {
+     String path,
+     String message, {
+     WarningLevel level = WarningLevel.warning,
+-  }) => items.add(ExportWarning(path, message, level: level));
++    Object? rawValue,
++  }) =>
++      items.add(ExportWarning(path, message, level: level, rawValue: rawValue));
+ 
+   void info(String path, String message) =>
+       add(path, message, level: WarningLevel.info);
+@@ -338,7 +355,7 @@ class FieldReader {
+     path,
+     key,
+     raw,
+-    'unknown value "$raw" '
++    'unknown ${maskValue(raw)} '
+     '(expected one of ${values.map((e) => e.wire).join(', ')})',
+   );
+ 
+@@ -1009,8 +1026,10 @@ class ProtestDoc {
+     if (fromId != null && fromField != fromId) {
+       w.add(
+         path,
+-        'field category "$rawCategory" does not match the category '
+-        '"${fromId.wire}" of the recordId match id; using the match id',
++        'field category ${maskValue(rawCategory)} does not match the '
++        'category "${fromId.wire}" of the recordId match id; using the match '
++        'id',
++        rawValue: rawCategory,
+       );
+     }
+     final category = fromId ?? fromField;
+@@ -1140,7 +1159,11 @@ class ArchivedAthlete {
+     }
+     w.items.addAll(local.items);
+     for (final i in local.issues) {
+-      w.add(i.path, 'archived athlete: field ${i.field}: ${i.message}');
++      w.add(
++        i.path,
++        'archived athlete: field ${i.field}: ${i.message}',
++        rawValue: i.rawValue,
++      );
+     }
+     return ArchivedAthlete(raw, parsed);
+   }
+diff --git a/tools/atyrau/lib/src/precheck.dart b/tools/atyrau/lib/src/precheck.dart
+index c4762f7..8112363 100644
+--- a/tools/atyrau/lib/src/precheck.dart
++++ b/tools/atyrau/lib/src/precheck.dart
+@@ -418,6 +418,53 @@ List<PrecheckItem> qualificationItems(Map<String, AthleteDoc> athletes) {
+   return items;
+ }
+ 
++/// A tie across the qualification cut (bracket size from `bracket_config`,
++/// else 32) where nobody has a shoot-off value: the old app then ordered by
++/// countback and name, a rule of the old app (a known_corrections category,
++/// core spec §7.6). Info: compare reports what it changes.
++List<PrecheckItem> cutItems(
++  Map<String, AthleteDoc> athletes, {
++  required Map<(Discipline, Category), int> sizes,
++}) {
++  final items = <PrecheckItem>[];
++  for (final d in _imported) {
++    for (final c in Category.values) {
++      final size = sizes[(d, c)] ?? 32;
++      final entrants = [
++        for (final a in athletes.values)
++          if (a.category == c && _rounds(a, d).isNotEmpty) a,
++      ];
++      if (entrants.length <= size) continue;
++      final totals = [for (final a in entrants) _total(a, d)]
++        ..sort((x, y) => y - x);
++      final t = totals[size - 1];
++      if (totals[size] != t) continue;
++      final group = [
++        for (final a in entrants)
++          if (_total(a, d) == t) a,
++      ];
++      if (group.any((a) => (_ownShootOff(a, d) ?? a.shootOffScore) != null)) {
++        continue; // shoot-off values present: qual_shootoff checks them
++      }
++      final above = totals.where((x) => x > t).length;
++      items.add(
++        PrecheckItem(
++          kind: 'cut_tie',
++          path: 'qualification_cut',
++          detail: '${d.wire}/${c.wire}',
++          level: ItemLevel.info,
++          message:
++              '${d.wire} ${c.wire}: ${group.length} athletes with total $t '
++              'for ${size - above} place(s) at the cut of $size, no '
++              'shoot-off values; the old app ordered them by countback, then '
++              'name (a rule of the old app: known_corrections)',
++        ),
++      );
++    }
++  }
++  return items;
++}
++
+ /// Discipline and stage from a match id (`puta_mens_1_16_3`,
+ /// `orta_azia_womens_final_1`).
+ (Discipline?, String?) _fromMatchId(String id) {
+@@ -649,6 +696,16 @@ List<PrecheckItem> precheckItems(FirestoreExport ex) {
+   }
+ 
+   items.addAll(qualificationItems(ex.athletes));
++  items.addAll(
++    cutItems(
++      ex.athletes,
++      sizes: {
++        for (final b in ex.bracketConfigs.values)
++          if (b.discipline != null && b.category != null)
++            (b.discipline!, b.category!): b.size,
++      },
++    ),
++  );
+   for (final id in _sortedKeys(ex.matches)) {
+     items.addAll(duelItems(id, ex.matches[id]!));
+   }
+@@ -755,7 +812,18 @@ class PrecheckResult {
+   int get exitCode => unresolved.isEmpty ? ExitCodes.ok : ExitCodes.unresolved;
+ }
+ 
++/// Matches decisions to items. A `format_param` decision on an item that is
++/// not a format question is a [DecisionsFormatException].
+ PrecheckResult evaluate(List<PrecheckItem> items, PrecheckDecisions d) {
++  for (final i in items) {
++    if (i.kind != 'format_param' &&
++        d.decisions[i.id]?.resolution == Resolution.formatParam) {
++      throw DecisionsFormatException(
++        '${i.id}: format_param is only for format_param items (use '
++        'data_error or fix)',
++      );
++    }
++  }
+   final decisionIds = {
+     for (final i in items)
+       if (i.level == ItemLevel.decision) i.id,
+@@ -891,7 +959,14 @@ String renderReport(
+       ..writeln()
+       ..writeln(
+         'Uncomment each line, choose the decision, add it to the decisions '
+-        'file and run precheck again. Nothing is pre-decided.',
++        'file and run precheck again. Nothing is pre-decided. `format_param` '
++        'is accepted only on `format_param/...` items.',
++      )
++      ..writeln()
++      ..writeln(
++        'Note: warning ids (`warning/<path>/<hash>`) hash the warning text; '
++        'a tool version that rewords a warning gives it a new id, and the '
++        'old decision then shows under "Decisions matching no item".',
+       )
+       ..writeln()
+       ..writeln('```yaml');
+@@ -915,8 +990,33 @@ String renderReport(
+   return b.toString();
+ }
+ 
+-/// `atyrau precheck <export> [--report] [--decisions]`.
+-Future<int> precheckCommand(CommandArgs args, StringSink out) async {
++/// Prints every masked value in clear, to [err] only (`--reveal-values`).
++void revealValues(FirestoreExport ex, StringSink err) {
++  final lines = <String>[
++    for (final i in ex.issues)
++      '${maskValue(i.rawValue)} = ${jsonEncode('${i.rawValue}')}  '
++          '(${i.path}, field ${i.field})',
++    for (final w in ex.warnings)
++      if (w.rawValue != null)
++        '${maskValue(w.rawValue)} = ${jsonEncode('${w.rawValue}')}  '
++            '(${w.path})',
++  ];
++  err.writeln(
++    lines.isEmpty
++        ? 'precheck: no masked values'
++        : 'precheck: masked values (stderr only, not in the report):',
++  );
++  for (final l in lines) {
++    err.writeln('  $l');
++  }
++}
++
++/// `atyrau precheck <export> [--report] [--decisions] [--reveal-values]`.
++Future<int> precheckCommand(
++  CommandArgs args,
++  StringSink out,
++  StringSink err,
++) async {
+   final a = args as PrecheckArgs;
+   final ex = readExport(a.exportDir);
+   final file = File(a.decisions);
+@@ -931,11 +1031,19 @@ Future<int> precheckCommand(CommandArgs args, StringSink out) async {
+     decisions = PrecheckDecisions.empty;
+     source = '${a.decisions} (not found: no decisions yet)';
+   }
++  if (a.revealValues) revealValues(ex, err);
+   final result = evaluate(precheckItems(ex), decisions);
+   File(
+     a.report,
+   ).writeAsStringSync(renderReport(result, ex, decisionsSource: source));
+   final info = result.items.where((i) => i.level == ItemLevel.info).length;
++  final stale =
++      result.staleDecisions.length + result.staleProtestOutcomes.length;
++  if (stale > 0) {
++    out.writeln(
++      'precheck: $stale decision(s) match no item (listed in the report)',
++    );
++  }
+   out.writeln(
+     result.unresolved.isEmpty
+         ? 'precheck: all ${result.items.length - info} item(s) decided, '
+diff --git a/tools/atyrau/lib/src/protocols.dart b/tools/atyrau/lib/src/protocols.dart
+index 9d88162..65a4c0d 100644
+--- a/tools/atyrau/lib/src/protocols.dart
++++ b/tools/atyrau/lib/src/protocols.dart
+@@ -7,9 +7,13 @@
+ /// `acceptance/atyrau/expected/`) and lists every disagreement with the line
+ /// of each copy, for a second look at the PDF.
+ ///
+-/// Parsing is strict: an unknown, missing or duplicate column, an empty key,
+-/// a value that is not a number, a key seen twice — each is a
+-/// [ProtocolFormatException] naming the file and line.
++/// Parsing is strict: an unknown, missing or duplicate column, an empty
++/// cell (write [noValue], `-`, when the protocol shows nothing), a value that
++/// is not a number, a key seen twice, Jamby ends 6–7 filled, a total that is
++/// not the sum of its ends or rounds, a played match without exactly one
++/// winner, a place outside the final and third-place rows — each is a
++/// [ProtocolFormatException] naming the file and line. The transcription
++/// guide is `templates/README.md`.
+ library;
+ 
+ import 'dart:io';
+@@ -31,6 +35,7 @@ enum ProtocolKind {
+       'end_6',
+       'end_7',
+       'total',
++      'shootoff',
+       'place',
+     ],
+   ),
+@@ -58,7 +63,7 @@ enum ProtocolKind {
+   final List<String> keyColumns;
+ 
+   /// The other columns. In the bracket, `target` and `position` name the
+-  /// athlete of the slot and must not be empty either.
++  /// athlete of the slot and are never [noValue] (a bye is `BYE` and `-`).
+   final List<String> valueColumns;
+ 
+   List<String> get columns => [...keyColumns, ...valueColumns];
+@@ -100,6 +105,16 @@ class ProtocolFile {
+ /// Both protocol files of one copy.
+ typedef ProtocolSet = Map<ProtocolKind, ProtocolFile>;
+ 
++/// The explicit "the protocol has no value here" token (an empty cell is an
++/// error, so a forgotten cell is never read as "no value").
++const noValue = '-';
++
++/// The target cell of a bye slot (its position is [noValue]).
++const byeTarget = 'BYE';
++
++/// Longest number accepted in a cell.
++const _maxDigits = 4;
++
+ // ---------------------------------------------------------------------------
+ // CSV
+ 
+@@ -118,7 +133,14 @@ List<(int, List<String>)> _records(String text, String source) {
+     final cells = <String>[];
+     final cell = StringBuffer();
+     var quoted = false;
++    var closed = false; // a quoted cell ended; only "," may follow
+     var j = 0;
++    Never quoteError() => throw ProtocolFormatException(
++      source,
++      i + 1,
++      'a quote inside cell ${cells.length + 1} (quotes may only enclose a '
++      'whole cell)',
++    );
+     while (j < line.length) {
+       final ch = line[j];
+       if (quoted) {
+@@ -128,15 +150,20 @@ List<(int, List<String>)> _records(String text, String source) {
+             j++;
+           } else {
+             quoted = false;
++            closed = true;
+           }
+         } else {
+           cell.write(ch);
+         }
+-      } else if (ch == '"') {
+-        quoted = true;
+       } else if (ch == ',') {
+         cells.add(cell.toString());
+         cell.clear();
++        closed = false;
++      } else if (ch == '"') {
++        if (closed || cell.toString().trim().isNotEmpty) quoteError();
++        quoted = true;
++      } else if (closed) {
++        if (ch.trim().isNotEmpty) quoteError();
+       } else {
+         cell.write(ch);
+       }
+@@ -168,6 +195,7 @@ String protocolCsv(ProtocolKind kind, List<ProtocolRow> rows) {
+ 
+ final _number = RegExp(r'^[0-9]+$');
+ final _position = RegExp(r'^[A-Z]$');
++final _shootoff = RegExp(r'^[0-9]{1,4}(\+[0-9]{1,4})*$');
+ const _stages = ['1_32', '1_16', '1_8', '1_4', '1_2', 'final', 'third'];
+ 
+ final _disciplines = [for (final d in Discipline.values) d.wire];
+@@ -231,6 +259,7 @@ ProtocolFile parseProtocol(
+     for (final c in kind.columns) {
+       values[c] = _value(kind, c, raw[c]!, source, line);
+     }
++    _checkRow(kind, values, source, line);
+     final key = [for (final c in kind.keyColumns) values[c]].join('|');
+     final before = byKey[key];
+     if (before != null) {
+@@ -243,9 +272,103 @@ ProtocolFile parseProtocol(
+     byKey[key] = line;
+     rows.add(ProtocolRow(line, Map.unmodifiable(values), key));
+   }
++  if (kind == ProtocolKind.bracket) _checkMatches(rows, source);
+   return ProtocolFile(kind, source, List.unmodifiable(rows));
+ }
+ 
++bool _isNumber(String v) => v != noValue && v != byeTarget;
++
++/// Checks within one row: Jamby's ends 6–7, sums, place, byes.
++void _checkRow(
++  ProtocolKind kind,
++  Map<String, String> v,
++  String source,
++  int line,
++) {
++  Never bad(String why) => throw ProtocolFormatException(source, line, why);
++  final (parts, label) = switch (kind) {
++    ProtocolKind.qualification => (
++      [
++        for (var i = 1; i <= (v['discipline'] == 'Jamby' ? 5 : 7); i++)
++          'end_$i',
++      ],
++      'ends',
++    ),
++    ProtocolKind.bracket => (['round_1', 'round_2', 'round_3'], 'rounds'),
++  };
++  if (kind == ProtocolKind.qualification && v['discipline'] == 'Jamby') {
++    for (final c in ['end_6', 'end_7']) {
++      if (v[c] != noValue) {
++        bad('column "$c": Jamby has 5 ends, write "$noValue"');
++      }
++    }
++  }
++  final total = v['total']!;
++  if (_isNumber(total) && parts.every((c) => _isNumber(v[c]!))) {
++    final sum = parts.fold(0, (a, c) => a + int.parse(v[c]!));
++    if (sum != int.parse(total)) {
++      bad('column "total": $total, but the $label sum to $sum');
++    }
++  }
++  if (kind == ProtocolKind.bracket) {
++    final end = v['stage'] == 'final' || v['stage'] == 'third';
++    if (!end && v['place'] != noValue) {
++      bad(
++        'column "place": only final and third-place rows have a place '
++        '(write "$noValue")',
++      );
++    }
++    final bye = v['target'] == byeTarget;
++    if (bye != (v['position'] == noValue)) {
++      bad(
++        bye
++            ? 'column "position": a $byeTarget slot has position "$noValue"'
++            : 'column "position": "$noValue" is only for a $byeTarget slot',
++      );
++    }
++  }
++}
++
++/// Checks across the two rows of each match: both slots present, and a
++/// played match (any total or winner shown) has exactly one winner.
++void _checkMatches(List<ProtocolRow> rows, String source) {
++  final matches = <String, List<ProtocolRow>>{};
++  for (final r in rows) {
++    final v = r.values;
++    matches
++        .putIfAbsent(
++          [v['discipline'], v['category'], v['stage'], v['match']].join('|'),
++          () => [],
++        )
++        .add(r);
++  }
++  for (final pair in matches.values) {
++    final last = pair.map((r) => r.line).reduce((a, b) => a > b ? a : b);
++    if (pair.length != 2) {
++      final has = pair.single.values['slot'];
++      throw ProtocolFormatException(
++        source,
++        last,
++        'match has no slot ${has == '1' ? 2 : 1} row',
++      );
++    }
++    final played = pair.any(
++      (r) => r.values['winner'] != noValue || r.values['total'] != noValue,
++    );
++    if (!played) continue;
++    final winners = [for (final r in pair) r.values['winner']]..sort();
++    if (winners[0] != '0' || winners[1] != '1') {
++      throw ProtocolFormatException(
++        source,
++        last,
++        'a played match needs exactly one winner (1) and one loser (0); '
++        'lines ${pair.map((r) => r.line).join(' and ')} have '
++        '${pair.map((r) => r.values['winner']).join(' and ')}',
++      );
++    }
++  }
++}
++
+ String _value(
+   ProtocolKind kind,
+   String column,
+@@ -255,18 +378,30 @@ String _value(
+ ) {
+   Never bad(String why) =>
+       throw ProtocolFormatException(source, line, 'column "$column": $why');
+-  final isKey =
+-      kind.keyColumns.contains(column) ||
+-      column == 'target' ||
+-      column == 'position';
+   if (v.isEmpty) {
+-    if (isKey) {
+-      throw ProtocolFormatException(source, line, 'empty key column "$column"');
++    throw ProtocolFormatException(
++      source,
++      line,
++      'empty cell in column "$column" (write "$noValue" when the protocol '
++      'shows no value)',
++    );
++  }
++  final isKey = kind.keyColumns.contains(column);
++  if (v == noValue) {
++    if (isKey || (column == 'target')) {
++      throw ProtocolFormatException(
++        source,
++        line,
++        'key column "$column" cannot be "$noValue"',
++      );
+     }
+-    return '';
++    return noValue;
+   }
+   String number() {
+     if (!_number.hasMatch(v)) bad('"$v" is not a number');
++    if (v.length > _maxDigits) {
++      bad('"$v" is too long for a number (at most $_maxDigits digits)');
++    }
+     return '${int.parse(v)}';
+   }
+ 
+@@ -287,6 +422,8 @@ String _value(
+     case 'position':
+       if (!_position.hasMatch(v)) bad('"$v" is not one letter A-Z');
+       return v;
++    case 'target' when kind == ProtocolKind.bracket && v == byeTarget:
++      return v;
+     case 'target' || 'match':
+       final n = number();
+       if (n == '0') bad('must be 1 or more');
+@@ -299,6 +436,11 @@ String _value(
+       final n = number();
+       if (n != '0' && n != '1') bad('"$v" is not 0 or 1');
+       return n;
++    case 'shootoff':
++      if (!_shootoff.hasMatch(v)) {
++        bad('"$v" is not a printed shoot-off like 1+33 (digits and +)');
++      }
++      return v;
+     default:
+       return number();
+   }
+@@ -463,8 +605,31 @@ String renderReconcileReport(ReconcileResult r) {
+   return b.toString();
+ }
+ 
+-/// `atyrau reconcile <copyA> <copyB> [--out] [--report]`.
+-Future<int> reconcileCommand(CommandArgs args, StringSink out) async {
++/// `unreconciled.csv`: the rows still to be checked against the PDF, keys,
++/// lines and column names only (no values).
++String unreconciledCsv(ReconcileResult r) {
++  final b = StringBuffer()..writeln('file,key,line_a,line_b,columns');
++  for (final d in r.discrepancies) {
++    b.writeln(
++      [
++        d.kind.fileName,
++        _csvCell(d.key.replaceAll('|', '/')),
++        d.lineA ?? noValue,
++        d.lineB ?? noValue,
++        d.columns.isEmpty ? noValue : d.columns.map((c) => c.column).join(';'),
++      ].join(','),
++    );
++  }
++  return b.toString();
++}
++
++/// `atyrau reconcile <copyA> <copyB> [--out] [--report]`. Writes the
++/// matching rows and `unreconciled.csv` to `--out`.
++Future<int> reconcileCommand(
++  CommandArgs args,
++  StringSink out,
++  StringSink err,
++) async {
+   final a = args as ReconcileArgs;
+   final result = reconcile(readProtocolDir(a.copyA), readProtocolDir(a.copyB));
+   Directory(a.outDir).createSync(recursive: true);
+@@ -473,6 +638,9 @@ Future<int> reconcileCommand(CommandArgs args, StringSink out) async {
+       '${a.outDir}/${k.fileName}',
+     ).writeAsStringSync(protocolCsv(k, result.matched[k]!));
+   }
++  File(
++    '${a.outDir}/unreconciled.csv',
++  ).writeAsStringSync(unreconciledCsv(result));
+   File(a.report).writeAsStringSync(renderReconcileReport(result));
+   final n = result.discrepancies.length;
+   out.writeln(
+diff --git a/tools/atyrau/lib/src/synth.dart b/tools/atyrau/lib/src/synth.dart
+index b639265..9c71358 100644
+--- a/tools/atyrau/lib/src/synth.dart
++++ b/tools/atyrau/lib/src/synth.dart
+@@ -23,7 +23,7 @@ import 'package:crypto/crypto.dart';
+ 
+ import 'cli.dart';
+ import 'firestore/model.dart' show Category, Discipline;
+-import 'protocols.dart' show ProtocolKind;
++import 'protocols.dart' show ProtocolKind, noValue;
+ 
+ // ---------------------------------------------------------------------------
+ // Randomness
+@@ -407,7 +407,11 @@ class SynthBundle {
+ }
+ 
+ /// `atyrau synth --seed N --out DIR`.
+-Future<int> synthCommand(CommandArgs args, StringSink out) async {
++Future<int> synthCommand(
++  CommandArgs args,
++  StringSink out,
++  StringSink err,
++) async {
+   final a = args as SynthArgs;
+   synth(a.seed).writeTo(a.outDir);
+   out.writeln(
+@@ -1199,8 +1203,10 @@ class _Builder {
+       a.legacyTarget.contains(d) ? a.targetAssignment : a.target[d]!;
+ 
+   (Map<String, String>, Map<String, String>) buildProtocols() {
+-    // Qualification: every entrant; places 1..32 in protocol order, below
+-    // the cut equal totals share a place.
++    // Qualification: every entrant, in the printed order, the place copied
++    // as printed (this synthetic protocol prints 1..n; no shared-place rule
++    // is invented). Ends a discipline does not have and absent shoot-offs
++    // are "-" (templates/README.md).
+     final qual = <List<String>>[];
+     for (final ds in _discs) {
+       final d = ds.discipline;
+@@ -1209,9 +1215,7 @@ class _Builder {
+         for (var i = 0; i < ranked.length; i++) {
+           final a = ranked[i];
+           final truth = a.endsSum(d);
+-          final place = i < 32
+-              ? i + 1
+-              : 1 + ranked.where((x) => x.endsSum(d) > truth).length;
++          final place = i + 1;
+           final (t, p) = splitTarget(targetOf(a, d));
+           final e = a.ends[d]!;
+           qual.add([
+@@ -1219,8 +1223,10 @@ class _Builder {
+             c.wire,
+             t,
+             p,
+-            for (var k = 0; k < 7; k++) k < e.length ? '${e[k]}' : '',
++            for (var k = 0; k < 7; k++) k < e.length ? '${e[k]}' : noValue,
+             '$truth',
++            // The printed shoot-off; here the boundary priority.
++            a.shootOff[d] == null ? noValue : '${a.shootOff[d]}',
+             '$place',
+           ]);
+         }
+@@ -1244,7 +1250,7 @@ class _Builder {
+               place = '${m.winner == a ? base : base + 1}';
+             }
+             final r = m.rounds;
+-            String so(int? v) => v == null ? '' : '$v';
++            String so(int? v) => v == null ? noValue : '$v';
+             bracketRows.add([
+               ds.wire,
+               c.wire,
+@@ -1254,11 +1260,11 @@ class _Builder {
+               t,
+               p,
+               for (var k = 1; k <= 3; k++)
+-                r[k] == null ? '' : '${slot == 1 ? r[k]!.$1 : r[k]!.$2}',
++                r[k] == null ? noValue : '${slot == 1 ? r[k]!.$1 : r[k]!.$2}',
+               so(slot == 1 ? m.shootOff1 : m.shootOff2),
+-              r.isEmpty ? '' : '${slot == 1 ? m.score1 : m.score2}',
+-              m.winner == null ? '' : (m.winner == a ? '1' : '0'),
+-              place ?? '',
++              r.isEmpty ? noValue : '${slot == 1 ? m.score1 : m.score2}',
++              m.winner == null ? noValue : (m.winner == a ? '1' : '0'),
++              place ?? noValue,
+             ]);
+           }
+         }
+@@ -1313,14 +1319,32 @@ class _Builder {
+     rng
+       ..shuffle(qualB)
+       ..shuffle(bracketB);
+-    final target = order[(Discipline.puta, Category.womens)]![9];
+-    final (tt, tp) = splitTarget(targetOf(target, Discipline.puta));
+-    final row = qualB.firstWhere(
+-      (r) => r[0] == 'Puta' && r[1] == 'Womens' && r[2] == tt && r[3] == tp,
+-    );
+-    const col = 7; // end_4
+-    final before = row[col];
+-    row[col] = before == '9' ? '8' : '${int.parse(before) + 1}';
++    // Two end values transposed (the sum, and so the total, still agree).
++    // Rank 10 of Puta Womens, or the next athlete with two different ends.
++    final ranked = order[(Discipline.puta, Category.womens)]!;
++    late List<String> row;
++    late int col1;
++    late int col2;
++    late String tt;
++    late String tp;
++    for (var i = 9; ; i++) {
++      (tt, tp) = splitTarget(targetOf(ranked[i], Discipline.puta));
++      row = qualB.firstWhere(
++        (r) => r[0] == 'Puta' && r[1] == 'Womens' && r[2] == tt && r[3] == tp,
++      );
++      col1 = 5; // end_2
++      final other = [
++        for (var k = 6; k <= 10; k++)
++          if (row[k] != row[col1]) k,
++      ];
++      if (other.isNotEmpty) {
++        col2 = other.first;
++        break;
++      }
++    }
++    final before = [row[col1], row[col2]];
++    row[col1] = before[1];
++    row[col2] = before[0];
+     cases.add({
+       'case': 'protocol_copy_discrepancy',
+       'file': 'protocol_qualification.csv',
+@@ -1330,9 +1354,12 @@ class _Builder {
+         'target': tt,
+         'position': tp,
+       },
+-      'column': ProtocolKind.qualification.columns[col],
+-      'value_a': before,
+-      'value_b': row[col],
++      'columns': [
++        ProtocolKind.qualification.columns[col1],
++        ProtocolKind.qualification.columns[col2],
++      ],
++      'values_a': before,
++      'values_b': [row[col1], row[col2]],
+     });
+ 
+     return (
+diff --git a/tools/atyrau/templates/protocol_qualification.csv b/tools/atyrau/templates/protocol_qualification.csv
+index 2bfeaa1..d26baa7 100644
+--- a/tools/atyrau/templates/protocol_qualification.csv
++++ b/tools/atyrau/templates/protocol_qualification.csv
+@@ -1 +1 @@
+-discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,end_6,end_7,total,place
++discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,end_6,end_7,total,shootoff,place
+diff --git a/tools/atyrau/test/cli_test.dart b/tools/atyrau/test/cli_test.dart
+index 1d5ccfe..44df728 100644
+--- a/tools/atyrau/test/cli_test.dart
++++ b/tools/atyrau/test/cli_test.dart
+@@ -7,7 +7,7 @@ Future<({int code, String out, String err, List<CommandArgs> seen})> run(
+   final out = StringBuffer();
+   final err = StringBuffer();
+   final seen = <CommandArgs>[];
+-  Future<int> capture(CommandArgs a, StringSink _) async {
++  Future<int> capture(CommandArgs a, StringSink _, StringSink _) async {
+     seen.add(a);
+     return ExitCodes.ok;
+   }
+@@ -232,7 +232,7 @@ void main() {
+         ['compare', 'a', 'b'],
+         out: StringBuffer(),
+         err: StringBuffer(),
+-        handlers: {'compare': (a, o) async => ExitCodes.unresolved},
++        handlers: {'compare': (a, o, e) async => ExitCodes.unresolved},
+       );
+       expect(code, ExitCodes.unresolved);
+     });
+@@ -243,7 +243,9 @@ void main() {
+         ['compare', 'a', 'b'],
+         out: StringBuffer(),
+         err: err,
+-        handlers: {'compare': (a, o) async => throw const FormatException('x')},
++        handlers: {
++          'compare': (a, o, e) async => throw const FormatException('x'),
++        },
+       );
+       expect(code, ExitCodes.error);
+       expect(err.toString(), contains('atyrau compare'));
+@@ -257,7 +259,7 @@ void main() {
+         ['compare', 'a', 'b'],
+         out: StringBuffer(),
+         err: err,
+-        handlers: {'compare': (a, o) async => (v as String).length},
++        handlers: {'compare': (a, o, e) async => (v as String).length},
+       );
+       expect(code, ExitCodes.error);
+       expect(err.toString(), contains('atyrau compare'));
+diff --git a/tools/atyrau/test/firestore_test.dart b/tools/atyrau/test/firestore_test.dart
+index bd43598..364922c 100644
+--- a/tools/atyrau/test/firestore_test.dart
++++ b/tools/atyrau/test/firestore_test.dart
+@@ -609,10 +609,29 @@ void main() {
+         'discipline': 'Orta Azia',
+       }, w);
+       expect(p.category, Category.womens);
+-      expect(w.items.single.message, contains('azia'));
++      expect(w.items.single.message, contains(maskValue('azia')));
++      expect(w.items.single.message, isNot(contains('"azia"')));
++      expect(w.items.single.rawValue, 'azia');
+       expect(w.issues, isEmpty);
+     });
+ 
++    test('unknown values are masked in messages, kept raw in the issue', () {
++      final w = WarningSink();
++      AthleteDoc.parse(
++        'athletes/a1',
++        athleteJson(extra: {'category': 'Surname, Name'}),
++        w,
++      );
++      final i = w.issues.single;
++      expect(i.rawValue, 'Surname, Name');
++      expect(i.message, isNot(contains('Surname')));
++      expect(i.message, contains(maskValue('Surname, Name')));
++      expect(
++        maskValue('Surname, Name'),
++        matches(RegExp(r'^value #[0-9a-f]{8} \(13 chars\)$')),
++      );
++    });
++
+     test('an unknown category on a qualification protest is an issue', () {
+       final w = WarningSink();
+       final p = ProtestDoc.parse('protests/p1', {
+@@ -701,10 +720,16 @@ void main() {
+       final paths = e.warnings.map((w) => w.path).toList();
+       expect(paths, contains('archives/Tournament_1_1/results/a2'));
+       expect(paths, contains('archives/Tournament_1_1/results/a3'));
++      final text = e.warnings.map((w) => w.message).join('\n');
+       expect(
+-        e.warnings.map((w) => w.message).join('\n'),
+-        allOf(contains('Kishi Fetih'), contains('total_puta')),
++        text,
++        allOf(contains(maskValue('Kishi Fetih')), contains('total_puta')),
++      );
++      expect(text, isNot(contains('Kishi Fetih')));
++      final masked = e.warnings.singleWhere(
++        (w) => w.path == 'archives/Tournament_1_1/results/a2',
+       );
++      expect(masked.rawValue, 'Kishi Fetih');
+     });
+ 
+     test('permission-denied on athletes/*/results is a warning', () {
+diff --git a/tools/atyrau/test/precheck_test.dart b/tools/atyrau/test/precheck_test.dart
+index 8ecdecd..b3709b2 100644
+--- a/tools/atyrau/test/precheck_test.dart
++++ b/tools/atyrau/test/precheck_test.dart
+@@ -1,3 +1,4 @@
++import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'package:atyrau/src/cli.dart';
+@@ -6,6 +7,7 @@ import 'package:atyrau/src/firestore/model.dart';
+ import 'package:atyrau/src/firestore/reader.dart';
+ import 'package:atyrau/src/precheck.dart';
+ import 'package:atyrau/src/synth.dart';
++import 'package:crypto/crypto.dart';
+ import 'package:test/test.dart';
+ 
+ Directory tempDir() {
+@@ -21,6 +23,22 @@ Map<String, Object?> caseOf(SynthBundle b, String name) => [
+ 
+ String last(Object? path) => (path! as String).split('/').last;
+ 
++/// Rewrites JSON files of the export in [dir] and fixes their manifest hash.
++void edit(String dir, String file, void Function(Map<String, Object?>) f) {
++  final data =
++      jsonDecode(File('$dir/$file').readAsStringSync()) as Map<String, Object?>;
++  f(data);
++  final text = jsStringify(data);
++  File('$dir/$file').writeAsStringSync(text);
++  final manifest =
++      jsonDecode(File('$dir/manifest.json').readAsStringSync())
++          as Map<String, Object?>;
++  (manifest['files']! as Map<String, Object?>)[file] = sha256
++      .convert(utf8.encode(text))
++      .toString();
++  File('$dir/manifest.json').writeAsStringSync(jsStringify(manifest));
++}
++
+ Future<({int code, String out, String err})> cli(List<String> args) async {
+   final out = StringBuffer();
+   final err = StringBuffer();
+@@ -278,6 +296,81 @@ void main() {
+       expect(result.unresolved.single.level, ItemLevel.protest);
+     });
+ 
++    test('a name-like unknown value never reaches the report', () async {
++      const planted = 'Surname, Name';
++      final export = '${dir.path}/export';
++      edit(export, 'athletes.json', (docs) {
++        final first = docs.keys.first;
++        (docs[first]! as Map<String, Object?>)['category'] = planted;
++      });
++      edit(export, 'archives__results.json', (archives) {
++        final results = archives.values.first! as Map<String, Object?>;
++        (results.values.first! as Map<String, Object?>)['category'] = planted;
++      });
++      final report = '${dir.path}/r.md';
++      final plain = await cli(['precheck', export, '--report', report]);
++      expect(plain.code, ExitCodes.unresolved, reason: plain.err);
++      final text = File(report).readAsStringSync();
++      expect(text, isNot(contains('Surname')));
++      expect(text, contains(maskValue(planted)));
++      expect(plain.out + plain.err, isNot(contains('Surname')));
++
++      final revealed = await cli([
++        'precheck',
++        export,
++        '--report',
++        report,
++        '--reveal-values',
++      ]);
++      expect(revealed.code, ExitCodes.unresolved);
++      expect(revealed.err, contains(planted));
++      expect(revealed.err, contains(maskValue(planted)));
++      expect(revealed.out, isNot(contains('Surname')));
++      expect(File(report).readAsStringSync(), isNot(contains('Surname')));
++    });
++
++    test(
++      'format_param only on format_param items; stale count on stdout',
++      () async {
++        final ex = readExport('${dir.path}/export');
++        final shots = precheckItems(ex).firstWhere(
++          (i) => i.level == ItemLevel.decision && i.kind != 'format_param',
++        );
++        File(
++          '${dir.path}/bad.yaml',
++        ).writeAsStringSync('decisions:\n  "${shots.id}": format_param\n');
++        final bad = await cli([
++          'precheck',
++          '${dir.path}/export',
++          '--report',
++          '${dir.path}/r.md',
++          '--decisions',
++          '${dir.path}/bad.yaml',
++        ]);
++        expect(bad.code, ExitCodes.error);
++        expect(bad.err, contains('format_param'));
++        expect(bad.err, contains(shots.id));
++
++        File('${dir.path}/stale.yaml').writeAsStringSync(
++          'decisions:\n  "gone/x": fix\nprotest_outcomes:\n  nope: upheld\n',
++        );
++        final stale = await cli([
++          'precheck',
++          '${dir.path}/export',
++          '--report',
++          '${dir.path}/r.md',
++          '--decisions',
++          '${dir.path}/stale.yaml',
++        ]);
++        expect(stale.code, ExitCodes.unresolved);
++        expect(stale.out, contains('2 decision(s) match no item'));
++        expect(
++          File('${dir.path}/r.md').readAsStringSync(),
++          contains('warning ids'),
++        );
++      },
++    );
++
+     test('a broken export is an error (exit 1)', () async {
+       File('${dir.path}/export/athletes.json').writeAsStringSync('{}');
+       final r = await cli(['precheck', '${dir.path}/export']);
+@@ -504,6 +597,48 @@ protest_outcomes:
+     });
+   });
+ 
++  group('the qualification cut', () {
++    AthleteDoc at(int total, {int? so}) => athlete(
++      puta: {1: total, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0},
++      totalPuta: total,
++      shootOffPuta: so,
++    );
++
++    test('a tie across the cut without shoot-off values is info', () {
++      final items = cutItems(
++        {'a': at(9), 'b': at(8), 'c': at(7), 'd': at(7), 'e': at(1)},
++        sizes: {(Discipline.puta, Category.mens): 3},
++      );
++      final i = items.single;
++      expect(i.id, 'cut_tie/qualification_cut/Puta/Mens');
++      expect(i.level, ItemLevel.info);
++      expect(i.message, contains('countback'));
++    });
++
++    test('no item with shoot-offs, without a tie, or without a cut', () {
++      final sizes = {(Discipline.puta, Category.mens): 3};
++      expect(
++        cutItems({
++          'a': at(9),
++          'b': at(8),
++          'c': at(7, so: 2),
++          'd': at(7, so: 1),
++        }, sizes: sizes),
++        isEmpty,
++      );
++      expect(
++        cutItems({
++          'a': at(9),
++          'b': at(8),
++          'c': at(7),
++          'd': at(6),
++        }, sizes: sizes),
++        isEmpty,
++      );
++      expect(cutItems({'a': at(9), 'b': at(9)}, sizes: sizes), isEmpty);
++    });
++  });
++
+   group('qualification checks', () {
+     test('ends, totals, test data', () {
+       final items = qualificationItems({
+diff --git a/tools/atyrau/test/protocols_test.dart b/tools/atyrau/test/protocols_test.dart
+index b45bc81..ca36f18 100644
+--- a/tools/atyrau/test/protocols_test.dart
++++ b/tools/atyrau/test/protocols_test.dart
+@@ -32,8 +32,11 @@ String reversed(String csv) {
+ 
+ const qHeader =
+     'discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,'
+-    'end_6,end_7,total,place';
+-const qRow = 'Puta,Mens,1,A,9,9,9,9,9,9,7,61,1';
++    'end_6,end_7,total,shootoff,place';
++const qRow = 'Puta,Mens,1,A,9,9,9,9,9,9,7,61,-,1';
++const bHeader =
++    'discipline,category,stage,match,slot,target,position,round_1,'
++    'round_2,round_3,shoot_off,total,winner,place';
+ 
+ Matcher formatError(int line, String text) => throwsA(
+   isA<ProtocolFormatException>()
+@@ -61,17 +64,31 @@ void main() {
+       '$qHeader\n$body',
+       source: 'q.csv',
+     );
++    ProtocolFile br(String body) =>
++        parseProtocol(ProtocolKind.bracket, '$bHeader\n$body', source: 'b.csv');
+ 
+-    test('a good row', () {
+-      final f = q('$qRow\nJamby,Womens,13,B,5,4,5,3,5,,,22,2\n');
++    test('a good row; "-" is the explicit "no value"', () {
++      final f = q('$qRow\nJamby,Womens,13,B,5,4,5,3,5,-,-,22,1+33,2\n');
+       expect(f.rows, hasLength(2));
+       expect(f.rows[1].line, 3);
+-      expect(f.rows[1].values['end_6'], '');
++      expect(f.rows[1].values['end_6'], '-');
+       expect(f.rows[1].values['total'], '22');
++      expect(f.rows[1].values['shootoff'], '1+33');
++    });
++
++    test('an empty cell is an error: write "-"', () {
++      expect(
++        () => q('Jamby,Womens,13,B,5,4,5,3,5,,,22,-,2\n'),
++        formatError(2, 'empty cell in column "end_6"'),
++      );
++      expect(
++        () => q('Puta,Mens,1,A,9,9,9,9,9,9,7,61,-,\n'),
++        formatError(2, 'empty cell in column "place"'),
++      );
+     });
+ 
+     test('numbers are normalised, cells trimmed', () {
+-      final f = q('Puta, Mens ,01,A,09,9,9,9,9,9,7,61,1\n');
++      final f = q('Puta, Mens ,01,A,09,9,9,9,9,9,7,61,-,1\n');
+       expect(f.rows.single.values['target'], '1');
+       expect(f.rows.single.values['category'], 'Mens');
+       expect(f.rows.single.values['end_1'], '9');
+@@ -80,12 +97,27 @@ void main() {
+     test('BOM, CRLF and quoted cells are accepted', () {
+       final f = parseProtocol(
+         ProtocolKind.qualification,
+-        '﻿$qHeader\r\n"Puta","Mens",1,A,9,9,9,9,9,9,7,61,1\r\n\r\n',
++        '﻿$qHeader\r\n"Puta","Mens",1,A,9,9,9,9,9,9,7,61,-,1\r\n\r\n',
+         source: 'q.csv',
+       );
+       expect(f.rows.single.values['discipline'], 'Puta');
+     });
+ 
++    test('a quote inside a cell and over-long numbers', () {
++      expect(
++        () => q('Pu"ta,Mens,1,A,9,9,9,9,9,9,7,61,-,1\n'),
++        formatError(2, 'quote'),
++      );
++      expect(
++        () => q('"Puta"x,Mens,1,A,9,9,9,9,9,9,7,61,-,1\n'),
++        formatError(2, 'quote'),
++      );
++      expect(
++        () => q('Puta,Mens,1,A,9,9,9,9,9,9,7,61,-,12345\n'),
++        formatError(2, 'too long'),
++      );
++    });
++
+     test('unknown column', () {
+       expect(
+         () => parseProtocol(
+@@ -119,48 +151,70 @@ void main() {
+     test('columns in another order are fine', () {
+       final f = parseProtocol(
+         ProtocolKind.qualification,
+-        'place,total,end_7,end_6,end_5,end_4,end_3,end_2,end_1,position,'
+-        'target,category,discipline\n1,61,7,9,9,9,9,9,9,A,1,Mens,Puta\n',
++        'place,shootoff,total,end_7,end_6,end_5,end_4,end_3,end_2,end_1,'
++        'position,target,category,discipline\n'
++        '1,-,61,7,9,9,9,9,9,9,A,1,Mens,Puta\n',
+         source: 'q.csv',
+       );
+       expect(f.rows.single.values['end_7'], '7');
+     });
+ 
+-    test('empty key', () {
++    test('a key cannot be "-"', () {
+       expect(
+-        () => q('$qRow\nPuta,Mens,,B,1,1,1,1,1,1,1,7,2\n'),
+-        formatError(3, 'empty key column "target"'),
++        () => q('$qRow\nPuta,Mens,-,B,1,1,1,1,1,1,1,7,-,2\n'),
++        formatError(3, 'key column "target"'),
+       );
+     });
+ 
+     test('non-numeric sum', () {
+       expect(
+-        () => q('Puta,Mens,1,A,9,9,x,9,9,9,7,61,1\n'),
++        () => q('Puta,Mens,1,A,9,9,x,9,9,9,7,61,-,1\n'),
+         formatError(2, 'end_3'),
+       );
+       expect(
+-        () => q('Puta,Mens,1,A,9,9,9,9,9,9,7,6 1,1\n'),
++        () => q('Puta,Mens,1,A,9,9,9,9,9,9,7,6 1,-,1\n'),
+         formatError(2, 'not a number'),
+       );
+     });
+ 
+     test('bad key values', () {
+       expect(
+-        () => q('Kishi Fetih,Mens,1,A,9,9,9,9,9,9,7,61,1\n'),
++        () => q('Kishi Fetih,Mens,1,A,9,9,9,9,9,9,7,61,-,1\n'),
+         formatError(2, 'discipline'),
+       );
+       expect(
+-        () => q('Puta,Juniors,1,A,9,9,9,9,9,9,7,61,1\n'),
++        () => q('Puta,Juniors,1,A,9,9,9,9,9,9,7,61,-,1\n'),
+         formatError(2, 'category'),
+       );
+       expect(
+-        () => q('Puta,Mens,A1,A,9,9,9,9,9,9,7,61,1\n'),
++        () => q('Puta,Mens,A1,A,9,9,9,9,9,9,7,61,-,1\n'),
+         formatError(2, 'target'),
+       );
+       expect(
+-        () => q('Puta,Mens,1,AA,9,9,9,9,9,9,7,61,1\n'),
++        () => q('Puta,Mens,1,AA,9,9,9,9,9,9,7,61,-,1\n'),
+         formatError(2, 'position'),
+       );
++      expect(
++        () => q('Puta,Mens,1,A,9,9,9,9,9,9,7,61,one,1\n'),
++        formatError(2, 'shootoff'),
++      );
++    });
++
++    test('Jamby has 5 ends: end_6 and end_7 must be "-"', () {
++      expect(
++        () => q('Jamby,Mens,1,A,5,5,5,5,5,0,-,25,-,1\n'),
++        formatError(2, 'Jamby has 5 ends'),
++      );
++    });
++
++    test('a filled total equals the sum of the filled ends', () {
++      expect(
++        () => q('Puta,Mens,1,A,9,9,9,9,9,9,7,60,-,1\n'),
++        formatError(2, 'ends sum to 61'),
++      );
++      // Skipped when an end is not shown.
++      expect(q('Puta,Mens,1,A,-,-,-,-,-,-,-,60,-,1\n').rows, hasLength(1));
++      expect(q('Puta,Mens,1,A,9,9,9,9,9,9,-,60,-,1\n').rows, hasLength(1));
+     });
+ 
+     test('wrong number of cells', () {
+@@ -171,33 +225,94 @@ void main() {
+       expect(() => q('$qRow\n$qRow\n'), formatError(3, 'line 2'));
+     });
+ 
+-    test('bracket rows: stage, slot, winner', () {
+-      const h =
+-          'discipline,category,stage,match,slot,target,position,round_1,'
+-          'round_2,round_3,shoot_off,total,winner,place';
+-      ProtocolFile b(String row) =>
+-          parseProtocol(ProtocolKind.bracket, '$h\n$row\n', source: 'b.csv');
+-      expect(
+-        b('Puta,Mens,1_16,1,1,7,A,3,7,9,,19,0,').rows.single.key,
+-        'Puta|Mens|1_16|1|1',
++    test('bracket rows: a pair per match, one winner, sums', () {
++      final f = br(
++        'Puta,Mens,1_16,1,1,7,A,3,7,9,-,19,0,-\n'
++        'Puta,Mens,1_16,1,2,4,D,5,8,8,-,21,1,-\n',
+       );
++      expect(f.rows.first.key, 'Puta|Mens|1_16|1|1');
+       expect(
+-        () => b('Puta,Mens,1_64,1,1,7,A,3,7,9,,19,0,'),
++        () => br('Puta,Mens,1_64,1,1,7,A,3,7,9,-,19,0,-\n'),
+         formatError(2, 'stage'),
+       );
+       expect(
+-        () => b('Puta,Mens,1_16,1,3,7,A,3,7,9,,19,0,'),
++        () => br('Puta,Mens,1_16,1,3,7,A,3,7,9,-,19,0,-\n'),
+         formatError(2, 'slot'),
+       );
+       expect(
+-        () => b('Puta,Mens,1_16,1,1,7,A,3,7,9,,19,2,'),
++        () => br('Puta,Mens,1_16,1,1,7,A,3,7,9,-,19,2,-\n'),
+         formatError(2, 'winner'),
+       );
++      expect(
++        () => br('Puta,Mens,1_16,1,1,7,A,3,7,9,-,18,0,-\n'),
++        formatError(2, 'rounds sum to 19'),
++      );
++    });
++
++    test('a played match has exactly one winner', () {
++      expect(
++        () => br(
++          'Puta,Mens,1_16,1,1,7,A,3,7,9,-,19,1,-\n'
++          'Puta,Mens,1_16,1,2,4,D,5,8,8,-,21,1,-\n',
++        ),
++        formatError(3, 'exactly one winner'),
++      );
++      expect(
++        () => br(
++          'Puta,Mens,1_16,1,1,7,A,3,7,9,-,19,-,-\n'
++          'Puta,Mens,1_16,1,2,4,D,5,8,8,-,21,-,-\n',
++        ),
++        formatError(3, 'exactly one winner'),
++      );
++      expect(
++        () => br('Puta,Mens,1_16,1,1,7,A,3,7,9,-,19,0,-\n'),
++        formatError(2, 'no slot 2'),
++      );
++      // Not played: every value "-".
++      expect(
++        br(
++          'Puta,Mens,final,1,1,7,A,-,-,-,-,-,-,2\n'
++          'Puta,Mens,final,1,2,4,D,-,-,-,-,-,-,2\n',
++        ).rows,
++        hasLength(2),
++      );
++    });
++
++    test('place only on final and third-place rows', () {
++      expect(
++        () => br(
++          'Puta,Mens,1_16,1,1,7,A,3,7,9,-,19,0,5\n'
++          'Puta,Mens,1_16,1,2,4,D,5,8,8,-,21,1,-\n',
++        ),
++        formatError(2, 'place'),
++      );
++    });
++
++    test('a bye: BYE in the target cell, position "-"', () {
++      final f = br(
++        'Puta,Mens,1_16,1,1,7,A,-,-,-,-,-,1,-\n'
++        'Puta,Mens,1_16,1,2,BYE,-,-,-,-,-,-,0,-\n',
++      );
++      expect(f.rows[1].values['target'], 'BYE');
++      expect(
++        () => br(
++          'Puta,Mens,1_16,1,1,7,A,-,-,-,-,-,1,-\n'
++          'Puta,Mens,1_16,1,2,BYE,A,-,-,-,-,-,0,-\n',
++        ),
++        formatError(3, 'BYE'),
++      );
++      expect(
++        () => br(
++          'Puta,Mens,1_16,1,1,7,-,-,-,-,-,-,1,-\n'
++          'Puta,Mens,1_16,1,2,BYE,-,-,-,-,-,-,0,-\n',
++        ),
++        formatError(2, 'position'),
++      );
+     });
+ 
+     test('an unterminated quote', () {
+       expect(
+-        () => q('"Puta,Mens,1,A,9,9,9,9,9,9,7,61,1\n'),
++        () => q('"Puta,Mens,1,A,9,9,9,9,9,9,7,61,-,1\n'),
+         formatError(2, 'quote'),
+       );
+     });
+@@ -234,11 +349,10 @@ void main() {
+       final d = r.discrepancies.single;
+       expect(d.kind, ProtocolKind.qualification);
+       expect(d.key, keyText);
+-      expect(d.columns.single, (
+-        column: planted['column'],
+-        a: planted['value_a'],
+-        b: planted['value_b'],
+-      ));
++      final columns = (planted['columns']! as List).cast<String>();
++      expect(d.columns.map((c) => c.column).toList(), columns);
++      expect(d.columns.map((c) => c.a).toList(), planted['values_a']);
++      expect(d.columns.map((c) => c.b).toList(), planted['values_b']);
+       // The lines point at the row in each copy.
+       final linesA = const LineSplitter().convert(
+         b.protocolsA['protocol_qualification.csv']!,
+@@ -286,7 +400,7 @@ void main() {
+     test('a row in only one copy', () {
+       final a = parseProtocol(
+         ProtocolKind.qualification,
+-        '$qHeader\n$qRow\nPuta,Mens,1,B,1,1,1,1,1,1,1,7,2\n',
++        '$qHeader\n$qRow\nPuta,Mens,1,B,1,1,1,1,1,1,1,7,-,2\n',
+         source: 'a',
+       );
+       final c = parseProtocol(
+@@ -338,6 +452,22 @@ void main() {
+       final expected = readProtocolDir(out);
+       expect(expected[ProtocolKind.bracket]!.rows, hasLength(384));
+       expect(File(report).readAsStringSync(), contains('1 discrepancy'));
++      final planted = caseOf(synth(5), 'protocol_copy_discrepancy');
++      final key = planted['key']! as Map<String, Object?>;
++      final unreconciled = File('$out/unreconciled.csv').readAsLinesSync();
++      expect(unreconciled, [
++        'file,key,line_a,line_b,columns',
++        startsWith(
++          'protocol_qualification.csv,'
++          '${key['discipline']}/${key['category']}/${key['target']}/'
++          '${key['position']},',
++        ),
++      ]);
++      // Keys, line numbers and column names only, no values.
++      expect(
++        unreconciled.last,
++        endsWith(',${(planted['columns']! as List).join(';')}'),
++      );
+       // Written in canonical order: parsing and writing gives the same text.
+       for (final k in ProtocolKind.values) {
+         final text = File('$out/${k.fileName}').readAsStringSync();
+diff --git a/tools/atyrau/test/synth_test.dart b/tools/atyrau/test/synth_test.dart
+index ebbffb7..18f7353 100644
+--- a/tools/atyrau/test/synth_test.dart
++++ b/tools/atyrau/test/synth_test.dart
+@@ -186,7 +186,8 @@ void main() {
+       final archived = caseOf(bundle, 'unknown_value_archive');
+       expect(notInfo, hasLength(1));
+       expect(notInfo.single.path, archived['path']);
+-      expect(notInfo.single.message, contains('Juniors'));
++      expect(notInfo.single.message, contains(maskValue('Juniors')));
++      expect(notInfo.single.message, isNot(contains('Juniors')));
+     });
+ 
+     test('3 disciplines x 2 categories, a bracket of 32 each', () {
+@@ -468,7 +469,8 @@ void main() {
+       }
+       final d = caseOf(b, 'protocol_copy_discrepancy');
+       expect(d['file'], 'protocol_qualification.csv');
+-      expect(d['value_a'], isNot(d['value_b']));
++      expect(d['values_a'], isNot(d['values_b']));
++      expect(d['columns'], hasLength(2));
+       final t = caseOf(b, 'protocol_transcription_error');
+       expect(t['file'], 'protocol_bracket.csv');
+     });
+@@ -482,7 +484,7 @@ void main() {
+             .convert(b.protocolsA['protocol_qualification.csv']!)
+             .first,
+         'discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,'
+-        'end_6,end_7,total,place',
++        'end_6,end_7,total,shootoff,place',
+       );
+     });
+   });

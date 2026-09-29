@@ -11,3 +11,5 @@
 **Controller rulings (after Tasks 2–3):** квалификация — `score.entered` с `input: end_total` (итог подхода); дуэли — стрелы из `arrowsByRound`, иначе итог. `protest.legacy_decided(outcome)` — исход из `precheck_decisions.yaml` (`protest_outcomes`); текст заметки старой системы не переносится (может содержать имена).
 
 **From Tasks 2–3 fix round:** import refuses to run when any `FirestoreExport.issues` entry names a document in the import scope (athletes, matches, protests, bracket_config of the imported disciplines); issues outside the scope (e.g. unrelated documents) do not block. `archiveResults` are `ArchivedAthlete` (raw + optional parsed) and are never imported. Match protest `category` is already normalised (case-insensitive, from the match id).
+
+**Note (after Tasks 4–6):** command handlers take `(args, out, err)`; raw values from source documents are never written to files — use the masking helper (`value #<hash8> (N chars)`) as precheck does.

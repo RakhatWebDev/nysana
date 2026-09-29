@@ -9,3 +9,5 @@
 - [ ] Commit `feat(atyrau): import structure and registry`.
 
 **Controller ruling (after Tasks 2–3):** параметры дисциплин импортируемого турнира — пресет Task 1, но квалификация `input: end_total` (старая система хранила только итог подхода); параметры новых турниров не меняются.
+
+**Note (after Tasks 4–6):** command handlers take `(args, out, err)`; raw values from source documents are never written to files — use the masking helper (`value #<hash8> (N chars)`) as precheck does.

@@ -7,3 +7,5 @@
 **Tests:** CI-прогон `run` на синтетике — код 0.
 
 - [ ] Commit `feat(atyrau): one-command run, runbook and CI`.
+
+**Note (after Tasks 4–6):** command handlers take `(args, out, err)`; raw values from source documents are never written to files — use the masking helper (`value #<hash8> (N chars)`) as precheck does.
