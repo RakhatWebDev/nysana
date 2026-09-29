@@ -1,0 +1,1723 @@
+diff --git a/packages/core/lib/src/formats/qualification_params.dart b/packages/core/lib/src/formats/qualification_params.dart
+index b627253..898a2ea 100644
+--- a/packages/core/lib/src/formats/qualification_params.dart
++++ b/packages/core/lib/src/formats/qualification_params.dart
+@@ -32,6 +32,7 @@ const ObjectSpec qualificationSpec = ObjectSpec(
+     ),
+     'arrows_per_member': IntSpec(min: 1, max: 20),
+     'protest_window': protestWindowSpec,
++    'shootoff': shootoffSpec,
+   },
+ );
+ 
+@@ -83,6 +84,14 @@ final class QualificationParams {
+   final List<String>? endSchedule;
+   final ProtestWindow? protestWindow;
+ 
++  /// Фазы перестрелки на границе отбора (§4.2: общая с дуэлью цепочка).
++  /// Декларативно: перестрелку проводят люди, итог записывает tie.resolved
++  /// (method: shootoff); ядро по фазам проверяет записанный счёт
++  /// (`boundaryShootoffScoreError`). После последней фазы при равенстве
++  /// порядок задаёт судья тем же tie.resolved. `null` — фазы не заданы,
++  /// счёт не проверяется (как до 1.2.0).
++  final List<ShootoffPhase>? shootoff;
++
+   const QualificationParams({
+     required this.ends,
+     required this.arrowsPerEnd,
+@@ -93,6 +102,7 @@ final class QualificationParams {
+     this.endTimeS,
+     this.endSchedule,
+     this.protestWindow,
++    this.shootoff,
+   });
+ 
+   int get maxArrowValue => arrowValues.last;
+@@ -177,6 +187,7 @@ final class QualificationParams {
+       );
+     }
+     final pw = j['protest_window'] as Map<String, Object?>?;
++    final shootoffJson = j['shootoff'] as List?;
+     return QualificationParams(
+       ends: ends,
+       arrowsPerEnd: arrowsPerEnd,
+@@ -187,6 +198,9 @@ final class QualificationParams {
+       endTimeS: j['end_time_s'] as int?,
+       endSchedule: schedule,
+       protestWindow: pw == null ? null : ProtestWindow.fromJson(pw),
++      shootoff: shootoffJson == null
++          ? null
++          : parseShootoff(shootoffJson, '$path.shootoff', out),
+     );
+   }
+ }
+diff --git a/packages/core/lib/src/formats/team_params.dart b/packages/core/lib/src/formats/team_params.dart
+index 7ec386a..8a3e0f5 100644
+--- a/packages/core/lib/src/formats/team_params.dart
++++ b/packages/core/lib/src/formats/team_params.dart
+@@ -4,7 +4,7 @@ import 'param_error.dart';
+ const ObjectSpec teamStandingSpec = ObjectSpec(
+   required: {
+     'group_by': EnumSpec(['delegation', 'country']),
+-    'mode': EnumSpec(['medals', 'points_by_place']),
++    'mode': EnumSpec(['medals', 'points_by_place', 'qualification_total']),
+   },
+   optional: {
+     'points': ListSpec(
+@@ -13,21 +13,30 @@ const ObjectSpec teamStandingSpec = ObjectSpec(
+       maxItems: 1024,
+     ),
+     'best_n': IntSpec(min: 1, max: 100),
++    'tiebreak': EnumSpec(['best_member']),
+   },
+ );
+ 
+ /// aggregate.team_standing@1. `medals` — зачёт по золоту/серебру/бронзе
+-/// (так считал старый TV-экран); `points_by_place` — очки по таблице мест.
++/// (так считал старый TV-экран); `points_by_place` — очки по таблице мест;
++/// `qualification_total` — очко участника = его сумма в квалификации
++/// программы (ALTYN ORDA, ответ владельца 5). В режимах с очками команда
++/// получает сумму [bestN] лучших участников в каждой программе.
+ final class TeamStandingParams {
+   final String groupBy;
+   final String mode;
+   final List<int>? points;
+   final int? bestN;
++
++  /// `best_member` — при равной сумме выше команда с лучшим очком участника,
++  /// затем со следующим и т. д.; `null` — равная сумма даёт общее место.
++  final String? tiebreak;
+   const TeamStandingParams({
+     required this.groupBy,
+     required this.mode,
+     this.points,
+     this.bestN,
++    this.tiebreak,
+   });
+ 
+   static TeamStandingParams parse(
+@@ -54,6 +63,24 @@ final class TeamStandingParams {
+         ),
+       );
+     }
++    if (mode == 'qualification_total' && points != null) {
++      out.add(
++        const ParamError(
++          r'$.points',
++          'semantic',
++          'qualification_total mode does not take points',
++        ),
++      );
++    }
++    if (mode == 'medals' && j.containsKey('tiebreak')) {
++      out.add(
++        const ParamError(
++          r'$.tiebreak',
++          'semantic',
++          'medals mode does not take tiebreak',
++        ),
++      );
++    }
+     if (mode == 'medals' && j.containsKey('best_n')) {
+       out.add(
+         const ParamError(
+@@ -68,6 +95,7 @@ final class TeamStandingParams {
+       mode: mode,
+       points: points,
+       bestN: j['best_n'] as int?,
++      tiebreak: j['tiebreak'] as String?,
+     );
+   }
+ }
+diff --git a/packages/core/lib/src/presets/altyn_orda.dart b/packages/core/lib/src/presets/altyn_orda.dart
+index a1679e3..f4de41e 100644
+--- a/packages/core/lib/src/presets/altyn_orda.dart
++++ b/packages/core/lib/src/presets/altyn_orda.dart
+@@ -1,5 +1,7 @@
+-/// Черновики системных пресетов ALTYN ORDA (§4.7). НЕ зафиксированы:
+-/// @1 фиксируется после precheck (§7.2) и закрытия вопросов §10.
++/// Черновики системных пресетов ALTYN ORDA (§4.7). Параметры — по ответам
++/// владельца на вопросы §10 (доп. подпроекта 5, §2), открытых вопросов нет.
++/// НЕ зафиксированы: @1 (`frozen`) ставится только после реального precheck
++/// (§7.2) и решений владельца по расхождениям — отдельной задачей.
+ final class PresetDraft {
+   final String key;
+   final Map<String, String> name;
+@@ -56,6 +58,10 @@ Map<String, Object?> _discipline({
+           {'kind': 'shootoff'},
+         ],
+         'end_time_s': endTimeS,
++        // Ответ 5a: 30 минут с момента отправки результата.
++        'protest_window': {'duration_s': 1800, 'anchor': 'unit_submitted'},
++        // Ответ 1: цепочка перестрелки та же, что в дуэли.
++        'shootoff': shootoff,
+       },
+       'advance': {'count_from': 'bracket_size', 'boundary_tie': 'resolve'},
+     },
+@@ -84,8 +90,6 @@ Map<String, Object?> _discipline({
+   ],
+ };
+ 
+-const List<String> _common = ['10.1', '10.3', '10.4', '10.5a', 'input_mode'];
+-
+ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
+   PresetDraft(
+     key: 'puta',
+@@ -101,7 +105,7 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
+         {'kind': 'closest_to_center', 'measure': 'mm'},
+       ],
+     ),
+-    openQuestions: _common,
++    openQuestions: const [],
+   ),
+   PresetDraft(
+     key: 'qalqan',
+@@ -117,7 +121,7 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
+         {'kind': 'closest_to_center', 'measure': 'judged'},
+       ],
+     ),
+-    openQuestions: _common,
++    openQuestions: const [],
+   ),
+   PresetDraft(
+     key: 'jamby',
+@@ -127,9 +131,9 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
+       arrows: 5,
+       input: 'per_arrow',
+       endTimeS: 100,
+-      // Фаза 2 — по мишени Орта Азия (зоны 5–1, промах 0). Что после неё
+-      // при новом равенстве — открытый вопрос 10.2: фазы кончаются, ядро
+-      // ставит shootoff_exhausted и ждёт shootoff.judged.
++      // Фаза 2 — по мишени Орта Азия (зоны 5–1, промах 0). Новое равенство
++      // после неё (ответ 2): фазы кончаются, ядро ставит shootoff_exhausted,
++      // кто прошёл дальше — записывает судья (shootoff.judged).
+       shootoff: [
+         {'kind': 'arrows', 'arrows': 5, 'arrow_values': _binary},
+         {
+@@ -139,6 +143,6 @@ final List<PresetDraft> altynOrdaPresetDrafts = List.unmodifiable([
+         },
+       ],
+     ),
+-    openQuestions: [..._common, '10.2'],
++    openQuestions: const [],
+   ),
+ ]);
+diff --git a/packages/core/lib/src/ranking/final_ranking.dart b/packages/core/lib/src/ranking/final_ranking.dart
+index 752358c..4b15895 100644
+--- a/packages/core/lib/src/ranking/final_ranking.dart
++++ b/packages/core/lib/src/ranking/final_ranking.dart
+@@ -19,14 +19,14 @@ final class FinalPlace {
+   };
+ }
+ 
+-List<FinalPlace>? finalRanking({
++/// Статус заявки программы по обоим этапам: статус сетки поверх
++/// квалификационного, но `dsq` из любого источника сильнее —
++/// дисквалификация в квалификации не «снимается» статусом active, с которым
++/// участник вошёл в сетку. Общий для итоговых мест и командного зачёта.
++Map<String, EntryStatus> programStatuses({
+   required QualificationState qualification,
+   EliminationState? elimination,
+-  required DsqEffect dsqEffect,
+ }) {
+-  // Статус сетки поверх квалификационного, но `dsq` из любого источника
+-  // сильнее: дисквалификация в квалификации не «снимается» статусом active,
+-  // с которым участник вошёл в сетку.
+   final status = <String, EntryStatus>{
+     for (final r in qualification.standings) r.entryId: r.status,
+   };
+@@ -35,6 +35,18 @@ List<FinalPlace>? finalRanking({
+       if (status[key] != EntryStatus.dsq) status[key] = value;
+     }
+   }
++  return status;
++}
++
++List<FinalPlace>? finalRanking({
++  required QualificationState qualification,
++  EliminationState? elimination,
++  required DsqEffect dsqEffect,
++}) {
++  final status = programStatuses(
++    qualification: qualification,
++    elimination: elimination,
++  );
+   bool removed(String id) =>
+       dsqEffect == DsqEffect.annulAll && status[id] == EntryStatus.dsq;
+   final qualPos = {
+diff --git a/packages/core/lib/src/ranking/team_standing.dart b/packages/core/lib/src/ranking/team_standing.dart
+index 750e911..2cf263a 100644
+--- a/packages/core/lib/src/ranking/team_standing.dart
++++ b/packages/core/lib/src/ranking/team_standing.dart
+@@ -1,4 +1,8 @@
++import '../formats/bracket_params.dart' show DsqEffect;
+ import '../formats/team_params.dart';
++import '../stage/elimination.dart';
++import '../stage/entry_status.dart';
++import '../stage/qualification.dart';
+ import '../util/safe_int.dart';
+ import '../util/stable_sort.dart';
+ import 'final_ranking.dart';
+@@ -19,16 +23,50 @@ final class TeamRow {
+   };
+ }
+ 
++/// Очки участников программы для `qualification_total`: entry_id → сумма
++/// в квалификации, в порядке таблицы квалификации. Не приносят очков и не
++/// считаются участниками зачёта: `dns` и `dsq` квалификации; при
++/// `dsq_effect: annul_all` — и `dsq` сетки (результаты заявки исключаются
++/// целиком, §4.2; статус по обоим этапам — [programStatuses]). При других
++/// `dsq_effect` учитывается только статус квалификации.
++Map<String, int> qualificationTotals({
++  required QualificationState qualification,
++  EliminationState? elimination,
++  required DsqEffect dsqEffect,
++}) {
++  final combined = programStatuses(
++    qualification: qualification,
++    elimination: elimination,
++  );
++  return {
++    for (final r in qualification.standings)
++      if (r.status != EntryStatus.dsq &&
++          r.status != EntryStatus.dns &&
++          !(dsqEffect == DsqEffect.annulAll &&
++              combined[r.entryId] == EntryStatus.dsq))
++        r.entryId: r.total,
++  };
++}
++
++/// Командный зачёт (aggregate.team_standing@1). [competitions] — итоговые
++/// места программ (режимы `medals`, `points_by_place`);
++/// [qualificationTotals] — очки участников по программам (режим
++/// `qualification_total`, см. [qualificationTotals]).
+ List<TeamRow> teamStanding({
+   required TeamStandingParams params,
+   required List<List<FinalPlace>> competitions,
++  List<Map<String, int>> qualificationTotals = const [],
+   required Map<String, String> groupOfEntry,
+ }) {
+   final medals = <String, List<int>>{};
+   final points = <String, int>{};
++  // Очки участников, вошедших в сумму команды (лучшие best_n каждой
++  // программы) — для tiebreak: best_member.
++  final counted = <String, List<int>>{};
+   final isMedals = params.mode == 'medals';
++  final isQualification = params.mode == 'qualification_total';
+   final table = params.points;
+-  if (!isMedals && table == null) {
++  if (!isMedals && !isQualification && table == null) {
+     throw ArgumentError.value(
+       params.mode,
+       'params',
+@@ -36,48 +74,87 @@ List<TeamRow> teamStanding({
+     );
+   }
+ 
+-  for (final comp in competitions) {
+-    if (isMedals) {
+-      for (final fp in comp) {
+-        final g = groupOfEntry[fp.entryId];
+-        final place = fp.place;
+-        // Место < 1 — не место (финальная расстановка такого не даёт).
+-        if (g == null || place == null || place < 1 || place > 3) continue;
+-        (medals[g] ??= [0, 0, 0])[place - 1]++;
+-      }
+-    } else {
++  void addProgram(Map<String, List<int>> perGroup) {
++    for (final e in perGroup.entries) {
++      final best = stableSorted(e.value, (a, b) => b.compareTo(a));
++      final take = params.bestN == null ? best : best.take(params.bestN!);
++      points[e.key] = checkedInt(
++        (points[e.key] ?? 0) + take.fold(0, (a, b) => a + b),
++      );
++      (counted[e.key] ??= []).addAll(take);
++    }
++  }
++
++  if (isQualification) {
++    for (final program in qualificationTotals) {
+       final perGroup = <String, List<int>>{};
+-      for (final fp in comp) {
+-        final g = groupOfEntry[fp.entryId];
+-        final place = fp.place;
+-        if (g == null || place == null || place < 1) continue;
+-        final pts = place <= table!.length ? table[place - 1] : 0;
+-        if (pts > 0) (perGroup[g] ??= []).add(pts);
++      for (final MapEntry(key: entryId, value: total) in program.entries) {
++        final g = groupOfEntry[entryId];
++        if (g == null) continue;
++        (perGroup[g] ??= []).add(total);
+       }
+-      for (final e in perGroup.entries) {
+-        final best = stableSorted(e.value, (a, b) => b.compareTo(a));
+-        final take = params.bestN == null ? best : best.take(params.bestN!);
+-        points[e.key] = checkedInt(
+-          (points[e.key] ?? 0) + take.fold(0, (a, b) => a + b),
+-        );
++      addProgram(perGroup);
++    }
++  } else {
++    for (final comp in competitions) {
++      if (isMedals) {
++        for (final fp in comp) {
++          final g = groupOfEntry[fp.entryId];
++          final place = fp.place;
++          // Место < 1 — не место (финальная расстановка такого не даёт).
++          if (g == null || place == null || place < 1 || place > 3) continue;
++          (medals[g] ??= [0, 0, 0])[place - 1]++;
++        }
++      } else {
++        final perGroup = <String, List<int>>{};
++        for (final fp in comp) {
++          final g = groupOfEntry[fp.entryId];
++          final place = fp.place;
++          if (g == null || place == null || place < 1) continue;
++          final pts = place <= table!.length ? table[place - 1] : 0;
++          if (pts > 0) (perGroup[g] ??= []).add(pts);
++        }
++        addProgram(perGroup);
+       }
+     }
+   }
+ 
++  // В зачёте по местам команда без очков не показывается (как раньше); по
++  // сумме квалификации — показывается любая команда с участником в зачёте.
+   final keys = isMedals
+       ? medals.keys
++      : isQualification
++      ? points.keys
+       : points.keys.where((k) => points[k]! > 0);
+-  List<int> vector(String g) => isMedals ? medals[g]! : [points[g]!];
++  final byMember = !isMedals && params.tiebreak == 'best_member';
++  // Вектор сравнения: медали; или сумма, а при best_member за ней — очки
++  // участников по убыванию. Недостающие участники — нули (у равных сумм
++  // «лишний» нулевой участник порядка не меняет).
++  final width = byMember
++      ? counted.values.fold(0, (w, l) => l.length > w ? l.length : w)
++      : 0;
++  final vectors = <String, List<int>>{
++    for (final g in keys)
++      g: isMedals
++          ? medals[g]!
++          : [
++              points[g]!,
++              if (byMember) ...[
++                ...stableSorted(counted[g]!, (a, b) => b.compareTo(a)),
++                for (var i = counted[g]!.length; i < width; i++) 0,
++              ],
++            ],
++  };
+   final ordered = stableSorted(
+     stableSorted(keys, (a, b) => a.compareTo(b)),
+-    (a, b) => compareIntLists(vector(b), vector(a)),
++    (a, b) => compareIntLists(vectors[b]!, vectors[a]!),
+   );
+ 
+   final rows = <TeamRow>[];
+   for (var i = 0; i < ordered.length; i++) {
+     final g = ordered[i];
+     final rank =
+-        i > 0 && compareIntLists(vector(g), vector(ordered[i - 1])) == 0
++        i > 0 && compareIntLists(vectors[g]!, vectors[ordered[i - 1]]!) == 0
+         ? rows[i - 1].rank
+         : i + 1;
+     rows.add(
+diff --git a/packages/core/lib/src/stage/qualification.dart b/packages/core/lib/src/stage/qualification.dart
+index fff1f64..41226f3 100644
+--- a/packages/core/lib/src/stage/qualification.dart
++++ b/packages/core/lib/src/stage/qualification.dart
+@@ -1,6 +1,7 @@
+ import '../formats/bracket_params.dart' show DsqEffect;
+ import '../events/event.dart';
+ import '../formats/qualification_params.dart';
++import '../formats/shootoff.dart';
+ import '../scoring/event_order.dart';
+ import '../scoring/ledger.dart';
+ import '../scoring/score_value.dart';
+@@ -197,12 +198,23 @@ QualificationState foldQualification(
+           final order = (g['order']! as List).cast<String>();
+           final scoresJson = (g['shootoff_scores'] as List?)
+               ?.cast<Map<String, Object?>>();
++          final phases = p.shootoff;
+           final badScores =
+               scoresJson != null &&
+               (g['method'] != 'shootoff' ||
+                   !_samePeople(members, [
+                     for (final s in scoresJson) s['entry_id']! as String,
+-                  ]));
++                  ]) ||
++                  (phases != null &&
++                      scoresJson.any(
++                        (s) =>
++                            boundaryShootoffScoreError(
++                              phases,
++                              total: s['total']! as int,
++                              arrows: (s['arrows'] as List?)?.cast<int>(),
++                            ) !=
++                            null,
++                      )));
+           if (!_samePeople(members, order) || badScores) {
+             eventFlags.flag(FlagCode.invalidValue, e);
+             continue;
+@@ -382,6 +394,41 @@ QualificationState foldQualification(
+   );
+ }
+ 
++/// Почему счёт перестрелки на границе отбора (элемент
++/// `tie.resolved.shootoff_scores`) не укладывается в фазы [phases]
++/// (`QualificationParams.shootoff`); `null` — укладывается. Счёт — сумма по
++/// пройденным фазам подряд, `arrows` — стрелы в порядке фаз. Как в дуэли:
++/// значение стрелы проверяется по её фазе, у решающей фазы
++/// (closest_to_center) числового счёта нет.
++/// - `shootoff_total_exceeds_phases` — больше суммы максимумов стрелковых фаз;
++/// - `shootoff_arrows_exceed_phases` — стрел больше, чем во всех стрелковых
++///   фазах (лишние пришлись бы на решающую фазу или за конец цепочки);
++/// - `shootoff_arrow_value_not_allowed` — значение не из `arrow_values` фазы.
++String? boundaryShootoffScoreError(
++  List<ShootoffPhase> phases, {
++  required int total,
++  List<int>? arrows,
++}) {
++  final allowed = <List<int>>[]; // допустимые значения по каждой стреле
++  var maxTotal = 0;
++  for (final phase in phases) {
++    if (phase is! ArrowsPhase) break;
++    maxTotal += phase.maxTotal;
++    for (var i = 0; i < phase.arrows; i++) {
++      allowed.add(phase.arrowValues);
++    }
++  }
++  if (total > maxTotal) return 'shootoff_total_exceeds_phases';
++  if (arrows == null) return null;
++  if (arrows.length > allowed.length) return 'shootoff_arrows_exceed_phases';
++  for (var i = 0; i < arrows.length; i++) {
++    if (!allowed[i].contains(arrows[i])) {
++      return 'shootoff_arrow_value_not_allowed';
++    }
++  }
++  return null;
++}
++
+ final class _Resolution {
+   final List<String> members;
+   final List<String> order;
+diff --git a/packages/core/lib/src/version.dart b/packages/core/lib/src/version.dart
+index 76c2efc..65f81ee 100644
+--- a/packages/core/lib/src/version.dart
++++ b/packages/core/lib/src/version.dart
+@@ -2,4 +2,4 @@
+ /// новая формула подсчёта, изменение порядка/состава выходных строк или
+ /// золотых дайджестов ядра (`test/golden/digests.g.dart`) — сигнал к её
+ /// увеличению.
+-const String coreVersion = '1.1.0';
++const String coreVersion = '1.2.0';
+diff --git a/packages/core/test/formats/params_test.dart b/packages/core/test/formats/params_test.dart
+index b9a020d..d23a4fb 100644
+--- a/packages/core/test/formats/params_test.dart
++++ b/packages/core/test/formats/params_test.dart
+@@ -270,6 +270,60 @@ void main() {
+     );
+   });
+ 
++  test('team standing: qualification_total takes best_n and tiebreak, '
++      'not points; medals takes no tiebreak', () {
++    final ok = parseTeamStandingParams({
++      'group_by': 'delegation',
++      'mode': 'qualification_total',
++      'best_n': 3,
++      'tiebreak': 'best_member',
++    });
++    final value = (ok as ParamsOk<TeamStandingParams>).value;
++    expect(
++      [value.mode, value.bestN, value.tiebreak],
++      ['qualification_total', 3, 'best_member'],
++    );
++    expect(
++      parseTeamStandingParams({
++        'group_by': 'country',
++        'mode': 'points_by_place',
++        'points': [3, 2, 1],
++        'tiebreak': 'best_member',
++      }),
++      isA<ParamsOk<TeamStandingParams>>(),
++    );
++    expect(
++      codes(
++        parseTeamStandingParams({
++          'group_by': 'country',
++          'mode': 'qualification_total',
++          'points': [3, 2, 1],
++        }),
++      ),
++      [r'semantic@$.points'],
++    );
++    expect(
++      codes(
++        parseTeamStandingParams({
++          'group_by': 'country',
++          'mode': 'medals',
++          'tiebreak': 'best_member',
++        }),
++      ),
++      [r'semantic@$.tiebreak'],
++    );
++    expect(
++      codes(
++        parseTeamStandingParams({
++          'group_by': 'country',
++          'mode': 'qualification_total',
++          'tiebreak': 'by_name',
++        }),
++      ),
++      [r'schema@$.tiebreak'],
++    );
++  });
++
+   test('paramsHash is stable under key order', () {
+     expect(
+       paramsHash({
+@@ -488,4 +542,44 @@ void main() {
+     expect(q.qualification.protestWindow?.durationS, 600);
+     expect(q.qualification.protestWindow?.anchor, 'unit_submitted');
+   });
++
++  test('qualification shootoff phases parse; absent means none', () {
++    DisciplineParams ok(Map<String, Object?> q) =>
++        (parseDisciplineParams(discipline(q, null))
++                as ParamsOk<DisciplineParams>)
++            .value;
++    expect(ok(qual()).qualification.shootoff, isNull);
++    final phases = ok(
++      qual()
++        ..['shootoff'] = [
++          {
++            'kind': 'arrows',
++            'arrows': 9,
++            'arrow_values': [0, 1],
++          },
++          {'kind': 'closest_to_center', 'measure': 'mm'},
++        ],
++    ).qualification.shootoff!;
++    expect((phases[0] as ArrowsPhase).arrows, 9);
++    expect((phases[1] as ClosestToCenterPhase).measure, 'mm');
++    expect(
++      codes(
++        parseDisciplineParams(
++          discipline(
++            qual()
++              ..['shootoff'] = [
++                {'kind': 'closest_to_center', 'measure': 'mm'},
++                {
++                  'kind': 'arrows',
++                  'arrows': 1,
++                  'arrow_values': [0, 1],
++                },
++              ],
++            null,
++          ),
++        ),
++      ),
++      [r'semantic@$.stages[0].params.shootoff[0]'],
++    );
++  });
+ }
+diff --git a/packages/core/test/golden/param_schemas.json b/packages/core/test/golden/param_schemas.json
+index dc9e4a3..4d40d4e 100644
+--- a/packages/core/test/golden/param_schemas.json
++++ b/packages/core/test/golden/param_schemas.json
+@@ -1 +1 @@
+-{"aggregate.team_standing@1":{"additionalProperties":false,"properties":{"best_n":{"maximum":100,"minimum":1,"type":"integer"},"group_by":{"enum":["delegation","country"],"type":"string"},"mode":{"enum":["medals","points_by_place"],"type":"string"},"points":{"items":{"maximum":10000,"minimum":0,"type":"integer"},"maxItems":1024,"minItems":1,"type":"array"}},"required":["group_by","mode"],"type":"object"},"discipline@1":{"additionalProperties":false,"properties":{"stages":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"advance":{"additionalProperties":false,"properties":{"boundary_tie":{"enum":["resolve"],"type":"string"},"count_from":{"enum":["bracket_size"],"type":"string"}},"required":["boundary_tie","count_from"],"type":"object"},"format":{"const":"qualification.ends@1"},"params":{"additionalProperties":false,"properties":{"arrow_values":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":11,"minItems":1,"type":"array"},"arrows_per_end":{"maximum":20,"minimum":1,"type":"integer"},"arrows_per_member":{"maximum":20,"minimum":1,"type":"integer"},"end_schedule":{"items":{"maxLength":32,"minLength":1,"pattern":"^[a-z0-9_]{1,32}$","type":"string"},"maxItems":50,"minItems":0,"type":"array"},"end_time_s":{"maximum":3600,"minimum":1,"type":"integer"},"ends":{"maximum":50,"minimum":1,"type":"integer"},"entry_mode":{"enum":["single","double"],"type":"string"},"input":{"enum":["per_arrow","end_total"],"type":"string"},"protest_window":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"tiebreak":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"kind":{"const":"total"}},"required":["kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"count_end_value"},"value":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["kind","value"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"count_arrow_value"},"value":{"maximum":10,"minimum":0,"type":"integer"}},"required":["kind","value"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"shootoff"}},"required":["kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"tie"}},"required":["kind"],"type":"object"}]},"maxItems":10,"minItems":1,"type":"array"}},"required":["arrow_values","arrows_per_end","ends","entry_mode","input","tiebreak"],"type":"object"}},"required":["format","params"],"type":"object"},{"additionalProperties":false,"properties":{"format":{"const":"bracket.single_elimination@1"},"params":{"additionalProperties":false,"properties":{"bracket_size":{"oneOf":[{"additionalProperties":false,"properties":{"kind":{"const":"fixed"},"size":{"maximum":1024,"minimum":2,"type":"integer"}},"required":["kind","size"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"rule"},"rule":{"items":{"additionalProperties":false,"properties":{"lt":{"maximum":100000,"minimum":1,"type":"integer"},"lte":{"maximum":100000,"minimum":1,"type":"integer"},"size":{"maximum":1024,"minimum":2,"type":"integer"}},"required":["size"],"type":"object"},"maxItems":10,"minItems":1,"type":"array"}},"required":["kind","rule"],"type":"object"}]},"byes":{"enum":["top_seeds"],"type":"string"},"dsq_effect":{"enum":["forfeit_remaining","annul_all"],"type":"string"},"match":{"oneOf":[{"additionalProperties":false,"properties":{"format":{"const":"match.cumulative@1"},"params":{"additionalProperties":false,"properties":{"arrow_values":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":11,"minItems":1,"type":"array"},"arrows_per_round":{"maximum":20,"minimum":1,"type":"integer"},"end_time_s":{"maximum":3600,"minimum":1,"type":"integer"},"entry_mode":{"enum":["single","double"],"type":"string"},"input":{"enum":["per_arrow","end_total"],"type":"string"},"protest_window":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"rounds":{"maximum":20,"minimum":1,"type":"integer"},"shootoff":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"arrow_values":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":11,"minItems":1,"type":"array"},"arrows":{"maximum":20,"minimum":1,"type":"integer"},"kind":{"const":"arrows"}},"required":["arrow_values","arrows","kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"closest_to_center"},"measure":{"enum":["mm","judged"],"type":"string"}},"required":["kind","measure"],"type":"object"}]},"maxItems":10,"minItems":0,"type":"array"}},"required":["arrow_values","arrows_per_round","entry_mode","input","rounds","shootoff"],"type":"object"}},"required":["format","params"],"type":"object"},{"additionalProperties":false,"properties":{"format":{"const":"match.sets@1"},"params":{"additionalProperties":false,"properties":{},"required":[],"type":"object"}},"required":["format","params"],"type":"object"}]},"protest_window":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"third_place":{"type":"boolean"}},"required":["bracket_size","byes","dsq_effect","match","third_place"],"type":"object"}},"required":["format","params"],"type":"object"}]},"maxItems":2,"minItems":1,"type":"array"}},"required":["stages"],"type":"object"}}
+\ No newline at end of file
++{"aggregate.team_standing@1":{"additionalProperties":false,"properties":{"best_n":{"maximum":100,"minimum":1,"type":"integer"},"group_by":{"enum":["delegation","country"],"type":"string"},"mode":{"enum":["medals","points_by_place","qualification_total"],"type":"string"},"points":{"items":{"maximum":10000,"minimum":0,"type":"integer"},"maxItems":1024,"minItems":1,"type":"array"},"tiebreak":{"enum":["best_member"],"type":"string"}},"required":["group_by","mode"],"type":"object"},"discipline@1":{"additionalProperties":false,"properties":{"stages":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"advance":{"additionalProperties":false,"properties":{"boundary_tie":{"enum":["resolve"],"type":"string"},"count_from":{"enum":["bracket_size"],"type":"string"}},"required":["boundary_tie","count_from"],"type":"object"},"format":{"const":"qualification.ends@1"},"params":{"additionalProperties":false,"properties":{"arrow_values":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":11,"minItems":1,"type":"array"},"arrows_per_end":{"maximum":20,"minimum":1,"type":"integer"},"arrows_per_member":{"maximum":20,"minimum":1,"type":"integer"},"end_schedule":{"items":{"maxLength":32,"minLength":1,"pattern":"^[a-z0-9_]{1,32}$","type":"string"},"maxItems":50,"minItems":0,"type":"array"},"end_time_s":{"maximum":3600,"minimum":1,"type":"integer"},"ends":{"maximum":50,"minimum":1,"type":"integer"},"entry_mode":{"enum":["single","double"],"type":"string"},"input":{"enum":["per_arrow","end_total"],"type":"string"},"protest_window":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"shootoff":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"arrow_values":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":11,"minItems":1,"type":"array"},"arrows":{"maximum":20,"minimum":1,"type":"integer"},"kind":{"const":"arrows"}},"required":["arrow_values","arrows","kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"closest_to_center"},"measure":{"enum":["mm","judged"],"type":"string"}},"required":["kind","measure"],"type":"object"}]},"maxItems":10,"minItems":0,"type":"array"},"tiebreak":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"kind":{"const":"total"}},"required":["kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"count_end_value"},"value":{"maximum":1000,"minimum":0,"type":"integer"}},"required":["kind","value"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"count_arrow_value"},"value":{"maximum":10,"minimum":0,"type":"integer"}},"required":["kind","value"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"shootoff"}},"required":["kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"tie"}},"required":["kind"],"type":"object"}]},"maxItems":10,"minItems":1,"type":"array"}},"required":["arrow_values","arrows_per_end","ends","entry_mode","input","tiebreak"],"type":"object"}},"required":["format","params"],"type":"object"},{"additionalProperties":false,"properties":{"format":{"const":"bracket.single_elimination@1"},"params":{"additionalProperties":false,"properties":{"bracket_size":{"oneOf":[{"additionalProperties":false,"properties":{"kind":{"const":"fixed"},"size":{"maximum":1024,"minimum":2,"type":"integer"}},"required":["kind","size"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"rule"},"rule":{"items":{"additionalProperties":false,"properties":{"lt":{"maximum":100000,"minimum":1,"type":"integer"},"lte":{"maximum":100000,"minimum":1,"type":"integer"},"size":{"maximum":1024,"minimum":2,"type":"integer"}},"required":["size"],"type":"object"},"maxItems":10,"minItems":1,"type":"array"}},"required":["kind","rule"],"type":"object"}]},"byes":{"enum":["top_seeds"],"type":"string"},"dsq_effect":{"enum":["forfeit_remaining","annul_all"],"type":"string"},"match":{"oneOf":[{"additionalProperties":false,"properties":{"format":{"const":"match.cumulative@1"},"params":{"additionalProperties":false,"properties":{"arrow_values":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":11,"minItems":1,"type":"array"},"arrows_per_round":{"maximum":20,"minimum":1,"type":"integer"},"end_time_s":{"maximum":3600,"minimum":1,"type":"integer"},"entry_mode":{"enum":["single","double"],"type":"string"},"input":{"enum":["per_arrow","end_total"],"type":"string"},"protest_window":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"rounds":{"maximum":20,"minimum":1,"type":"integer"},"shootoff":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"arrow_values":{"items":{"maximum":10,"minimum":0,"type":"integer"},"maxItems":11,"minItems":1,"type":"array"},"arrows":{"maximum":20,"minimum":1,"type":"integer"},"kind":{"const":"arrows"}},"required":["arrow_values","arrows","kind"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"closest_to_center"},"measure":{"enum":["mm","judged"],"type":"string"}},"required":["kind","measure"],"type":"object"}]},"maxItems":10,"minItems":0,"type":"array"}},"required":["arrow_values","arrows_per_round","entry_mode","input","rounds","shootoff"],"type":"object"}},"required":["format","params"],"type":"object"},{"additionalProperties":false,"properties":{"format":{"const":"match.sets@1"},"params":{"additionalProperties":false,"properties":{},"required":[],"type":"object"}},"required":["format","params"],"type":"object"}]},"protest_window":{"additionalProperties":false,"properties":{"anchor":{"enum":["unit_submitted","match_completed","stage_completed"],"type":"string"},"duration_s":{"maximum":86400,"minimum":0,"type":"integer"}},"required":["anchor","duration_s"],"type":"object"},"third_place":{"type":"boolean"}},"required":["bracket_size","byes","dsq_effect","match","third_place"],"type":"object"}},"required":["format","params"],"type":"object"}]},"maxItems":2,"minItems":1,"type":"array"}},"required":["stages"],"type":"object"}}
+\ No newline at end of file
+diff --git a/packages/core/test/presets/altyn_orda_test.dart b/packages/core/test/presets/altyn_orda_test.dart
+index a20b42e..0bef244 100644
+--- a/packages/core/test/presets/altyn_orda_test.dart
++++ b/packages/core/test/presets/altyn_orda_test.dart
+@@ -1,6 +1,8 @@
+ import 'package:nysana_core/nysana_core.dart';
+ import 'package:test/test.dart';
+ 
++import '../support/event_builder.dart';
++
+ DisciplineParams parsed(String key) {
+   final p = altynOrdaPresetDrafts.firstWhere((d) => d.key == key);
+   final r = parseDisciplineParams(p.params);
+@@ -9,7 +11,8 @@ DisciplineParams parsed(String key) {
+ }
+ 
+ void main() {
+-  test('three drafts, none frozen, all with open questions', () {
++  test('three drafts, not frozen yet, owner answers leave no open '
++      'questions', () {
+     expect(altynOrdaPresetDrafts.map((d) => d.key), [
+       'puta',
+       'qalqan',
+@@ -17,7 +20,7 @@ void main() {
+     ]);
+     for (final d in altynOrdaPresetDrafts) {
+       expect(d.frozen, isFalse);
+-      expect(d.openQuestions, isNotEmpty);
++      expect(d.openQuestions, isEmpty);
+     }
+   });
+ 
+@@ -96,8 +99,88 @@ void main() {
+       ],
+       [3, 3, 2],
+     );
+-    final jamby = altynOrdaPresetDrafts.firstWhere((d) => d.key == 'jamby');
+-    expect(jamby.openQuestions, contains('10.2'));
++  });
++
++  test('the qualification boundary uses the duel shootoff chain '
++      '(answer 1)', () {
++    for (final key in ['puta', 'qalqan', 'jamby']) {
++      final d = parsed(key);
++      final boundary = d.qualification.shootoff!;
++      final duel = d.bracket!.match.shootoff;
++      expect(boundary, hasLength(duel.length), reason: key);
++      for (var i = 0; i < duel.length; i++) {
++        final (q, m) = (boundary[i], duel[i]);
++        switch ((q, m)) {
++          case (ArrowsPhase(), ArrowsPhase()):
++            final (qa, ma) = (q as ArrowsPhase, m as ArrowsPhase);
++            expect([qa.arrows, qa.arrowValues], [ma.arrows, ma.arrowValues]);
++          case (ClosestToCenterPhase(), ClosestToCenterPhase()):
++            expect(
++              (q as ClosestToCenterPhase).measure,
++              (m as ClosestToCenterPhase).measure,
++            );
++          default:
++            fail('$key phase $i differs: $q vs $m');
++        }
++      }
++    }
++  });
++
++  test('qualification protest window: 30 minutes from unit submit (5a)', () {
++    for (final key in ['puta', 'qalqan', 'jamby']) {
++      final pw = parsed(key).qualification.protestWindow!;
++      expect([pw.durationS, pw.anchor], [1800, 'unit_submitted'], reason: key);
++    }
++  });
++
++  test('jamby: a tie after the last shootoff phase flags '
++      'shootoff_exhausted; the judge records who goes on (answer 2)', () {
++    final p = parsed('jamby').bracket!.match;
++    final b = EventBuilder(stageId: 'e');
++    final events = [
++      for (var r = 1; r <= p.rounds; r++) ...[
++        ...b.round('m', r, 1, 'x', [1, 1, 0, 0, 0]),
++        ...b.round('m', r, 2, 'y', [0, 0, 1, 1, 0]),
++      ],
++      ...b.shootoff('m', 1, 'x', 1, [1, 0, 1, 0, 1]),
++      ...b.shootoff('m', 2, 'y', 1, [0, 1, 1, 1, 0]),
++      ...b.shootoff('m', 1, 'x', 2, [4]),
++      ...b.shootoff('m', 2, 'y', 2, [4]),
++    ];
++    MatchResult decide({int? judged}) {
++      final ledger = SubjectLedger(matchValueValidator(p, {'m'}));
++      for (final e in orderEvents(events)) {
++        ledger.apply(e);
++      }
++      return decideMatch(
++        MatchInputs(
++          matchId: 'm',
++          entry1: 'x',
++          entry2: 'y',
++          available1: true,
++          available2: true,
++          measuredMm: const {},
++          judgedWinnerSide: judged,
++          legacyWinnerEntry: null,
++          completedEventId: judged == null ? null : 'done-1',
++          completedAtMs: judged == null ? null : 7000,
++        ),
++        p,
++        ledger,
++      );
++    }
++
++    final open = decide();
++    expect(open.status, 'in_progress');
++    expect(
++      [for (final f in open.flags) '${f.code}:${f.ref}'],
++      ['shootoff_exhausted:m'],
++    );
++    final closed = decide(judged: 2);
++    expect(
++      [closed.status, closed.method, closed.winnerSide, closed.flags],
++      ['decided', 'judged', 2, isEmpty],
++    );
+   });
+ 
+   test('the drafts are immutable global data', () {
+diff --git a/packages/core/test/ranking/final_ranking_test.dart b/packages/core/test/ranking/final_ranking_test.dart
+index f4be466..02797e4 100644
+--- a/packages/core/test/ranking/final_ranking_test.dart
++++ b/packages/core/test/ranking/final_ranking_test.dart
+@@ -307,6 +307,58 @@ void main() {
+     );
+   });
+ 
++  test('unplayed final (5c): both finalists absent — no 1st place, both '
++      'finalists 2nd, the bronze match gives 4th and 5th, no gold', () {
++    final e = bracket(
++      q,
++      (b) => [
++        ...play(b, 'm11', 'a', 'd', 1, 0),
++        ...play(b, 'm12', 'c', 'b', 0, 1),
++        b.statusChanged('a', 'dns'),
++        b.statusChanged('b', 'dns'),
++        ...play(b, 'm3', 'd', 'c', 0, 1),
++      ],
++    );
++    expect(e.bySlot('r2:p1').result.status, 'void');
++    final ranking = finalRanking(
++      qualification: q,
++      elimination: e,
++      dsqEffect: DsqEffect.annulAll,
++    );
++    expect(view(ranking), [
++      ['a', 2, 'bracket'],
++      ['b', 2, 'bracket'],
++      ['c', 4, 'bracket'],
++      ['d', 5, 'bracket'],
++      ['e', 6, 'qualification'],
++      ['f', 7, 'qualification'],
++    ]);
++    // В медальном зачёте золото не выдаётся: два серебра, бронзы нет
++    // (4-е место — не медаль).
++    final medals = teamStanding(
++      params: const TeamStandingParams(groupBy: 'country', mode: 'medals'),
++      competitions: [ranking!],
++      groupOfEntry: const {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'D'},
++    );
++    expect(
++      [
++        for (final r in medals) [r.groupKey, r.rank, r.medals],
++      ],
++      [
++        [
++          'A',
++          1,
++          [0, 1, 0],
++        ],
++        [
++          'B',
++          1,
++          [0, 1, 0],
++        ],
++      ],
++    );
++  });
++
+   test('void third-place match: both take the third-place loser place', () {
+     final e = bracket(
+       q,
+diff --git a/packages/core/test/ranking/team_standing_test.dart b/packages/core/test/ranking/team_standing_test.dart
+index 1a4f8df..f0def39 100644
+--- a/packages/core/test/ranking/team_standing_test.dart
++++ b/packages/core/test/ranking/team_standing_test.dart
+@@ -1,6 +1,8 @@
+ import 'package:nysana_core/nysana_core.dart';
+ import 'package:test/test.dart';
+ 
++import '../support/event_builder.dart';
++
+ const group = {
+   'a': 'KAZ',
+   'b': 'KGZ',
+@@ -31,6 +33,87 @@ List<List<Object?>> view(List<TeamRow> rows) => [
+   for (final r in rows) [r.groupKey, r.rank, r.medals, r.points],
+ ];
+ 
++List<List<Object?>> rankPoints(List<TeamRow> rows) => [
++  for (final r in rows) [r.groupKey, r.rank, r.points],
++];
++
++/// Квалификация программы [stageId] по готовым суммам (один подход,
++/// `end_total`) и статусам — ядро само сворачивает её в QualificationState.
++QualificationState qualState(
++  Map<String, int> totals, {
++  String stageId = 'q',
++  Map<String, String> status = const {},
++}) {
++  final b = EventBuilder(stageId: stageId);
++  return foldQualification(
++    QualificationSnapshot(
++      stageId: stageId,
++      params: const QualificationParams(
++        ends: 1,
++        arrowsPerEnd: 20,
++        arrowValues: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
++        input: 'end_total',
++        entryMode: 'single',
++        tiebreak: [TotalTb(), MarkerTb('shootoff')],
++      ),
++      entryIds: [
++        ...totals.keys,
++        ...status.keys.where((k) => !totals.containsKey(k)),
++      ],
++      advanceCount: null,
++    ),
++    [
++      for (final t in totals.entries) b.endTotal(t.key, 1, t.value),
++      for (final s in status.entries) b.statusChanged(s.key, s.value),
++    ],
++  );
++}
++
++/// Очки участников программы без сетки (только квалификация).
++Map<String, int> qual(
++  Map<String, int> totals, {
++  String stageId = 'q',
++  Map<String, String> status = const {},
++}) => qualificationTotals(
++  qualification: qualState(totals, stageId: stageId, status: status),
++  dsqEffect: DsqEffect.annulAll,
++);
++
++/// Сетка на 2 (a1 против b1) без сыгранных матчей, со статусами [status]
++/// этапа сетки.
++EliminationState bracketWith(Map<String, String> status) {
++  final b = EventBuilder(stageId: 'e');
++  return foldElimination(
++    const EliminationSnapshot(
++      stageId: 'e',
++      params: BracketParams(
++        size: FixedBracketSize(2),
++        thirdPlace: false,
++        dsqEffect: DsqEffect.annulAll,
++        match: MatchCumulativeParams(
++          rounds: 1,
++          arrowsPerRound: 1,
++          arrowValues: [0, 1],
++          input: 'per_arrow',
++          entryMode: 'single',
++          shootoff: [],
++        ),
++      ),
++      size: 2,
++      seeds: ['a1', 'b1'],
++      matchSlots: {'m': 'r1:p1'},
++    ),
++    [for (final s in status.entries) b.statusChanged(s.key, s.value)],
++  );
++}
++
++const qt3 = TeamStandingParams(
++  groupBy: 'delegation',
++  mode: 'qualification_total',
++  bestN: 3,
++  tiebreak: 'best_member',
++);
++
+ void main() {
+   test('medal table', () {
+     final rows = teamStanding(
+@@ -196,4 +279,346 @@ void main() {
+       ],
+     ]);
+   });
++
++  test(
++    'qualification_total: team = sum of its best three qualification totals',
++    () {
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [
++          qual({'a1': 50, 'a2': 40, 'a3': 30, 'a4': 20, 'b1': 45, 'b2': 45}),
++        ],
++        groupOfEntry: const {
++          'a1': 'A',
++          'a2': 'A',
++          'a3': 'A',
++          'a4': 'A',
++          'b1': 'B',
++          'b2': 'B',
++        },
++      );
++      // A: 50 + 40 + 30 (20 — четвёртый, не в зачёте); B: 45 + 45.
++      expect(rankPoints(rows), [
++        ['A', 1, 120],
++        ['B', 2, 90],
++      ]);
++    },
++  );
++
++  test(
++    'qualification_total: equal sums: the best member decides, then the second best',
++    () {
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [
++          qual({
++            'b1': 45, 'b2': 45, 'b3': 30, // 120, лучший 45
++            'c1': 50, 'c2': 35, 'c3': 35, // 120, лучший 50, второй 35
++            'a1': 50, 'a2': 40, 'a3': 30, // 120, лучший 50, второй 40
++          }),
++        ],
++        groupOfEntry: const {
++          'a1': 'A',
++          'a2': 'A',
++          'a3': 'A',
++          'b1': 'B',
++          'b2': 'B',
++          'b3': 'B',
++          'c1': 'C',
++          'c2': 'C',
++          'c3': 'C',
++        },
++      );
++      expect(rankPoints(rows), [
++        ['A', 1, 120],
++        ['C', 2, 120],
++        ['B', 3, 120],
++      ]);
++    },
++  );
++
++  test(
++    'qualification_total: full equality of the counted members is a shared place',
++    () {
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [
++          qual({'x1': 40, 'x2': 30, 'y1': 30, 'y2': 40, 'z1': 10}),
++        ],
++        groupOfEntry: const {
++          'x1': 'X',
++          'x2': 'X',
++          'y1': 'Y',
++          'y2': 'Y',
++          'z1': 'Z',
++        },
++      );
++      expect(rankPoints(rows), [
++        ['X', 1, 70],
++        ['Y', 1, 70],
++        ['Z', 3, 10],
++      ]);
++    },
++  );
++
++  test(
++    'qualification_total: without the tiebreak equal sums share the place',
++    () {
++      final rows = teamStanding(
++        params: const TeamStandingParams(
++          groupBy: 'delegation',
++          mode: 'qualification_total',
++          bestN: 3,
++        ),
++        competitions: const [],
++        qualificationTotals: [
++          qual({'a1': 50, 'a2': 10, 'b1': 30, 'b2': 30}),
++        ],
++        groupOfEntry: const {'a1': 'A', 'a2': 'A', 'b1': 'B', 'b2': 'B'},
++      );
++      expect(rankPoints(rows), [
++        ['A', 1, 60],
++        ['B', 1, 60],
++      ]);
++    },
++  );
++
++  test(
++    'qualification_total: a disqualified member brings no points and is not counted',
++    () {
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [
++          qual(
++            {
++              'a1': 60,
++              'a2': 10,
++              'a3': 10,
++              'a4': 5,
++              'b1': 20,
++              'b2': 5,
++              'c1': 90,
++            },
++            status: const {'a1': 'dsq', 'c1': 'dsq', 'd1': 'dns'},
++          ),
++        ],
++        groupOfEntry: const {
++          'a1': 'A',
++          'a2': 'A',
++          'a3': 'A',
++          'a4': 'A',
++          'b1': 'B',
++          'b2': 'B',
++          'c1': 'C',
++          'd1': 'D',
++        },
++      );
++      // A без a1: 10 + 10 + 5 — четвёртый встаёт на место дисквалифицированного.
++      // B: 20 + 5 = 25 — равенство, лучший участник B (20) выше A (10).
++      // C (только dsq) и D (только dns) в зачёт не попадают.
++      expect(rankPoints(rows), [
++        ['B', 1, 25],
++        ['A', 2, 25],
++      ]);
++    },
++  );
++
++  test(
++    'qualification_total: a team of two with best_n 3 scores the sum of the two',
++    () {
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [
++          qual({'a1': 40, 'a2': 35, 'b1': 30, 'b2': 25, 'b3': 15}),
++        ],
++        groupOfEntry: const {
++          'a1': 'A',
++          'a2': 'A',
++          'b1': 'B',
++          'b2': 'B',
++          'b3': 'B',
++        },
++      );
++      expect(rankPoints(rows), [
++        ['A', 1, 75],
++        ['B', 2, 70],
++      ]);
++    },
++  );
++
++  test(
++    'qualification_total: best_n applies per program; totals of all programs add up',
++    () {
++      final rows = teamStanding(
++        params: const TeamStandingParams(
++          groupBy: 'delegation',
++          mode: 'qualification_total',
++          bestN: 1,
++        ),
++        competitions: const [],
++        qualificationTotals: [
++          qual({'a1': 50, 'a2': 49, 'b1': 45}, stageId: 'q1'),
++          qual({'a5': 10, 'b5': 30, 'b6': 29}, stageId: 'q2'),
++        ],
++        groupOfEntry: const {
++          'a1': 'A',
++          'a2': 'A',
++          'a5': 'A',
++          'b1': 'B',
++          'b5': 'B',
++          'b6': 'B',
++        },
++      );
++      expect(rankPoints(rows), [
++        ['B', 1, 75],
++        ['A', 2, 60],
++      ]);
++    },
++  );
++
++  test(
++    'qualification_total: a team whose counted members all scored zero is still listed',
++    () {
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [
++          qual({'a1': 3, 'b1': 0}),
++        ],
++        groupOfEntry: const {'a1': 'A', 'b1': 'B'},
++      );
++      expect(rankPoints(rows), [
++        ['A', 1, 3],
++        ['B', 2, 0],
++      ]);
++    },
++  );
++
++  test('points_by_place with best_member: equal points, the best place '
++      'points decide', () {
++    final rows = teamStanding(
++      params: const TeamStandingParams(
++        groupBy: 'country',
++        mode: 'points_by_place',
++        points: [10, 8, 6, 4],
++        tiebreak: 'best_member',
++      ),
++      competitions: [comp1, comp2],
++      groupOfEntry: group,
++    );
++    // KAZ: 10 + 6 + 8 = 24 (лучший 10); KGZ: 8 + 10 = 18; MNG: 4 + 6 = 10;
++    // UZB: 6. Без равенства сумм порядок тот же, что и без tiebreak.
++    expect(rankPoints(rows), [
++      ['KAZ', 1, 24],
++      ['KGZ', 2, 18],
++      ['MNG', 3, 10],
++      ['UZB', 4, 6],
++    ]);
++    final tied = teamStanding(
++      params: const TeamStandingParams(
++        groupBy: 'country',
++        mode: 'points_by_place',
++        points: [10, 8, 6, 4],
++        bestN: 1,
++        tiebreak: 'best_member',
++      ),
++      competitions: [comp1, comp2],
++      groupOfEntry: group,
++    );
++    // KAZ 10 + 8 и KGZ 8 + 10 — очки участников совпадают: общее место.
++    expect(rankPoints(tied).take(2), [
++      ['KAZ', 1, 18],
++      ['KGZ', 1, 18],
++    ]);
++    final split = teamStanding(
++      params: const TeamStandingParams(
++        groupBy: 'country',
++        mode: 'points_by_place',
++        points: [10, 8, 6, 4],
++        tiebreak: 'best_member',
++      ),
++      competitions: [
++        [
++          const FinalPlace('a', 1, 'bracket'), // KAZ 10
++          const FinalPlace('b', 2, 'bracket'), // KGZ 8
++          const FinalPlace('x', 4, 'bracket'), // KGZ 4
++          const FinalPlace('c', 5, 'bracket'), // KAZ 0 (вне таблицы очков)
++          const FinalPlace('d', 3, 'bracket'), // MNG 6
++          const FinalPlace('z', 3, 'bracket'), // MNG 6
++        ],
++      ],
++      groupOfEntry: group,
++    );
++    // MNG 12 (6, 6), KGZ 12 (8, 4) — лучший участник KGZ выше; KAZ 10.
++    expect(rankPoints(split), [
++      ['KGZ', 1, 12],
++      ['MNG', 2, 12],
++      ['KAZ', 3, 10],
++    ]);
++  });
++
++  final bracketQ = qualState({'a1': 50, 'a2': 10, 'b1': 30, 'b2': 20});
++  final bracketE = bracketWith(const {'a1': 'dsq', 'b1': 'dns'});
++  const bracketGroups = {'a1': 'A', 'a2': 'A', 'b1': 'B', 'b2': 'B'};
++
++  test(
++    'bracket dsq: annul_all: a member disqualified in the bracket brings nothing',
++    () {
++      expect(bracketE.statuses['a1'], EntryStatus.dsq);
++      final totals = qualificationTotals(
++        qualification: bracketQ,
++        elimination: bracketE,
++        dsqEffect: DsqEffect.annulAll,
++      );
++      // b1 — dns в сетке: это не дисквалификация, сумма квалификации
++      // остаётся.
++      expect(totals, {'b1': 30, 'b2': 20, 'a2': 10});
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [totals],
++        groupOfEntry: bracketGroups,
++      );
++      expect(rankPoints(rows), [
++        ['B', 1, 50],
++        ['A', 2, 10],
++      ]);
++    },
++  );
++
++  test(
++    'bracket dsq: forfeit_remaining: only the qualification status counts',
++    () {
++      final totals = qualificationTotals(
++        qualification: bracketQ,
++        elimination: bracketE,
++        dsqEffect: DsqEffect.forfeitRemaining,
++      );
++      expect(totals, {'a1': 50, 'b1': 30, 'b2': 20, 'a2': 10});
++      final rows = teamStanding(
++        params: qt3,
++        competitions: const [],
++        qualificationTotals: [totals],
++        groupOfEntry: bracketGroups,
++      );
++      expect(rankPoints(rows), [
++        ['A', 1, 60],
++        ['B', 2, 50],
++      ]);
++    },
++  );
++
++  test('bracket dsq: a dsq in qualification excludes under any dsq_effect', () {
++    final dq = qualState({'a1': 50, 'a2': 10}, status: const {'a1': 'dsq'});
++    for (final effect in DsqEffect.values) {
++      expect(qualificationTotals(qualification: dq, dsqEffect: effect), {
++        'a2': 10,
++      }, reason: '$effect');
++    }
++  });
+ }
+diff --git a/packages/core/test/stage/qualification_test.dart b/packages/core/test/stage/qualification_test.dart
+index db25370..1541d5c 100644
+--- a/packages/core/test/stage/qualification_test.dart
++++ b/packages/core/test/stage/qualification_test.dart
+@@ -17,10 +17,11 @@ QualificationState fold(
+   List<Event> events, {
+   int? advance = 2,
+   DsqEffect dsqEffect = DsqEffect.annulAll,
++  QualificationParams p = params,
+ }) => foldQualification(
+   QualificationSnapshot(
+     stageId: 'stage-1',
+-    params: params,
++    params: p,
+     entryIds: entries,
+     advanceCount: advance,
+     dsqEffect: dsqEffect,
+@@ -414,6 +415,120 @@ void main() {
+       expect(s.tieGroups.single.state, 'contradicted');
+     });
+ 
++    // Фазы перестрелки на границе (ответ владельца 1): 3 стрелы, 1 стрела,
++    // решение судьи — наибольший счёт 3 + 1 = 4, стрел не больше 4.
++    const phased = QualificationParams(
++      ends: 2,
++      arrowsPerEnd: 3,
++      arrowValues: [0, 1],
++      input: 'per_arrow',
++      entryMode: 'single',
++      tiebreak: [TotalTb(), MarkerTb('shootoff')],
++      shootoff: [
++        ArrowsPhase(arrows: 3, arrowValues: [0, 1]),
++        ArrowsPhase(arrows: 1, arrowValues: [0, 1]),
++        ClosestToCenterPhase(measure: 'judged'),
++      ],
++    );
++
++    test('with phases: a score within the phases is applied', () {
++      final b = EventBuilder();
++      final s = fold(
++        ['a', 'b', 'c'],
++        p: phased,
++        [
++          ...boundary(b),
++          b.tieResolved([
++            {
++              ...tieGroup('tb:2', ['b', 'c'], ['c', 'b']),
++              'shootoff_scores': [
++                {
++                  'entry_id': 'b',
++                  'total': 2,
++                  'arrows': [1, 0, 1],
++                },
++                {
++                  'entry_id': 'c',
++                  'total': 4,
++                  'arrows': [1, 1, 1, 1],
++                },
++              ],
++            },
++          ]),
++        ],
++      );
++      expect(s.flags, isEmpty);
++      expect(s.seeds, ['a', 'c']);
++    });
++
++    test('with phases exhausted and still equal, the judge\'s order '
++        'decides', () {
++      final b = EventBuilder();
++      final s = fold(
++        ['a', 'b', 'c'],
++        p: phased,
++        [
++          ...boundary(b),
++          b.tieResolved([
++            resolvedGroup(['b', 'c'], {'b': 4, 'c': 4}),
++          ]),
++        ],
++      );
++      expect(s.flags, isEmpty);
++      expect(s.seeds, ['a', 'b']);
++    });
++
++    test('with phases: a score beyond the phases is rejected', () {
++      final b = EventBuilder();
++      final tooMuch = b.tieResolved([
++        resolvedGroup(['c', 'b'], {'b': 5, 'c': 7}),
++      ]);
++      final s = fold(['a', 'b', 'c'], p: phased, [...boundary(b), tooMuch]);
++      expect(codes(s), [
++        'invalid_value:${tooMuch.eventId}',
++        'tie_unresolved:tb:2',
++      ]);
++      expect(s.seeds, isNull);
++
++      // Без параметра shootoff тот же счёт принимается, как раньше.
++      final unchanged = fold(['a', 'b', 'c'], [...boundary(b), tooMuch]);
++      expect(unchanged.flags, isEmpty);
++      expect(unchanged.seeds, ['a', 'c']);
++    });
++
++    test('boundary shootoff score reasons follow the phases', () {
++      final phases = phased.shootoff!;
++      String? check(int total, [List<int>? arrows]) =>
++          boundaryShootoffScoreError(phases, total: total, arrows: arrows);
++      expect(check(4, [1, 1, 1, 1]), isNull);
++      expect(check(0), isNull);
++      expect(check(5), 'shootoff_total_exceeds_phases');
++      // Пятая стрела пришлась бы на решение судьи — там счёта нет.
++      expect(check(4, [1, 1, 1, 1, 0]), 'shootoff_arrows_exceed_phases');
++      expect(check(2, [2, 0, 0]), 'shootoff_arrow_value_not_allowed');
++      // Значение по своей фазе: 2 допустимо в фазе 2, а не в фазе 1.
++      final jamby = [
++        const ArrowsPhase(arrows: 2, arrowValues: [0, 1]),
++        const ArrowsPhase(arrows: 1, arrowValues: [0, 1, 2, 3, 4, 5]),
++      ];
++      expect(
++        boundaryShootoffScoreError(jamby, total: 6, arrows: [1, 0, 5]),
++        isNull,
++      );
++      expect(
++        boundaryShootoffScoreError(jamby, total: 6, arrows: [5, 0, 1]),
++        'shootoff_arrow_value_not_allowed',
++      );
++      expect(
++        boundaryShootoffScoreError(jamby, total: 8),
++        'shootoff_total_exceeds_phases',
++      );
++      expect(
++        boundaryShootoffScoreError(const [], total: 1),
++        'shootoff_total_exceeds_phases',
++      );
++    });
++
+     test('scores with a non-shootoff method or wrong people are invalid', () {
+       final b = EventBuilder();
+       final wrongMethod = b.tieResolved([
+diff --git a/server/worker/lib/src/fold.dart b/server/worker/lib/src/fold.dart
+index d2238f6..3ea17c8 100644
+--- a/server/worker/lib/src/fold.dart
++++ b/server/worker/lib/src/fold.dart
+@@ -211,6 +211,11 @@ ProjectionSet _foldAggregate(
+   String coreVersion,
+ ) {
+   final competitions = <List<FinalPlace>>[];
++  // Очки участников программ для `qualification_total` (сумма попаданий в
++  // квалификации): из свёртки ядра, не из проекций, и независимо от того,
++  // досчитана ли сетка программы; `dsq` сетки при annul_all исключает
++  // участника (qualificationTotals).
++  final qualificationTotalsByProgram = <Map<String, int>>[];
+   final groupOfEntry = <String, String>{};
+   for (final source in snap.sources) {
+     final qualification = foldQualification(source.qualification.snapshot, [
+@@ -221,6 +226,13 @@ ProjectionSet _foldAggregate(
+         : foldElimination(source.elimination!, [
+             for (final e in source.eliminationEvents) e.toCoreEvent(),
+           ]);
++    qualificationTotalsByProgram.add(
++      qualificationTotals(
++        qualification: qualification,
++        elimination: elimination,
++        dsqEffect: source.dsqEffect,
++      ),
++    );
+     final ranking = finalRanking(
+       qualification: qualification,
+       elimination: elimination,
+@@ -232,6 +244,7 @@ ProjectionSet _foldAggregate(
+   final rows = teamStanding(
+     params: snap.params,
+     competitions: competitions,
++    qualificationTotals: qualificationTotalsByProgram,
+     groupOfEntry: groupOfEntry,
+   );
+ 
+diff --git a/server/worker/lib/src/snapshot.dart b/server/worker/lib/src/snapshot.dart
+index bb984de..6459d67 100644
+--- a/server/worker/lib/src/snapshot.dart
++++ b/server/worker/lib/src/snapshot.dart
+@@ -22,7 +22,8 @@ final class QualificationStateRef {
+ 
+ /// Одна программа турнира для командного зачёта (§6: «источники — итоговые
+ /// места программ турнира»): сырьё, из которого `fold` получает
+-/// `finalRanking` той программы, и её деление на группы.
++/// `finalRanking` той программы и свёрнутую квалификацию (режим
++/// `qualification_total` берёт суммы из неё), и её деление на группы.
+ final class FinalRankingSource {
+   const FinalRankingSource({
+     required this.qualification,
+diff --git a/server/worker/test/unit/fold_test.dart b/server/worker/test/unit/fold_test.dart
+index e8a140d..4878517 100644
+--- a/server/worker/test/unit/fold_test.dart
++++ b/server/worker/test/unit/fold_test.dart
+@@ -262,6 +262,95 @@ void main() {
+     });
+   });
+ 
++  group('foldStage: aggregate qualification_total and the bracket dsq', () {
++    const qParams = QualificationParams(
++      ends: 1,
++      arrowsPerEnd: 1,
++      arrowValues: [0, 1, 2, 3],
++      input: 'end_total',
++      entryMode: 'single',
++      tiebreak: [TotalTb()],
++    );
++    const qSnap = QualificationSnapshot(
++      stageId: 'q',
++      params: qParams,
++      entryIds: ['e1', 'e2', 'e3'],
++      advanceCount: 2,
++      dsqEffect: DsqEffect.annulAll,
++    );
++    EliminationSnapshot eSnap(DsqEffect effect) => EliminationSnapshot(
++      stageId: 'e',
++      params: BracketParams(
++        size: const FixedBracketSize(2),
++        thirdPlace: false,
++        dsqEffect: effect,
++        match: const MatchCumulativeParams(
++          rounds: 1,
++          arrowsPerRound: 1,
++          arrowValues: [0, 1],
++          input: 'end_total',
++          entryMode: 'single',
++          shootoff: [],
++        ),
++      ),
++      size: 2,
++      seeds: const ['e1', 'e2'],
++      matchSlots: const {'m': 'r1:p1'},
++    );
++
++    List<List<Object?>> teams(DsqEffect effect) {
++      final qb = EventBuilder(stageId: 'q');
++      final eb = EventBuilder(stageId: 'e');
++      final source = FinalRankingSource(
++        qualification: QualificationStateRef(
++          snapshot: qSnap,
++          events: wrapAll([
++            qb.endTotal('e1', 1, 3),
++            qb.endTotal('e2', 1, 2),
++            qb.endTotal('e3', 1, 1),
++          ]),
++        ),
++        elimination: eSnap(effect),
++        // Сетка не доиграна (итоговых мест нет) — суммы квалификации всё
++        // равно идут в зачёт.
++        eliminationEvents: wrapAll([eb.statusChanged('e1', 'dsq')]),
++        dsqEffect: effect,
++        groupOfEntry: const {'e1': 'G1', 'e2': 'G2', 'e3': 'G1'},
++      );
++      final result = foldStage(
++        AggregateSnap(
++          'agg',
++          const TeamStandingParams(
++            groupBy: 'delegation',
++            mode: 'qualification_total',
++            bestN: 3,
++          ),
++          [source],
++        ),
++        const [],
++        coreVersion: _cv,
++      );
++      return [
++        for (final r in result.tables['proj_team_standing']!)
++          [r['group_key'], r['rank'], r['points']],
++      ];
++    }
++
++    test('annul_all: a member disqualified in the bracket brings nothing', () {
++      expect(teams(DsqEffect.annulAll), [
++        ['G2', 1, 2],
++        ['G1', 2, 1],
++      ]);
++    });
++
++    test('forfeit_remaining: the qualification total still counts', () {
++      expect(teams(DsqEffect.forfeitRemaining), [
++        ['G1', 1, 4],
++        ['G2', 2, 2],
++      ]);
++    });
++  });
++
+   group('foldStage: elimination bracket_slot conflict', () {
+     const matchParams = MatchCumulativeParams(
+       rounds: 1,
+diff --git a/server/worker/test/unit/loop_test.dart b/server/worker/test/unit/loop_test.dart
+index a0ac262..4f0f0dc 100644
+--- a/server/worker/test/unit/loop_test.dart
++++ b/server/worker/test/unit/loop_test.dart
+@@ -436,6 +436,161 @@ void main() {
+     });
+   });
+ 
++  group('WorkerLoop.iterate: aggregate stage, qualification_total', () {
++    test('team standing by the best three qualification totals with the '
++        'best-member tiebreak; a qualification correction re-ranks the '
++        'teams', () async {
++      final store = MemoryStore();
++      const tournamentId = 't1';
++      // Две программы без сетки (только квалификация).
++      final b1 = EventBuilder(stageId: 'q1');
++      final b2 = EventBuilder(stageId: 'q2');
++      final a5 = b2.endTotal('a5', 1, 30);
++      var (events, seq) = _wrapFrom(
++        [
++          b1.endTotal('a1', 1, 50),
++          b1.endTotal('a2', 1, 40),
++          b1.endTotal('a3', 1, 30),
++          b1.endTotal('a4', 1, 25),
++          b1.endTotal('b1', 1, 45),
++          b1.endTotal('b2', 1, 35),
++          b1.endTotal('b3', 1, 20),
++          // Дисквалифицированный не приносит очков: в зачёт A встаёт a4.
++          b1.statusChanged('a1', 'dsq'),
++          a5,
++          b2.endTotal('b5', 1, 25),
++        ],
++        0,
++        tournamentId: tournamentId,
++      );
++      for (final e in events) {
++        store.addEvent(e);
++      }
++      Map<String, Object?> qualOnly() => {
++        'stages': [
++          {
++            'format': 'qualification.ends@1',
++            'params': {
++              'ends': 1,
++              'arrows_per_end': 10,
++              'arrow_values': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
++              'input': 'end_total',
++              'entry_mode': 'single',
++              'tiebreak': [
++                {'kind': 'total'},
++                {'kind': 'shootoff'},
++              ],
++            },
++          },
++        ],
++      };
++      store.stagesByTournament[tournamentId] = [
++        const StageMeta(
++          stageId: 'q1',
++          competitionId: 'c1',
++          tournamentDisciplineId: 'd1',
++          seq: 1,
++          kind: 'qualification',
++        ),
++        const StageMeta(
++          stageId: 'q2',
++          competitionId: 'c2',
++          tournamentDisciplineId: 'd2',
++          seq: 1,
++          kind: 'qualification',
++        ),
++        const StageMeta(
++          stageId: 'agg',
++          competitionId: 'c-agg',
++          tournamentDisciplineId: 'd-agg',
++          seq: 1,
++          kind: 'aggregate',
++        ),
++      ];
++      StageInputs qualInputs(String stageId, String competitionId) =>
++          StageInputs(
++            stageId: stageId,
++            tournamentId: tournamentId,
++            competitionId: competitionId,
++            stageKind: 'qualification',
++            stageSeq: 1,
++            stageParams: const {},
++            disciplineParams: qualOnly(),
++            fieldEntryIds: stageId == 'q1'
++                ? const ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3']
++                : const ['a5', 'b5'],
++            matches: const [],
++            events: [
++              for (final e in events)
++                if (e.stageId == stageId) e,
++            ],
++          );
++      store.stageInputsByStage['q1'] = qualInputs('q1', 'c1');
++      store.stageInputsByStage['q2'] = qualInputs('q2', 'c2');
++      store.stageInputsByStage['agg'] = const StageInputs(
++        stageId: 'agg',
++        tournamentId: tournamentId,
++        competitionId: 'c-agg',
++        stageKind: 'aggregate',
++        stageSeq: 1,
++        stageParams: {
++          'group_by': 'delegation',
++          'mode': 'qualification_total',
++          'best_n': 3,
++          'tiebreak': 'best_member',
++        },
++        disciplineParams: {},
++        fieldEntryIds: [],
++        matches: [],
++        events: [],
++      );
++      store.entryGroupsByTournamentAndGroupBy['$tournamentId:delegation'] = {
++        for (final id in ['a1', 'a2', 'a3', 'a4', 'a5']) id: 'A',
++        for (final id in ['b1', 'b2', 'b3', 'b5']) id: 'B',
++      };
++
++      final loop = WorkerLoop(store, epoch: 1, coreVersion: _cv);
++      await loop.iterate();
++
++      List<List<Object?>> teams() => [
++        for (final r
++            in store.writes
++                .where((w) => w.$2.stageId == 'agg')
++                .last
++                .$2
++                .upserts['proj_team_standing']!)
++          [r['group_key'], r['rank'], r['points'], r['core_version']],
++      ];
++      // A: c1 40 + 30 + 25 (a1 — dsq), c2 30 → 125;
++      // B: c1 45 + 35 + 20, c2 25 → 125. Равенство: лучший участник B (45)
++      // выше лучшего A (40).
++      expect(teams(), [
++        ['B', 1, 125, _cv],
++        ['A', 2, 125, _cv],
++      ]);
++
++      // Правка квалификации c2 (a5: 30 → 31) — ни одного события
++      // агрегатного этапа, но зачёт пересчитан: A 126 впереди.
++      final (fix, _) = _wrapFrom(
++        [b2.correct(a5, total(31))],
++        seq,
++        tournamentId: tournamentId,
++      );
++      for (final e in fix) {
++        store.addEvent(e);
++      }
++      events = [...events, ...fix];
++      store.stageInputsByStage['q2'] = qualInputs('q2', 'c2');
++
++      await loop.iterate();
++
++      expect(teams(), [
++        ['A', 1, 126, _cv],
++        ['B', 2, 125, _cv],
++      ]);
++    });
++  });
++
+   group('WorkerLoop.iterate: cursor safety', () {
+     test('a write exception leaves the cursor untouched; the next iteration '
+         'retries and finishes the job', () async {
