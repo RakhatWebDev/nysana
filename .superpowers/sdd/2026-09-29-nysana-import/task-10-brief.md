@@ -9,3 +9,5 @@
 - [ ] Commit `feat(atyrau): one-command run, runbook and CI`.
 
 **Note (after Tasks 4–6):** command handlers take `(args, out, err)`; raw values from source documents are never written to files — use the masking helper (`value #<hash8> (N chars)`) as precheck does.
+
+**Note (after Tasks 7–8 review):** `recompute`/`catchUp` folds every tournament with pending work in the DB — the runbook must say to run on a clean local stack (db reset), not against a shared/production DB. Runbook must also create/link the operator app_user for `--operator` and say when to switch `import_mode` off (after acceptance).

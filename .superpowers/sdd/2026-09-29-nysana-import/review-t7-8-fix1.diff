@@ -1,0 +1,701 @@
+diff --git a/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md b/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md
+index a68f13f..22ecc8b 100644
+--- a/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md
++++ b/docs/superpowers/specs/2026-09-23-nysanalive-core-design.md
+@@ -143,7 +143,8 @@ delegation.read       protocol.export
+ - **Что может писать:**
+   - конфигурацию этих турниров: организация, турнир, категории, программы, этапы, делегации, заявки, мишени;
+   - в журнал — только `source: legacy_import`, событие без аренды и устройства;
+-  - типы событий: `score.entered`, `score.submitted`, `confirmation.recorded`, `tie.resolved` (кроме `method: draw`), `stage.started`, `match.legacy_result`, `protest.filed`, `protest.legacy_decided`, `stage.legacy_certified`.
++  - типы событий: `score.entered`, `score.submitted`, `confirmation.recorded`, `match.completed`, `tie.resolved` (кроме `method: draw`), `stage.started`, `match.legacy_result`, `protest.filed`, `protest.legacy_decided`, `stage.legacy_certified`.
++  - `match.completed` добавлен подпроектом 5 (импорт Атырау, каталог событий v2): матч, решённый счётом или перестрелкой, без действующего `match.completed` несёт флаг `match_completion_missing`, а окно протеста сетки (якорь `match_completed`) без него не открывается и не истекает. Время события — время старой системы (`client_recorded_at`), поэтому окна импортированных матчей уже истекли (§7.5).
+ - **Что не может:** всё остальное, в том числе любые события без `source: legacy_import`, события вне своих турниров и `person.merged`.
+ - **Обратное правило:** `source: legacy_import` от любой другой роли отклоняется.
+ - **Выход из режима:** после импорта `import_mode` выключается, и роль теряет запись в турнир.
+diff --git a/supabase/migrations/20260929000800_import_registry_service_role.sql b/supabase/migrations/20260929000800_import_registry_service_role.sql
+new file mode 100644
+index 0000000..92d6254
+--- /dev/null
++++ b/supabase/migrations/20260929000800_import_registry_service_role.sql
+@@ -0,0 +1,10 @@
++-- nysana:migration expand
++-- Ревью задач 7–8 подпроекта 5 (минор 4): import_person_claim
++-- (20260929000600_import_registry.sql) должен вызываться только ролью
++-- nysana_import, но service_role получает EXECUTE на функции схемы public
++-- правами по умолчанию Supabase — как и authenticated, у которой право уже
++-- отозвано. Ни воркер, ни сервисные операции эту функцию не вызывают:
++-- отзываем и у service_role.
++revoke execute on function
++  public.import_person_claim(uuid, uuid, uuid, text, text, text, text, text, uuid)
++  from service_role;
+diff --git a/supabase/tests/import_registry.test.sql b/supabase/tests/import_registry.test.sql
+index d0d7dc6..5baf8dc 100644
+--- a/supabase/tests/import_registry.test.sql
++++ b/supabase/tests/import_registry.test.sql
+@@ -1,6 +1,6 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(14);
++select plan(19);
+ 
+ -- Реестр для роли импорта (подпроект 5, задача 7): import_person_claim —
+ -- заявка → решение → очистка личных полей, только nysana_import и только в
+@@ -10,8 +10,15 @@ declare v_imp uuid;
+ begin
+   perform tests.world();
+   perform tests.world('b');
++  perform tests.world('c');
++  perform tests.world('d');
+   update public.tournament set import_owned = true,
+     settings = settings || '{"import_mode": true}' where id = tests.wid('t');
++  -- c: второй турнир импорта; d: импорт уже закрыт (import_mode выключен)
++  update public.tournament set import_owned = true,
++    settings = settings || '{"import_mode": true}' where id = tests.wid('t', 'c');
++  update public.tournament set import_owned = true,
++    settings = settings || '{"import_mode": false}' where id = tests.wid('t', 'd');
+   v_imp := tests.new_user('importer');
+   perform tests.put('imp', v_imp::text);
+   perform tests.put('claim1', gen_random_uuid()::text);
+@@ -46,6 +53,17 @@ select throws_ok(
+ select throws_ok(
+   format('select pg_temp.claim(%L, %L, %L::uuid)', 'claim3', 'reject', gen_random_uuid()),
+   '22023', null, 'reject is not an import decision');
++select throws_ok(
++  format('select pg_temp.claim(%L, %L, %L::uuid, %L)', 'claim3', 'create', gen_random_uuid(), 'd'),
++  '42501', 'not_authorized', 'an import tournament whose import mode is off is refused');
++select throws_ok(
++  format('select pg_temp.claim(%L, %L, %L::uuid, %L)', 'claim1', 'create', tests.val('person1'), 'c'),
++  '42501', 'not_authorized', 'a claim id of another tournament is not_authorized');
++select throws_ok(
++  format('select public.import_person_claim(%L, %L, %L, %L, %L, %L, %L, %L, %L)',
++    tests.val('claim3'), tests.wid('t'), tests.wid('d1', 'c'), 'F', '', 'm', 'KZ', 'create',
++    gen_random_uuid()),
++  '23503', null, 'a delegation of another tournament is refused');
+ reset role;
+ 
+ select is((select count(*)::int from public.person where id = tests.val('person1')::uuid), 1,
+@@ -62,6 +80,8 @@ select is((select submitted_by::text || ':' || resolved_by::text
+   tests.val('imp') || ':' || tests.val('imp'), 'the claim records the importing operator');
+ select is((select count(*)::int from public.person_claim where id = tests.val('claim3')::uuid), 0,
+   'refused calls leave no claim');
++select is((select tournament_id from public.person_claim where id = tests.val('claim1')::uuid),
++  tests.wid('t'), 'the claim of another tournament is untouched');
+ 
+ -- только роль импорта
+ do $$ begin perform tests.login(tests.wid('u_director')); end $$;
+@@ -71,6 +91,13 @@ select throws_ok(
+     gen_random_uuid(), tests.wid('t'), tests.wid('d1'), 'F', 'G', 'm', 'KZ', 'create', gen_random_uuid()),
+   '42501', null, 'authenticated cannot call the import registry function');
+ reset role;
++-- service_role не видит схему tests: запрос собираем заранее
++select format('select public.import_person_claim(%L, %L, %L, %L, %L, %L, %L, %L, %L)',
++    gen_random_uuid(), tests.wid('t'), tests.wid('d1'), 'F', 'G', 'm', 'KZ', 'create',
++    gen_random_uuid()) as svc_call \gset
++set local role service_role;
++select throws_ok(:'svc_call', '42501', null, 'service_role cannot call it');
++reset role;
+ set local role anon;
+ select throws_ok(
+   format('select public.import_person_claim(%L, %L, %L, %L, %L, %L, %L, %L, %L)',
+diff --git a/tools/atyrau/lib/src/import/command.dart b/tools/atyrau/lib/src/import/command.dart
+index 60afc1e..f4e09aa 100644
+--- a/tools/atyrau/lib/src/import/command.dart
++++ b/tools/atyrau/lib/src/import/command.dart
+@@ -31,8 +31,13 @@ class ImportResult {
+     required this.decisions,
+     required this.notes,
+     required this.events,
++    this.decidedIssues = const [],
+   });
+ 
++  /// In-scope unknown values the owner decided in precheck: (item id,
++  /// decision).
++  final List<(String, Resolution)> decidedIssues;
++
+   final ImportPlan plan;
+   final StructureIds structure;
+ 
+@@ -112,6 +117,11 @@ Future<ImportResult> runImport({
+         decisions: registry,
+         notes: notes,
+         events: events,
++        decidedIssues: [
++          for (final i in export.issues)
++            if (plan.inScope(i.path))
++              (issueItemId(i), decisions.decisions[issueItemId(i)]!.resolution),
++        ],
+       );
+     } finally {
+       await worker.close();
+@@ -237,6 +247,40 @@ String renderImportReport(ImportResult r) {
+   }
+ 
+   b
++    ..writeln('## Unknown values decided in precheck')
++    ..writeln();
++  if (r.decidedIssues.isEmpty) {
++    b.writeln('None in the import scope.');
++  } else {
++    for (final (id, d) in r.decidedIssues) {
++      b.writeln(
++        '- `${_cell(id)}`: ${d.wire} — ${switch (d) {
++          Resolution.dataError => 'imported with a mark: the document is imported without the '
++              'unknown value, marked here as a data error of the old system',
++          Resolution.fix => 'fixed before the import (the export was corrected)',
++          Resolution.formatParam => 'a format parameter of the tournament',
++        }}',
++      );
++    }
++  }
++  b
++    ..writeln()
++    ..writeln('## How the results were carried over')
++    ..writeln()
++    ..writeln(
++      '- Times are approximate for `stage.started` (the first time of its '
++      'units), `stage.legacy_certified` (the last), `tie.resolved` (the last '
++      'audit time of its members) and the qualification ends: the old app '
++      'keeps one `lastEnteredAt` per athlete document (the last write over '
++      'all disciplines), so every end of an athlete carries that one time.',
++    )
++    ..writeln(
++      '- Duels are imported from the round totals (`roundScores`, input '
++      'end_total). `arrowsByRound` (finals judged shot by shot) is not '
++      'imported; precheck cross-checks it against `roundScores` '
++      '(`shots_value`, `shots_length`, `shots_sum`, `stale_arrows`).',
++    )
++    ..writeln()
+     ..writeln('## Archives (not imported)')
+     ..writeln();
+   if (ex.archives.isEmpty) {
+diff --git a/tools/atyrau/lib/src/import/events.dart b/tools/atyrau/lib/src/import/events.dart
+index 75ea377..f72fef4 100644
+--- a/tools/atyrau/lib/src/import/events.dart
++++ b/tools/atyrau/lib/src/import/events.dart
+@@ -75,40 +75,27 @@ class _Pending {
+   final Map<String, Object?> envelope;
+ }
+ 
+-/// Parses an old match id `<discipline>_<category>_<stage>_<n>`.
+-({Discipline discipline, Category category, MatchStage stage, int number})?
+-parseMatchId(String id) {
+-  for (final d in Discipline.values) {
+-    final prefix = '${d.wire.toLowerCase().replaceAll(' ', '_')}_';
+-    if (!id.startsWith(prefix)) continue;
+-    final rest = id.substring(prefix.length);
+-    final cut = rest.indexOf('_');
+-    if (cut < 0) return null;
+-    final c = wireValue(
+-      rest.substring(0, cut),
+-      Category.values,
+-      ignoreCase: true,
++/// The shoot-off total of the transcribed qualification [row]'s `shootoff`
++/// cell (`1+33`: shoot-off hits printed before the total); null for `-`.
++/// The last part is dropped when it equals the row's total; the rest is
++/// summed. Provisional until Task 9 settles the one rule for the combined
++/// cell (task-9 brief). A malformed cell is an [ImportException] naming the
++/// protocol row.
++int? shootoffTotalOf(ProtocolRow row) {
++  final cell = row.values['shootoff']!;
++  if (cell == noValue) return null;
++  final parts = [for (final p in cell.split('+')) int.tryParse(p)];
++  if (parts.isEmpty || parts.contains(null)) {
++    throw ImportException(
++      'protocol_qualification.csv line ${row.line} (${row.key}): shoot-off '
++      'cell ${maskValue(cell)} is not digits joined by +',
+     );
+-    final tail = rest.substring(cut + 1);
+-    final last = tail.lastIndexOf('_');
+-    if (c == null || last < 0) return null;
+-    final stage = wireValue(tail.substring(0, last), MatchStage.values);
+-    final n = int.tryParse(tail.substring(last + 1));
+-    if (stage == null || n == null || n < 1) return null;
+-    return (discipline: d, category: c, stage: stage, number: n);
+   }
+-  return null;
+-}
+-
+-/// The shoot-off total of a transcribed protocol cell (`1+33`: shoot-off
+-/// hits printed before the total). The last part is dropped when it equals
+-/// the row's [rowTotal]; the rest is summed. Provisional until Task 9 settles
+-/// the one rule for the combined cell (task-9 brief).
+-int? shootoffTotalOf(String cell, String rowTotal) {
+-  if (cell == noValue) return null;
+-  final parts = [for (final p in cell.split('+')) int.parse(p)];
+-  if (parts.length > 1 && '${parts.last}' == rowTotal) parts.removeLast();
+-  return parts.fold<int>(0, (a, b) => a + b);
++  final numbers = parts.cast<int>();
++  if (numbers.length > 1 && '${numbers.last}' == row.values['total']) {
++    numbers.removeLast();
++  }
++  return numbers.fold<int>(0, (a, b) => a + b);
+ }
+ 
+ class _Ctx {
+@@ -128,6 +115,40 @@ class _Ctx {
+   Map<String, Object?> payloadOf(String eventId) =>
+       sent[eventId]!['payload']! as Map<String, Object?>;
+ 
++  /// Old matches without a result: (path, core match id).
++  final List<(String, String)> unplayed = [];
++
++  /// A stage is certified only when every protest event sent on it went in
++  /// and the core reports no flag on it; otherwise a `not_certified` note
++  /// with the reasons ([consequence] appended).
++  bool certifiable(
++    String stage,
++    String label,
++    List<String> flags,
++    String? consequence,
++  ) {
++    final badProtests = [
++      for (final o in log.outcomes)
++        if (o.type.startsWith('protest.') &&
++            !o.result.ok &&
++            sent[o.result.eventId]?['stage_id'] == stage)
++          '${o.key} ${o.result.status} ${o.result.reason ?? ''}'.trim(),
++    ];
++    final reasons = [
++      if (badProtests.isNotEmpty)
++        'protest events not accepted: ${badProtests.join(', ')}',
++      if (flags.isNotEmpty) 'core flags ${flags.join(', ')}',
++    ];
++    if (reasons.isEmpty) return true;
++    log.note(
++      'not_certified',
++      label,
++      '${reasons.join('; ')}; not certified'
++          '${consequence == null ? '' : ', $consequence'}',
++    );
++    return false;
++  }
++
+   /// The latest `client_recorded_at` sent on [stage] (units and protests):
+   /// the time of the stage's legacy certification.
+   DateTime latestOn(String stage) => [
+@@ -235,20 +256,22 @@ Future<EventLog> importEvents({
+     await worker.catchUp(x.t);
+   }
+ 
+-  // 3. Qualification protests, certification.
++  // 3. Qualification protests; the fold sees them before the flags and the
++  // seeds are read; certification only of clean stages.
+   await x.send(protests.qualification(lastEnd));
++  await worker.catchUp(x.t);
+   final certify = <_Pending>[];
+   final started = <ProgramPlan>[];
+   for (final p in plan.programs) {
+     final stage = st.qualificationStage(p.discipline, p.category);
+     final flags = await x.flagsOf(stage);
+     _reportBoundaryScores(x, p, flags);
+-    if (flags.isNotEmpty) {
+-      x.log.note(
+-        'not_certified',
+-        '${p.key} qualification',
+-        'core flags ${flags.join(', ')}: not certified, bracket not started',
+-      );
++    if (!x.certifiable(
++      stage,
++      '${p.key} qualification',
++      flags,
++      'bracket not started',
++    )) {
+       continue;
+     }
+     certify.add(
+@@ -289,8 +312,11 @@ Future<EventLog> importEvents({
+   }
+   await x.send(protests.matches(okBrackets));
+   await worker.catchUp(x.t);
+-  await x.send([
+-    for (final b in okBrackets)
++  final certifyBrackets = <_Pending>[];
++  for (final b in okBrackets) {
++    final flags = await x.flagsOf(b.stage);
++    if (!x.certifiable(b.stage, '${b.p.key} bracket', flags, null)) continue;
++    certifyBrackets.add(
+       x.ev(
+         'stage/${b.p.key}/bracket/certified',
+         'stage.legacy_certified',
+@@ -298,7 +324,9 @@ Future<EventLog> importEvents({
+         const {},
+         x.latestOn(b.stage),
+       ),
+-  ]);
++    );
++  }
++  await x.send(certifyBrackets);
+   protests.reportLeftovers();
+ 
+   // 5. Close the tournament; the flags after the last fold.
+@@ -312,6 +340,22 @@ Future<EventLog> importEvents({
+     final f = await x.flagsOf(stage);
+     if (f.isNotEmpty) x.log.flags[stage] = f;
+   }
++  // What the core made of the matches the old system never finished (5c:
++  // an unplayed final).
++  for (final (path, match) in x.unplayed) {
++    final r = await x.rows(
++      'select status, winner_entry from public.proj_match where match_id = @m::uuid',
++      {'m': match},
++    );
++    x.log.note(
++      'not_played',
++      path,
++      r.isEmpty
++          ? 'the core has no state for it'
++          : 'the core leaves it ${r.single['status']}'
++                '${r.single['winner_entry'] == null ? ' without a winner' : ''}',
++    );
++  }
+   return x.log;
+ }
+ 
+@@ -556,9 +600,7 @@ Map<String, Object?>? _shootoffScores(
+   final totals = <String, int>{};
+   for (final a in members) {
+     final r = rows[a];
+-    final t = r == null
+-        ? null
+-        : shootoffTotalOf(r.values['shootoff']!, r.values['total']!);
++    final t = r == null ? null : shootoffTotalOf(r);
+     if (t == null) {
+       x.log.note(
+         'tie',
+@@ -850,6 +892,7 @@ class _Bracket {
+           path,
+           'status ${doc.status?.wire ?? '?'} without a winner: nothing imported',
+         );
++        x.unplayed.add((path, core));
+         continue;
+       }
+       final at = timeOf(m);
+diff --git a/tools/atyrau/lib/src/import/structure.dart b/tools/atyrau/lib/src/import/structure.dart
+index ae3eb48..a3d230f 100644
+--- a/tools/atyrau/lib/src/import/structure.dart
++++ b/tools/atyrau/lib/src/import/structure.dart
+@@ -96,6 +96,31 @@ final _target = RegExp(r'^\s*([0-9]{1,3})\s*([A-Ha-h])\s*$');
+   return (n, m.group(2)!.toUpperCase());
+ }
+ 
++/// Parses an old match id `<discipline>_<category>_<stage>_<n>`.
++({Discipline discipline, Category category, MatchStage stage, int number})?
++parseMatchId(String id) {
++  for (final d in Discipline.values) {
++    final prefix = '${d.wire.toLowerCase().replaceAll(' ', '_')}_';
++    if (!id.startsWith(prefix)) continue;
++    final rest = id.substring(prefix.length);
++    final cut = rest.indexOf('_');
++    if (cut < 0) return null;
++    final c = wireValue(
++      rest.substring(0, cut),
++      Category.values,
++      ignoreCase: true,
++    );
++    final tail = rest.substring(cut + 1);
++    final last = tail.lastIndexOf('_');
++    if (c == null || last < 0) return null;
++    final stage = wireValue(tail.substring(0, last), MatchStage.values);
++    final n = int.tryParse(tail.substring(last + 1));
++    if (stage == null || n == null || n < 1) return null;
++    return (discipline: d, category: c, stage: stage, number: n);
++  }
++  return null;
++}
++
+ /// A line of the import report: a document path (ids only) and what
+ /// happened. Never a name or a raw value (raw values are masked).
+ class ImportNote {
+@@ -274,9 +299,18 @@ ImportPlan planImport(FirestoreExport ex) {
+     }
+   }
+ 
++  // Dates: the qualification audit times of the imported athletes and the
++  // matches of the imported programmes only (not Orta Azia, not programmes
++  // without entries).
++  final programmes = {for (final p in programs) (p.discipline, p.category)};
+   final times = <FsTimestamp>[
+     for (final a in inScope.values) ?a.lastEnteredAt,
+-    for (final m in ex.matches.values) ...[?m.lastEnteredAt, ?m.openedAt],
++    for (final e in ex.matches.entries)
++      if (parseMatchId(e.key) case final m?
++          when programmes.contains((m.discipline, m.category))) ...[
++        ?e.value.lastEnteredAt,
++        ?e.value.openedAt,
++      ],
+   ];
+   if (times.isEmpty) {
+     for (final a in inScope.values) {
+diff --git a/tools/atyrau/test/import_test.dart b/tools/atyrau/test/import_test.dart
+index c715a7d..a9b1b26 100644
+--- a/tools/atyrau/test/import_test.dart
++++ b/tools/atyrau/test/import_test.dart
+@@ -8,6 +8,7 @@ import 'package:atyrau/src/import/registry.dart';
+ import 'package:atyrau/src/import/session.dart';
+ import 'package:atyrau/src/import/structure.dart';
+ import 'package:atyrau/src/precheck.dart';
++import 'package:atyrau/src/protocols.dart';
+ import 'package:atyrau/src/synth.dart';
+ import 'package:nysana_core/nysana_core.dart'
+     show DisciplineParams, ParamsOk, parseDisciplineParams;
+@@ -156,12 +157,31 @@ void main() {
+   });
+ 
+   group('printed shoot-off', () {
++    ProtocolRow row(String cell, {String total = '33'}) =>
++        ProtocolRow(7, {'shootoff': cell, 'total': total}, 'Qalqan|Womens|3|A');
++
+     test('the total without the qualification total', () {
+-      expect(shootoffTotalOf('1+33', '33'), 1);
+-      expect(shootoffTotalOf('9+1+33', '33'), 10);
+-      expect(shootoffTotalOf('2', '33'), 2);
+-      expect(shootoffTotalOf('1+2', '33'), 3);
+-      expect(shootoffTotalOf('-', '33'), isNull);
++      expect(shootoffTotalOf(row('1+33')), 1);
++      expect(shootoffTotalOf(row('9+1+33')), 10);
++      expect(shootoffTotalOf(row('2')), 2);
++      expect(shootoffTotalOf(row('1+2')), 3);
++      expect(shootoffTotalOf(row('-')), isNull);
++    });
++
++    test('a malformed cell names the protocol row', () {
++      expect(
++        () => shootoffTotalOf(row('1+x')),
++        throwsA(
++          isA<ImportException>().having(
++            (e) => e.message,
++            'message',
++            allOf(
++              contains('protocol_qualification.csv line 7 (Qalqan|Womens|3|A)'),
++              isNot(contains('1+x')),
++            ),
++          ),
++        ),
++      );
+     });
+   });
+ 
+diff --git a/tools/atyrau/test/it/import_events_test.dart b/tools/atyrau/test/it/import_events_test.dart
+index 3e37e5a..f4b4c19 100644
+--- a/tools/atyrau/test/it/import_events_test.dart
++++ b/tools/atyrau/test/it/import_events_test.dart
+@@ -5,7 +5,9 @@ import 'dart:io';
+ 
+ import 'package:atyrau/src/cli.dart';
+ import 'package:atyrau/src/commands.dart';
++import 'package:atyrau/src/firestore/model.dart';
+ import 'package:atyrau/src/firestore/reader.dart';
++import 'package:atyrau/src/import/session.dart';
+ import 'package:atyrau/src/import/command.dart';
+ import 'package:atyrau/src/import/registry.dart';
+ import 'package:atyrau/src/precheck.dart';
+@@ -40,6 +42,57 @@ List<Map<String, Object?>> casesOf(SynthBundle b, String name) => [
+     if ((c! as Map<String, Object?>)['case'] == name) c as Map<String, Object?>,
+ ];
+ 
++/// [ex] with match [id] playing [athlete1] in slot 1 (an athlete of another
++/// match of the same bracket): the core then sees a bracket conflict.
++FirestoreExport withSlot1(FirestoreExport ex, String id, String athlete1) {
++  final m = ex.matches[id]!;
++  final changed = MatchDoc(
++    matchId: m.matchId,
++    discipline: m.discipline,
++    category: m.category,
++    stage: m.stage,
++    status: m.status,
++    athlete1Id: athlete1,
++    athlete2Id: m.athlete2Id,
++    athlete1Name: m.athlete1Name,
++    athlete2Name: m.athlete2Name,
++    athlete1Data: m.athlete1Data,
++    athlete2Data: m.athlete2Data,
++    score1: m.score1,
++    score2: m.score2,
++    winnerId: m.winnerId,
++    createdAt: m.createdAt,
++    roundScores: m.roundScores,
++    shootOff1: m.shootOff1,
++    shootOff2: m.shootOff2,
++    openedBy: m.openedBy,
++    openedAt: m.openedAt,
++    liveRound: m.liveRound,
++    arrowsByRound: m.arrowsByRound,
++    timer: m.timer,
++    lastEnteredBy: m.lastEnteredBy,
++    lastEnteredAt: m.lastEnteredAt,
++    reopenedBy: m.reopenedBy,
++    reopenedAt: m.reopenedAt,
++  );
++  return FirestoreExport(
++    manifest: ex.manifest,
++    athletes: ex.athletes,
++    athleteSeries: ex.athleteSeries,
++    matches: {...ex.matches, id: changed},
++    judges: ex.judges,
++    bracketConfigs: ex.bracketConfigs,
++    protests: ex.protests,
++    targets: ex.targets,
++    archives: ex.archives,
++    archiveResults: ex.archiveResults,
++    broadcastCount: ex.broadcastCount,
++    judgeFeedbackCount: ex.judgeFeedbackCount,
++    warnings: ex.warnings,
++    issues: ex.issues,
++  );
++}
++
+ void main() {
+   late Connection admin;
+   late String operator;
+@@ -213,6 +266,17 @@ where tournament_id = @t::uuid and (source <> 'legacy_import' or device_id is no
+     expect(report, contains('## Inferred times (time_inferred)'));
+     expect(report, contains('- `$inferred`: no lastEnteredAt/openedAt'));
+     expect(report, contains('`archives/Tournament_28_8_1530`: 4 result(s)'));
++    // The decided in-scope unknown value (the unregistered discipline).
++    final issue = ex.issues.singleWhere((i) => i.path.startsWith('athletes/'));
++    expect(
++      report,
++      contains('- `${issueItemId(issue)}`: data_error — imported with a mark'),
++    );
++    expect(report, contains('Times are approximate'));
++    expect(
++      report,
++      contains('`arrowsByRound` (finals judged shot by shot) is not imported'),
++    );
+ 
+     // Protest windows of the imported units closed long ago.
+     expect(
+@@ -252,6 +316,14 @@ where u.tournament_id = @t::uuid
+       12,
+     );
+     expect(result.events.flags, isEmpty, reason: report);
++    // 5c: the final never played stays pending in the core, without a flag,
++    // so its bracket is certified with the others (12 above).
++    final unplayed = casesOf(bundle, 'final_not_played').single['path'];
++    expect(
++      report,
++      contains('- `$unplayed`: the core leaves it pending without a winner'),
++    );
++    expect(report, isNot(contains('## Stages not certified')));
+     expect(
+       await count(
+         admin,
+@@ -341,4 +413,118 @@ group by 1 order by 1'''),
+     );
+     expect(File(registryFile).readAsStringSync(), result.decisions.toYaml());
+   });
++
++  test('a stage is certified only when its protests went in and the core '
++      'reports no flag on it', () async {
++    final slug = uniqueSlug('certify');
++    final ids = ImportIds(slug);
++    // Both protest ids of this run already exist in an earlier imported
++    // tournament: their protest.filed is rejected (protest_exists).
++    final earlier = (await admin.execute('''
++select pc.tournament_id::text, pc.stage_id::text, pc.unit_id::text, pc.side
++from public.protest_case pc join public.tournament t on t.id = pc.tournament_id
++where t.slug like 'it-%' limit 1''')).single;
++    final spare = await admin.execute(
++      Sql.named('''
++select l.event_id::text from public.event_log l
++where l.tournament_id = @t::uuid and l.type = 'stage.started'
++  and not exists (select 1 from public.protest_case c where c.filed_event_id = l.event_id)
++order by l.event_id limit 2'''),
++      parameters: {'t': earlier[0]},
++    );
++    String protestOf(ProtestRecordType type) =>
++        ex.protests.entries.singleWhere((e) => e.value.recordType == type).key;
++    final qualProtest = protestOf(ProtestRecordType.qualification);
++    final matchProtest = protestOf(ProtestRecordType.match);
++    for (final (k, id) in [(0, qualProtest), (1, matchProtest)]) {
++      await admin.execute(
++        Sql.named('''
++insert into public.protest_case (id, tournament_id, stage_id, unit_id, side, filed_event_id)
++values (@id::uuid, @t::uuid, @s::uuid, @u::uuid, @side, @e::uuid)'''),
++        parameters: {
++          'id': ids.of('protest/$id'),
++          't': earlier[0],
++          's': earlier[1],
++          'u': earlier[2],
++          'side': earlier[3],
++          'e': spare[k][0],
++        },
++      );
++    }
++    // Puta Mens, first-round match 2 played by an athlete of match 1.
++    final changed = withSlot1(
++      ex,
++      'puta_mens_1_16_2',
++      ex.matches['puta_mens_1_16_1']!.athlete1Id!,
++    );
++
++    final result = await runImport(
++      export: changed,
++      dbUrl: itDbUrl,
++      operator: operator,
++      decisions: decisions,
++      registry: RegistryDecisions(),
++      expected: expected,
++      slug: slug,
++    );
++    final st = result.structure;
++    final report = renderImportReport(result);
++    Future<String> lifecycle(String stage) async {
++      final r = await admin.execute(
++        Sql.named(
++          'select lifecycle::text, started_at is not null from public.stage '
++          'where id = @s::uuid',
++        ),
++        parameters: {'s': stage},
++      );
++      return r.single[1] == true ? r.single[0]! as String : 'not started';
++    }
++
++    expect(
++      await lifecycle(st.qualificationStage(Discipline.qalqan, Category.mens)),
++      'open',
++      reason: 'the qualification protest was not imported\n$report',
++    );
++    expect(
++      await lifecycle(st.bracketStage(Discipline.qalqan, Category.mens)),
++      'not started',
++    );
++    expect(
++      await lifecycle(st.bracketStage(Discipline.puta, Category.womens)),
++      'open',
++      reason: 'the match protest was not imported',
++    );
++    expect(
++      await lifecycle(st.bracketStage(Discipline.puta, Category.mens)),
++      'open',
++      reason: 'the core flags the bracket',
++    );
++    expect(
++      await count(
++        admin,
++        "select count(*)::int from public.stage "
++        "where tournament_id = @t::uuid and lifecycle = 'certified'",
++        {'t': st.tournament},
++      ),
++      8,
++    );
++    expect(result.clean, isFalse);
++    expect(report, contains('## Stages not certified'));
++    expect(
++      report,
++      contains(
++        '- `Qalqan/Mens qualification`: protest events not accepted: '
++        'protest/$qualProtest/filed rejected protest_exists',
++      ),
++    );
++    expect(
++      report,
++      contains(
++        '- `Puta/Womens bracket`: protest events not accepted: '
++        'protest/$matchProtest/filed rejected protest_exists',
++      ),
++    );
++    expect(report, contains('- `Puta/Mens bracket`: core flags '));
++    expect(report, contains('bracket_conflict'));
++  });
+ }
