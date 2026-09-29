@@ -286,7 +286,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual({'a1': 50, 'a2': 40, 'a3': 30, 'a4': 20, 'b1': 45, 'b2': 45}),
         ],
         groupOfEntry: const {
@@ -312,7 +312,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual({
             'b1': 45, 'b2': 45, 'b3': 30, // 120, лучший 45
             'c1': 50, 'c2': 35, 'c3': 35, // 120, лучший 50, второй 35
@@ -345,7 +345,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual({'x1': 40, 'x2': 30, 'y1': 30, 'y2': 40, 'z1': 10}),
         ],
         groupOfEntry: const {
@@ -374,7 +374,7 @@ void main() {
           bestN: 3,
         ),
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual({'a1': 50, 'a2': 10, 'b1': 30, 'b2': 30}),
         ],
         groupOfEntry: const {'a1': 'A', 'a2': 'A', 'b1': 'B', 'b2': 'B'},
@@ -392,7 +392,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual(
             {
               'a1': 60,
@@ -433,7 +433,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual({'a1': 40, 'a2': 35, 'b1': 30, 'b2': 25, 'b3': 15}),
         ],
         groupOfEntry: const {
@@ -461,7 +461,7 @@ void main() {
           bestN: 1,
         ),
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual({'a1': 50, 'a2': 49, 'b1': 45}, stageId: 'q1'),
           qual({'a5': 10, 'b5': 30, 'b6': 29}, stageId: 'q2'),
         ],
@@ -487,7 +487,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [
+        programTotals: [
           qual({'a1': 3, 'b1': 0}),
         ],
         groupOfEntry: const {'a1': 'A', 'b1': 'B'},
@@ -581,7 +581,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [totals],
+        programTotals: [totals],
         groupOfEntry: bracketGroups,
       );
       expect(rankPoints(rows), [
@@ -603,7 +603,7 @@ void main() {
       final rows = teamStanding(
         params: qt3,
         competitions: const [],
-        qualificationTotals: [totals],
+        programTotals: [totals],
         groupOfEntry: bracketGroups,
       );
       expect(rankPoints(rows), [

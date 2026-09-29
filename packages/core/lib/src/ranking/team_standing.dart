@@ -50,12 +50,13 @@ Map<String, int> qualificationTotals({
 
 /// Командный зачёт (aggregate.team_standing@1). [competitions] — итоговые
 /// места программ (режимы `medals`, `points_by_place`);
-/// [qualificationTotals] — очки участников по программам (режим
-/// `qualification_total`, см. [qualificationTotals]).
+/// [programTotals] — очки участников по программам для режима
+/// `qualification_total`, по одной карте на программу (строит функция
+/// `qualificationTotals` выше).
 List<TeamRow> teamStanding({
   required TeamStandingParams params,
   required List<List<FinalPlace>> competitions,
-  List<Map<String, int>> qualificationTotals = const [],
+  List<Map<String, int>> programTotals = const [],
   required Map<String, String> groupOfEntry,
 }) {
   final medals = <String, List<int>>{};
@@ -86,7 +87,7 @@ List<TeamRow> teamStanding({
   }
 
   if (isQualification) {
-    for (final program in qualificationTotals) {
+    for (final program in programTotals) {
       final perGroup = <String, List<int>>{};
       for (final MapEntry(key: entryId, value: total) in program.entries) {
         final g = groupOfEntry[entryId];

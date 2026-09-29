@@ -394,39 +394,86 @@ QualificationState foldQualification(
   );
 }
 
-/// Почему счёт перестрелки на границе отбора (элемент
-/// `tie.resolved.shootoff_scores`) не укладывается в фазы [phases]
-/// (`QualificationParams.shootoff`); `null` — укладывается. Счёт — сумма по
-/// пройденным фазам подряд, `arrows` — стрелы в порядке фаз. Как в дуэли:
-/// значение стрелы проверяется по её фазе, у решающей фазы
-/// (closest_to_center) числового счёта нет.
-/// - `shootoff_total_exceeds_phases` — больше суммы максимумов стрелковых фаз;
-/// - `shootoff_arrows_exceed_phases` — стрел больше, чем во всех стрелковых
-///   фазах (лишние пришлись бы на решающую фазу или за конец цепочки);
-/// - `shootoff_arrow_value_not_allowed` — значение не из `arrow_values` фазы.
+/// Диагностика флага `invalid_value` на `tie.resolved`: почему счёт
+/// перестрелки на границе отбора (элемент `shootoff_scores`) не укладывается
+/// в фазы [phases] (`QualificationParams.shootoff`); `null` — укладывается.
+/// Свёртка ставит только флаг; причину по этой функции показывают люди и
+/// импорт (отчёт). Счёт — сумма стрел перестрелки, `arrows` — они же по
+/// порядку.
+///
+/// Принимаемые формы `arrows` (значение каждой стрелы — по её фазе, как в
+/// дуэли):
+/// - с первой стрелы фазы 1 подряд по фазам;
+/// - с первой стрелы любой более поздней стрелковой фазы (записан только
+///   поздний этап перестрелки).
+/// Если цепочка кончается стрелковой фазой (Жамбы, ответ владельца 2: при
+/// новом равенстве — ещё окно), стрелы за концом цепочки — повторы
+/// последней фазы: их число и итог не ограничены. Если цепочка кончается
+/// решающей фазой (closest_to_center: замер или судья) или пуста, после неё
+/// никто не стреляет: итог не больше суммы максимумов стрелковых фаз, стрел
+/// не больше, чем в них.
+///
+/// Причины:
+/// - `shootoff_total_exceeds_phases` — итог больше предела (только у цепочки
+///   без повторов);
+/// - `shootoff_total_mismatch` — `arrows` есть, но их сумма не равна итогу;
+/// - `shootoff_arrows_exceed_phases` — стрел больше, чем помещается в
+///   цепочку без повторов при любом начале;
+/// - `shootoff_arrow_value_not_allowed` — ни при одном начале значения не
+///   подходят своим фазам.
 String? boundaryShootoffScoreError(
   List<ShootoffPhase> phases, {
   required int total,
   List<int>? arrows,
 }) {
-  final allowed = <List<int>>[]; // допустимые значения по каждой стреле
-  var maxTotal = 0;
-  for (final phase in phases) {
-    if (phase is! ArrowsPhase) break;
-    maxTotal += phase.maxTotal;
-    for (var i = 0; i < phase.arrows; i++) {
-      allowed.add(phase.arrowValues);
+  final arrowPhases = [
+    for (final p in phases)
+      if (p is ArrowsPhase) p,
+  ];
+  final repeats = phases.isNotEmpty && phases.last is ArrowsPhase;
+  if (!repeats) {
+    var maxTotal = 0;
+    for (final p in arrowPhases) {
+      maxTotal += p.maxTotal;
     }
+    if (total > maxTotal) return 'shootoff_total_exceeds_phases';
   }
-  if (total > maxTotal) return 'shootoff_total_exceeds_phases';
   if (arrows == null) return null;
-  if (arrows.length > allowed.length) return 'shootoff_arrows_exceed_phases';
-  for (var i = 0; i < arrows.length; i++) {
-    if (!allowed[i].contains(arrows[i])) {
-      return 'shootoff_arrow_value_not_allowed';
-    }
+  var sum = 0;
+  for (final a in arrows) {
+    sum += a;
   }
-  return null;
+  if (sum != total) return 'shootoff_total_mismatch';
+
+  // Прочтение с начала фазы [start]: null — подходит, иначе причина.
+  String? readFrom(int start) {
+    final allowed = <List<int>>[
+      for (final p in arrowPhases.skip(start))
+        for (var i = 0; i < p.arrows; i++) p.arrowValues,
+    ];
+    if (arrows.length > allowed.length && !repeats) {
+      return 'shootoff_arrows_exceed_phases';
+    }
+    for (var i = 0; i < arrows.length; i++) {
+      final values = i < allowed.length
+          ? allowed[i]
+          : arrowPhases.last.arrowValues;
+      if (!values.contains(arrows[i])) {
+        return 'shootoff_arrow_value_not_allowed';
+      }
+    }
+    return null;
+  }
+
+  if (arrowPhases.isEmpty) {
+    return arrows.isEmpty ? null : 'shootoff_arrows_exceed_phases';
+  }
+  final first = readFrom(0);
+  if (first == null) return null;
+  for (var start = 1; start < arrowPhases.length; start++) {
+    if (readFrom(start) == null) return null;
+  }
+  return first;
 }
 
 final class _Resolution {

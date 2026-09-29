@@ -506,27 +506,111 @@ void main() {
       // Пятая стрела пришлась бы на решение судьи — там счёта нет.
       expect(check(4, [1, 1, 1, 1, 0]), 'shootoff_arrows_exceed_phases');
       expect(check(2, [2, 0, 0]), 'shootoff_arrow_value_not_allowed');
-      // Значение по своей фазе: 2 допустимо в фазе 2, а не в фазе 1.
+      // Решающая фаза — последняя: после неё никто не стреляет, итог не
+      // больше суммы стрелковых фаз.
+      expect(check(1, [0, 0, 0, 1]), isNull, reason: 'phase 1 then 2');
+      expect(check(1, [1]), isNull, reason: 'phase 2 only');
+      // total обязан совпадать с суммой стрел.
+      expect(check(3, [1, 1]), 'shootoff_total_mismatch');
+      expect(check(4, [1, 1, 1, 1]), isNull);
+
+      // Цепочка кончается стрелковой фазой (Жамбы, ответ 2): после неё —
+      // ещё окна той же фазы, итог и число стрел не ограничены, значения —
+      // по фазе.
       final jamby = [
         const ArrowsPhase(arrows: 2, arrowValues: [0, 1]),
         const ArrowsPhase(arrows: 1, arrowValues: [0, 1, 2, 3, 4, 5]),
       ];
-      expect(
-        boundaryShootoffScoreError(jamby, total: 6, arrows: [1, 0, 5]),
-        isNull,
-      );
-      expect(
-        boundaryShootoffScoreError(jamby, total: 6, arrows: [5, 0, 1]),
-        'shootoff_arrow_value_not_allowed',
-      );
-      expect(
-        boundaryShootoffScoreError(jamby, total: 8),
-        'shootoff_total_exceeds_phases',
-      );
+      String? j(int total, [List<int>? arrows]) =>
+          boundaryShootoffScoreError(jamby, total: total, arrows: arrows);
+      expect(j(6, [1, 0, 5]), isNull);
+      expect(j(15, [1, 1, 5, 4, 4]), isNull, reason: 'two extra windows');
+      expect(j(40), isNull, reason: 'no cap after an arrow phase');
+      // Записано только с фазы 2 (и её повторов).
+      expect(j(4, [4]), isNull);
+      expect(j(9, [5, 0, 4]), isNull);
+      // 6 не допускается ни одной фазой ни при одном прочтении.
+      expect(j(6, [6]), 'shootoff_arrow_value_not_allowed');
+      expect(j(8, [1, 1, 6]), 'shootoff_arrow_value_not_allowed');
+      expect(j(5, [1, 4]), isNull, reason: 'phase 2 and one repeat');
+
       expect(
         boundaryShootoffScoreError(const [], total: 1),
         'shootoff_total_exceeds_phases',
       );
+    });
+
+    test('ALTYN ORDA boundary chains: Jamby repeats its last phase; Puta and '
+        'Qalqan end with the judge and keep the cap', () {
+      List<ShootoffPhase> chain(String key) =>
+          (parseDisciplineParams(
+                    altynOrdaPresetDrafts
+                        .firstWhere((d) => d.key == key)
+                        .params,
+                  )
+                  as ParamsOk<DisciplineParams>)
+              .value
+              .qualification
+              .shootoff!;
+      final jamby = chain('jamby');
+      // 5 стрел фазы 1 (по 1) + фаза 2 + ещё одно окно: 5 + 4 + 3 = 12.
+      expect(
+        boundaryShootoffScoreError(
+          jamby,
+          total: 12,
+          arrows: [1, 1, 1, 1, 1, 4, 3],
+        ),
+        isNull,
+      );
+      expect(
+        boundaryShootoffScoreError(jamby, total: 4, arrows: [4]),
+        isNull,
+        reason: 'phase-2 window recorded alone',
+      );
+      for (final key in ['puta', 'qalqan']) {
+        // 9 + 1 = 10 — наибольший счёт до решения судьи/замера.
+        expect(boundaryShootoffScoreError(chain(key), total: 10), isNull);
+        expect(
+          boundaryShootoffScoreError(chain(key), total: 11),
+          'shootoff_total_exceeds_phases',
+          reason: key,
+        );
+        expect(
+          boundaryShootoffScoreError(
+            chain(key),
+            total: 10,
+            arrows: [for (var i = 0; i < 11; i++) i == 0 ? 0 : 1],
+          ),
+          'shootoff_arrows_exceed_phases',
+          reason: key,
+        );
+      }
+    });
+
+    test('a total that is not the sum of its arrows is invalid_value', () {
+      final b = EventBuilder();
+      final mismatch = b.tieResolved([
+        {
+          ...tieGroup('tb:2', ['b', 'c'], ['c', 'b']),
+          'shootoff_scores': [
+            {
+              'entry_id': 'b',
+              'total': 1,
+              'arrows': [1, 0, 1],
+            },
+            {
+              'entry_id': 'c',
+              'total': 3,
+              'arrows': [1, 1, 1],
+            },
+          ],
+        },
+      ]);
+      final s = fold(['a', 'b', 'c'], p: phased, [...boundary(b), mismatch]);
+      expect(codes(s), [
+        'invalid_value:${mismatch.eventId}',
+        'tie_unresolved:tb:2',
+      ]);
     });
 
     test('scores with a non-shootoff method or wrong people are invalid', () {
