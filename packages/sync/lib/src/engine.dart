@@ -188,6 +188,10 @@ final class SyncEngine {
     String? previousSecret,
   }) async {
     await sessions.switchTo(userId, previousSecret: previousSecret);
+    // Права вошедшего перечитываются ближайшим циклом, а не через
+    // accessInterval после прав предыдущего автора: его область могла
+    // расшириться, пока он не работал на планшете (C2).
+    _accessDue = true;
     final device = await leases.ensureDevice(
       userId,
       label: deviceLabel,

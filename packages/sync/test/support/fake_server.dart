@@ -205,6 +205,22 @@ final class FakeServer implements SyncTransport {
   /// Все вызовы `events_since`: курсор запроса.
   final List<SyncCursor> pulls = [];
 
+  /// Область видимости, вычисляемая в момент запроса (как `covers_area`
+  /// по текущим назначениям): `null` — все видят всё. Складывается с
+  /// `visibleTo` строки по «и».
+  bool Function(String userId, ServerEvent event)? canSee;
+
+  /// `event_id`, отданные `events_since` каждому пользователю.
+  final Map<String, Set<String>> delivered = {};
+
+  /// Видно ли событие строки журнала пользователю сейчас.
+  bool visible(String userId, (SyncCursor, ServerEvent?, Set<String>?) row) {
+    final e = row.$2;
+    if (e == null) return false;
+    if (row.$3 != null && !row.$3!.contains(userId)) return false;
+    return canSee?.call(userId, e) ?? true;
+  }
+
   @override
   Future<EventsPage> eventsSince(
     String userId,
@@ -222,10 +238,12 @@ final class FakeServer implements SyncTransport {
         if (r.$1 > after) r,
     ].take(limit).toList();
     if (candidates.isEmpty) return EventsPage.empty;
-    return EventsPage([
+    final events = [
       for (final r in candidates)
-        if (r.$2 != null && (r.$3 == null || r.$3!.contains(userId))) r.$2!,
-    ], candidates.last.$1);
+        if (visible(userId, r)) r.$2!,
+    ];
+    (delivered[userId] ??= {}).addAll(events.map((e) => e.eventId));
+    return EventsPage(events, candidates.last.$1);
   }
 
   /// Устройства: id → пользователь.
