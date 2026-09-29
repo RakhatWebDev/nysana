@@ -131,8 +131,15 @@ abstract interface class SyncTransport {
   });
 
   /// `register_device` от имени [userId]: устройство принадлежит
-  /// пользователю, на общем планшете у каждого автора своё.
-  Future<String> registerDevice(String userId, String label, String platform);
+  /// пользователю, на общем планшете у каждого автора своё. [signingKey] —
+  /// открытый ключ Ed25519 устройства (base64), которым проверяются его
+  /// подписи событий (I5).
+  Future<String> registerDevice(
+    String userId,
+    String label,
+    String platform, {
+    required String signingKey,
+  });
 
   /// `start_work` (§5): новая аренда. Бросает [StartWorkRefused],
   /// [TransportUnavailable], [SessionExpired].

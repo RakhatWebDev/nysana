@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase/supabase.dart';
 
+import 'export.dart';
 import 'model.dart';
 import 'screen_status.dart';
 import 'session.dart';
@@ -341,14 +342,19 @@ final class SupabaseTransport implements SyncTransport {
   Future<String> registerDevice(
     String userId,
     String label,
-    String platform,
-  ) async {
+    String platform, {
+    required String signingKey,
+  }) async {
     final c = await _client(userId);
     return guard(
       userId,
       () => c.rpc<String>(
         'register_device',
-        params: {'p_label': label, 'p_platform': platform},
+        params: {
+          'p_label': label,
+          'p_platform': platform,
+          'p_signing_key': signingKey,
+        },
       ),
     );
   }
@@ -651,6 +657,32 @@ final class SupabaseTransport implements SyncTransport {
     );
     sub = _Signals(tournamentId, out);
     return out.stream;
+  }
+}
+
+/// Ключи подписи устройств через RPC `device_signing_key` — для проверки
+/// файла выгрузки ([openExport]) под сессией главного судьи (право
+/// `quarantine.resolve` в турнире).
+final class SupabaseDeviceKeys implements DeviceKeys {
+  SupabaseDeviceKeys(this._client);
+  final SupabaseClient _client;
+
+  @override
+  Future<DeviceSigningKey?> signingKey(
+    String tournamentId,
+    String deviceId,
+  ) async {
+    final rows = await _client.rpc<List<dynamic>>(
+      'device_signing_key',
+      params: {'p_tournament': tournamentId, 'p_device': deviceId},
+    );
+    if (rows.isEmpty) return null;
+    final r = (rows.single as Map).cast<String, Object?>();
+    return DeviceSigningKey(
+      userId: r['user_id']! as String,
+      publicKey: r['signing_public_key'] as String?,
+      revoked: r['revoked'] == true,
+    );
   }
 }
 

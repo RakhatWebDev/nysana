@@ -160,6 +160,8 @@ final class Revocation {
       await tx.purgeAuthor(userId);
       await tx.putMeta('lease:$userId:$tournamentId', null);
       await tx.putMeta(_accessKey(userId, tournamentId), null);
+      // Закрытый ключ подписи отозванного устройства больше не нужен.
+      await tx.putMeta(LeaseManager.signingKeyMeta(userId), null);
       // Отметка об отзыве остаётся: устройство автора больше не работает,
       // новый вход требует нового устройства (`register_device`).
       // Никого больше на планшете — стираются и общие данные.

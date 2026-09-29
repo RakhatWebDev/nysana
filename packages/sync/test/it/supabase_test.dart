@@ -122,7 +122,12 @@ void main() {
     await expectLater(again(), throwsA(isA<FreshSignInRequired>()));
     // ...а сервер и не позволил бы.
     await expectLater(
-      d.transport.registerDevice(w.timer.id, 'bypass', 'android'),
+      d.transport.registerDevice(
+        w.timer.id,
+        'bypass',
+        'android',
+        signingKey: (await generateSigningKey()).publicKey,
+      ),
       throwsA(
         isA<PostgrestException>()
             .having((e) => e.code, 'code', '42501')
@@ -191,10 +196,17 @@ void main() {
         tournamentId: w.tournamentId,
         deviceId: (await engine.leases.device(w.timer.id))!.deviceId,
       );
-      final opened = await openExport(file, keys.privateKey);
-      expect(opened.events.single['event_id'], e.eventId);
-
+      // Главный судья проверяет подписи по ключам устройств с сервера.
       final hj = await sb.signIn(w.headJudge);
+      final opened = await openExport(
+        file,
+        keys.privateKey,
+        keys: SupabaseDeviceKeys(hj),
+      );
+      expect(opened.rejected, isEmpty);
+      expect(opened.events.single.envelope['event_id'], e.eventId);
+      expect(opened.events.single.deviceRevoked, isFalse);
+
       final imported = await hj.rpc<List<dynamic>>(
         'submit_events',
         params: {'p_batch': opened.importEnvelopes()},
@@ -215,6 +227,90 @@ void main() {
       await d.close();
     },
   );
+
+  test('a forged author in an export file is rejected by the server-held '
+      'device keys (I5)', () async {
+    await w.forceStart();
+    final keys = await generateExportKeyPair();
+    // Ключ организации читает любой сотрудник — в том числе нападающий.
+    await sb.admin.execute(
+      Sql.named(
+        'update public.organization set export_public_key = @k where id = @o::uuid',
+      ),
+      parameters: {'k': keys.publicKey, 'o': w.id('org')},
+    );
+    final victim = await deviceFor(sb, w, w.timer, scope: w.timerScope);
+    final attacker = await deviceFor(
+      sb,
+      w,
+      w.judge,
+      scope: const {
+        'targets': [1, 2],
+      },
+    );
+    final genuine = await stopTimer(victim.engine);
+    final own = await stopTimer(attacker.engine);
+    final attackerDevice = (await attacker.engine.leases.device(
+      w.judge.id,
+    ))!.deviceId;
+    final attackerSeed = (await attacker.engine.leases.signingSeed(
+      w.judge.id,
+      attackerDevice,
+    ))!;
+    // Своё событие нападающий выдаёт за событие жертвы, подписав своим
+    // ключом — иначе подписать нечем.
+    final claimed = {...own.envelope, 'author_user_id': w.timer.id}
+      ..remove(signatureField);
+    final forged = {
+      ...claimed,
+      signatureField: await signEnvelope(claimed, attackerSeed),
+    };
+    final file = await seal(
+      utf8.encode(
+        jsonEncode({
+          'format': exportFormat,
+          'device_id': attackerDevice,
+          'tournament_id': w.tournamentId,
+          'exported_at': DateTime.now().toUtc().toIso8601String(),
+          'events': [genuine.envelope, forged],
+        }),
+      ),
+      keys.publicKey,
+    );
+
+    // Проверять может только тот, кто разбирает карантин.
+    final judgeClient = await sb.signIn(w.judge);
+    await expectLater(
+      openExport(file, keys.privateKey, keys: SupabaseDeviceKeys(judgeClient)),
+      throwsA(isA<PostgrestException>()),
+    );
+
+    final hj = await sb.signIn(w.headJudge);
+    // Устройство жертвы потом отозвано: её подпись остаётся верной.
+    await hj.rpc<void>(
+      'revoke_device',
+      params: {
+        'p_device': (await victim.engine.leases.device(w.timer.id))!.deviceId,
+      },
+    );
+    final opened = await openExport(
+      file,
+      keys.privateKey,
+      keys: SupabaseDeviceKeys(hj),
+    );
+    expect(opened.events.single.envelope['event_id'], genuine.eventId);
+    expect(opened.events.single.deviceRevoked, isTrue);
+    expect(opened.rejected.single.reason, 'author_mismatch');
+    expect(opened.rejected.single.envelope['event_id'], own.eventId);
+    expect(opened.importEnvelopes().map((e) => e['event_id']), [
+      genuine.eventId,
+    ]);
+
+    await judgeClient.dispose();
+    await hj.dispose();
+    await victim.close();
+    await attacker.close();
+  });
 
   test('two devices of one judge see each other', () async {
     await w.forceStart();

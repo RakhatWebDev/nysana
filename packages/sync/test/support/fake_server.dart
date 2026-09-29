@@ -15,7 +15,7 @@ final class FakeRow {
 /// Подменный сервер: приём `submit_events` по контракту подпроекта 2 и §7
 /// (повтор своего — `duplicate` с исходным статусом, чужого —
 /// `duplicate_mismatch`) и управляемые сбои.
-final class FakeServer implements SyncTransport {
+final class FakeServer implements SyncTransport, DeviceKeys {
   FakeServer(this.clock);
 
   final Clock clock;
@@ -270,12 +270,32 @@ final class FakeServer implements SyncTransport {
   Future<String> registerDevice(
     String userId,
     String label,
-    String platform,
-  ) async {
+    String platform, {
+    required String signingKey,
+  }) async {
     if (offline) throw const TransportUnavailable('offline');
     final id = 'dev-${devices.length + 1}';
     devices[id] = userId;
+    deviceKeys[id] = signingKey;
     return id;
+  }
+
+  /// Открытые ключи подписи устройств (как `device.signing_public_key`).
+  final Map<String, String> deviceKeys = {};
+
+  /// Как RPC `device_signing_key` (права главного судьи не моделируются).
+  @override
+  Future<DeviceSigningKey?> signingKey(
+    String tournamentId,
+    String deviceId,
+  ) async {
+    final user = devices[deviceId];
+    if (user == null) return null;
+    return DeviceSigningKey(
+      userId: user,
+      publicKey: deviceKeys[deviceId],
+      revoked: revokedDevices.containsKey(deviceId),
+    );
   }
 
   @override

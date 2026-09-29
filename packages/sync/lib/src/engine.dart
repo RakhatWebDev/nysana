@@ -242,6 +242,7 @@ final class SyncEngine {
       supersedesEventId: supersedesEventId,
       onBehalfOfPersonId: onBehalfOfPersonId,
       authorityRef: authorityRef,
+      signingSeed: await leases.signingSeed(user, device.deviceId),
     );
     wake();
     return entry;

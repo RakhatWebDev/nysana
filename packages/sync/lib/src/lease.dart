@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:nysana_core/nysana_core.dart' as core;
 
 import 'clock.dart';
 import 'model.dart';
+import 'signing.dart';
 import 'store.dart';
 import 'transport.dart';
 
@@ -53,15 +56,45 @@ final class LeaseManager {
     if (stale != null && await _transport.sessionId(userId) == stale) {
       throw FreshSignInRequired(userId);
     }
-    final id = await _transport.registerDevice(userId, label, platform);
+    // Ключ подписи событий устройства (I5): открытый — на сервер при
+    // регистрации, закрытый — в хранилище рядом с устройством, той же
+    // транзакцией.
+    final key = await generateSigningKey();
+    final id = await _transport.registerDevice(
+      userId,
+      label,
+      platform,
+      signingKey: key.publicKey,
+    );
     final meta = DeviceMeta(deviceId: id, label: label, platform: platform);
-    await _store.putMeta(_deviceKey(userId), meta.toJson());
+    await _store.transaction((tx) async {
+      await tx.putMeta(_deviceKey(userId), meta.toJson());
+      await tx.putMeta(signingKeyMeta(userId), {
+        'device_id': id,
+        'seed': base64.encode(key.seed),
+      });
+    });
     return meta;
   }
+
+  /// Ключ `local_meta` закрытого ключа подписи устройства автора. Стирается
+  /// вместе с данными автора при отзыве устройства.
+  static String signingKeyMeta(String userId) => 'device_key:$userId';
 
   Future<DeviceMeta?> device(String userId) async =>
       switch (await _store.meta(_deviceKey(userId))) {
         final Map<String, Object?> j => DeviceMeta.fromJson(j),
+        _ => null,
+      };
+
+  /// Закрытый ключ подписи (зерно Ed25519) устройства [deviceId] автора;
+  /// `null` — ключа нет (события такого устройства не пройдут проверку
+  /// ручной загрузки, §8).
+  Future<List<int>?> signingSeed(String userId, String deviceId) async =>
+      switch (await _store.meta(signingKeyMeta(userId))) {
+        {'device_id': final String d, 'seed': final String s}
+            when d == deviceId =>
+          base64.decode(s),
         _ => null,
       };
 
