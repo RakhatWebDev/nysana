@@ -22,13 +22,28 @@ enum WarningLevel {
   warning,
 }
 
+/// How a raw value appears in messages, reports and files: never the value
+/// itself (an unknown value may be free text, even a name), only a stable
+/// hash and its length. `atyrau precheck --reveal-values` prints the raw
+/// values to stderr.
+String maskValue(Object? raw) {
+  final text = '$raw';
+  return 'value #${sha256.convert(utf8.encode(text)).toString().substring(0, 8)}'
+      ' (${text.length} chars)';
+}
+
 /// A non-fatal finding while reading an export.
 class ExportWarning {
   const ExportWarning(
     this.path,
     this.message, {
     this.level = WarningLevel.warning,
+    this.rawValue,
   });
+
+  /// The raw value the warning is about, when it names one ([message] shows
+  /// it masked). Never print it.
+  final Object? rawValue;
 
   /// Document path, e.g. `matches/puta_mens_1_16_3` or
   /// `archives/T_1/results/abc`.
@@ -71,7 +86,9 @@ class WarningSink {
     String path,
     String message, {
     WarningLevel level = WarningLevel.warning,
-  }) => items.add(ExportWarning(path, message, level: level));
+    Object? rawValue,
+  }) =>
+      items.add(ExportWarning(path, message, level: level, rawValue: rawValue));
 
   void info(String path, String message) =>
       add(path, message, level: WarningLevel.info);
@@ -338,7 +355,7 @@ class FieldReader {
     path,
     key,
     raw,
-    'unknown value "$raw" '
+    'unknown ${maskValue(raw)} '
     '(expected one of ${values.map((e) => e.wire).join(', ')})',
   );
 
@@ -1009,8 +1026,10 @@ class ProtestDoc {
     if (fromId != null && fromField != fromId) {
       w.add(
         path,
-        'field category "$rawCategory" does not match the category '
-        '"${fromId.wire}" of the recordId match id; using the match id',
+        'field category ${maskValue(rawCategory)} does not match the '
+        'category "${fromId.wire}" of the recordId match id; using the match '
+        'id',
+        rawValue: rawCategory,
       );
     }
     final category = fromId ?? fromField;
@@ -1140,7 +1159,11 @@ class ArchivedAthlete {
     }
     w.items.addAll(local.items);
     for (final i in local.issues) {
-      w.add(i.path, 'archived athlete: field ${i.field}: ${i.message}');
+      w.add(
+        i.path,
+        'archived athlete: field ${i.field}: ${i.message}',
+        rawValue: i.rawValue,
+      );
     }
     return ArchivedAthlete(raw, parsed);
   }

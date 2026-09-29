@@ -26,10 +26,14 @@ class PrecheckArgs extends CommandArgs {
     required this.exportDir,
     required this.report,
     required this.decisions,
+    this.revealValues = false,
   });
 
   final String exportDir;
   final String report;
+
+  /// Print the raw unknown values to stderr (never to a file).
+  final bool revealValues;
 
   /// `precheck_decisions.yaml`; a missing file means no decisions yet.
   final String decisions;
@@ -201,11 +205,19 @@ List<CommandSpec> buildCommands() => [
         'decisions',
         defaultsTo: 'precheck_decisions.yaml',
         help: "The owner's decisions (missing file: none yet).",
+      )
+      ..addFlag(
+        'reveal-values',
+        negatable: false,
+        help:
+            'Print the masked unknown values in clear to stderr (never to '
+            'the report).',
       ),
     build: (r) => PrecheckArgs(
       exportDir: r.rest[0],
       report: r.option('report')!,
       decisions: r.option('decisions')!,
+      revealValues: r.flag('reveal-values'),
     ),
   ),
   CommandSpec(
@@ -305,7 +317,8 @@ List<CommandSpec> buildCommands() => [
 ];
 
 /// A command implementation. Returns the process exit code.
-typedef CommandHandler = Future<int> Function(CommandArgs args, StringSink out);
+typedef CommandHandler =
+    Future<int> Function(CommandArgs args, StringSink out, StringSink err);
 
 /// Runs the tool. [handlers] maps a command name to its implementation; a
 /// command without one reports that it is not implemented yet (exit 1).
@@ -369,7 +382,7 @@ Future<int> runCli(
     return ExitCodes.error;
   }
   try {
-    return await handler(parsed, out);
+    return await handler(parsed, out, err);
   } on Exception catch (e) {
     err.writeln('atyrau ${command.name}: $e');
     return ExitCodes.error;

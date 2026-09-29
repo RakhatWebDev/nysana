@@ -418,6 +418,53 @@ List<PrecheckItem> qualificationItems(Map<String, AthleteDoc> athletes) {
   return items;
 }
 
+/// A tie across the qualification cut (bracket size from `bracket_config`,
+/// else 32) where nobody has a shoot-off value: the old app then ordered by
+/// countback and name, a rule of the old app (a known_corrections category,
+/// core spec §7.6). Info: compare reports what it changes.
+List<PrecheckItem> cutItems(
+  Map<String, AthleteDoc> athletes, {
+  required Map<(Discipline, Category), int> sizes,
+}) {
+  final items = <PrecheckItem>[];
+  for (final d in _imported) {
+    for (final c in Category.values) {
+      final size = sizes[(d, c)] ?? 32;
+      final entrants = [
+        for (final a in athletes.values)
+          if (a.category == c && _rounds(a, d).isNotEmpty) a,
+      ];
+      if (entrants.length <= size) continue;
+      final totals = [for (final a in entrants) _total(a, d)]
+        ..sort((x, y) => y - x);
+      final t = totals[size - 1];
+      if (totals[size] != t) continue;
+      final group = [
+        for (final a in entrants)
+          if (_total(a, d) == t) a,
+      ];
+      if (group.any((a) => (_ownShootOff(a, d) ?? a.shootOffScore) != null)) {
+        continue; // shoot-off values present: qual_shootoff checks them
+      }
+      final above = totals.where((x) => x > t).length;
+      items.add(
+        PrecheckItem(
+          kind: 'cut_tie',
+          path: 'qualification_cut',
+          detail: '${d.wire}/${c.wire}',
+          level: ItemLevel.info,
+          message:
+              '${d.wire} ${c.wire}: ${group.length} athletes with total $t '
+              'for ${size - above} place(s) at the cut of $size, no '
+              'shoot-off values; the old app ordered them by countback, then '
+              'name (a rule of the old app: known_corrections)',
+        ),
+      );
+    }
+  }
+  return items;
+}
+
 /// Discipline and stage from a match id (`puta_mens_1_16_3`,
 /// `orta_azia_womens_final_1`).
 (Discipline?, String?) _fromMatchId(String id) {
@@ -649,6 +696,16 @@ List<PrecheckItem> precheckItems(FirestoreExport ex) {
   }
 
   items.addAll(qualificationItems(ex.athletes));
+  items.addAll(
+    cutItems(
+      ex.athletes,
+      sizes: {
+        for (final b in ex.bracketConfigs.values)
+          if (b.discipline != null && b.category != null)
+            (b.discipline!, b.category!): b.size,
+      },
+    ),
+  );
   for (final id in _sortedKeys(ex.matches)) {
     items.addAll(duelItems(id, ex.matches[id]!));
   }
@@ -755,7 +812,18 @@ class PrecheckResult {
   int get exitCode => unresolved.isEmpty ? ExitCodes.ok : ExitCodes.unresolved;
 }
 
+/// Matches decisions to items. A `format_param` decision on an item that is
+/// not a format question is a [DecisionsFormatException].
 PrecheckResult evaluate(List<PrecheckItem> items, PrecheckDecisions d) {
+  for (final i in items) {
+    if (i.kind != 'format_param' &&
+        d.decisions[i.id]?.resolution == Resolution.formatParam) {
+      throw DecisionsFormatException(
+        '${i.id}: format_param is only for format_param items (use '
+        'data_error or fix)',
+      );
+    }
+  }
   final decisionIds = {
     for (final i in items)
       if (i.level == ItemLevel.decision) i.id,
@@ -891,7 +959,14 @@ String renderReport(
       ..writeln()
       ..writeln(
         'Uncomment each line, choose the decision, add it to the decisions '
-        'file and run precheck again. Nothing is pre-decided.',
+        'file and run precheck again. Nothing is pre-decided. `format_param` '
+        'is accepted only on `format_param/...` items.',
+      )
+      ..writeln()
+      ..writeln(
+        'Note: warning ids (`warning/<path>/<hash>`) hash the warning text; '
+        'a tool version that rewords a warning gives it a new id, and the '
+        'old decision then shows under "Decisions matching no item".',
       )
       ..writeln()
       ..writeln('```yaml');
@@ -915,8 +990,33 @@ String renderReport(
   return b.toString();
 }
 
-/// `atyrau precheck <export> [--report] [--decisions]`.
-Future<int> precheckCommand(CommandArgs args, StringSink out) async {
+/// Prints every masked value in clear, to [err] only (`--reveal-values`).
+void revealValues(FirestoreExport ex, StringSink err) {
+  final lines = <String>[
+    for (final i in ex.issues)
+      '${maskValue(i.rawValue)} = ${jsonEncode('${i.rawValue}')}  '
+          '(${i.path}, field ${i.field})',
+    for (final w in ex.warnings)
+      if (w.rawValue != null)
+        '${maskValue(w.rawValue)} = ${jsonEncode('${w.rawValue}')}  '
+            '(${w.path})',
+  ];
+  err.writeln(
+    lines.isEmpty
+        ? 'precheck: no masked values'
+        : 'precheck: masked values (stderr only, not in the report):',
+  );
+  for (final l in lines) {
+    err.writeln('  $l');
+  }
+}
+
+/// `atyrau precheck <export> [--report] [--decisions] [--reveal-values]`.
+Future<int> precheckCommand(
+  CommandArgs args,
+  StringSink out,
+  StringSink err,
+) async {
   final a = args as PrecheckArgs;
   final ex = readExport(a.exportDir);
   final file = File(a.decisions);
@@ -931,11 +1031,19 @@ Future<int> precheckCommand(CommandArgs args, StringSink out) async {
     decisions = PrecheckDecisions.empty;
     source = '${a.decisions} (not found: no decisions yet)';
   }
+  if (a.revealValues) revealValues(ex, err);
   final result = evaluate(precheckItems(ex), decisions);
   File(
     a.report,
   ).writeAsStringSync(renderReport(result, ex, decisionsSource: source));
   final info = result.items.where((i) => i.level == ItemLevel.info).length;
+  final stale =
+      result.staleDecisions.length + result.staleProtestOutcomes.length;
+  if (stale > 0) {
+    out.writeln(
+      'precheck: $stale decision(s) match no item (listed in the report)',
+    );
+  }
   out.writeln(
     result.unresolved.isEmpty
         ? 'precheck: all ${result.items.length - info} item(s) decided, '

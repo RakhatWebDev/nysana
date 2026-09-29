@@ -609,8 +609,27 @@ void main() {
         'discipline': 'Orta Azia',
       }, w);
       expect(p.category, Category.womens);
-      expect(w.items.single.message, contains('azia'));
+      expect(w.items.single.message, contains(maskValue('azia')));
+      expect(w.items.single.message, isNot(contains('"azia"')));
+      expect(w.items.single.rawValue, 'azia');
       expect(w.issues, isEmpty);
+    });
+
+    test('unknown values are masked in messages, kept raw in the issue', () {
+      final w = WarningSink();
+      AthleteDoc.parse(
+        'athletes/a1',
+        athleteJson(extra: {'category': 'Surname, Name'}),
+        w,
+      );
+      final i = w.issues.single;
+      expect(i.rawValue, 'Surname, Name');
+      expect(i.message, isNot(contains('Surname')));
+      expect(i.message, contains(maskValue('Surname, Name')));
+      expect(
+        maskValue('Surname, Name'),
+        matches(RegExp(r'^value #[0-9a-f]{8} \(13 chars\)$')),
+      );
     });
 
     test('an unknown category on a qualification protest is an issue', () {
@@ -701,10 +720,16 @@ void main() {
       final paths = e.warnings.map((w) => w.path).toList();
       expect(paths, contains('archives/Tournament_1_1/results/a2'));
       expect(paths, contains('archives/Tournament_1_1/results/a3'));
+      final text = e.warnings.map((w) => w.message).join('\n');
       expect(
-        e.warnings.map((w) => w.message).join('\n'),
-        allOf(contains('Kishi Fetih'), contains('total_puta')),
+        text,
+        allOf(contains(maskValue('Kishi Fetih')), contains('total_puta')),
       );
+      expect(text, isNot(contains('Kishi Fetih')));
+      final masked = e.warnings.singleWhere(
+        (w) => w.path == 'archives/Tournament_1_1/results/a2',
+      );
+      expect(masked.rawValue, 'Kishi Fetih');
     });
 
     test('permission-denied on athletes/*/results is a warning', () {

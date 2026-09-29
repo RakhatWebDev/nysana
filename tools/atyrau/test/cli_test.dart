@@ -7,7 +7,7 @@ Future<({int code, String out, String err, List<CommandArgs> seen})> run(
   final out = StringBuffer();
   final err = StringBuffer();
   final seen = <CommandArgs>[];
-  Future<int> capture(CommandArgs a, StringSink _) async {
+  Future<int> capture(CommandArgs a, StringSink _, StringSink _) async {
     seen.add(a);
     return ExitCodes.ok;
   }
@@ -232,7 +232,7 @@ void main() {
         ['compare', 'a', 'b'],
         out: StringBuffer(),
         err: StringBuffer(),
-        handlers: {'compare': (a, o) async => ExitCodes.unresolved},
+        handlers: {'compare': (a, o, e) async => ExitCodes.unresolved},
       );
       expect(code, ExitCodes.unresolved);
     });
@@ -243,7 +243,9 @@ void main() {
         ['compare', 'a', 'b'],
         out: StringBuffer(),
         err: err,
-        handlers: {'compare': (a, o) async => throw const FormatException('x')},
+        handlers: {
+          'compare': (a, o, e) async => throw const FormatException('x'),
+        },
       );
       expect(code, ExitCodes.error);
       expect(err.toString(), contains('atyrau compare'));
@@ -257,7 +259,7 @@ void main() {
         ['compare', 'a', 'b'],
         out: StringBuffer(),
         err: err,
-        handlers: {'compare': (a, o) async => (v as String).length},
+        handlers: {'compare': (a, o, e) async => (v as String).length},
       );
       expect(code, ExitCodes.error);
       expect(err.toString(), contains('atyrau compare'));

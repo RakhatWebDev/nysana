@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:atyrau/src/cli.dart';
@@ -6,6 +7,7 @@ import 'package:atyrau/src/firestore/model.dart';
 import 'package:atyrau/src/firestore/reader.dart';
 import 'package:atyrau/src/precheck.dart';
 import 'package:atyrau/src/synth.dart';
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
 Directory tempDir() {
@@ -20,6 +22,22 @@ Map<String, Object?> caseOf(SynthBundle b, String name) => [
 ].single;
 
 String last(Object? path) => (path! as String).split('/').last;
+
+/// Rewrites JSON files of the export in [dir] and fixes their manifest hash.
+void edit(String dir, String file, void Function(Map<String, Object?>) f) {
+  final data =
+      jsonDecode(File('$dir/$file').readAsStringSync()) as Map<String, Object?>;
+  f(data);
+  final text = jsStringify(data);
+  File('$dir/$file').writeAsStringSync(text);
+  final manifest =
+      jsonDecode(File('$dir/manifest.json').readAsStringSync())
+          as Map<String, Object?>;
+  (manifest['files']! as Map<String, Object?>)[file] = sha256
+      .convert(utf8.encode(text))
+      .toString();
+  File('$dir/manifest.json').writeAsStringSync(jsStringify(manifest));
+}
 
 Future<({int code, String out, String err})> cli(List<String> args) async {
   final out = StringBuffer();
@@ -278,6 +296,81 @@ void main() {
       expect(result.unresolved.single.level, ItemLevel.protest);
     });
 
+    test('a name-like unknown value never reaches the report', () async {
+      const planted = 'Surname, Name';
+      final export = '${dir.path}/export';
+      edit(export, 'athletes.json', (docs) {
+        final first = docs.keys.first;
+        (docs[first]! as Map<String, Object?>)['category'] = planted;
+      });
+      edit(export, 'archives__results.json', (archives) {
+        final results = archives.values.first! as Map<String, Object?>;
+        (results.values.first! as Map<String, Object?>)['category'] = planted;
+      });
+      final report = '${dir.path}/r.md';
+      final plain = await cli(['precheck', export, '--report', report]);
+      expect(plain.code, ExitCodes.unresolved, reason: plain.err);
+      final text = File(report).readAsStringSync();
+      expect(text, isNot(contains('Surname')));
+      expect(text, contains(maskValue(planted)));
+      expect(plain.out + plain.err, isNot(contains('Surname')));
+
+      final revealed = await cli([
+        'precheck',
+        export,
+        '--report',
+        report,
+        '--reveal-values',
+      ]);
+      expect(revealed.code, ExitCodes.unresolved);
+      expect(revealed.err, contains(planted));
+      expect(revealed.err, contains(maskValue(planted)));
+      expect(revealed.out, isNot(contains('Surname')));
+      expect(File(report).readAsStringSync(), isNot(contains('Surname')));
+    });
+
+    test(
+      'format_param only on format_param items; stale count on stdout',
+      () async {
+        final ex = readExport('${dir.path}/export');
+        final shots = precheckItems(ex).firstWhere(
+          (i) => i.level == ItemLevel.decision && i.kind != 'format_param',
+        );
+        File(
+          '${dir.path}/bad.yaml',
+        ).writeAsStringSync('decisions:\n  "${shots.id}": format_param\n');
+        final bad = await cli([
+          'precheck',
+          '${dir.path}/export',
+          '--report',
+          '${dir.path}/r.md',
+          '--decisions',
+          '${dir.path}/bad.yaml',
+        ]);
+        expect(bad.code, ExitCodes.error);
+        expect(bad.err, contains('format_param'));
+        expect(bad.err, contains(shots.id));
+
+        File('${dir.path}/stale.yaml').writeAsStringSync(
+          'decisions:\n  "gone/x": fix\nprotest_outcomes:\n  nope: upheld\n',
+        );
+        final stale = await cli([
+          'precheck',
+          '${dir.path}/export',
+          '--report',
+          '${dir.path}/r.md',
+          '--decisions',
+          '${dir.path}/stale.yaml',
+        ]);
+        expect(stale.code, ExitCodes.unresolved);
+        expect(stale.out, contains('2 decision(s) match no item'));
+        expect(
+          File('${dir.path}/r.md').readAsStringSync(),
+          contains('warning ids'),
+        );
+      },
+    );
+
     test('a broken export is an error (exit 1)', () async {
       File('${dir.path}/export/athletes.json').writeAsStringSync('{}');
       final r = await cli(['precheck', '${dir.path}/export']);
@@ -501,6 +594,48 @@ protest_outcomes:
       final open = duelItems('puta_mens_1_8_2', pending).single;
       expect(open.id, 'match_unfinished/matches/puta_mens_1_8_2');
       expect(open.level, ItemLevel.decision);
+    });
+  });
+
+  group('the qualification cut', () {
+    AthleteDoc at(int total, {int? so}) => athlete(
+      puta: {1: total, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0},
+      totalPuta: total,
+      shootOffPuta: so,
+    );
+
+    test('a tie across the cut without shoot-off values is info', () {
+      final items = cutItems(
+        {'a': at(9), 'b': at(8), 'c': at(7), 'd': at(7), 'e': at(1)},
+        sizes: {(Discipline.puta, Category.mens): 3},
+      );
+      final i = items.single;
+      expect(i.id, 'cut_tie/qualification_cut/Puta/Mens');
+      expect(i.level, ItemLevel.info);
+      expect(i.message, contains('countback'));
+    });
+
+    test('no item with shoot-offs, without a tie, or without a cut', () {
+      final sizes = {(Discipline.puta, Category.mens): 3};
+      expect(
+        cutItems({
+          'a': at(9),
+          'b': at(8),
+          'c': at(7, so: 2),
+          'd': at(7, so: 1),
+        }, sizes: sizes),
+        isEmpty,
+      );
+      expect(
+        cutItems({
+          'a': at(9),
+          'b': at(8),
+          'c': at(7),
+          'd': at(6),
+        }, sizes: sizes),
+        isEmpty,
+      );
+      expect(cutItems({'a': at(9), 'b': at(9)}, sizes: sizes), isEmpty);
     });
   });
 

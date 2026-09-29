@@ -7,9 +7,13 @@
 /// `acceptance/atyrau/expected/`) and lists every disagreement with the line
 /// of each copy, for a second look at the PDF.
 ///
-/// Parsing is strict: an unknown, missing or duplicate column, an empty key,
-/// a value that is not a number, a key seen twice — each is a
-/// [ProtocolFormatException] naming the file and line.
+/// Parsing is strict: an unknown, missing or duplicate column, an empty
+/// cell (write [noValue], `-`, when the protocol shows nothing), a value that
+/// is not a number, a key seen twice, Jamby ends 6–7 filled, a total that is
+/// not the sum of its ends or rounds, a played match without exactly one
+/// winner, a place outside the final and third-place rows — each is a
+/// [ProtocolFormatException] naming the file and line. The transcription
+/// guide is `templates/README.md`.
 library;
 
 import 'dart:io';
@@ -31,6 +35,7 @@ enum ProtocolKind {
       'end_6',
       'end_7',
       'total',
+      'shootoff',
       'place',
     ],
   ),
@@ -58,7 +63,7 @@ enum ProtocolKind {
   final List<String> keyColumns;
 
   /// The other columns. In the bracket, `target` and `position` name the
-  /// athlete of the slot and must not be empty either.
+  /// athlete of the slot and are never [noValue] (a bye is `BYE` and `-`).
   final List<String> valueColumns;
 
   List<String> get columns => [...keyColumns, ...valueColumns];
@@ -100,6 +105,16 @@ class ProtocolFile {
 /// Both protocol files of one copy.
 typedef ProtocolSet = Map<ProtocolKind, ProtocolFile>;
 
+/// The explicit "the protocol has no value here" token (an empty cell is an
+/// error, so a forgotten cell is never read as "no value").
+const noValue = '-';
+
+/// The target cell of a bye slot (its position is [noValue]).
+const byeTarget = 'BYE';
+
+/// Longest number accepted in a cell.
+const _maxDigits = 4;
+
 // ---------------------------------------------------------------------------
 // CSV
 
@@ -118,7 +133,14 @@ List<(int, List<String>)> _records(String text, String source) {
     final cells = <String>[];
     final cell = StringBuffer();
     var quoted = false;
+    var closed = false; // a quoted cell ended; only "," may follow
     var j = 0;
+    Never quoteError() => throw ProtocolFormatException(
+      source,
+      i + 1,
+      'a quote inside cell ${cells.length + 1} (quotes may only enclose a '
+      'whole cell)',
+    );
     while (j < line.length) {
       final ch = line[j];
       if (quoted) {
@@ -128,15 +150,20 @@ List<(int, List<String>)> _records(String text, String source) {
             j++;
           } else {
             quoted = false;
+            closed = true;
           }
         } else {
           cell.write(ch);
         }
-      } else if (ch == '"') {
-        quoted = true;
       } else if (ch == ',') {
         cells.add(cell.toString());
         cell.clear();
+        closed = false;
+      } else if (ch == '"') {
+        if (closed || cell.toString().trim().isNotEmpty) quoteError();
+        quoted = true;
+      } else if (closed) {
+        if (ch.trim().isNotEmpty) quoteError();
       } else {
         cell.write(ch);
       }
@@ -168,6 +195,7 @@ String protocolCsv(ProtocolKind kind, List<ProtocolRow> rows) {
 
 final _number = RegExp(r'^[0-9]+$');
 final _position = RegExp(r'^[A-Z]$');
+final _shootoff = RegExp(r'^[0-9]{1,4}(\+[0-9]{1,4})*$');
 const _stages = ['1_32', '1_16', '1_8', '1_4', '1_2', 'final', 'third'];
 
 final _disciplines = [for (final d in Discipline.values) d.wire];
@@ -231,6 +259,7 @@ ProtocolFile parseProtocol(
     for (final c in kind.columns) {
       values[c] = _value(kind, c, raw[c]!, source, line);
     }
+    _checkRow(kind, values, source, line);
     final key = [for (final c in kind.keyColumns) values[c]].join('|');
     final before = byKey[key];
     if (before != null) {
@@ -243,7 +272,101 @@ ProtocolFile parseProtocol(
     byKey[key] = line;
     rows.add(ProtocolRow(line, Map.unmodifiable(values), key));
   }
+  if (kind == ProtocolKind.bracket) _checkMatches(rows, source);
   return ProtocolFile(kind, source, List.unmodifiable(rows));
+}
+
+bool _isNumber(String v) => v != noValue && v != byeTarget;
+
+/// Checks within one row: Jamby's ends 6–7, sums, place, byes.
+void _checkRow(
+  ProtocolKind kind,
+  Map<String, String> v,
+  String source,
+  int line,
+) {
+  Never bad(String why) => throw ProtocolFormatException(source, line, why);
+  final (parts, label) = switch (kind) {
+    ProtocolKind.qualification => (
+      [
+        for (var i = 1; i <= (v['discipline'] == 'Jamby' ? 5 : 7); i++)
+          'end_$i',
+      ],
+      'ends',
+    ),
+    ProtocolKind.bracket => (['round_1', 'round_2', 'round_3'], 'rounds'),
+  };
+  if (kind == ProtocolKind.qualification && v['discipline'] == 'Jamby') {
+    for (final c in ['end_6', 'end_7']) {
+      if (v[c] != noValue) {
+        bad('column "$c": Jamby has 5 ends, write "$noValue"');
+      }
+    }
+  }
+  final total = v['total']!;
+  if (_isNumber(total) && parts.every((c) => _isNumber(v[c]!))) {
+    final sum = parts.fold(0, (a, c) => a + int.parse(v[c]!));
+    if (sum != int.parse(total)) {
+      bad('column "total": $total, but the $label sum to $sum');
+    }
+  }
+  if (kind == ProtocolKind.bracket) {
+    final end = v['stage'] == 'final' || v['stage'] == 'third';
+    if (!end && v['place'] != noValue) {
+      bad(
+        'column "place": only final and third-place rows have a place '
+        '(write "$noValue")',
+      );
+    }
+    final bye = v['target'] == byeTarget;
+    if (bye != (v['position'] == noValue)) {
+      bad(
+        bye
+            ? 'column "position": a $byeTarget slot has position "$noValue"'
+            : 'column "position": "$noValue" is only for a $byeTarget slot',
+      );
+    }
+  }
+}
+
+/// Checks across the two rows of each match: both slots present, and a
+/// played match (any total or winner shown) has exactly one winner.
+void _checkMatches(List<ProtocolRow> rows, String source) {
+  final matches = <String, List<ProtocolRow>>{};
+  for (final r in rows) {
+    final v = r.values;
+    matches
+        .putIfAbsent(
+          [v['discipline'], v['category'], v['stage'], v['match']].join('|'),
+          () => [],
+        )
+        .add(r);
+  }
+  for (final pair in matches.values) {
+    final last = pair.map((r) => r.line).reduce((a, b) => a > b ? a : b);
+    if (pair.length != 2) {
+      final has = pair.single.values['slot'];
+      throw ProtocolFormatException(
+        source,
+        last,
+        'match has no slot ${has == '1' ? 2 : 1} row',
+      );
+    }
+    final played = pair.any(
+      (r) => r.values['winner'] != noValue || r.values['total'] != noValue,
+    );
+    if (!played) continue;
+    final winners = [for (final r in pair) r.values['winner']]..sort();
+    if (winners[0] != '0' || winners[1] != '1') {
+      throw ProtocolFormatException(
+        source,
+        last,
+        'a played match needs exactly one winner (1) and one loser (0); '
+        'lines ${pair.map((r) => r.line).join(' and ')} have '
+        '${pair.map((r) => r.values['winner']).join(' and ')}',
+      );
+    }
+  }
 }
 
 String _value(
@@ -255,18 +378,30 @@ String _value(
 ) {
   Never bad(String why) =>
       throw ProtocolFormatException(source, line, 'column "$column": $why');
-  final isKey =
-      kind.keyColumns.contains(column) ||
-      column == 'target' ||
-      column == 'position';
   if (v.isEmpty) {
-    if (isKey) {
-      throw ProtocolFormatException(source, line, 'empty key column "$column"');
+    throw ProtocolFormatException(
+      source,
+      line,
+      'empty cell in column "$column" (write "$noValue" when the protocol '
+      'shows no value)',
+    );
+  }
+  final isKey = kind.keyColumns.contains(column);
+  if (v == noValue) {
+    if (isKey || (column == 'target')) {
+      throw ProtocolFormatException(
+        source,
+        line,
+        'key column "$column" cannot be "$noValue"',
+      );
     }
-    return '';
+    return noValue;
   }
   String number() {
     if (!_number.hasMatch(v)) bad('"$v" is not a number');
+    if (v.length > _maxDigits) {
+      bad('"$v" is too long for a number (at most $_maxDigits digits)');
+    }
     return '${int.parse(v)}';
   }
 
@@ -287,6 +422,8 @@ String _value(
     case 'position':
       if (!_position.hasMatch(v)) bad('"$v" is not one letter A-Z');
       return v;
+    case 'target' when kind == ProtocolKind.bracket && v == byeTarget:
+      return v;
     case 'target' || 'match':
       final n = number();
       if (n == '0') bad('must be 1 or more');
@@ -299,6 +436,11 @@ String _value(
       final n = number();
       if (n != '0' && n != '1') bad('"$v" is not 0 or 1');
       return n;
+    case 'shootoff':
+      if (!_shootoff.hasMatch(v)) {
+        bad('"$v" is not a printed shoot-off like 1+33 (digits and +)');
+      }
+      return v;
     default:
       return number();
   }
@@ -463,8 +605,31 @@ String renderReconcileReport(ReconcileResult r) {
   return b.toString();
 }
 
-/// `atyrau reconcile <copyA> <copyB> [--out] [--report]`.
-Future<int> reconcileCommand(CommandArgs args, StringSink out) async {
+/// `unreconciled.csv`: the rows still to be checked against the PDF, keys,
+/// lines and column names only (no values).
+String unreconciledCsv(ReconcileResult r) {
+  final b = StringBuffer()..writeln('file,key,line_a,line_b,columns');
+  for (final d in r.discrepancies) {
+    b.writeln(
+      [
+        d.kind.fileName,
+        _csvCell(d.key.replaceAll('|', '/')),
+        d.lineA ?? noValue,
+        d.lineB ?? noValue,
+        d.columns.isEmpty ? noValue : d.columns.map((c) => c.column).join(';'),
+      ].join(','),
+    );
+  }
+  return b.toString();
+}
+
+/// `atyrau reconcile <copyA> <copyB> [--out] [--report]`. Writes the
+/// matching rows and `unreconciled.csv` to `--out`.
+Future<int> reconcileCommand(
+  CommandArgs args,
+  StringSink out,
+  StringSink err,
+) async {
   final a = args as ReconcileArgs;
   final result = reconcile(readProtocolDir(a.copyA), readProtocolDir(a.copyB));
   Directory(a.outDir).createSync(recursive: true);
@@ -473,6 +638,9 @@ Future<int> reconcileCommand(CommandArgs args, StringSink out) async {
       '${a.outDir}/${k.fileName}',
     ).writeAsStringSync(protocolCsv(k, result.matched[k]!));
   }
+  File(
+    '${a.outDir}/unreconciled.csv',
+  ).writeAsStringSync(unreconciledCsv(result));
   File(a.report).writeAsStringSync(renderReconcileReport(result));
   final n = result.discrepancies.length;
   out.writeln(

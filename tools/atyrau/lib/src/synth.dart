@@ -23,7 +23,7 @@ import 'package:crypto/crypto.dart';
 
 import 'cli.dart';
 import 'firestore/model.dart' show Category, Discipline;
-import 'protocols.dart' show ProtocolKind;
+import 'protocols.dart' show ProtocolKind, noValue;
 
 // ---------------------------------------------------------------------------
 // Randomness
@@ -407,7 +407,11 @@ class SynthBundle {
 }
 
 /// `atyrau synth --seed N --out DIR`.
-Future<int> synthCommand(CommandArgs args, StringSink out) async {
+Future<int> synthCommand(
+  CommandArgs args,
+  StringSink out,
+  StringSink err,
+) async {
   final a = args as SynthArgs;
   synth(a.seed).writeTo(a.outDir);
   out.writeln(
@@ -1199,8 +1203,10 @@ class _Builder {
       a.legacyTarget.contains(d) ? a.targetAssignment : a.target[d]!;
 
   (Map<String, String>, Map<String, String>) buildProtocols() {
-    // Qualification: every entrant; places 1..32 in protocol order, below
-    // the cut equal totals share a place.
+    // Qualification: every entrant, in the printed order, the place copied
+    // as printed (this synthetic protocol prints 1..n; no shared-place rule
+    // is invented). Ends a discipline does not have and absent shoot-offs
+    // are "-" (templates/README.md).
     final qual = <List<String>>[];
     for (final ds in _discs) {
       final d = ds.discipline;
@@ -1209,9 +1215,7 @@ class _Builder {
         for (var i = 0; i < ranked.length; i++) {
           final a = ranked[i];
           final truth = a.endsSum(d);
-          final place = i < 32
-              ? i + 1
-              : 1 + ranked.where((x) => x.endsSum(d) > truth).length;
+          final place = i + 1;
           final (t, p) = splitTarget(targetOf(a, d));
           final e = a.ends[d]!;
           qual.add([
@@ -1219,8 +1223,10 @@ class _Builder {
             c.wire,
             t,
             p,
-            for (var k = 0; k < 7; k++) k < e.length ? '${e[k]}' : '',
+            for (var k = 0; k < 7; k++) k < e.length ? '${e[k]}' : noValue,
             '$truth',
+            // The printed shoot-off; here the boundary priority.
+            a.shootOff[d] == null ? noValue : '${a.shootOff[d]}',
             '$place',
           ]);
         }
@@ -1244,7 +1250,7 @@ class _Builder {
               place = '${m.winner == a ? base : base + 1}';
             }
             final r = m.rounds;
-            String so(int? v) => v == null ? '' : '$v';
+            String so(int? v) => v == null ? noValue : '$v';
             bracketRows.add([
               ds.wire,
               c.wire,
@@ -1254,11 +1260,11 @@ class _Builder {
               t,
               p,
               for (var k = 1; k <= 3; k++)
-                r[k] == null ? '' : '${slot == 1 ? r[k]!.$1 : r[k]!.$2}',
+                r[k] == null ? noValue : '${slot == 1 ? r[k]!.$1 : r[k]!.$2}',
               so(slot == 1 ? m.shootOff1 : m.shootOff2),
-              r.isEmpty ? '' : '${slot == 1 ? m.score1 : m.score2}',
-              m.winner == null ? '' : (m.winner == a ? '1' : '0'),
-              place ?? '',
+              r.isEmpty ? noValue : '${slot == 1 ? m.score1 : m.score2}',
+              m.winner == null ? noValue : (m.winner == a ? '1' : '0'),
+              place ?? noValue,
             ]);
           }
         }
@@ -1313,14 +1319,32 @@ class _Builder {
     rng
       ..shuffle(qualB)
       ..shuffle(bracketB);
-    final target = order[(Discipline.puta, Category.womens)]![9];
-    final (tt, tp) = splitTarget(targetOf(target, Discipline.puta));
-    final row = qualB.firstWhere(
-      (r) => r[0] == 'Puta' && r[1] == 'Womens' && r[2] == tt && r[3] == tp,
-    );
-    const col = 7; // end_4
-    final before = row[col];
-    row[col] = before == '9' ? '8' : '${int.parse(before) + 1}';
+    // Two end values transposed (the sum, and so the total, still agree).
+    // Rank 10 of Puta Womens, or the next athlete with two different ends.
+    final ranked = order[(Discipline.puta, Category.womens)]!;
+    late List<String> row;
+    late int col1;
+    late int col2;
+    late String tt;
+    late String tp;
+    for (var i = 9; ; i++) {
+      (tt, tp) = splitTarget(targetOf(ranked[i], Discipline.puta));
+      row = qualB.firstWhere(
+        (r) => r[0] == 'Puta' && r[1] == 'Womens' && r[2] == tt && r[3] == tp,
+      );
+      col1 = 5; // end_2
+      final other = [
+        for (var k = 6; k <= 10; k++)
+          if (row[k] != row[col1]) k,
+      ];
+      if (other.isNotEmpty) {
+        col2 = other.first;
+        break;
+      }
+    }
+    final before = [row[col1], row[col2]];
+    row[col1] = before[1];
+    row[col2] = before[0];
     cases.add({
       'case': 'protocol_copy_discrepancy',
       'file': 'protocol_qualification.csv',
@@ -1330,9 +1354,12 @@ class _Builder {
         'target': tt,
         'position': tp,
       },
-      'column': ProtocolKind.qualification.columns[col],
-      'value_a': before,
-      'value_b': row[col],
+      'columns': [
+        ProtocolKind.qualification.columns[col1],
+        ProtocolKind.qualification.columns[col2],
+      ],
+      'values_a': before,
+      'values_b': [row[col1], row[col2]],
     });
 
     return (

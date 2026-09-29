@@ -186,7 +186,8 @@ void main() {
       final archived = caseOf(bundle, 'unknown_value_archive');
       expect(notInfo, hasLength(1));
       expect(notInfo.single.path, archived['path']);
-      expect(notInfo.single.message, contains('Juniors'));
+      expect(notInfo.single.message, contains(maskValue('Juniors')));
+      expect(notInfo.single.message, isNot(contains('Juniors')));
     });
 
     test('3 disciplines x 2 categories, a bracket of 32 each', () {
@@ -468,7 +469,8 @@ void main() {
       }
       final d = caseOf(b, 'protocol_copy_discrepancy');
       expect(d['file'], 'protocol_qualification.csv');
-      expect(d['value_a'], isNot(d['value_b']));
+      expect(d['values_a'], isNot(d['values_b']));
+      expect(d['columns'], hasLength(2));
       final t = caseOf(b, 'protocol_transcription_error');
       expect(t['file'], 'protocol_bracket.csv');
     });
@@ -482,7 +484,7 @@ void main() {
             .convert(b.protocolsA['protocol_qualification.csv']!)
             .first,
         'discipline,category,target,position,end_1,end_2,end_3,end_4,end_5,'
-        'end_6,end_7,total,place',
+        'end_6,end_7,total,shootoff,place',
       );
     });
   });

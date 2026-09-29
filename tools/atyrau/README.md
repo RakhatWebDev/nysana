@@ -42,6 +42,9 @@ protest_outcomes:
   <protest id>: upheld   # or rejected; every resolved protest needs one
 ```
 
+Unknown values are masked everywhere (`value #<hash8> (N chars)`): they may
+be free text. `--reveal-values` prints them in clear to stderr only.
+
 `data_error` = an error of the old data, imported with a mark;
 `format_param` = a format parameter of the tournament (e.g. qualification
 entered as end totals); `fix` = corrected before import. Info findings (stale
@@ -61,6 +64,13 @@ dart run bin/atyrau.dart reconcile <copy_a dir> <copy_b dir> \
 ```
 
 Rows both copies agree on (in any row order) go to `--out`; every other row
-is listed in the report with its line in each copy. Exit 2 while the copies
-disagree. Parsing is strict: an unknown, missing or duplicate column, an empty
-key, a non-numeric sum or a key seen twice stops with the file and line.
+is listed in the report with its line in each copy, and in
+`<out>/unreconciled.csv` (keys, lines and column names only). Exit 2 while the
+copies disagree. Parsing is strict and stops with the file and line: an
+unknown, missing or duplicate column, an empty cell (`-` is the explicit "no
+value"), a non-numeric or over-long number, a quote inside a cell, a key seen
+twice, Jamby ends 6–7 filled, a total that is not the sum of its ends or
+rounds, a played match without exactly one winner, a place outside the final
+and third-place rows. How to fill the templates (bracket target lookup, match
+and slot numbering, places, shoot-offs, byes as `BYE` / `-`):
+`templates/README.md`, a draft to confirm against a real protocol page.
