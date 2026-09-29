@@ -9,3 +9,5 @@
 - [ ] Commit `feat(atyrau): precheck with owner decisions`.
 
 **Controller rulings (after Tasks 2–3):** в квалификации Firestore — одно число на подход (стрел нет), поэтому проверка «только 0/1 в shots» — только для дуэлей (`arrowsByRound`); квалификация — ввод итогом подхода 0–N, это отдельный пункт отчёта вида `format_param` с предложенным решением «импорт квалификации итогом подхода». Каждый протест со статусом `resolved` — пункт отчёта; решение владельца `protest_outcomes: {<protest id>: upheld|rejected}` в `precheck_decisions.yaml`; без исхода — код 2.
+
+**From the Tasks 2–3 review (Minor 8):** reopening a duel in the old app deletes `roundScores`/shoot-off values but not `arrowsByRound` — stale arrows can survive a reopen. The duel check "sum of arrows = round total" must account for this (compare only rounds that have a current `roundScores` entry; stale `arrowsByRound` rounds → info, not a discrepancy).
