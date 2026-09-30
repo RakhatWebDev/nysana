@@ -14,3 +14,6 @@
 - Consequences for the core (to be planned):
   - ALTYN ORDA presets: qualification `input: end_total` for Puta, Qalqan and Jamby (matches the Atyrau import ruling).
   - Match params: new input mode allowing per-round choice (arrows or total per round) — today the core accepts exactly one form per match params (`input_mode_mismatch`). New core version.
+
+2026-10-02 (after the old-admin inventory):
+- Late entrant after qualification has started: ALLOWED while the stage is running, as a separate event marked by the head judge (option a). Needs core/DB support (today the stage field is frozen at stage.started).
