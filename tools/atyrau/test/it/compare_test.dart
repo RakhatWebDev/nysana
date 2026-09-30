@@ -448,4 +448,33 @@ where stage_id = @s::uuid'''),
       contains('known_corrections.yaml was not found: no corrections yet'),
     );
   });
+  test('final review probe 5: expected without unreconciled.csv — compare '
+      'refuses (exit 1, clear message) instead of comparing', () async {
+    final copy = Directory('${dir.path}/expected_no_unrec')..createSync();
+    for (final f in Directory('${dir.path}/expected').listSync()) {
+      if (f is File && !f.path.endsWith('/unreconciled.csv')) {
+        f.copySync('${copy.path}/${f.uri.pathSegments.last}');
+      }
+    }
+    final (code, out, err) = await cli([
+      'compare',
+      '${dir.path}/export',
+      copy.path,
+      '--db',
+      itDbUrl,
+      '--slug',
+      slug,
+      '--report',
+      '${dir.path}/compare_probe5.md',
+      '--corrections',
+      '${dir.path}/known_corrections.yaml',
+    ]);
+    expect(code, ExitCodes.error, reason: '$out\n$err');
+    expect(
+      err,
+      contains('unreconciled.csv not found: ${copy.path}/unreconciled.csv'),
+    );
+    expect(err, isNot(contains('Exception')));
+    expect(File('${dir.path}/compare_probe5.md').existsSync(), isFalse);
+  });
 }

@@ -132,7 +132,9 @@ dart run bin/atyrau.dart compare <export> <expected> --db <url> \
 
 Compares three sources item by item (core spec §7.6): the core (the
 projections after `recompute`), the Firestore export and the reconciled
-protocols in `<expected>`. Items, named by target and position (never by
+protocols in `<expected>`. `<expected>/unreconciled.csv` (written by
+`reconcile` with the protocols) must be there, else compare refuses with
+exit 1. Items, named by target and position (never by
 name):
 
 | item id | what |

@@ -830,9 +830,17 @@ Future<int> compareCommand(
   final plan = planImport(ex);
   final protocols = readProtocolDir(a.expectedDir);
   final unrecFile = File('${a.expectedDir}/unreconciled.csv');
-  final unreconciled = unrecFile.existsSync()
-      ? parseUnreconciled(unrecFile.readAsStringSync())
-      : null;
+  // Without it, rows the copies disagree on would look like lost pages
+  // (coverage) that a correction could describe (final review, probe 5).
+  if (!unrecFile.existsSync()) {
+    err.writeln(
+      'atyrau compare: unreconciled.csv not found: ${unrecFile.path} — '
+      'every expected folder is written by atyrau reconcile together with '
+      'it; reconcile the two copies again (--out ${a.expectedDir})',
+    );
+    return ExitCodes.error;
+  }
+  final unreconciled = parseUnreconciled(unrecFile.readAsStringSync());
   final correctionsFile = a.corrections == null ? null : File(a.corrections!);
   final correctionsMissing =
       correctionsFile != null && !correctionsFile.existsSync();

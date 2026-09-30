@@ -162,6 +162,13 @@ on conflict (id) do nothing'''),
         );
       }
     }
+    final unrec = '${a.expectedDir}/unreconciled.csv';
+    if (!isFile(unrec)) {
+      problems.add(
+        'unreconciled.csv not found: $unrec (atyrau reconcile writes it '
+        'with the expected protocols; reconcile again)',
+      );
+    }
   }
   final registry = a.registry;
   if (registry != null && !isDir(File(registry).parent.path)) {

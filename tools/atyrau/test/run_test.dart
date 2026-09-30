@@ -200,12 +200,19 @@ void main() {
     expect(err, isNot(contains('Exception')));
 
     File('${dir.path}/expected/protocol_bracket.csv').deleteSync();
+    File('${dir.path}/expected/unreconciled.csv').deleteSync();
     File('${dir.path}/export/manifest.json').deleteSync();
     final (code2, _, err2) = await go(f, args());
     expect(code2, ExitCodes.error);
     expect(f.calls, isEmpty);
     expect(err2, contains('${dir.path}/export/manifest.json'));
     expect(err2, contains('${dir.path}/expected/protocol_bracket.csv'));
+    expect(
+      err2,
+      contains(
+        'unreconciled.csv not found: ${dir.path}/expected/unreconciled.csv',
+      ),
+    );
   });
 
   test(
