@@ -51,10 +51,12 @@ class ImportResult {
   final List<ImportNote> notes;
   final EventLog events;
 
-  /// Every event accepted (or a duplicate) and no stage flagged by the core.
+  /// Every event accepted (or a duplicate of an accepted one) and no stage
+  /// flagged by the core.
   bool get clean => notAccepted.isEmpty && events.flags.isEmpty;
 
-  /// Events answered with anything but `accepted` or `duplicate`.
+  /// Events not in the journal as admitted ([SubmitResult.ok]): anything but
+  /// `accepted` or a `duplicate` of an accepted (or admitted) event.
   List<EventOutcome> get notAccepted => [
     for (final o in events.outcomes)
       if (!o.result.ok) o,
@@ -195,7 +197,8 @@ String renderImportReport(ImportResult r) {
     ..writeln();
   if (bad.isEmpty) {
     b.writeln(
-      'Every event was accepted (or is a duplicate of an earlier run).',
+      'Every event was accepted (or is a duplicate of an event accepted in an '
+      'earlier run).',
     );
   } else {
     b
@@ -204,7 +207,7 @@ String renderImportReport(ImportResult r) {
     for (final o in bad) {
       b.writeln(
         '| `${_cell(o.key)}` | ${o.type} | ${o.result.status} | '
-        '${o.result.reason ?? ''} |',
+        '${o.result.detail ?? ''} |',
       );
     }
   }

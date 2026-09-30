@@ -134,7 +134,7 @@ class _Ctx {
         if (o.type.startsWith('protest.') &&
             !o.result.ok &&
             sent[o.result.eventId]?['stage_id'] == stage)
-          '${o.key} ${o.result.status} ${o.result.reason ?? ''}'.trim(),
+          '${o.key} ${o.result.status} ${o.result.detail ?? ''}'.trim(),
     ];
     final reasons = [
       if (badProtests.isNotEmpty)

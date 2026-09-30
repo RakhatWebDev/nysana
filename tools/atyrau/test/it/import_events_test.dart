@@ -114,6 +114,62 @@ FirestoreExport fixtureExport(FirestoreExport ex) {
   );
 }
 
+/// Both protest ids of the import under [ids] already exist in a fixture
+/// tournament of this test: that import's `protest.filed` is rejected
+/// (`protest_exists`). Returns (qualification protest id, match protest id).
+Future<(String, String)> plantProtestCollisions(
+  Connection admin,
+  String operator,
+  FirestoreExport ex,
+  ImportIds ids,
+  String tag,
+) async {
+  final fixture = await runImport(
+    export: fixtureExport(ex),
+    dbUrl: itDbUrl,
+    operator: operator,
+    decisions: PrecheckDecisions.empty,
+    registry: RegistryDecisions(),
+    slug: uniqueSlug('$tag-fixture'),
+  );
+  expect(fixture.notAccepted, isEmpty);
+  final earlier = (await admin.execute(
+    Sql.named('''
+select u.tournament_id::text, u.stage_id::text, u.id::text, 1
+from public.result_unit u where u.tournament_id = @t::uuid
+order by u.id limit 1'''),
+    parameters: {'t': fixture.structure.tournament},
+  )).single;
+  final spare = await admin.execute(
+    Sql.named('''
+select l.event_id::text from public.event_log l
+where l.tournament_id = @t::uuid and l.type = 'stage.started'
+order by l.event_id limit 2'''),
+    parameters: {'t': earlier[0]},
+  );
+  expect(spare, hasLength(2));
+  String protestOf(ProtestRecordType type) =>
+      ex.protests.entries.singleWhere((e) => e.value.recordType == type).key;
+  final qualProtest = protestOf(ProtestRecordType.qualification);
+  final matchProtest = protestOf(ProtestRecordType.match);
+  for (final (k, id) in [(0, qualProtest), (1, matchProtest)]) {
+    await admin.execute(
+      Sql.named('''
+insert into public.protest_case (id, tournament_id, stage_id, unit_id, side, filed_event_id)
+values (@id::uuid, @t::uuid, @s::uuid, @u::uuid, @side, @e::uuid)'''),
+      parameters: {
+        'id': ids.of('protest/$id'),
+        't': earlier[0],
+        's': earlier[1],
+        'u': earlier[2],
+        'side': earlier[3],
+        'e': spare[k][0],
+      },
+    );
+  }
+  return (qualProtest, matchProtest);
+}
+
 void main() {
   late Connection admin;
   late String operator;
@@ -470,55 +526,75 @@ group by 1 order by 1'''),
     expect(File(registryFile).readAsStringSync(), result.decisions.toYaml());
   });
 
+  test('final review probe 1: a re-run without --reset answers duplicate '
+      'for events rejected in the first run; they stay not accepted with '
+      'the original status and reason', () async {
+    final slug = uniqueSlug('dup-rejected');
+    final ids = ImportIds(slug);
+    final (qualProtest, matchProtest) = await plantProtestCollisions(
+      admin,
+      operator,
+      ex,
+      ids,
+      'dup-rejected',
+    );
+    Future<ImportResult> run() => runImport(
+      export: ex,
+      dbUrl: itDbUrl,
+      operator: operator,
+      decisions: decisions,
+      registry: RegistryDecisions(),
+      expected: expected,
+      slug: slug,
+    );
+    final first = await run();
+    final filed = {'protest/$qualProtest/filed', 'protest/$matchProtest/filed'};
+    expect({
+      for (final o in first.notAccepted)
+        if (filed.contains(o.key)) o.key,
+    }, filed);
+
+    final second = await run();
+    final report = renderImportReport(second);
+    expect(second.clean, isFalse, reason: report);
+    for (final key in filed) {
+      final o = second.events.outcomes.singleWhere((o) => o.key == key);
+      expect(o.result.status, 'duplicate');
+      expect(o.result.originalStatus, 'rejected');
+      expect(o.result.ok, isFalse);
+      expect(second.notAccepted, contains(o));
+      expect(
+        report,
+        contains(
+          '| `$key` | protest.filed | duplicate | original rejected '
+          'protest_exists |',
+        ),
+      );
+    }
+    expect(
+      report,
+      isNot(contains('Every event was accepted (or is a duplicate')),
+    );
+    // Duplicates of accepted events stay ok.
+    expect(
+      second.events.outcomes.where(
+        (o) => o.result.status == 'duplicate' && o.result.ok,
+      ),
+      isNotEmpty,
+    );
+  });
+
   test('a stage is certified only when its protests went in and the core '
       'reports no flag on it', () async {
     final slug = uniqueSlug('certify');
     final ids = ImportIds(slug);
-    // Both protest ids of this run already exist in a fixture tournament of
-    // this test: their protest.filed is rejected (protest_exists).
-    final fixture = await runImport(
-      export: fixtureExport(ex),
-      dbUrl: itDbUrl,
-      operator: operator,
-      decisions: PrecheckDecisions.empty,
-      registry: RegistryDecisions(),
-      slug: uniqueSlug('certify-fixture'),
+    final (qualProtest, matchProtest) = await plantProtestCollisions(
+      admin,
+      operator,
+      ex,
+      ids,
+      'certify',
     );
-    expect(fixture.notAccepted, isEmpty);
-    final earlier = (await admin.execute(
-      Sql.named('''
-select u.tournament_id::text, u.stage_id::text, u.id::text, 1
-from public.result_unit u where u.tournament_id = @t::uuid
-order by u.id limit 1'''),
-      parameters: {'t': fixture.structure.tournament},
-    )).single;
-    final spare = await admin.execute(
-      Sql.named('''
-select l.event_id::text from public.event_log l
-where l.tournament_id = @t::uuid and l.type = 'stage.started'
-order by l.event_id limit 2'''),
-      parameters: {'t': earlier[0]},
-    );
-    expect(spare, hasLength(2));
-    String protestOf(ProtestRecordType type) =>
-        ex.protests.entries.singleWhere((e) => e.value.recordType == type).key;
-    final qualProtest = protestOf(ProtestRecordType.qualification);
-    final matchProtest = protestOf(ProtestRecordType.match);
-    for (final (k, id) in [(0, qualProtest), (1, matchProtest)]) {
-      await admin.execute(
-        Sql.named('''
-insert into public.protest_case (id, tournament_id, stage_id, unit_id, side, filed_event_id)
-values (@id::uuid, @t::uuid, @s::uuid, @u::uuid, @side, @e::uuid)'''),
-        parameters: {
-          'id': ids.of('protest/$id'),
-          't': earlier[0],
-          's': earlier[1],
-          'u': earlier[2],
-          'side': earlier[3],
-          'e': spare[k][0],
-        },
-      );
-    }
     // Puta Mens, first-round match 2 played by an athlete of match 1.
     final changed = withSlot1(
       ex,

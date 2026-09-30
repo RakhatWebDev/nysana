@@ -43,7 +43,14 @@ class ImportIds {
 
 /// The response of the ingest trigger to one event.
 class SubmitResult {
-  const SubmitResult(this.eventId, this.status, this.reason);
+  const SubmitResult(
+    this.eventId,
+    this.status,
+    this.reason, {
+    this.originalStatus,
+    this.originalReason,
+    this.quarantineOutcome,
+  });
 
   final String eventId;
 
@@ -52,7 +59,32 @@ class SubmitResult {
   final String status;
   final String? reason;
 
-  bool get ok => status == 'accepted' || status == 'duplicate';
+  /// For a `duplicate`: the journal's status of the earlier event
+  /// (`accepted`, `quarantined` or `rejected`), its reason, and the outcome
+  /// of its quarantine (`accept` / `reject`) if one was decided.
+  final String? originalStatus;
+  final String? originalReason;
+  final String? quarantineOutcome;
+
+  /// The event is in the journal as admitted: accepted now, or a duplicate
+  /// of an earlier event that was accepted (or admitted from quarantine). A
+  /// duplicate of a rejected (or still quarantined) event is not.
+  bool get ok =>
+      status == 'accepted' ||
+      (status == 'duplicate' &&
+          (originalStatus == 'accepted' ||
+              (originalStatus == 'quarantined' &&
+                  quarantineOutcome == 'accept')));
+
+  /// The reason for the report: for a duplicate that is not [ok], the
+  /// original status and reason.
+  String? get detail => status == 'duplicate' && !ok
+      ? [
+          'original ${originalStatus ?? 'unknown'}',
+          ?originalReason,
+          if (quarantineOutcome != null) 'quarantine $quarantineOutcome',
+        ].join(' ')
+      : reason;
 }
 
 /// Opens a connection for [dbUrl] (`postgres://user:pass@host:port/db`).
@@ -183,6 +215,9 @@ class ImportSession {
             m['event_id']! as String,
             m['status']! as String,
             m['reason'] as String?,
+            originalStatus: m['original_status'] as String?,
+            originalReason: m['original_reason'] as String?,
+            quarantineOutcome: m['quarantine_outcome'] as String?,
           ),
     ];
   }
