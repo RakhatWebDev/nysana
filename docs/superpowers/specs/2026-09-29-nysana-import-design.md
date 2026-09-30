@@ -89,7 +89,7 @@
 
 ## 7. Реальный прогон у владельца
 
-Одна команда после `supabase start`: `dart run tools/atyrau run --export <папка> --expected acceptance/atyrau/expected`. README раздела описывает шаги: выгрузка → архив → расшифровка → прогон → решения по `precheck_report.md` → `known_corrections.yaml` → повтор до нуля неописанных расхождений → утверждение файла владельцем → фиксация @1.
+Одна команда после `supabase start`, в `tools/atyrau`: `dart run bin/atyrau.dart run --export <папка> --expected ../../acceptance/atyrau/expected` (полный вид — в README инструмента). README раздела (Owner's runbook) описывает шаги и рабочую папку каждого: выгрузка → архив → расшифровка во временную папку → две копии протоколов и их сверка (`reconcile`) → прогон → решения по `precheck_report.md` → `known_corrections.yaml` → повтор до нуля неописанных расхождений → утверждение файла владельцем → фиксация @1.
 
 ## 8. Вопросы к владельцу при утверждении
 

@@ -235,21 +235,34 @@ into the repository or the cloud; they live in an encrypted archive on the
 owner's disk (spec §6, owner answer 8). Everything below runs on the owner's
 computer.
 
-### 0. Once
+Three folders, used by absolute path throughout (each step says where it
+runs):
 
-- This repository, Dart 3.10, Node 22 (`npm ci` in the repository root),
-  Docker.
-- A **clean local** Supabase stack: `npx supabase start -x
-  studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta`
-  in the repository root. Never point the tool at a shared or production
-  database: `recompute` (and `run`) fold every tournament in the database,
-  and `run --reset` wipes it.
+- `~/atyrau-work` — the owner's work folder, outside every repository: it
+  holds only the encrypted archive `~/atyrau-work/atyrau-2026.7z`;
+- `$WORK` — a temporary decrypted copy, created in step 3 and deleted in
+  step 8 of every session;
+- `<repo>` — your checkout of this repository (for example `~/nysana`);
+  the tool runs in `<repo>/tools/atyrau`.
+
+Do every step of one session in the same terminal: `$WORK` is a shell
+variable. In a new terminal set it again (`WORK=<the folder step 3
+printed>`).
+
+### 0. Once (in `<repo>`)
+
+- This repository, Dart 3.10, Node 22 (`npm ci` in `<repo>`), Docker.
+- A **clean local** Supabase stack, in `<repo>`: `npx supabase start -x
+  studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta`.
+  Never point the tool at a shared or production database: `recompute` (and
+  `run`) fold every tournament in the database, and `run --reset` wipes it.
 - 7-Zip (`7z`) or `age` for the archive.
+- `mkdir -p ~/atyrau-work`
 
-### 1. Export Firestore (old repository, read only)
+### 1. Export Firestore (in the old repository, read only)
 
 ```
-cd asia_championsip
+cd ~/asia_championsip            # your checkout of the old app
 # The script signs in with BACKUP_EMAIL / BACKUP_PASSWORD (or a
 # tools/backup_credentials.json, git-ignored). Prefer the variables, for this
 # shell only, and write the export OUTSIDE any repository:
@@ -261,65 +274,86 @@ unset BACKUP_EMAIL BACKUP_PASSWORD
 
 All collections and subcollections with a SHA-256 manifest. `--out` must not
 be inside this repository or the old one (a stray `git add` would publish
-personal data); a folder such as `~/atyrau-work` is fine.
+personal data).
 
-### 2. Encrypt at once, delete the plain copy
+### 2. Encrypt at once, delete the plain copy (in `~/atyrau-work`)
 
-Put the export folder and the organisers' protocol PDFs into one archive,
-then delete both plain copies:
+Put the export folder and the organisers' protocol PDFs (copied to
+`~/atyrau-work/protocols-pdf`) into one archive, then delete both plain
+copies:
 
 ```
 cd ~/atyrau-work
-7z a -p -mhe=on atyrau-2026.7z atyrau-export protocols-pdf   # AES-256; -mhe=on hides the file names too
-# or: tar czf - atyrau-export protocols-pdf | age -p > atyrau-2026.tar.gz.age
+7z a -p -mhe=on ~/atyrau-work/atyrau-2026.7z atyrau-export protocols-pdf   # AES-256; -mhe=on hides the file names too
+# or: tar czf - atyrau-export protocols-pdf | age -p > ~/atyrau-work/atyrau-2026.tar.gz.age
 rm -rf atyrau-export protocols-pdf
 ```
 
-Keep `atyrau-2026.7z` (and its password) only on the owner's disk and its
-backup.
+Keep `~/atyrau-work/atyrau-2026.7z` (and its password) only on the owner's
+disk and its backup. Steps 1–2 run once; every later session starts at
+step 3.
 
-### 3. Protocols: two copies, reconciled
-
-Two people transcribe the PDFs independently into copies of the templates
-(keys only, no names; `templates/README.md`, confirm it on one real page
-first). They read the PDFs from a temporary decrypted copy (step 4) that is
-deleted afterwards (step 8). Then:
+### 3. Decrypt into a temporary folder (in `~/atyrau-work`)
 
 ```
-dart run bin/atyrau.dart reconcile copy_a copy_b --out ../../acceptance/atyrau/expected
+cd ~/atyrau-work
+WORK=$(mktemp -d) && echo "$WORK"
+7z x -o"$WORK" ~/atyrau-work/atyrau-2026.7z
+# or: age -d ~/atyrau-work/atyrau-2026.tar.gz.age | tar xzf - -C "$WORK"
+```
+
+`$WORK` now holds `atyrau-export/`, `protocols-pdf/` and, from the second
+session on, what step 8 saved: the protocol copies `copy_a/`, `copy_b/`, the
+decision files `precheck_decisions.yaml` (your precheck decisions) and
+`registry_decisions.yaml` (which person each athlete became), and
+`reports/`. The decision files hold ids only, but they are tied to the real
+export; they go back into the archive at the end of every session (step 8).
+
+### 4. Protocols: two copies, reconciled (in `<repo>/tools/atyrau`)
+
+Two people transcribe the PDFs in `$WORK/protocols-pdf` independently into
+copies of the templates, `$WORK/copy_a/` and `$WORK/copy_b/` (keys only, no
+names; `templates/README.md`, confirm it on one real page first):
+
+```
+mkdir -p "$WORK/copy_a" "$WORK/copy_b" "$WORK/reports"
+cp <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_a/"
+cp <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_b/"
+```
+
+Then:
+
+```
+cd <repo>/tools/atyrau
+dart run bin/atyrau.dart reconcile "$WORK/copy_a" "$WORK/copy_b" \
+    --out <repo>/acceptance/atyrau/expected \
+    --report "$WORK/reports/reconcile_report.md"
 ```
 
 Repeat after correcting the wrong copy against the PDF until the command
-exits 0 and `acceptance/atyrau/expected/unreconciled.csv` has no rows
-(`compare` fails on every unreconciled row). The expected files hold keys and
-numbers only and belong in the repository.
+exits 0 and `<repo>/acceptance/atyrau/expected/unreconciled.csv` has no rows
+(`compare` fails on every unreconciled row, and refuses to run without that
+file). The expected files hold keys and numbers only and belong in the
+repository.
 
-### 4. Decrypt into a temporary folder
-
-```
-WORK=$(mktemp -d)
-7z x -o"$WORK" atyrau-2026.7z
-# or: age -d atyrau-2026.tar.gz.age | tar xzf - -C "$WORK"
-```
-
-The decision files live next to the export, inside `$WORK`, and go back into
-the archive after each session (step 8): `precheck_decisions.yaml` (your
-precheck decisions), `registry_decisions.yaml` (which person each athlete
-became). They hold ids only, but they are tied to the real export.
-
-### 5. Run
-
-In `tools/atyrau`:
+### 5. Run (in `<repo>/tools/atyrau`)
 
 ```
+cd <repo>/tools/atyrau
 dart run bin/atyrau.dart run --reset \
     --export "$WORK/atyrau-export" \
-    --expected ../../acceptance/atyrau/expected \
+    --expected <repo>/acceptance/atyrau/expected \
     --decisions "$WORK/precheck_decisions.yaml" \
     --registry "$WORK/registry_decisions.yaml" \
-    --corrections ../../acceptance/atyrau/known_corrections.yaml \
+    --corrections <repo>/acceptance/atyrau/known_corrections.yaml \
     --out "$WORK/reports"
 ```
+
+Before it touches the database the run checks that the export and expected
+folders exist (exit 1 with a message otherwise). The decision and
+corrections files may be missing: on the first run there are none yet, the
+run says so and goes on with none — precheck lists every item to decide,
+compare lists every discrepancy to describe.
 
 The operator. By default the run creates a local operator account after the
 reset (an `app_user` linked to a `person` coded `OPERATOR`) and imports as
@@ -328,7 +362,8 @@ create or link that operator's `app_user` (it must be linked to a `person`,
 else every event is refused with `no_person`), and run without `--reset`:
 
 ```
-npx supabase db reset                      # repository root
+cd <repo>
+npx supabase db reset
 psql postgres://postgres:postgres@127.0.0.1:54322/postgres <<'SQL'
 insert into auth.users (id, email, aud, role)
   values ('<uuid>', '<operator e-mail>', 'authenticated', 'authenticated');
@@ -336,6 +371,7 @@ insert into public.person (id, family_name, given_name)
   values ('<person uuid>', 'OPERATOR', '<code, no real name needed>');
 insert into public.app_user (id, person_id) values ('<uuid>', '<person uuid>');
 SQL
+cd <repo>/tools/atyrau
 dart run bin/atyrau.dart run --operator <uuid> --export … (as above, without --reset)
 ```
 
@@ -345,18 +381,20 @@ The run stops at the first step that does not exit 0. Its report is in
 `$WORK/reports`:
 
 - `precheck_report.md` (exit 2): decide every item in
-  `precheck_decisions.yaml` — `data_error` (an error of the old data,
+  `$WORK/precheck_decisions.yaml` — `data_error` (an error of the old data,
   imported with a mark), `format_param` (a format parameter), `fix`
   (corrected before import) — and give every resolved protest its outcome
   (`protest_outcomes`: upheld or rejected).
-- `import_report.md` (exit 2): events not accepted, core flags, uncertified
-  stages, bracket divergence. Winners without a score, inferred times, byes,
-  unplayed matches and archives are information.
+- `import_report.md` (exit 2): events not accepted, core flags, core
+  projection problems, uncertified stages, bracket divergence. Winners
+  without a score, inferred times, byes, unplayed matches and archives are
+  information.
 - `compare_report.md` (exit 2): for every undescribed discrepancy, either
   remove its cause (a transcription error: correct the copy against the PDF
-  and reconcile again; an old-data error: decide it in precheck) or describe
-  it in `acceptance/atyrau/known_corrections.yaml` (see "Compare": what, why,
-  who approved, category, the exact item ids). How to read the verdict:
+  and reconcile again, step 4; an old-data error: decide it in precheck) or
+  describe it in `<repo>/acceptance/atyrau/known_corrections.yaml` (see
+  "Compare": what, why, who approved, category, the exact item ids). How to
+  read the verdict:
   `core_bug` (core ≠ Firestore = protocol) — report it, unless it is a rule
   of the old app (`legacy_rule`, e.g. countback below the cut) or a tie order
   taken from the protocol (`tie_order_protocol`); `protocol_edit` (core =
@@ -373,14 +411,17 @@ Run step 5 again (always with `--reset`, or on the same clean stack) until
 the run exits 0: zero undescribed discrepancies. Then the owner approves
 `known_corrections.yaml` (commit it with the approval) — core spec §7.6.
 
-### 8. Clean up after every session
+### 8. Clean up after every session (in `~/atyrau-work`)
 
 ```
-ARCHIVE=$PWD/atyrau-2026.7z
-(cd "$WORK" && 7z u -p -mhe=on "$ARCHIVE" precheck_decisions.yaml registry_decisions.yaml reports)
-# with age: tar the whole "$WORK" again and encrypt it into a new archive
+cd ~/atyrau-work
+ARCHIVE=~/atyrau-work/atyrau-2026.7z
+(cd "$WORK" && 7z u -p -mhe=on "$ARCHIVE" copy_a copy_b precheck_decisions.yaml registry_decisions.yaml reports)
+# with age: tar the whole "$WORK" again and encrypt it into a new
+# ~/atyrau-work/atyrau-2026.tar.gz.age
+7z l -p "$ARCHIVE"   # check the decision files are in the archive BEFORE deleting
 rm -rf "$WORK"
-git status        # nothing from the export may appear in the repository
+cd <repo> && git status   # nothing from the export may appear in the repository
 ```
 
 ### Pseudonyms and where their table lives
