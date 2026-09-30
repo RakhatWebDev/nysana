@@ -648,7 +648,14 @@ String _cell(String? s) =>
     s == null ? '(none)' : s.replaceAll('|', r'\|').replaceAll('\n', ' ');
 
 /// `compare_report.md`: ids, numbers and codes only.
-String renderCompareReport(CompareResult r, {required String slug}) {
+///
+/// [correctionsMissing]: the `--corrections` file was given but does not
+/// exist yet (the first run) — compared with no corrections, said so.
+String renderCompareReport(
+  CompareResult r, {
+  required String slug,
+  bool correctionsMissing = false,
+}) {
   final b = StringBuffer();
   final d = r.discrepancies;
   final u = r.undescribed;
@@ -663,7 +670,15 @@ String renderCompareReport(CompareResult r, {required String slug}) {
       '- Items compared: ${r.items.length}; agree: '
       '${r.items.length - d.length}; discrepancies: ${d.length} '
       '(described: ${d.length - u.length}, undescribed: ${u.length})',
-    )
+    );
+  if (correctionsMissing) {
+    b.writeln(
+      '- known_corrections.yaml was not found: no corrections yet (the '
+      'first run); every discrepancy below is undescribed until it is '
+      'described there',
+    );
+  }
+  b
     ..writeln()
     ..writeln(
       u.isEmpty && r.stageProblems.isNotEmpty
@@ -818,9 +833,18 @@ Future<int> compareCommand(
   final unreconciled = unrecFile.existsSync()
       ? parseUnreconciled(unrecFile.readAsStringSync())
       : null;
-  final corrections = a.corrections == null
+  final correctionsFile = a.corrections == null ? null : File(a.corrections!);
+  final correctionsMissing =
+      correctionsFile != null && !correctionsFile.existsSync();
+  if (correctionsMissing) {
+    out.writeln(
+      'compare: corrections file not found: ${a.corrections} — no '
+      'corrections yet (the first run): every discrepancy is undescribed',
+    );
+  }
+  final corrections = correctionsFile == null || correctionsMissing
       ? KnownCorrections.empty
-      : KnownCorrections.parse(File(a.corrections!).readAsStringSync());
+      : KnownCorrections.parse(correctionsFile.readAsStringSync());
   final st = StructureIds(ImportIds(a.slug));
   final c = await openDb(a.dbUrl);
   final CoreData core;
@@ -850,7 +874,13 @@ Future<int> compareCommand(
     unreconciled: unreconciled,
     corrections: corrections,
   );
-  File(a.report).writeAsStringSync(renderCompareReport(result, slug: a.slug));
+  File(a.report).writeAsStringSync(
+    renderCompareReport(
+      result,
+      slug: a.slug,
+      correctionsMissing: correctionsMissing,
+    ),
+  );
   final d = result.discrepancies.length;
   final u = result.undescribed.length;
   out.writeln(

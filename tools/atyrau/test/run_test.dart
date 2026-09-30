@@ -45,16 +45,34 @@ void main() {
   setUp(() {
     dir = Directory.systemTemp.createTempSync('atyrau_run_');
     addTearDown(() => dir.deleteSync(recursive: true));
+    // The inputs the pre-flight check looks for (contents are the steps'
+    // business; the steps are fakes here).
+    Directory('${dir.path}/export').createSync();
+    File('${dir.path}/export/manifest.json').writeAsStringSync('{}');
+    Directory('${dir.path}/expected').createSync();
+    for (final f in [
+      'protocol_qualification.csv',
+      'protocol_bracket.csv',
+      'unreconciled.csv',
+    ]) {
+      File('${dir.path}/expected/$f').writeAsStringSync('');
+    }
+    File('${dir.path}/kc.yaml').writeAsStringSync('corrections: []\n');
   });
 
   RunArgs args({
     String db = defaultDbUrl,
     bool reset = false,
     String? operator,
+    String? exportDir,
+    String? expectedDir,
+    String? corrections,
+    String? registry,
   }) => RunArgs(
-    exportDir: 'export',
-    expectedDir: 'expected',
-    corrections: 'kc.yaml',
+    exportDir: exportDir ?? '${dir.path}/export',
+    expectedDir: expectedDir ?? '${dir.path}/expected',
+    corrections: corrections ?? '${dir.path}/kc.yaml',
+    registry: registry,
     dbUrl: db,
     outDir: '${dir.path}/reports',
     reset: reset,
@@ -86,11 +104,11 @@ void main() {
       ]);
       final imp = f.args[1] as ImportArgs;
       expect(imp.operator, localOperatorId);
-      expect(imp.expectedDir, 'expected');
+      expect(imp.expectedDir, '${dir.path}/expected');
       expect(imp.registry, '${dir.path}/reports/registry_decisions.yaml');
       expect(imp.report, '${dir.path}/reports/import_report.md');
       final cmp = f.args[3] as CompareArgs;
-      expect(cmp.corrections, 'kc.yaml');
+      expect(cmp.corrections, '${dir.path}/kc.yaml');
       expect(cmp.report, '${dir.path}/reports/compare_report.md');
       expect(out, contains('run: done'));
       expect(Directory('${dir.path}/reports').existsSync(), isTrue);
@@ -161,6 +179,66 @@ void main() {
       ..createSync(recursive: true);
     expect(findSupabaseProject(deep.path), Directory(dir.path).absolute.path);
   });
+
+  test('pre-flight: missing inputs stop the run before anything is touched, '
+      'one clear line per path (no raw exception)', () async {
+    final f = Fake();
+    final (code, _, err) = await go(
+      f,
+      args(
+        reset: true,
+        exportDir: '${dir.path}/no-export',
+        expectedDir: '${dir.path}/no-expected',
+        registry: '${dir.path}/no-dir/registry_decisions.yaml',
+      ),
+    );
+    expect(code, ExitCodes.error);
+    expect(f.calls, isEmpty);
+    expect(err, contains('export folder not found: ${dir.path}/no-export'));
+    expect(err, contains('expected folder not found: ${dir.path}/no-expected'));
+    expect(err, contains('folder of --registry not found: ${dir.path}/no-dir'));
+    expect(err, isNot(contains('Exception')));
+
+    File('${dir.path}/expected/protocol_bracket.csv').deleteSync();
+    File('${dir.path}/export/manifest.json').deleteSync();
+    final (code2, _, err2) = await go(f, args());
+    expect(code2, ExitCodes.error);
+    expect(f.calls, isEmpty);
+    expect(err2, contains('${dir.path}/export/manifest.json'));
+    expect(err2, contains('${dir.path}/expected/protocol_bracket.csv'));
+  });
+
+  test(
+    'final review probe 7: a missing corrections (and decisions) file is '
+    'no error on the first run — the run says so and every step runs',
+    () async {
+      final f = Fake();
+      final (code, out, err) = await go(
+        f,
+        args(corrections: '${dir.path}/nonexistent.yaml'),
+      );
+      expect(code, ExitCodes.ok, reason: err);
+      expect(f.calls, [
+        'others',
+        'precheck',
+        'operator',
+        'import',
+        'recompute',
+        'compare',
+      ]);
+      expect(
+        out,
+        contains(
+          'corrections file not found: ${dir.path}/nonexistent.yaml — no '
+          'corrections yet',
+        ),
+      );
+      expect(
+        (f.args[3] as CompareArgs).corrections,
+        '${dir.path}/nonexistent.yaml',
+      );
+    },
+  );
 
   test('the binary knows the command', () {
     expect(commandHandlers.keys, contains('run'));

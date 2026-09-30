@@ -200,7 +200,12 @@ dart run bin/atyrau.dart run --export <export dir> --expected <expected dir> \
 ```
 
 `precheck → import → recompute → compare`, stopping at the first step that
-exits non-zero (the run's exit code is that step's). The four reports go to
+exits non-zero (the run's exit code is that step's). Before anything is
+touched it checks its input paths (the export and its `manifest.json`, the
+expected folder and its protocol files, the folder of `--registry`): exit 1
+with one line per missing path. A missing `--decisions` or `--corrections`
+file is not an error (the first run has none): the run says so, and
+precheck / compare take an empty set. The four reports go to
 `--out`. The run is for a **clean local Supabase stack only**:
 
 - the database URL must be local (127.0.0.1 / localhost), else exit 1;

@@ -19,6 +19,7 @@ import 'compare.dart';
 import 'import/command.dart';
 import 'import/session.dart';
 import 'precheck.dart';
+import 'protocols.dart' show ProtocolKind;
 import 'recompute.dart';
 
 /// The `app_user` (and its person, a code without a name) of the local run
@@ -126,6 +127,70 @@ on conflict (id) do nothing'''),
   return localOperatorId;
 }
 
+/// The run's pre-flight check of its input paths, before anything is
+/// touched (final review, probe 7): (problems, notes). A problem stops the
+/// run with exit 1; a missing decisions or corrections file is only a note
+/// (the first run has none yet: precheck and compare take an empty set).
+(List<String>, List<String>) preflight(RunArgs a) {
+  final problems = <String>[];
+  final notes = <String>[];
+  bool isDir(String p) => Directory(p).existsSync();
+  bool isFile(String p) => File(p).existsSync();
+
+  if (!isDir(a.exportDir)) {
+    problems.add(
+      'export folder not found: ${a.exportDir} (--export: the folder '
+      'backup_firestore.mjs --full wrote)',
+    );
+  } else if (!isFile('${a.exportDir}/manifest.json')) {
+    problems.add(
+      'export manifest not found: ${a.exportDir}/manifest.json (--export: '
+      'the folder backup_firestore.mjs --full wrote)',
+    );
+  }
+  if (!isDir(a.expectedDir)) {
+    problems.add(
+      'expected folder not found: ${a.expectedDir} (--expected: the --out '
+      'folder of atyrau reconcile)',
+    );
+  } else {
+    for (final k in ProtocolKind.values) {
+      final f = '${a.expectedDir}/${k.fileName}';
+      if (!isFile(f)) {
+        problems.add(
+          'expected protocol not found: $f (write it with atyrau reconcile)',
+        );
+      }
+    }
+  }
+  final registry = a.registry;
+  if (registry != null && !isDir(File(registry).parent.path)) {
+    problems.add(
+      'folder of --registry not found: ${File(registry).parent.path}',
+    );
+  }
+  if (isDir(a.decisions)) {
+    problems.add('--decisions is a folder, not a file: ${a.decisions}');
+  } else if (!isFile(a.decisions)) {
+    notes.add(
+      'decisions file not found: ${a.decisions} — no decisions yet: '
+      'precheck lists every item to decide',
+    );
+  }
+  final corrections = a.corrections;
+  if (corrections != null) {
+    if (isDir(corrections)) {
+      problems.add('--corrections is a folder, not a file: $corrections');
+    } else if (!isFile(corrections)) {
+      notes.add(
+        'corrections file not found: $corrections — no corrections yet '
+        '(the first run): compare lists every discrepancy to describe',
+      );
+    }
+  }
+  return (problems, notes);
+}
+
 /// `atyrau run`.
 Future<int> runCommand(CommandArgs args, StringSink out, StringSink err) =>
     runPipeline(args as RunArgs, out, err);
@@ -146,6 +211,17 @@ Future<int> runPipeline(
       'or production database.',
     );
     return ExitCodes.error;
+  }
+  final (problems, notes) = preflight(a);
+  if (problems.isNotEmpty) {
+    err.writeln('atyrau run: cannot start, nothing was touched:');
+    for (final p in problems) {
+      err.writeln('  - $p');
+    }
+    return ExitCodes.error;
+  }
+  for (final n in notes) {
+    out.writeln('run: $n');
   }
   Directory(a.outDir).createSync(recursive: true);
   String outFile(String name) => '${a.outDir}/$name';

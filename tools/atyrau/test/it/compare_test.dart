@@ -434,4 +434,18 @@ where stage_id = @s::uuid'''),
       expect(importReport, contains(l));
     }
   });
+  test('final review probe 7: a missing corrections file is an empty set '
+      '(first run): compare writes its report and exits 2, not 1', () async {
+    final missing = '${dir.path}/nonexistent.yaml';
+    final (code, report) = await compare(
+      corrections: missing,
+      report: 'compare_probe7.md',
+    );
+    expect(code, ExitCodes.unresolved, reason: report);
+    expect(report, contains('undescribed discrepanc'));
+    expect(
+      report,
+      contains('known_corrections.yaml was not found: no corrections yet'),
+    );
+  });
 }
