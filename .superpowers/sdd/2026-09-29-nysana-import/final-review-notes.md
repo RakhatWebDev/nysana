@@ -117,3 +117,89 @@ Baseline: fresh stack, synth --seed 1, reconcile copy_a/copy_b_checked, `run --r
 10. **Adversarial synthetic edits, each must end non-zero:** swap two qualification end values keeping the total (should still agree — documents that per-end values are not compared); change one bracket round score in Firestore only (→ `firestore_error`, undescribed exit 2); change a pinned value in known_corrections.yaml by one digit (→ "described values changed", exit 2); retype a protocol cell in both copies (→ exit 2); mark a real athlete `isTestData: true` (→ coverage `/unmatched`, exit 2); make the 5c final have one athlete missing in Firestore (→ place discrepancy); set a qualification protocol shoot-off to `2+33` instead of `1+33` for a boundary member (→ does it stay undetected if the phase check passes?).
 11. **Idempotency.** Repeat `import` twice on the clean result → second run all `duplicate` with `original_status: accepted`, no new event_log rows, no new person/person_claim rows; registry_decisions.yaml byte-identical.
 12. **IT/pgTAP.** `supabase test db` (import_registry.test.sql, import_status_changed.test.sql, generated catalog/conformance), then `dart test -t it` in tools/atyrau on a fresh reset; also run the atyrau IT after worker/sync IT on the same DB (db.yml order) to confirm no cross-suite dependence.
+
+## Part B — baseline
+
+Docker/Supabase restarted (`-x studio,imgproxy,…`). `synth --seed 1` → `reconcile copy_a copy_b_checked` (214 qualification, 352 bracket rows, 0 discrepancies) → `run --reset` (decisions, corrections, registry from synth) → **exit 0**: precheck 10 decided / 6 info; import 7537 events, 0 not accepted, 0 flags; recompute 1 pass; compare 2922 items, 15 discrepancies, 0 undescribed. ~90 s. Scratch: `$S=/tmp/claude-0/-home-user-repo/4b739596-6488-5195-9c89-71f353358651/scratchpad` (`synth/`, helper `remanifest.py` recomputes manifest SHA-256 + counts after an export edit).
+
+## Part B — probe 1: duplicate of a rejected event
+
+Commands: export copy with `protests.json = {}` (remanifest) → `run --reset` (exit 0 — the two protests change no compared value); as postgres insert `protest_case` rows with the import's deterministic ids (`uuid_generate_v5(importNamespace, 'altyn-orda-atyrau-2026/protest/<id>')`) in the import tournament; `run` (no `--reset`) on the full export → import **exit 2**, 4 not accepted (`protest.filed` rejected `stage_not_open`, `protest.legacy_decided` rejected `unknown_entity`), report says both stages "not certified"; `run` again (no `--reset`, the runbook's "same clean stack") → **run exit 0**: import 7537 events all `duplicate`, "Every event was accepted (or is a duplicate of an earlier run)", "No stage has flags", compare 0 undescribed.
+Journal after run 2: the 4 protest events stay `rejected` in event_log, both `protest_case` rows `open`. As nysana_import with the operator's claims, `nysana_private.own_event_status(<filed id>)` = `{"original_status": "rejected", "original_reason": "stage_not_open"}` — i.e. submit_events hands the tool the original status and the tool drops it (session.dart:55, 176-188).
+Result: **confirms** the Part A finding. Severity **Important** (acceptance exits 0 with protest decisions missing from the journal).
+
+## Part B — probe 2: stage fold error invisible
+
+After a clean `run --reset` (exit 0): `update public.proj_stage_status set error = 'probe'` on one elimination stage (4da852e5…) and one qualification stage (5d2fe595…). `compare` → **exit 0** (2922 items, 15 discrepancies, 0 undescribed; nothing about the error in compare_report.md). `import` again on the same state → **exit 0** ("No stage has flags"; all 7537 duplicate). Neither reads `proj_stage_status.error`.
+Stronger variant (a real core exception): tried corrupting `stage.params` of a certified elimination stage (`match.params.rounds = 2`, then `input = "arrows"`) and forcing a re-fold by setting `worker_cursor.core_version = '1.1.0'` → the core-version recompute job ran `done` with `{"changes": []}` and no error row, so no real fold exception was produced within the time box (not pursued further; the direct `error` update is enough to show the gap).
+Result: **confirms** the Part A finding (import/compare blind to `proj_stage_status.error`). Severity **Important**.
+
+**New finding (found while forcing the re-fold) — Important, pre-existing, triggered by this branch's coreVersion bump:** `nysana_worker` has no USAGE on schema `extensions` (`has_schema_privilege('nysana_worker','extensions','usage') = f`; nspacl grants only anon/authenticated/service_role/dashboard_user), and `recompute_job.id` defaults to `nysana_private.uuid_v7()` (20260924000100_util.sql, `security invoker`, calls `extensions.gen_random_bytes`). So **every `recompute_job` insert by the worker fails** with `42501 permission denied for schema extensions` (pg_store.dart:622 `enqueueRecomputeJob`, used by `checkCoreVersion` and `selfCheck`). Reproduced: `update worker_cursor set core_version='1.1.0'` → `atyrau recompute` exit 1 "Severity.error 42501: permission denied for schema extensions"; `set role nysana_worker; select nysana_private.uuid_v7()` → same error. Impact: this branch bumps coreVersion 1.1.0 → 1.2.0; on deploy the worker's startup `checkCoreVersion` (app.dart:121-123, outside the loop's try) enqueues a job for every tournament with a 1.1.0 cursor and open stages → the worker exits and would crash-loop (the cursor's core_version is only updated after the enqueue). Not covered by worker IT (recompute_test inserts its jobs via the ingest path as `authenticated`/admin). Not in the branch diff (exists on origin/main), but the version bump makes it reachable at deploy. Fix: a migration `grant usage on schema extensions to nysana_worker` (and check nysana_import), or make `uuid_v7` `security definer`; add a worker IT that runs `checkCoreVersion` as nysana_worker against a stale cursor. (For the rest of the probes a temporary `grant usage on schema extensions to nysana_worker` was applied on the scratch DB only; every later reset removes it.)
+
+## Part B — probe 3: foreign stage in the legacy status guard
+
+Scratch pgTAP `$S/p3/probe3.sql` (world A live with s1/s2 force-started, world B import-owned + import_mode, run as nysana_import with B's head judge), 7/7 ok:
+- B's entry + A's elimination stage s2 → `rejected:unknown_entity`; A's entry + A's s2 in an event of tournament B → `rejected:unknown_entity`;
+- B's qualification stage → `rejected:legacy_status_not_elimination`; `dsq` / `withdrawn` on B's s2 → `rejected:legacy_status_not_dns`;
+- no entry row of A changed.
+Result: **confirms** Part A (not exploitable: a later check rejects it as unknown_entity; the guard itself lets it through). Stays **Minor** (defence-in-depth `and st.tournament_id = e.tournament_id`).
+
+## Part B — probe 4: import_person_claim surface
+
+Scratch pgTAP `$S/p4/probe4.sql` (world a import-owned + import_mode, world b live, as nysana_import with a fresh importer user); complements import_registry.test.sql (which already covers import_mode=false → 42501, claim id of another tournament → 42501, delegation of another tournament → 23503, authenticated/service_role/anon → 42501). Results:
+- `link` to a person of another org (world b's p1) → succeeds; that person row byte-identical before/after (consent fields included) — ok;
+- `create` with an existing person id → `23505`, no person_claim row left, other person unchanged — ok;
+- null delegation → `23502` not-null on person_claim.delegation_id — refused (my "info" expectation was wrong; good behaviour);
+- `link` to a person with `merged_into` set → **accepted** (Info/Minor: the function does not follow or refuse merged persons; the tool only links ids from registry_decisions.yaml, so an owner typo/stale id would attach an athlete to a merged-away person. Suggest refusing `merged_into is not null` / `anonymized_at is not null`);
+- nysana_import direct `update person` / `insert person_claim` → 42501 — ok;
+- `has_function_privilege(..., 'execute')`: nysana_import t, authenticated f, anon f, service_role f — ok.
+Result: **confirms** Part A's conclusion (no cross-tournament/org write path). New: Minor (merged/anonymized person accepted as link target).
+
+## Part B — probe 5: missing unreconciled.csv
+
+`reconcile copy_a copy_b` (unchecked copy) → exit 2, 1 disagreement (`protocol_qualification.csv,Puta/Womens/15/A`, end_2;end_4), row left out of expected. compare with unreconciled.csv present → exit 2 (2 undescribed: the `unreconciled/…` item + the `/row` coverage item). After `rm expected/unreconciled.csv` → exit 2 with only `qualification/Puta/Womens/15A/row` (entry | athlete | no row, coverage) undescribed; report line "unreconciled.csv: not found … coverage is only what the rows above show". Adding one `protocol_edit` entry pinning that item (`core: entry, firestore: athlete, protocol: no row`) → **compare exit 0** (16 discrepancies, 0 undescribed).
+Result: **confirms** Part A — a disagreeing row is "described" as a lost page once unreconciled.csv is missing. Severity: Minor as filed (needs a hand-deleted file plus a deliberate description), but cheap to fix (exit 1 when the file is missing); I would fix it with the Important wave.
+
+## Part B — probe 6: stale entry outside the plan
+
+Fresh `run --reset` (exit 0), then removed the bottom Puta/Mens athlete `JOCFusO4JMElzjly6I9v` (total 10, place 37, in no match/protest) from athletes.json (remanifest) and its protocol row `Puta,Mens,10,A` from a copy of expected; `run` without `--reset`:
+- precheck exit 0 ("1 decision(s) match no item" — the stale unknown_value decision; not an error);
+- import **exit 2**, but only incidentally: `stage/Puta/Mens/qualification/started` → `duplicate_mismatch` (its inferred time is the first unit time, which moved). An export change that does not move that time would pass this step.
+- continuing by hand: `recompute` exit 0, `compare` **exit 0** (2920 items, 0 undescribed). The core still has the entry: `proj_standing` for `entry/Puta/JOCFusO4JMElzjly6I9v` = rank 37, total 10 — never reported.
+Result: **confirms** Part A (compare iterates the plan only; orphan core entries are invisible). Stays **Minor** (the runbook says `--reset`; the non-reset path is "same clean stack"). Side note (Info): `duplicate_mismatch` has an empty reason in import_report; a line "the export changed since the last run — use --reset" would help the owner.
+
+## Part B — probe 7: corrections file missing on the first run
+
+`run --reset … --corrections /nonexistent.yaml` → precheck, import (7537 accepted), recompute all ok, then step 4: `atyrau run: PathNotFoundException: Cannot open file, path = '/nonexistent.yaml' (OS Error: No such file or directory, errno = 2)`, **exit 1**, no compare_report.md written (only precheck/import reports in `--out`). The runbook's first real run (step 5 points at `../../acceptance/atyrau/known_corrections.yaml`, which does not exist yet) ends exactly like this, with a raw exception rather than a message, and without the compare report the owner needs to write the first corrections.
+Result: **confirms** Part A. Severity: Minor per Part A, but I'd raise it to **Important for the runbook**: the owner's very first run always fails before producing the one report they need; a trivial fix (missing file = empty set, or commit an empty `known_corrections.yaml`, plus a pre-flight check before import).
+
+## Part B — probe 8: carried minor 3 (bracket_config_missing accepts any resolution) and ignored bracket_size
+
+Export copy without `bracket_config/jamby_womens` (remanifest); decisions with `"bracket_config_missing/bracket_config/Jamby/Womens": {decision: data_error, bracket_size: 16}` (A) and `{decision: fix, bracket_size: 16}` (B), each `run --reset`:
+- A and B: precheck **exit 0** ("all 10 item(s) decided"), import builds the programme with `stage.bracket_size = 16`, import_report "no bracket_config document: bracket_size 16 as decided in precheck"; compare exit 2 only on `bracket/Jamby/Womens/size` (16 | - | 16, firestore_error) — the same item a correct `format_param` decision would produce, so the wrong resolution is not caught anywhere.
+- C (original export, config 16): `"format_param/bracket_size/Jamby/Womens": {decision: format_param, bracket_size: 8}` → precheck exit 0, import uses 16 ("size 16 (format_param decided in precheck)"), `stage.bracket_size = 16`, **run exit 0** — the owner's `bracket_size: 8` is silently ignored.
+Result: **confirms** carried minor 3 and the "bracket_size accepted everywhere" minor. Severity **Minor** (A/B: the size itself is still the owner's; C: no effect, no error).
+
+## Part B — probe 9: unparseable match id
+
+Export copy with three extra match documents cloned from `puta_mens_1_16_1` (athletes, scores, winner): `puta_mens_1_64_1` (stage beyond the bracket), `puta_xx_1_16_1` (unknown category), `puta_mens_semi_1` (unknown stage word); remanifest; `run --reset` → **exit 0**. precheck counts "matches 179" but raises no item; import_report says "179 matches" and has no note for any of the three; compare says nothing (2922 items, same as baseline). A played match can vanish from the acceptance without a trace when the protocol has no row for it.
+Result: **confirms** Part A (silent skip in precheck, import and compare; the out-of-range 1_64 case is silent too). Severity **Minor** (the protocol row is the backstop), but the fix is one precheck item.
+
+## Part B — probe 10: adversarial synthetic edits
+
+Each on the clean synthetic import (compare-only edits) or a fresh `run --reset` (export/expected edits used by the import); `$S/p10/`.
+| edit | result | expected? |
+|---|---|---|
+| a. swap two qualification end values in the protocol, same total (`Puta,Mens,1,A` 5,5,4 → 5,4,5) | compare **exit 0** | yes — per-end values are not compared (documents it; Info) |
+| b. Firestore-only: `puta_mens_1_16_1` roundScores r1 athlete 2: 2 → 3 (score2 stays 12) | precheck **exit 2** `score_sum/matches/puta_mens_1_16_1/athlete_2`; decided `data_error` → import imports 3 (from roundScores), compare **exit 2**: `…/slot2/round_1` 3 \| 3 \| 2 **protocol_edit**, `…/slot2/total` 13 \| 12 \| 12 core_bug | non-zero ✔. Note (Info): an old-data error decided `data_error` is imported as the core value, so compare labels it `protocol_edit` (core = Firestore ≠ protocol), not `firestore_error`; category `protocol_edit` would describe it — the category names mislead here; runbook step 6 could say so |
+| c. pinned protocol value in known_corrections.yaml 8 → 9 | compare **exit 2**, "described values changed: … approved … protocol 9" | ✔ |
+| d. retype a bracket cell in both copies (round_1 2 → 3, total 12 → 13), reconcile exit 0 | compare **exit 2** (round_1 and total, protocol_edit, not described) | ✔ |
+| e. `isTestData: true` on a bracket athlete (`Kydz6U8…`) | precheck **exit 2** `test_athlete/…` (proposed fix); decided `data_error` → import **exit 2** (36 not accepted, 3 stages flagged) | ✔ (caught earlier than compare) |
+| f. 5c final `jamby_womens_final_1` with athlete2 removed in Firestore | compare **exit 2**: `bracket/Jamby/Womens/final/1/slot2/athlete` 17C \| `athletes/` \| 17C firestore_error; import still sends dns for both (core sides both set); no place discrepancy (compare's place items agree) | non-zero ✔. Cosmetic Minor: the missing Firestore athlete prints as `athletes/` instead of `-` |
+| g. qualification protocol shoot-off `2+29` → `3+29` for the boundary member (Qalqan Womens 14D, place unchanged) | run **exit 0**; the journal's `tie.resolved` carries `shootoff_scores total 3` | undetected, as Part A said (Info: shoot-off values are not compare items) |
+Result: all planted value changes that alter a compared value end non-zero. Confirms the two Info notes of Part A (per-end values, shoot-off values not compared). New Minor (cosmetic): empty Firestore athlete rendered `athletes/`.
+
+## Part B — probe 11: idempotency
+
+Fresh `run --reset` (exit 0): event_log 7537 (all `accepted`), person 79 (78 athletes + operator), person_claim 78, entry 214, stage 12, match 176; registry md5 d7ae9bdb…. `import` twice more on the same DB with the same registry: both **exit 0**, 7537 × `duplicate`, counts unchanged (no new event_log/person/person_claim rows), registry_decisions.yaml byte-identical, the two import_report.md files identical. Since every journal row is `accepted`, each duplicate's `original_status` is `accepted` (cf. probe 1 for the rejected case). A third import with a **new, empty** registry path also exits 0, creates no person, and regenerates a registry file identical to the first (default decisions give deterministic ids).
+Result: idempotency holds. No finding.
