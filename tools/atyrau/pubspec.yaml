@@ -1,0 +1,21 @@
+name: atyrau
+description: Import and acceptance tool for ALTYN ORDA Atyrau (Firestore export -> NysanaLive).
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  args: ^2.5.0
+  crypto: ^3.0.5
+  nysana_core:
+    path: ../../packages/core
+  nysana_worker:
+    path: ../../server/worker
+  postgres: ^3.5.0
+  uuid: ^4.5.0
+  yaml: ^3.1.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

@@ -307,6 +307,125 @@ void main() {
     );
   });
 
+  test('unplayed final (5c): both finalists absent — no 1st place, both '
+      'finalists 2nd, the bronze match gives 4th and 5th, no gold', () {
+    final e = bracket(
+      q,
+      (b) => [
+        ...play(b, 'm11', 'a', 'd', 1, 0),
+        ...play(b, 'm12', 'c', 'b', 0, 1),
+        b.statusChanged('a', 'dns'),
+        b.statusChanged('b', 'dns'),
+        ...play(b, 'm3', 'd', 'c', 0, 1),
+      ],
+    );
+    expect(e.bySlot('r2:p1').result.status, 'void');
+    final ranking = finalRanking(
+      qualification: q,
+      elimination: e,
+      dsqEffect: DsqEffect.annulAll,
+    );
+    expect(view(ranking), [
+      ['a', 2, 'bracket'],
+      ['b', 2, 'bracket'],
+      ['c', 4, 'bracket'],
+      ['d', 5, 'bracket'],
+      ['e', 6, 'qualification'],
+      ['f', 7, 'qualification'],
+    ]);
+    // В медальном зачёте золото не выдаётся: два серебра, бронзы нет
+    // (4-е место — не медаль).
+    final medals = teamStanding(
+      params: const TeamStandingParams(groupBy: 'country', mode: 'medals'),
+      competitions: [ranking!],
+      groupOfEntry: const {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'D'},
+    );
+    expect(
+      [
+        for (final r in medals) [r.groupKey, r.rank, r.medals],
+      ],
+      [
+        [
+          'A',
+          1,
+          [0, 1, 0],
+        ],
+        [
+          'B',
+          1,
+          [0, 1, 0],
+        ],
+      ],
+    );
+  });
+
+  test('unplayed final (5c): the finalists\' bracket dns leaves their '
+      'qualification status, total and team-standing points untouched', () {
+    final e = bracket(
+      q,
+      (b) => [
+        ...play(b, 'm11', 'a', 'd', 1, 0),
+        ...play(b, 'm12', 'c', 'b', 0, 1),
+        b.statusChanged('a', 'dns'),
+        b.statusChanged('b', 'dns'),
+        ...play(b, 'm3', 'd', 'c', 0, 1),
+      ],
+    );
+    expect(e.bySlot('r2:p1').result.status, 'void');
+    // The bracket stage holds the dns; the qualification rows are its own.
+    expect(e.statuses['a'], EntryStatus.dns);
+    final rows = {for (final r in q.standings) r.entryId: r};
+    for (final (id, total) in [('a', 6), ('b', 5)]) {
+      expect(rows[id]!.status, EntryStatus.active, reason: id);
+      expect(rows[id]!.total, total, reason: id);
+      expect(rows[id]!.qualified, isTrue, reason: id);
+    }
+    // qualification_total: a bracket dns excludes no one (only a bracket
+    // dsq under annul_all does).
+    for (final effect in DsqEffect.values) {
+      final withBracket = qualificationTotals(
+        qualification: q,
+        elimination: e,
+        dsqEffect: effect,
+      );
+      expect(
+        withBracket,
+        qualificationTotals(qualification: q, dsqEffect: effect),
+        reason: effect.name,
+      );
+      expect(withBracket['a'], 6);
+      expect(withBracket['b'], 5);
+    }
+    // Their team points (best 3 of a group) are the same as without it.
+    const params = TeamStandingParams(
+      groupBy: 'country',
+      mode: 'qualification_total',
+      bestN: 3,
+      tiebreak: 'best_member',
+    );
+    List<Object?> points(Map<String, int> totals) => [
+      for (final r in teamStanding(
+        params: params,
+        competitions: const [],
+        programTotals: [totals],
+        groupOfEntry: const {'a': 'A', 'b': 'B', 'c': 'A', 'd': 'B'},
+      ))
+        [r.groupKey, r.rank, r.points],
+    ];
+    expect(
+      points(
+        qualificationTotals(
+          qualification: q,
+          elimination: e,
+          dsqEffect: DsqEffect.annulAll,
+        ),
+      ),
+      points(
+        qualificationTotals(qualification: q, dsqEffect: DsqEffect.annulAll),
+      ),
+    );
+  });
+
   test('void third-place match: both take the third-place loser place', () {
     final e = bracket(
       q,

@@ -39,6 +39,9 @@ jobs:
       - name: sync_it
         working-directory: packages/sync
         run: dart pub get && dart test test/it
+      - name: atyrau_it
+        working-directory: tools/atyrau
+        run: dart pub get && dart test -t it
       - name: Save Docker images for the cache
         if: steps.images.outputs.cache-hit != 'true'
         run: |

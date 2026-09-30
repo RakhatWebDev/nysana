@@ -270,6 +270,60 @@ void main() {
     );
   });
 
+  test('team standing: qualification_total takes best_n and tiebreak, '
+      'not points; medals takes no tiebreak', () {
+    final ok = parseTeamStandingParams({
+      'group_by': 'delegation',
+      'mode': 'qualification_total',
+      'best_n': 3,
+      'tiebreak': 'best_member',
+    });
+    final value = (ok as ParamsOk<TeamStandingParams>).value;
+    expect(
+      [value.mode, value.bestN, value.tiebreak],
+      ['qualification_total', 3, 'best_member'],
+    );
+    expect(
+      parseTeamStandingParams({
+        'group_by': 'country',
+        'mode': 'points_by_place',
+        'points': [3, 2, 1],
+        'tiebreak': 'best_member',
+      }),
+      isA<ParamsOk<TeamStandingParams>>(),
+    );
+    expect(
+      codes(
+        parseTeamStandingParams({
+          'group_by': 'country',
+          'mode': 'qualification_total',
+          'points': [3, 2, 1],
+        }),
+      ),
+      [r'semantic@$.points'],
+    );
+    expect(
+      codes(
+        parseTeamStandingParams({
+          'group_by': 'country',
+          'mode': 'medals',
+          'tiebreak': 'best_member',
+        }),
+      ),
+      [r'semantic@$.tiebreak'],
+    );
+    expect(
+      codes(
+        parseTeamStandingParams({
+          'group_by': 'country',
+          'mode': 'qualification_total',
+          'tiebreak': 'by_name',
+        }),
+      ),
+      [r'schema@$.tiebreak'],
+    );
+  });
+
   test('paramsHash is stable under key order', () {
     expect(
       paramsHash({
@@ -487,5 +541,45 @@ void main() {
             .value;
     expect(q.qualification.protestWindow?.durationS, 600);
     expect(q.qualification.protestWindow?.anchor, 'unit_submitted');
+  });
+
+  test('qualification shootoff phases parse; absent means none', () {
+    DisciplineParams ok(Map<String, Object?> q) =>
+        (parseDisciplineParams(discipline(q, null))
+                as ParamsOk<DisciplineParams>)
+            .value;
+    expect(ok(qual()).qualification.shootoff, isNull);
+    final phases = ok(
+      qual()
+        ..['shootoff'] = [
+          {
+            'kind': 'arrows',
+            'arrows': 9,
+            'arrow_values': [0, 1],
+          },
+          {'kind': 'closest_to_center', 'measure': 'mm'},
+        ],
+    ).qualification.shootoff!;
+    expect((phases[0] as ArrowsPhase).arrows, 9);
+    expect((phases[1] as ClosestToCenterPhase).measure, 'mm');
+    expect(
+      codes(
+        parseDisciplineParams(
+          discipline(
+            qual()
+              ..['shootoff'] = [
+                {'kind': 'closest_to_center', 'measure': 'mm'},
+                {
+                  'kind': 'arrows',
+                  'arrows': 1,
+                  'arrow_values': [0, 1],
+                },
+              ],
+            null,
+          ),
+        ),
+      ),
+      [r'semantic@$.stages[0].params.shootoff[0]'],
+    );
   });
 }

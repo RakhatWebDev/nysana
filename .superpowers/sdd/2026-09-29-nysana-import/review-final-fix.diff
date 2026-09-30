@@ -1,0 +1,1877 @@
+diff --git a/README.md b/README.md
+index 96af885..dfa3273 100644
+--- a/README.md
++++ b/README.md
+@@ -161,7 +161,7 @@ dart test test/it                   # локальный Supabase: настоя
+ | `compare <выгрузка> <expected> --db …` | сравнение по §7.6 с `known_corrections.yaml` → `compare_report.md`; код 2 при неописанном расхождении |
+ | `run --export … --expected … [--reset]` | всё подряд на чистом локальном Supabase, остановка на первом шаге с кодом ≠ 0 |
+ 
+-Реальный прогон делает владелец у себя по шагам из `tools/atyrau/README.md` («Owner's runbook»): выгрузка `backup_firestore.mjs --full` → зашифрованный архив (`7z -p -mhe=on` или `age`) → расшифровка во временную папку → `run --reset` → решения по отчётам → повтор до нуля неописанных расхождений → утверждение `known_corrections.yaml` → удаление временной папки. Локальный прогон заканчивается приёмкой; загрузка в целевую базу — вне этого подпроекта (задача 11 или позже), и `import_mode` выключается на целевой базе после приёмки там → фиксация пресетов @1. Только чистый локальный стек: `recompute` сворачивает все турниры в базе. Таблица «псевдоним → человек» хранится только в архиве.
++Реальный прогон делает владелец у себя по шагам из `tools/atyrau/README.md` («Owner's runbook»): выгрузка `backup_firestore.mjs --full` → зашифрованный архив (`7z -p -mhe=on` или `age`) → расшифровка во временную папку → две копии протоколов и `reconcile` → `run --reset` (в `tools/atyrau`) → решения по отчётам → повтор до нуля неописанных расхождений → утверждение `known_corrections.yaml` → удаление временной папки. Локальный прогон заканчивается приёмкой; загрузка в целевую базу — вне этого подпроекта (задача 11 или позже), и `import_mode` выключается на целевой базе после приёмки там → фиксация пресетов @1. Только чистый локальный стек: `recompute` сворачивает все турниры в базе. Таблица «псевдоним → человек» хранится только в архиве.
+ 
+ ```bash
+ cd tools/atyrau
+diff --git a/docs/superpowers/specs/2026-09-29-nysana-import-design.md b/docs/superpowers/specs/2026-09-29-nysana-import-design.md
+index 307deb9..16b750e 100644
+--- a/docs/superpowers/specs/2026-09-29-nysana-import-design.md
++++ b/docs/superpowers/specs/2026-09-29-nysana-import-design.md
+@@ -60,7 +60,7 @@
+ - **Вердикт `firestore_error`**: ядро = протокол ≠ Firestore → ошибка данных Firestore (таблица §7.6 этот случай не называет). Остальные вердикты — по таблице: `agree` (ядро = протокол = Firestore), `core_bug` (ядро ≠ Firestore = протокол), `protocol_edit` (ядро = Firestore ≠ протокол: ручная правка протокола или ошибка переноса), `manual` (все различаются; без строки протокола — ядро ≠ Firestore). Отдельно: `coverage` (для заявки или слота матча нет строки протокола, или строка протокола ни с чем не сопоставилась) и `unreconciled` (строка `unreconciled.csv`: копии не совпали; описать нельзя, только сверить с PDF заново).
+ - **Категории `known_corrections`** — три из §7.6 (`tie_order_protocol`, `boundary_order_firestore`, `legacy_rule`) и ещё две:
+   - `protocol_edit` — протокол отличается от записанного (ручная правка организаторов, ошибка переноса, потерянная страница), сверено с PDF;
+-  - `data_error` — ошибка старых данных, решённая в precheck как `data_error` (ядро и протокол совпадают, Firestore — нет).
++  - `data_error` — ошибка старых данных, решённая в precheck как `data_error` (ядро и протокол совпадают, Firestore — нет; или `manual`, когда расходится и протокол).
+ - **Категория обязана подходить к вердикту** (иначе файл с ошибкой, код 1):
+ 
+   | Категория | Какие вердикты описывает |
+@@ -69,7 +69,7 @@
+   | `tie_order_protocol` | `firestore_error` (ядро взяло порядок протокола, у Firestore свой), `manual` |
+   | `boundary_order_firestore` | `protocol_edit` (ядро взяло порядок Firestore, протокол его не показывает или показывает другой), `manual` |
+   | `protocol_edit` | `protocol_edit`, `coverage` |
+-  | `data_error` | `firestore_error` |
++  | `data_error` | `firestore_error`, `manual` |
+ 
+   `unreconciled` не описывается никакой категорией.
+ - **Пункты покрытия** (`…/row` — нет строки протокола для заявки или слота; `…/unmatched` — строка протокола ни с чем не сопоставилась) можно описать (например, потерянная страница протокола) категорией `protocol_edit`, с теми же закреплёнными значениями.
+@@ -89,7 +89,7 @@
+ 
+ ## 7. Реальный прогон у владельца
+ 
+-Одна команда после `supabase start`: `dart run tools/atyrau run --export <папка> --expected acceptance/atyrau/expected`. README раздела описывает шаги: выгрузка → архив → расшифровка → прогон → решения по `precheck_report.md` → `known_corrections.yaml` → повтор до нуля неописанных расхождений → утверждение файла владельцем → фиксация @1.
++Одна команда после `supabase start`, в `tools/atyrau`: `dart run bin/atyrau.dart run --export <папка> --expected ../../acceptance/atyrau/expected` (полный вид — в README инструмента). README раздела (Owner's runbook) описывает шаги и рабочую папку каждого: выгрузка → архив → расшифровка во временную папку → две копии протоколов и их сверка (`reconcile`) → прогон → решения по `precheck_report.md` → `known_corrections.yaml` → повтор до нуля неописанных расхождений → утверждение файла владельцем → фиксация @1.
+ 
+ ## 8. Вопросы к владельцу при утверждении
+ 
+diff --git a/packages/sync/test/it/support/local.dart b/packages/sync/test/it/support/local.dart
+index 0d9d923..da307b9 100644
+--- a/packages/sync/test/it/support/local.dart
++++ b/packages/sync/test/it/support/local.dart
+@@ -51,6 +51,12 @@ final class LocalSupabase {
+       File('../../supabase/tests/_support/helpers.psql').readAsStringSync(),
+       queryMode: QueryMode.simple,
+     );
++    // helpers.psql grants the service roles USAGE on `extensions` for pgTAP
++    // (rolled back with a pgTAP transaction). Here it runs outside a
++    // transaction: take it back so the ITs run with production's privileges.
++    await admin.execute(
++      'revoke usage on schema extensions from nysana_import, nysana_worker',
++    );
+     return LocalSupabase._(
+       env['NYSANA_API_URL']!,
+       env['NYSANA_ANON_KEY']!,
+diff --git a/server/db_it/test/support/db.dart b/server/db_it/test/support/db.dart
+index d540b6e..c51c34a 100644
+--- a/server/db_it/test/support/db.dart
++++ b/server/db_it/test/support/db.dart
+@@ -32,6 +32,12 @@ Future<void> installHelpers(Connection c) async {
+     '../../supabase/tests/_support/helpers.psql',
+   ).readAsStringSync();
+   await c.execute(sql, queryMode: QueryMode.simple);
++  // helpers.psql grants the service roles USAGE on `extensions` for pgTAP
++  // (rolled back with a pgTAP transaction). Here it runs outside a
++  // transaction: take it back so the ITs run with production's privileges.
++  await c.execute(
++    'revoke usage on schema extensions from nysana_import, nysana_worker',
++  );
+ }
+ 
+ Future<void> dropHelpers(Connection c) async {
+diff --git a/server/worker/test/it/core_version_test.dart b/server/worker/test/it/core_version_test.dart
+new file mode 100644
+index 0000000..f371858
+--- /dev/null
++++ b/server/worker/test/it/core_version_test.dart
+@@ -0,0 +1,98 @@
++import 'package:nysana_core/nysana_core.dart' show coreVersion;
++import 'package:nysana_worker/src/app.dart';
++import 'package:postgres/postgres.dart';
++import 'package:test/test.dart';
++
++import 'support/db.dart';
++import 'support/running.dart';
++
++/// Final review of subproject 5 (worker extensions privilege): the worker's
++/// startup `checkCoreVersion` enqueues a `core_version` recompute job, whose
++/// id defaults to `nysana_private.uuid_v7()` (→ `extensions.gen_random_bytes`).
++/// Production's `nysana_worker` has no USAGE on schema `extensions`; this test
++/// runs with exactly that privilege set.
++void main() {
++  late Connection admin;
++
++  setUpAll(() async {
++    admin = await open();
++    await installHelpers(admin);
++  });
++  tearDownAll(() async {
++    await dropHelpers(admin);
++    await admin.close();
++  });
++
++  test('a stale worker_cursor.core_version: the worker (as nysana_worker, no '
++      'usage on schema extensions) enqueues a core_version job, moves the '
++      'cursor to its coreVersion and keeps running', () async {
++    await admin.execute(
++      'update public.worker_lease set epoch = 0, holder = null, '
++      'heartbeat_at = null where singleton',
++    );
++    await admin.execute(
++      'revoke usage on schema extensions from nysana_worker, nysana_import',
++    );
++    final privilege = await admin.execute(
++      "select has_schema_privilege('nysana_worker', 'extensions', 'usage')",
++    );
++    expect(privilege.first.first, isFalse);
++
++    final w = await newWorld(admin);
++    await admin.execute(
++      Sql.named('select tests.force_start(@s::uuid)'),
++      parameters: {'s': w.id('s1')},
++    );
++    await admin.execute(
++      Sql.named('''
++insert into public.worker_cursor (tournament_id, cursor_tx, cursor_seq, core_version)
++values (@t::uuid, '0'::xid8, 0, '0.0.0')
++on conflict (tournament_id) do update set core_version = '0.0.0'
++'''),
++      parameters: {'t': w.id('t')},
++    );
++
++    final run = WorkerRun(workerConfig(holder: 'core-version-test'));
++    addTearDown(() async {
++      run.stop();
++      await run.exitCode;
++    });
++    await run.waitForRole('active');
++
++    final deadline = DateTime.now().add(const Duration(seconds: 20));
++    String? cursorVersion;
++    while (DateTime.now().isBefore(deadline)) {
++      if (run.exited) {
++        fail('worker exited during checkCoreVersion; logs:\n${run.logs}');
++      }
++      final r = await admin.execute(
++        Sql.named(
++          'select core_version from public.worker_cursor '
++          'where tournament_id = @t::uuid',
++        ),
++        parameters: {'t': w.id('t')},
++      );
++      cursorVersion = r.first.first! as String;
++      if (cursorVersion == coreVersion) break;
++      await Future<void>.delayed(const Duration(milliseconds: 50));
++    }
++    expect(cursorVersion, coreVersion, reason: '${run.logs}');
++
++    final jobs = await admin.execute(
++      Sql.named('''
++select count(*)::int from public.recompute_job
++where reason = 'core_version' and scope->>'tournament_id' = @t
++'''),
++      parameters: {'t': w.id('t')},
++    );
++    expect(jobs.first.first, greaterThanOrEqualTo(1));
++
++    final (status, body) = await run.health();
++    expect(status, 200, reason: '$body');
++    expect(body['role'], 'active');
++    expect(run.exited, isFalse, reason: '${run.logs}');
++
++    run.stop();
++    expect(await run.exitCode, ExitCode.ok, reason: '${run.logs}');
++  });
++}
+diff --git a/server/worker/test/it/support/db.dart b/server/worker/test/it/support/db.dart
+index 8504019..c7169cd 100644
+--- a/server/worker/test/it/support/db.dart
++++ b/server/worker/test/it/support/db.dart
+@@ -43,6 +43,12 @@ Future<void> installHelpers(Connection c) async {
+     '../../supabase/tests/_support/helpers.psql',
+   ).readAsStringSync();
+   await c.execute(sql, queryMode: QueryMode.simple);
++  // helpers.psql grants the service roles USAGE on `extensions` for pgTAP
++  // (rolled back with a pgTAP transaction). Here it runs outside a
++  // transaction: take it back so the ITs run with production's privileges.
++  await c.execute(
++    'revoke usage on schema extensions from nysana_import, nysana_worker',
++  );
+ }
+ 
+ Future<void> dropHelpers(Connection c) async {
+diff --git a/supabase/migrations/20260930000100_uuid_v7_definer.sql b/supabase/migrations/20260930000100_uuid_v7_definer.sql
+new file mode 100644
+index 0000000..d036f74
+--- /dev/null
++++ b/supabase/migrations/20260930000100_uuid_v7_definer.sql
+@@ -0,0 +1,13 @@
++-- nysana:migration expand
++-- Финальное ревью подпроекта 5: `nysana_private.uuid_v7()` вызывает
++-- `extensions.gen_random_bytes`, а у служебных ролей (`nysana_worker`,
++-- `nysana_import`) нет USAGE на схему `extensions`. Функция была
++-- `security invoker`, поэтому любая вставка без явного id (например,
++-- `recompute_job` из `checkCoreVersion`/`selfCheck` воркера) падала с 42501 —
++-- после смены coreVersion воркер уходил в цикл перезапусков.
++-- `security definer` (владелец postgres) даёт ровно одну возможность —
++-- случайный UUID v7: аргументов нет, таблиц функция не читает,
++-- `search_path = ''` остаётся. Права на выполнение не меняются.
++alter function nysana_private.uuid_v7() security definer;
++alter function nysana_private.uuid_v7() set search_path = '';
++revoke execute on function nysana_private.uuid_v7() from public;
+diff --git a/supabase/tests/_support/helpers.psql b/supabase/tests/_support/helpers.psql
+index b9e8380..9bb3131 100644
+--- a/supabase/tests/_support/helpers.psql
++++ b/supabase/tests/_support/helpers.psql
+@@ -9,6 +9,7 @@ drop schema if exists tests cascade;
+ create schema tests;
+ grant usage on schema tests to anon, authenticated, nysana_import, nysana_worker;
+ -- pgTAP живёт в extensions; у служебных ролей USAGE на неё нет (откатывается с тестом).
++-- Dart-тесты (вне транзакции) забирают это право сразу после подключения помощников.
+ grant usage on schema extensions to nysana_import, nysana_worker;
+ 
+ -- Вход: подставляет JWT-claims, которые читает auth.uid(). `session_id` —
+diff --git a/supabase/tests/worker_role.test.sql b/supabase/tests/worker_role.test.sql
+index c6fe011..92733e2 100644
+--- a/supabase/tests/worker_role.test.sql
++++ b/supabase/tests/worker_role.test.sql
+@@ -1,6 +1,6 @@
+ begin;
+ \ir _support/helpers.psql
+-select plan(7);
++select plan(9);
+ 
+ select ok(
+   (select rolcanlogin from pg_roles where rolname = 'nysana_worker_login'),
+@@ -14,12 +14,31 @@ select is(
+   '"4.0"'::jsonb,
+   'schema_version is set for this subproject');
+ 
++-- helpers.psql выдаёт служебным ролям USAGE на extensions (для pgTAP);
++-- в проде его нет — снимаем до проверок uuid_v7 (откатывается с тестом).
++revoke usage on schema extensions from nysana_import, nysana_worker;
++
++-- финальное ревью подпроекта 5: uuid_v7 — security definer, иначе без USAGE
++-- на extensions (gen_random_bytes) любой вызов от служебной роли падает 42501.
++select lives_ok($$
++  set local role nysana_worker;
++  select nysana_private.uuid_v7();
++  reset role;
++$$, 'nysana_worker can call uuid_v7 without usage on schema extensions');
++select lives_ok($$
++  set local role nysana_import;
++  select nysana_private.uuid_v7();
++  reset role;
++$$, 'nysana_import can call uuid_v7 without usage on schema extensions');
++
+ -- задача 14: воркер сам ставит задания пересчёта (id по умолчанию — uuid_v7)
+ select lives_ok($$
+   set local role nysana_worker;
+   insert into public.recompute_job (scope, reason) values ('{"stages": []}', 'self_check');
+   reset role;
+ $$, 'nysana_worker can enqueue a recompute job');
++-- дальше pgTAP вызывается от имени nysana_worker — ему нужен USAGE снова
++grant usage on schema extensions to nysana_import, nysana_worker;
+ 
+ select is(
+   (select count(*)::int from pg_tables t
+diff --git a/tools/atyrau/README.md b/tools/atyrau/README.md
+index 872f14a..e8850a5 100644
+--- a/tools/atyrau/README.md
++++ b/tools/atyrau/README.md
+@@ -60,7 +60,9 @@ tournament discipline, and compare checks against it; a size that is not a
+ power of two is refused with an error; a programme without a
+ `bracket_config` document gets `bracket_config_missing/bracket_config/<D>/<C>`
+ and the import refuses it until it is decided
+-`{decision: format_param, bracket_size: N}`); `fix` = corrected before
++`{decision: format_param, bracket_size: N}` — any other decision there, or
++`bracket_size` on any other id, is an error of the decisions file, exit 1);
++`fix` = corrected before
+ import. Info findings (stale
+ arrows after a reopen, a winner without a score, a bye, a final not played,
+ archives, the unreadable `athletes/*/results`) need nothing.
+@@ -132,7 +134,9 @@ dart run bin/atyrau.dart compare <export> <expected> --db <url> \
+ 
+ Compares three sources item by item (core spec §7.6): the core (the
+ projections after `recompute`), the Firestore export and the reconciled
+-protocols in `<expected>`. Items, named by target and position (never by
++protocols in `<expected>`. `<expected>/unreconciled.csv` (written by
++`reconcile` with the protocols) must be there, else compare refuses with
++exit 1. Items, named by target and position (never by
+ name):
+ 
+ | item id | what |
+@@ -180,7 +184,7 @@ refused (exit 1):
+ | `tie_order_protocol` (§7.6) | `firestore_error` (the core took the protocol's order), `manual` |
+ | `boundary_order_firestore` (§7.6) | `protocol_edit` (the core took Firestore's order, the protocol shows none or another), `manual` |
+ | `protocol_edit` | `protocol_edit` (a hand edit or a transcription error, checked against the PDF), `coverage` (e.g. a lost protocol page) |
+-| `data_error` | `firestore_error` (an old-data error decided in precheck) |
++| `data_error` | `firestore_error` (an old-data error decided in precheck), `manual` |
+ 
+ `protocol_edit`, `data_error` and the verdict `firestore_error` are the
+ accepted addition to §7.6 (subproject 5 spec §4.1). Unreconciled rows cannot
+@@ -188,7 +192,10 @@ be described: check the PDF and reconcile again. Exit 2 while any
+ discrepancy is undescribed; `compare_report.md` lists each one (item, the
+ three values, verdict, why it is undescribed), the described ones with their
+ entry, correction items that match nothing, and the protocol coverage. The
+-report prints the entry id and category only, never its free text.
++report prints the entry id and category only, never its free text; an approved value is
++printed as it is only when it looks like a value compare prints (a number,
++`-`, `(none)`, a target key such as `12A`, `bye`, a coverage word), else
++masked (`value #<hash8> (N chars)`).
+ 
+ ## Run: the whole acceptance in one command
+ 
+@@ -200,7 +207,12 @@ dart run bin/atyrau.dart run --export <export dir> --expected <expected dir> \
+ ```
+ 
+ `precheck → import → recompute → compare`, stopping at the first step that
+-exits non-zero (the run's exit code is that step's). The four reports go to
++exits non-zero (the run's exit code is that step's). Before anything is
++touched it checks its input paths (the export and its `manifest.json`, the
++expected folder and its protocol files, the folder of `--registry`): exit 1
++with one line per missing path. A missing `--decisions` or `--corrections`
++file is not an error (the first run has none): the run says so, and
++precheck / compare take an empty set. The four reports go to
+ `--out`. The run is for a **clean local Supabase stack only**:
+ 
+ - the database URL must be local (127.0.0.1 / localhost), else exit 1;
+@@ -235,21 +247,34 @@ into the repository or the cloud; they live in an encrypted archive on the
+ owner's disk (spec §6, owner answer 8). Everything below runs on the owner's
+ computer.
+ 
+-### 0. Once
++Three folders, used by absolute path throughout (each step says where it
++runs):
+ 
+-- This repository, Dart 3.10, Node 22 (`npm ci` in the repository root),
+-  Docker.
+-- A **clean local** Supabase stack: `npx supabase start -x
+-  studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta`
+-  in the repository root. Never point the tool at a shared or production
+-  database: `recompute` (and `run`) fold every tournament in the database,
+-  and `run --reset` wipes it.
++- `~/atyrau-work` — the owner's work folder, outside every repository: it
++  holds only the encrypted archive `~/atyrau-work/atyrau-2026.7z`;
++- `$WORK` — a temporary decrypted copy, created in step 3 and deleted in
++  step 8 of every session;
++- `<repo>` — your checkout of this repository (for example `~/nysana`);
++  the tool runs in `<repo>/tools/atyrau`.
++
++Do every step of one session in the same terminal: `$WORK` is a shell
++variable. In a new terminal set it again (`WORK=<the folder step 3
++printed>`).
++
++### 0. Once (in `<repo>`)
++
++- This repository, Dart 3.10, Node 22 (`npm ci` in `<repo>`), Docker.
++- A **clean local** Supabase stack, in `<repo>`: `npx supabase start -x
++  studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta`.
++  Never point the tool at a shared or production database: `recompute` (and
++  `run`) fold every tournament in the database, and `run --reset` wipes it.
+ - 7-Zip (`7z`) or `age` for the archive.
++- `mkdir -p ~/atyrau-work`
+ 
+-### 1. Export Firestore (old repository, read only)
++### 1. Export Firestore (in the old repository, read only)
+ 
+ ```
+-cd asia_championsip
++cd ~/asia_championsip            # your checkout of the old app
+ # The script signs in with BACKUP_EMAIL / BACKUP_PASSWORD (or a
+ # tools/backup_credentials.json, git-ignored). Prefer the variables, for this
+ # shell only, and write the export OUTSIDE any repository:
+@@ -261,66 +286,87 @@ unset BACKUP_EMAIL BACKUP_PASSWORD
+ 
+ All collections and subcollections with a SHA-256 manifest. `--out` must not
+ be inside this repository or the old one (a stray `git add` would publish
+-personal data); a folder such as `~/atyrau-work` is fine.
++personal data).
+ 
+-### 2. Encrypt at once, delete the plain copy
++### 2. Encrypt at once, delete the plain copy (in `~/atyrau-work`)
+ 
+-Put the export folder and the organisers' protocol PDFs into one archive,
+-then delete both plain copies:
++Put the export folder and the organisers' protocol PDFs (copied to
++`~/atyrau-work/protocols-pdf`) into one archive, then delete both plain
++copies:
+ 
+ ```
+ cd ~/atyrau-work
+-7z a -p -mhe=on atyrau-2026.7z atyrau-export protocols-pdf   # AES-256; -mhe=on hides the file names too
+-# or: tar czf - atyrau-export protocols-pdf | age -p > atyrau-2026.tar.gz.age
++7z a -p -mhe=on ~/atyrau-work/atyrau-2026.7z atyrau-export protocols-pdf   # AES-256; -mhe=on hides the file names too
++# or: tar czf - atyrau-export protocols-pdf | age -p > ~/atyrau-work/atyrau-2026.tar.gz.age
+ rm -rf atyrau-export protocols-pdf
+ ```
+ 
+-Keep `atyrau-2026.7z` (and its password) only on the owner's disk and its
+-backup.
+-
+-### 3. Protocols: two copies, reconciled
++Keep `~/atyrau-work/atyrau-2026.7z` (and its password) only on the owner's
++disk and its backup. Steps 1–2 run once; every later session starts at
++step 3.
+ 
+-Two people transcribe the PDFs independently into copies of the templates
+-(keys only, no names; `templates/README.md`, confirm it on one real page
+-first). They read the PDFs from a temporary decrypted copy (step 4) that is
+-deleted afterwards (step 8). Then:
++### 3. Decrypt into a temporary folder (in `~/atyrau-work`)
+ 
+ ```
+-dart run bin/atyrau.dart reconcile copy_a copy_b --out ../../acceptance/atyrau/expected
++cd ~/atyrau-work
++WORK=$(mktemp -d) && echo "$WORK"
++7z x -o"$WORK" ~/atyrau-work/atyrau-2026.7z
++# or: age -d ~/atyrau-work/atyrau-2026.tar.gz.age | tar xzf - -C "$WORK"
+ ```
+ 
+-Repeat after correcting the wrong copy against the PDF until the command
+-exits 0 and `acceptance/atyrau/expected/unreconciled.csv` has no rows
+-(`compare` fails on every unreconciled row). The expected files hold keys and
+-numbers only and belong in the repository.
++`$WORK` now holds `atyrau-export/`, `protocols-pdf/` and, from the second
++session on, what step 8 saved: the protocol copies `copy_a/`, `copy_b/`, the
++decision files `precheck_decisions.yaml` (your precheck decisions) and
++`registry_decisions.yaml` (which person each athlete became), and
++`reports/`. The decision files hold ids only, but they are tied to the real
++export; they go back into the archive at the end of every session (step 8).
++
++### 4. Protocols: two copies, reconciled (in `<repo>/tools/atyrau`)
+ 
+-### 4. Decrypt into a temporary folder
++Two people transcribe the PDFs in `$WORK/protocols-pdf` independently into
++copies of the templates, `$WORK/copy_a/` and `$WORK/copy_b/` (keys only, no
++names; `templates/README.md`, confirm it on one real page first):
+ 
+ ```
+-WORK=$(mktemp -d)
+-7z x -o"$WORK" atyrau-2026.7z
+-# or: age -d atyrau-2026.tar.gz.age | tar xzf - -C "$WORK"
++mkdir -p "$WORK/copy_a" "$WORK/copy_b" "$WORK/reports"
++cp <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_a/"
++cp <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_b/"
+ ```
+ 
+-The decision files live next to the export, inside `$WORK`, and go back into
+-the archive after each session (step 8): `precheck_decisions.yaml` (your
+-precheck decisions), `registry_decisions.yaml` (which person each athlete
+-became). They hold ids only, but they are tied to the real export.
++Then:
+ 
+-### 5. Run
++```
++cd <repo>/tools/atyrau
++dart run bin/atyrau.dart reconcile "$WORK/copy_a" "$WORK/copy_b" \
++    --out <repo>/acceptance/atyrau/expected \
++    --report "$WORK/reports/reconcile_report.md"
++```
++
++Repeat after correcting the wrong copy against the PDF until the command
++exits 0 and `<repo>/acceptance/atyrau/expected/unreconciled.csv` has no rows
++(`compare` fails on every unreconciled row, and refuses to run without that
++file). The expected files hold keys and numbers only and belong in the
++repository.
+ 
+-In `tools/atyrau`:
++### 5. Run (in `<repo>/tools/atyrau`)
+ 
+ ```
++cd <repo>/tools/atyrau
+ dart run bin/atyrau.dart run --reset \
+     --export "$WORK/atyrau-export" \
+-    --expected ../../acceptance/atyrau/expected \
++    --expected <repo>/acceptance/atyrau/expected \
+     --decisions "$WORK/precheck_decisions.yaml" \
+     --registry "$WORK/registry_decisions.yaml" \
+-    --corrections ../../acceptance/atyrau/known_corrections.yaml \
++    --corrections <repo>/acceptance/atyrau/known_corrections.yaml \
+     --out "$WORK/reports"
+ ```
+ 
++Before it touches the database the run checks that the export and expected
++folders exist (exit 1 with a message otherwise). The decision and
++corrections files may be missing: on the first run there are none yet, the
++run says so and goes on with none — precheck lists every item to decide,
++compare lists every discrepancy to describe.
++
+ The operator. By default the run creates a local operator account after the
+ reset (an `app_user` linked to a `person` coded `OPERATOR`) and imports as
+ it. To import under a specific operator account instead: reset by hand, then
+@@ -328,7 +374,8 @@ create or link that operator's `app_user` (it must be linked to a `person`,
+ else every event is refused with `no_person`), and run without `--reset`:
+ 
+ ```
+-npx supabase db reset                      # repository root
++cd <repo>
++npx supabase db reset
+ psql postgres://postgres:postgres@127.0.0.1:54322/postgres <<'SQL'
+ insert into auth.users (id, email, aud, role)
+   values ('<uuid>', '<operator e-mail>', 'authenticated', 'authenticated');
+@@ -336,6 +383,7 @@ insert into public.person (id, family_name, given_name)
+   values ('<person uuid>', 'OPERATOR', '<code, no real name needed>');
+ insert into public.app_user (id, person_id) values ('<uuid>', '<person uuid>');
+ SQL
++cd <repo>/tools/atyrau
+ dart run bin/atyrau.dart run --operator <uuid> --export … (as above, without --reset)
+ ```
+ 
+@@ -345,18 +393,20 @@ The run stops at the first step that does not exit 0. Its report is in
+ `$WORK/reports`:
+ 
+ - `precheck_report.md` (exit 2): decide every item in
+-  `precheck_decisions.yaml` — `data_error` (an error of the old data,
++  `$WORK/precheck_decisions.yaml` — `data_error` (an error of the old data,
+   imported with a mark), `format_param` (a format parameter), `fix`
+   (corrected before import) — and give every resolved protest its outcome
+   (`protest_outcomes`: upheld or rejected).
+-- `import_report.md` (exit 2): events not accepted, core flags, uncertified
+-  stages, bracket divergence. Winners without a score, inferred times, byes,
+-  unplayed matches and archives are information.
++- `import_report.md` (exit 2): events not accepted, core flags, core
++  projection problems, uncertified stages, bracket divergence. Winners
++  without a score, inferred times, byes, unplayed matches and archives are
++  information.
+ - `compare_report.md` (exit 2): for every undescribed discrepancy, either
+   remove its cause (a transcription error: correct the copy against the PDF
+-  and reconcile again; an old-data error: decide it in precheck) or describe
+-  it in `acceptance/atyrau/known_corrections.yaml` (see "Compare": what, why,
+-  who approved, category, the exact item ids). How to read the verdict:
++  and reconcile again, step 4; an old-data error: decide it in precheck) or
++  describe it in `<repo>/acceptance/atyrau/known_corrections.yaml` (see
++  "Compare": what, why, who approved, category, the exact item ids). How to
++  read the verdict:
+   `core_bug` (core ≠ Firestore = protocol) — report it, unless it is a rule
+   of the old app (`legacy_rule`, e.g. countback below the cut) or a tie order
+   taken from the protocol (`tie_order_protocol`); `protocol_edit` (core =
+@@ -373,14 +423,17 @@ Run step 5 again (always with `--reset`, or on the same clean stack) until
+ the run exits 0: zero undescribed discrepancies. Then the owner approves
+ `known_corrections.yaml` (commit it with the approval) — core spec §7.6.
+ 
+-### 8. Clean up after every session
++### 8. Clean up after every session (in `~/atyrau-work`)
+ 
+ ```
+-ARCHIVE=$PWD/atyrau-2026.7z
+-(cd "$WORK" && 7z u -p -mhe=on "$ARCHIVE" precheck_decisions.yaml registry_decisions.yaml reports)
+-# with age: tar the whole "$WORK" again and encrypt it into a new archive
++cd ~/atyrau-work
++ARCHIVE=~/atyrau-work/atyrau-2026.7z
++(cd "$WORK" && 7z u -p -mhe=on "$ARCHIVE" copy_a copy_b precheck_decisions.yaml registry_decisions.yaml reports)
++# with age: tar the whole "$WORK" again and encrypt it into a new
++# ~/atyrau-work/atyrau-2026.tar.gz.age
++7z l -p "$ARCHIVE"   # check the decision files are in the archive BEFORE deleting
+ rm -rf "$WORK"
+-git status        # nothing from the export may appear in the repository
++cd <repo> && git status   # nothing from the export may appear in the repository
+ ```
+ 
+ ### Pseudonyms and where their table lives
+diff --git a/tools/atyrau/lib/src/compare.dart b/tools/atyrau/lib/src/compare.dart
+index 30394d7..d0cdf90 100644
+--- a/tools/atyrau/lib/src/compare.dart
++++ b/tools/atyrau/lib/src/compare.dart
+@@ -31,6 +31,7 @@ import 'import/events.dart' show compareOld;
+ import 'import/session.dart';
+ import 'import/structure.dart';
+ import 'protocols.dart';
++import 'stage_health.dart';
+ import 'verdict.dart';
+ 
+ export 'verdict.dart';
+@@ -98,6 +99,7 @@ class CoreData {
+     required this.standings,
+     required this.matches,
+     required this.places,
++    this.stageProblems = const [],
+   });
+ 
+   /// Qualification stage id → entry id → (rank, total).
+@@ -108,6 +110,10 @@ class CoreData {
+ 
+   /// Competition id → entry id → final place.
+   final Map<String, Map<String, int>> places;
++
++  /// Stages whose projections cannot be trusted ([stageHealthProblems]):
++  /// fold failed, another core version, behind the journal. Any → exit 2.
++  final List<String> stageProblems;
+ }
+ 
+ /// Reads [CoreData] of the programmes of [plan] (connection as
+@@ -193,7 +199,18 @@ where m.stage_id = @s::uuid''',
+         r['e']! as String: r['place']! as int,
+     };
+   }
+-  return CoreData(standings: standings, matches: matches, places: places);
++  final labels = <String, String>{
++    for (final p in plan.programs) ...{
++      st.qualificationStage(p.discipline, p.category): '${p.key} qualification',
++      st.bracketStage(p.discipline, p.category): '${p.key} bracket',
++    },
++  };
++  return CoreData(
++    standings: standings,
++    matches: matches,
++    places: places,
++    stageProblems: await stageHealthProblems(c, st.tournament, labels: labels),
++  );
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -228,8 +245,12 @@ class CompareResult {
+     required this.corrections,
+     required this.unreconciledFound,
+     required this.protocolRows,
++    this.stageProblems = const [],
+   });
+ 
++  /// [CoreData.stageProblems]: the core's values cannot be trusted (exit 2).
++  final List<String> stageProblems;
++
+   /// Every compared item (agreeing ones too).
+   final List<CompareItem> items;
+   final KnownCorrections corrections;
+@@ -288,7 +309,9 @@ class CompareResult {
+     ];
+   }
+ 
+-  int get exitCode => undescribed.isEmpty ? ExitCodes.ok : ExitCodes.unresolved;
++  int get exitCode => undescribed.isEmpty && stageProblems.isEmpty
++      ? ExitCodes.ok
++      : ExitCodes.unresolved;
+ }
+ 
+ String _num(int? v) => v == null ? noValue : '$v';
+@@ -611,6 +634,7 @@ CompareResult compareSources({
+     items: items,
+     corrections: corrections ?? KnownCorrections.empty,
+     unreconciledFound: unreconciled != null,
++    stageProblems: core.stageProblems,
+     protocolRows: {
+       for (final k in ProtocolKind.values) k: protocols[k]!.rows.length,
+     },
+@@ -624,7 +648,14 @@ String _cell(String? s) =>
+     s == null ? '(none)' : s.replaceAll('|', r'\|').replaceAll('\n', ' ');
+ 
+ /// `compare_report.md`: ids, numbers and codes only.
+-String renderCompareReport(CompareResult r, {required String slug}) {
++///
++/// [correctionsMissing]: the `--corrections` file was given but does not
++/// exist yet (the first run) — compared with no corrections, said so.
++String renderCompareReport(
++  CompareResult r, {
++  required String slug,
++  bool correctionsMissing = false,
++}) {
+   final b = StringBuffer();
+   final d = r.discrepancies;
+   final u = r.undescribed;
+@@ -639,10 +670,22 @@ String renderCompareReport(CompareResult r, {required String slug}) {
+       '- Items compared: ${r.items.length}; agree: '
+       '${r.items.length - d.length}; discrepancies: ${d.length} '
+       '(described: ${d.length - u.length}, undescribed: ${u.length})',
+-    )
++    );
++  if (correctionsMissing) {
++    b.writeln(
++      '- known_corrections.yaml was not found: no corrections yet (the '
++      'first run); every discrepancy below is undescribed until it is '
++      'described there',
++    );
++  }
++  b
+     ..writeln()
+     ..writeln(
+-      u.isEmpty
++      u.isEmpty && r.stageProblems.isNotEmpty
++          ? '**The core\'s projections cannot be trusted (exit 2)** — see '
++                '"Core projections" below; run recompute (or fix the fold) '
++                'and compare again.'
++          : u.isEmpty
+           ? '**No undescribed discrepancy.** Every discrepancy is described in '
+                 'known_corrections.yaml; the file still needs the owner\'s '
+                 'approval (core spec §7.6).'
+@@ -660,6 +703,20 @@ String renderCompareReport(CompareResult r, {required String slug}) {
+     for (final i in r.items)
+       if (i.verdict == Verdict.unreconciled) i,
+   ];
++  b
++    ..writeln('## Core projections')
++    ..writeln();
++  if (r.stageProblems.isEmpty) {
++    b.writeln(
++      'Every started stage is folded without error by the running core '
++      'version, up to its last admitted event.',
++    );
++  } else {
++    for (final l in r.stageProblems) {
++      b.writeln('- $l');
++    }
++  }
++  b.writeln();
+   b
+     ..writeln('## Coverage of the protocols')
+     ..writeln();
+@@ -773,12 +830,29 @@ Future<int> compareCommand(
+   final plan = planImport(ex);
+   final protocols = readProtocolDir(a.expectedDir);
+   final unrecFile = File('${a.expectedDir}/unreconciled.csv');
+-  final unreconciled = unrecFile.existsSync()
+-      ? parseUnreconciled(unrecFile.readAsStringSync())
+-      : null;
+-  final corrections = a.corrections == null
++  // Without it, rows the copies disagree on would look like lost pages
++  // (coverage) that a correction could describe (final review, probe 5).
++  if (!unrecFile.existsSync()) {
++    err.writeln(
++      'atyrau compare: unreconciled.csv not found: ${unrecFile.path} — '
++      'every expected folder is written by atyrau reconcile together with '
++      'it; reconcile the two copies again (--out ${a.expectedDir})',
++    );
++    return ExitCodes.error;
++  }
++  final unreconciled = parseUnreconciled(unrecFile.readAsStringSync());
++  final correctionsFile = a.corrections == null ? null : File(a.corrections!);
++  final correctionsMissing =
++      correctionsFile != null && !correctionsFile.existsSync();
++  if (correctionsMissing) {
++    out.writeln(
++      'compare: corrections file not found: ${a.corrections} — no '
++      'corrections yet (the first run): every discrepancy is undescribed',
++    );
++  }
++  final corrections = correctionsFile == null || correctionsMissing
+       ? KnownCorrections.empty
+-      : KnownCorrections.parse(File(a.corrections!).readAsStringSync());
++      : KnownCorrections.parse(correctionsFile.readAsStringSync());
+   final st = StructureIds(ImportIds(a.slug));
+   final c = await openDb(a.dbUrl);
+   final CoreData core;
+@@ -808,12 +882,20 @@ Future<int> compareCommand(
+     unreconciled: unreconciled,
+     corrections: corrections,
+   );
+-  File(a.report).writeAsStringSync(renderCompareReport(result, slug: a.slug));
++  File(a.report).writeAsStringSync(
++    renderCompareReport(
++      result,
++      slug: a.slug,
++      correctionsMissing: correctionsMissing,
++    ),
++  );
+   final d = result.discrepancies.length;
+   final u = result.undescribed.length;
+   out.writeln(
+     'compare: ${result.items.length} item(s), $d discrepanc'
+-    '${d == 1 ? 'y' : 'ies'}, $u undescribed; report ${a.report}',
++    '${d == 1 ? 'y' : 'ies'}, $u undescribed'
++    '${result.stageProblems.isEmpty ? '' : ', ${result.stageProblems.length} core projection problem(s)'}'
++    '; report ${a.report}',
+   );
+   return result.exitCode;
+ }
+diff --git a/tools/atyrau/lib/src/corrections.dart b/tools/atyrau/lib/src/corrections.dart
+index 56e9edd..8b98c71 100644
+--- a/tools/atyrau/lib/src/corrections.dart
++++ b/tools/atyrau/lib/src/corrections.dart
+@@ -27,6 +27,7 @@ library;
+ 
+ import 'package:yaml/yaml.dart';
+ 
++import 'firestore/model.dart' show maskValue;
+ import 'verdict.dart';
+ 
+ /// Why a discrepancy is accepted.
+@@ -69,7 +70,8 @@ enum CorrectionCategory {
+   /// - `protocol_edit`: the protocol differs from what was recorded →
+   ///   `protocol_edit`, or `coverage` (a lost page, a row with nothing
+   ///   behind it);
+-  /// - `data_error`: an old-data error → `firestore_error` only.
++  /// - `data_error`: an old-data error → `firestore_error`, or `manual`
++  ///   (e.g. the protocol differs as well).
+   ///
+   /// Nothing describes `unreconciled`.
+   Set<Verdict> get verdicts => switch (this) {
+@@ -77,10 +79,33 @@ enum CorrectionCategory {
+     tieOrderProtocol => {Verdict.firestoreError, Verdict.manual},
+     boundaryOrderFirestore => {Verdict.protocolEdit, Verdict.manual},
+     protocolEdit => {Verdict.protocolEdit, Verdict.coverage},
+-    dataError => {Verdict.firestoreError},
++    dataError => {Verdict.firestoreError, Verdict.manual},
+   };
+ }
+ 
++/// The words `compare` prints for coverage items.
++const _coverageWords = {
++  'entry',
++  'athlete',
++  'row',
++  'no row',
++  'match',
++  'no match',
++  'no entry',
++  'no imported athlete',
++  'no programme',
++  'copies disagree',
++};
++
++/// A value as `compare` prints it: a number, `-`, `(none)`, a target key
++/// (`12A`), `bye` or a coverage word.
++bool printableValue(String v) =>
++    RegExp(r'^(-?[0-9]+|-|\(none\)|[0-9]+[A-Z]|bye)$').hasMatch(v) ||
++    _coverageWords.contains(v);
++
++/// [v] when [printableValue], else [maskValue].
++String shownPinned(String v) => printableValue(v) ? v : maskValue(v);
++
+ /// One described item: its id and the approved values, as `compare` prints
+ /// them.
+ class PinnedItem {
+@@ -98,7 +123,12 @@ class PinnedItem {
+ 
+   Verdict get verdict => verdictOf(id, core, firestore, protocol);
+ 
+-  String get values => 'core $core, Firestore $firestore, protocol $protocol';
++  /// The approved values for a report or a message: each as it is when it
++  /// looks like a value compare prints ([printableValue]), else masked —
++  /// the file is the owner's free text.
++  String get values =>
++      'core ${shownPinned(core)}, Firestore ${shownPinned(firestore)}, '
++      'protocol ${shownPinned(protocol)}';
+ }
+ 
+ /// One described discrepancy (or group of them).
+diff --git a/tools/atyrau/lib/src/import/command.dart b/tools/atyrau/lib/src/import/command.dart
+index 3186d3e..aa0e210 100644
+--- a/tools/atyrau/lib/src/import/command.dart
++++ b/tools/atyrau/lib/src/import/command.dart
+@@ -51,10 +51,16 @@ class ImportResult {
+   final List<ImportNote> notes;
+   final EventLog events;
+ 
+-  /// Every event accepted (or a duplicate) and no stage flagged by the core.
+-  bool get clean => notAccepted.isEmpty && events.flags.isEmpty;
++  /// Every event accepted (or a duplicate of an accepted one), no stage
++  /// flagged by the core and every started stage's projections folded
++  /// without error by this core version up to its last admitted event.
++  bool get clean =>
++      notAccepted.isEmpty &&
++      events.flags.isEmpty &&
++      events.stageProblems.isEmpty;
+ 
+-  /// Events answered with anything but `accepted` or `duplicate`.
++  /// Events not in the journal as admitted ([SubmitResult.ok]): anything but
++  /// `accepted` or a `duplicate` of an accepted (or admitted) event.
+   List<EventOutcome> get notAccepted => [
+     for (final o in events.outcomes)
+       if (!o.result.ok) o,
+@@ -195,7 +201,8 @@ String renderImportReport(ImportResult r) {
+     ..writeln();
+   if (bad.isEmpty) {
+     b.writeln(
+-      'Every event was accepted (or is a duplicate of an earlier run).',
++      'Every event was accepted (or is a duplicate of an event accepted in an '
++      'earlier run).',
+     );
+   } else {
+     b
+@@ -204,12 +211,27 @@ String renderImportReport(ImportResult r) {
+     for (final o in bad) {
+       b.writeln(
+         '| `${_cell(o.key)}` | ${o.type} | ${o.result.status} | '
+-        '${o.result.reason ?? ''} |',
++        '${o.result.detail ?? ''} |',
+       );
+     }
+   }
+   b.writeln();
+ 
++  b
++    ..writeln('## Core projections after the import')
++    ..writeln();
++  if (r.events.stageProblems.isEmpty) {
++    b.writeln(
++      'Every started stage is folded without error by the running core '
++      'version, up to its last admitted event.',
++    );
++  } else {
++    for (final l in r.events.stageProblems) {
++      b.writeln('- $l');
++    }
++  }
++  b.writeln();
++
+   b
+     ..writeln('## Core flags after the import')
+     ..writeln();
+@@ -351,7 +373,9 @@ Future<int> importCommand(
+   final bad = result.notAccepted.length;
+   out.writeln(
+     'import: ${result.events.outcomes.length} event(s), $bad not accepted, '
+-    '${result.events.flags.length} stage(s) with core flags; report '
++    '${result.events.flags.length} stage(s) with core flags, '
++    '${result.events.stageProblems.length} core projection problem(s); '
++    'report '
+     '${a.report}, registry ${a.registry}',
+   );
+   return result.clean ? ExitCodes.ok : ExitCodes.unresolved;
+diff --git a/tools/atyrau/lib/src/import/events.dart b/tools/atyrau/lib/src/import/events.dart
+index 16d17c7..25b30f0 100644
+--- a/tools/atyrau/lib/src/import/events.dart
++++ b/tools/atyrau/lib/src/import/events.dart
+@@ -38,6 +38,7 @@ import '../firestore/reader.dart' show FirestoreExport;
+ import '../precheck.dart' show PrecheckDecisions, ProtestOutcome;
+ import '../protocols.dart';
+ import '../recompute.dart';
++import '../stage_health.dart';
+ import 'session.dart';
+ import 'structure.dart';
+ 
+@@ -62,6 +63,11 @@ class EventLog {
+   /// Stage id → programme label.
+   final Map<String, String> stageLabels = {};
+ 
++  /// After the last fold: stages whose projections cannot be trusted
++  /// ([stageHealthProblems]; fold failed, another core version, behind the
++  /// journal).
++  final List<String> stageProblems = [];
++
+   void note(String section, String path, String message) =>
+       notes.add(ImportNote(section, path, message));
+ }
+@@ -134,7 +140,7 @@ class _Ctx {
+         if (o.type.startsWith('protest.') &&
+             !o.result.ok &&
+             sent[o.result.eventId]?['stage_id'] == stage)
+-          '${o.key} ${o.result.status} ${o.result.reason ?? ''}'.trim(),
++          '${o.key} ${o.result.status} ${o.result.detail ?? ''}'.trim(),
+     ];
+     final reasons = [
+       if (badProtests.isNotEmpty)
+@@ -342,6 +348,9 @@ Future<EventLog> importEvents({
+     final f = await x.flagsOf(stage);
+     if (f.isNotEmpty) x.log.flags[stage] = f;
+   }
++  x.log.stageProblems.addAll(
++    await stageHealthProblems(worker.reader, x.t, labels: x.log.stageLabels),
++  );
+   // What the core made of the matches the old system never finished (5c:
+   // an unplayed final).
+   for (final (path, match) in x.unplayed) {
+diff --git a/tools/atyrau/lib/src/import/session.dart b/tools/atyrau/lib/src/import/session.dart
+index dcb18eb..fe69f05 100644
+--- a/tools/atyrau/lib/src/import/session.dart
++++ b/tools/atyrau/lib/src/import/session.dart
+@@ -43,7 +43,14 @@ class ImportIds {
+ 
+ /// The response of the ingest trigger to one event.
+ class SubmitResult {
+-  const SubmitResult(this.eventId, this.status, this.reason);
++  const SubmitResult(
++    this.eventId,
++    this.status,
++    this.reason, {
++    this.originalStatus,
++    this.originalReason,
++    this.quarantineOutcome,
++  });
+ 
+   final String eventId;
+ 
+@@ -52,7 +59,32 @@ class SubmitResult {
+   final String status;
+   final String? reason;
+ 
+-  bool get ok => status == 'accepted' || status == 'duplicate';
++  /// For a `duplicate`: the journal's status of the earlier event
++  /// (`accepted`, `quarantined` or `rejected`), its reason, and the outcome
++  /// of its quarantine (`accept` / `reject`) if one was decided.
++  final String? originalStatus;
++  final String? originalReason;
++  final String? quarantineOutcome;
++
++  /// The event is in the journal as admitted: accepted now, or a duplicate
++  /// of an earlier event that was accepted (or admitted from quarantine). A
++  /// duplicate of a rejected (or still quarantined) event is not.
++  bool get ok =>
++      status == 'accepted' ||
++      (status == 'duplicate' &&
++          (originalStatus == 'accepted' ||
++              (originalStatus == 'quarantined' &&
++                  quarantineOutcome == 'accept')));
++
++  /// The reason for the report: for a duplicate that is not [ok], the
++  /// original status and reason.
++  String? get detail => status == 'duplicate' && !ok
++      ? [
++          'original ${originalStatus ?? 'unknown'}',
++          ?originalReason,
++          if (quarantineOutcome != null) 'quarantine $quarantineOutcome',
++        ].join(' ')
++      : reason;
+ }
+ 
+ /// Opens a connection for [dbUrl] (`postgres://user:pass@host:port/db`).
+@@ -183,6 +215,9 @@ class ImportSession {
+             m['event_id']! as String,
+             m['status']! as String,
+             m['reason'] as String?,
++            originalStatus: m['original_status'] as String?,
++            originalReason: m['original_reason'] as String?,
++            quarantineOutcome: m['quarantine_outcome'] as String?,
+           ),
+     ];
+   }
+diff --git a/tools/atyrau/lib/src/precheck.dart b/tools/atyrau/lib/src/precheck.dart
+index 44417b5..495fb89 100644
+--- a/tools/atyrau/lib/src/precheck.dart
++++ b/tools/atyrau/lib/src/precheck.dart
+@@ -212,6 +212,24 @@ class PrecheckDecisions {
+           wireOf(Resolution.values, (r) => r.wire, raw, id),
+         );
+       }
++      // bracket_size means something only for a programme without a
++      // bracket_config (a format_param/bracket_size item takes the size of
++      // its bracket_config): anywhere else it would be silently ignored.
++      final d = decisions[id]!;
++      if (id.startsWith('bracket_config_missing/')) {
++        if (d.resolution != Resolution.formatParam || d.bracketSize == null) {
++          throw DecisionsFormatException(
++            'decisions.$id: must be {decision: format_param, bracket_size: N} '
++            '(the bracket size of a programme without a bracket_config)',
++          );
++        }
++      } else if (d.bracketSize != null) {
++        throw DecisionsFormatException(
++          'decisions.$id: bracket_size is only for bracket_config_missing/… '
++          'decisions (a format_param/bracket_size item takes the size of its '
++          'bracket_config)',
++        );
++      }
+     });
+     final outcomes = <String, ProtestOutcome>{
+       for (final e in section('protest_outcomes').entries)
+@@ -908,6 +926,7 @@ class PrecheckResult {
+ PrecheckResult evaluate(List<PrecheckItem> items, PrecheckDecisions d) {
+   for (final i in items) {
+     if (i.kind != 'format_param' &&
++        i.kind != 'bracket_config_missing' &&
+         d.decisions[i.id]?.resolution == Resolution.formatParam) {
+       throw DecisionsFormatException(
+         '${i.id}: format_param is only for format_param items (use '
+diff --git a/tools/atyrau/lib/src/run.dart b/tools/atyrau/lib/src/run.dart
+index 7d2fb23..6dee088 100644
+--- a/tools/atyrau/lib/src/run.dart
++++ b/tools/atyrau/lib/src/run.dart
+@@ -19,6 +19,7 @@ import 'compare.dart';
+ import 'import/command.dart';
+ import 'import/session.dart';
+ import 'precheck.dart';
++import 'protocols.dart' show ProtocolKind;
+ import 'recompute.dart';
+ 
+ /// The `app_user` (and its person, a code without a name) of the local run
+@@ -126,6 +127,77 @@ on conflict (id) do nothing'''),
+   return localOperatorId;
+ }
+ 
++/// The run's pre-flight check of its input paths, before anything is
++/// touched (final review, probe 7): (problems, notes). A problem stops the
++/// run with exit 1; a missing decisions or corrections file is only a note
++/// (the first run has none yet: precheck and compare take an empty set).
++(List<String>, List<String>) preflight(RunArgs a) {
++  final problems = <String>[];
++  final notes = <String>[];
++  bool isDir(String p) => Directory(p).existsSync();
++  bool isFile(String p) => File(p).existsSync();
++
++  if (!isDir(a.exportDir)) {
++    problems.add(
++      'export folder not found: ${a.exportDir} (--export: the folder '
++      'backup_firestore.mjs --full wrote)',
++    );
++  } else if (!isFile('${a.exportDir}/manifest.json')) {
++    problems.add(
++      'export manifest not found: ${a.exportDir}/manifest.json (--export: '
++      'the folder backup_firestore.mjs --full wrote)',
++    );
++  }
++  if (!isDir(a.expectedDir)) {
++    problems.add(
++      'expected folder not found: ${a.expectedDir} (--expected: the --out '
++      'folder of atyrau reconcile)',
++    );
++  } else {
++    for (final k in ProtocolKind.values) {
++      final f = '${a.expectedDir}/${k.fileName}';
++      if (!isFile(f)) {
++        problems.add(
++          'expected protocol not found: $f (write it with atyrau reconcile)',
++        );
++      }
++    }
++    final unrec = '${a.expectedDir}/unreconciled.csv';
++    if (!isFile(unrec)) {
++      problems.add(
++        'unreconciled.csv not found: $unrec (atyrau reconcile writes it '
++        'with the expected protocols; reconcile again)',
++      );
++    }
++  }
++  final registry = a.registry;
++  if (registry != null && !isDir(File(registry).parent.path)) {
++    problems.add(
++      'folder of --registry not found: ${File(registry).parent.path}',
++    );
++  }
++  if (isDir(a.decisions)) {
++    problems.add('--decisions is a folder, not a file: ${a.decisions}');
++  } else if (!isFile(a.decisions)) {
++    notes.add(
++      'decisions file not found: ${a.decisions} — no decisions yet: '
++      'precheck lists every item to decide',
++    );
++  }
++  final corrections = a.corrections;
++  if (corrections != null) {
++    if (isDir(corrections)) {
++      problems.add('--corrections is a folder, not a file: $corrections');
++    } else if (!isFile(corrections)) {
++      notes.add(
++        'corrections file not found: $corrections — no corrections yet '
++        '(the first run): compare lists every discrepancy to describe',
++      );
++    }
++  }
++  return (problems, notes);
++}
++
+ /// `atyrau run`.
+ Future<int> runCommand(CommandArgs args, StringSink out, StringSink err) =>
+     runPipeline(args as RunArgs, out, err);
+@@ -147,6 +219,17 @@ Future<int> runPipeline(
+     );
+     return ExitCodes.error;
+   }
++  final (problems, notes) = preflight(a);
++  if (problems.isNotEmpty) {
++    err.writeln('atyrau run: cannot start, nothing was touched:');
++    for (final p in problems) {
++      err.writeln('  - $p');
++    }
++    return ExitCodes.error;
++  }
++  for (final n in notes) {
++    out.writeln('run: $n');
++  }
+   Directory(a.outDir).createSync(recursive: true);
+   String outFile(String name) => '${a.outDir}/$name';
+ 
+diff --git a/tools/atyrau/lib/src/stage_health.dart b/tools/atyrau/lib/src/stage_health.dart
+new file mode 100644
+index 0000000..51aa465
+--- /dev/null
++++ b/tools/atyrau/lib/src/stage_health.dart
+@@ -0,0 +1,61 @@
++/// Whether the core's projections of a tournament can be trusted: every
++/// started stage has a `proj_stage_status` row without a fold error, folded
++/// by the core version this tool runs, up to the stage's last admitted event
++/// (final review, probe 2). `import` and `compare` exit 2 on any problem.
++library;
++
++import 'package:nysana_core/nysana_core.dart' show coreVersion;
++import 'package:postgres/postgres.dart';
++
++/// One report line per started stage of [tournamentId] whose projections
++/// are missing, failed, of another core version or behind the journal.
++/// Ids, versions and sequence numbers only: the fold's error text is not
++/// printed. [labels] names stages (stage id → programme label); others are
++/// named by id. [c] reads as `nysana_worker` (or any role that may call
++/// `nysana_private.admitted`).
++Future<List<String>> stageHealthProblems(
++  Session c,
++  String tournamentId, {
++  Map<String, String> labels = const {},
++  String version = coreVersion,
++}) async {
++  final rows = await c.execute(
++    Sql.named('''
++select s.id::text as id, ps.stage_id is not null as has_row,
++       ps.error is not null as failed, ps.core_version,
++       ps.computed_at_seq,
++       (select max(l.seq) from public.event_log l
++         where l.stage_id = s.id and nysana_private.admitted(l)) as last_seq
++from public.stage s
++left join public.proj_stage_status ps on ps.stage_id = s.id
++where s.tournament_id = @t::uuid and s.started_at is not null
++order by s.id'''),
++    parameters: {'t': tournamentId},
++  );
++  final out = <String>[];
++  for (final row in rows) {
++    final r = row.toColumnMap();
++    final id = r['id']! as String;
++    final name = '`${labels[id] ?? 'stage $id'}`';
++    if (r['has_row'] != true) {
++      out.add('$name: no projection (proj_stage_status has no row)');
++      continue;
++    }
++    if (r['failed'] == true) {
++      out.add('$name: the core fold failed (proj_stage_status.error is set)');
++    }
++    final v = r['core_version'] as String?;
++    if (v != version) {
++      out.add('$name: folded by core $v, this tool runs core $version');
++    }
++    final at = r['computed_at_seq'] as int?;
++    final last = r['last_seq'] as int?;
++    if (last != null && (at == null || at < last)) {
++      out.add(
++        '$name: projections behind the journal (computed at seq $at, last '
++        'admitted event seq $last)',
++      );
++    }
++  }
++  return out;
++}
+diff --git a/tools/atyrau/test/compare_test.dart b/tools/atyrau/test/compare_test.dart
+index e875131..11f8ff2 100644
+--- a/tools/atyrau/test/compare_test.dart
++++ b/tools/atyrau/test/compare_test.dart
+@@ -149,6 +149,33 @@ void main() {
+     corrections: with_ ?? corrections,
+   );
+ 
++  test('core projection problems make compare exit 2 even with every '
++      'discrepancy described; the report lists them', () {
++    const line =
++        '`Puta/Mens bracket`: the core fold failed '
++        '(proj_stage_status.error is set)';
++    final r = compareSources(
++      plan: plan,
++      st: st,
++      core: CoreData(
++        standings: core.standings,
++        matches: core.matches,
++        places: core.places,
++        stageProblems: const [line],
++      ),
++      protocols: expected,
++      unreconciled: const [],
++      corrections: corrections,
++    );
++    expect(r.undescribed, isEmpty);
++    expect(r.exitCode, ExitCodes.unresolved);
++    final report = renderCompareReport(r, slug: 'compare-unit');
++    expect(report, contains('## Core projections'));
++    expect(report, contains('- $line'));
++    expect(report, contains('cannot be trusted (exit 2)'));
++    expect(run().exitCode, ExitCodes.ok);
++  });
++
+   group('the §7.6 table', () {
+     test('every combination', () {
+       expect(classify('1', '1', '1'), Verdict.agree);
+@@ -520,6 +547,54 @@ corrections:
+     items:
+       - {id: a/b, core: '2', firestore: '3', protocol: '3'}
+ ''';
++    test('data_error describes firestore_error and manual', () {
++      for (final values in [
++        "core: '2', firestore: '3', protocol: '2'",
++        "core: '1', firestore: '2', protocol: '3'",
++      ]) {
++        final text = good
++            .replaceAll('legacy_rule', 'data_error')
++            .replaceAll("core: '2', firestore: '3', protocol: '3'", values);
++        expect(
++          KnownCorrections.parse(text).corrections.single.category.wire,
++          'data_error',
++        );
++      }
++    });
++
++    test('pinned values in compare_report are masked unless they look like '
++        'values compare prints', () {
++      final item = run().discrepancies.first;
++      String yaml(String protocol) =>
++          '''
++corrections:
++  - id: c-1
++    category: legacy_rule
++    what: w
++    why: y
++    approved_by: owner
++    items:
++      - {id: ${item.id}, core: '17C', firestore: '(none)', protocol: '$protocol'}
++''';
++      for (final (protocol, shownAs) in [
++        ('Synth Pseudonym Seven', null),
++        ('bye', 'protocol bye'),
++        ('-', 'protocol -'),
++        ('12', 'protocol 12'),
++      ]) {
++        final r = run(with_: KnownCorrections.parse(yaml(protocol)));
++        final report = renderCompareReport(r, slug: 'compare-unit');
++        expect(report, contains('described values changed: `c-1` approved '));
++        expect(report, contains('core 17C, Firestore (none), '));
++        if (shownAs == null) {
++          expect(report, isNot(contains(protocol)));
++          expect(report, contains('protocol value #'));
++        } else {
++          expect(report, contains(shownAs));
++        }
++      }
++    });
++
+     test('the synthetic file round-trips', () {
+       final text = File(
+         '${dir.path}/known_corrections.yaml',
+diff --git a/tools/atyrau/test/it/compare_test.dart b/tools/atyrau/test/it/compare_test.dart
+index c0446ba..b288786 100644
+--- a/tools/atyrau/test/it/compare_test.dart
++++ b/tools/atyrau/test/it/compare_test.dart
+@@ -9,6 +9,9 @@ import 'package:atyrau/src/corrections.dart';
+ import 'package:atyrau/src/firestore/reader.dart';
+ import 'package:atyrau/src/import/command.dart';
+ import 'package:atyrau/src/import/registry.dart';
++import 'package:atyrau/src/import/session.dart';
++import 'package:atyrau/src/import/structure.dart';
++import 'package:atyrau/src/firestore/model.dart';
+ import 'package:atyrau/src/precheck.dart';
+ import 'package:atyrau/src/protocols.dart';
+ import 'package:atyrau/src/synth.dart';
+@@ -28,6 +31,7 @@ void main() {
+   late Directory dir;
+   late FirestoreExport ex;
+   late String slug;
++  late String operator;
+ 
+   Map<String, Object?> caseOf(String name) => [
+     for (final c in bundle.manifest['cases']! as List<Object?>)
+@@ -84,7 +88,7 @@ void main() {
+ 
+   setUpAll(() async {
+     admin = await openAdmin();
+-    final operator = await createOperator(admin);
++    operator = await createOperator(admin);
+     dir = tempDir('atyrau_it_compare_');
+     bundle = synth(1)..writeTo(dir.path);
+     ex = readExport('${dir.path}/export');
+@@ -346,4 +350,131 @@ from public.organization limit 1'''),
+       ),
+     );
+   });
++  test('final review probe 2: a stage whose fold failed, was folded by '
++      'another core version or lags the journal makes compare and import '
++      'exit 2', () async {
++    final st = StructureIds(ImportIds(slug));
++    final failed = st.bracketStage(Discipline.puta, Category.mens);
++    final stale = st.qualificationStage(Discipline.qalqan, Category.womens);
++    final behind = st.qualificationStage(Discipline.jamby, Category.mens);
++    final saved = await admin.execute(
++      Sql.named('''
++select stage_id::text, error, core_version, computed_at_seq
++from public.proj_stage_status where stage_id = any(@s::uuid[])'''),
++      parameters: {
++        's': [failed, stale, behind],
++      },
++    );
++    expect(saved, hasLength(3));
++    addTearDown(() async {
++      for (final r in saved) {
++        await admin.execute(
++          Sql.named('''
++update public.proj_stage_status
++set error = @e, core_version = @v, computed_at_seq = @q
++where stage_id = @s::uuid'''),
++          parameters: {'s': r[0], 'e': r[1], 'v': r[2], 'q': r[3]},
++        );
++      }
++    });
++    await admin.execute(
++      Sql.named(
++        "update public.proj_stage_status set error = 'probe' "
++        'where stage_id = @s::uuid',
++      ),
++      parameters: {'s': failed},
++    );
++    await admin.execute(
++      Sql.named(
++        "update public.proj_stage_status set core_version = '0.0.1' "
++        'where stage_id = @s::uuid',
++      ),
++      parameters: {'s': stale},
++    );
++    await admin.execute(
++      Sql.named(
++        'update public.proj_stage_status set computed_at_seq = 1 '
++        'where stage_id = @s::uuid',
++      ),
++      parameters: {'s': behind},
++    );
++    const lines = [
++      '`Puta/Mens bracket`: the core fold failed',
++      '`Qalqan/Womens qualification`: folded by core 0.0.1, this tool runs '
++          'core ',
++      '`Jamby/Mens qualification`: projections behind the journal (computed '
++          'at seq 1, last admitted event seq ',
++    ];
++
++    final (code, report) = await compare(
++      corrections: '${dir.path}/known_corrections.yaml',
++      report: 'compare_probe2.md',
++    );
++    expect(code, ExitCodes.unresolved, reason: report);
++    for (final l in lines) {
++      expect(report, contains(l));
++    }
++    expect(report, isNot(contains('probe')));
++
++    final again = await runImport(
++      export: ex,
++      dbUrl: itDbUrl,
++      operator: operator,
++      decisions: PrecheckDecisions.parse(
++        File('${dir.path}/precheck_decisions.yaml').readAsStringSync(),
++      ),
++      registry: RegistryDecisions(),
++      expected: readProtocolDir('${dir.path}/expected'),
++      slug: slug,
++    );
++    final importReport = renderImportReport(again);
++    expect(again.notAccepted, isEmpty, reason: importReport);
++    expect(again.clean, isFalse, reason: importReport);
++    for (final l in lines) {
++      expect(importReport, contains(l));
++    }
++  });
++  test('final review probe 7: a missing corrections file is an empty set '
++      '(first run): compare writes its report and exits 2, not 1', () async {
++    final missing = '${dir.path}/nonexistent.yaml';
++    final (code, report) = await compare(
++      corrections: missing,
++      report: 'compare_probe7.md',
++    );
++    expect(code, ExitCodes.unresolved, reason: report);
++    expect(report, contains('undescribed discrepanc'));
++    expect(
++      report,
++      contains('known_corrections.yaml was not found: no corrections yet'),
++    );
++  });
++  test('final review probe 5: expected without unreconciled.csv — compare '
++      'refuses (exit 1, clear message) instead of comparing', () async {
++    final copy = Directory('${dir.path}/expected_no_unrec')..createSync();
++    for (final f in Directory('${dir.path}/expected').listSync()) {
++      if (f is File && !f.path.endsWith('/unreconciled.csv')) {
++        f.copySync('${copy.path}/${f.uri.pathSegments.last}');
++      }
++    }
++    final (code, out, err) = await cli([
++      'compare',
++      '${dir.path}/export',
++      copy.path,
++      '--db',
++      itDbUrl,
++      '--slug',
++      slug,
++      '--report',
++      '${dir.path}/compare_probe5.md',
++      '--corrections',
++      '${dir.path}/known_corrections.yaml',
++    ]);
++    expect(code, ExitCodes.error, reason: '$out\n$err');
++    expect(
++      err,
++      contains('unreconciled.csv not found: ${copy.path}/unreconciled.csv'),
++    );
++    expect(err, isNot(contains('Exception')));
++    expect(File('${dir.path}/compare_probe5.md').existsSync(), isFalse);
++  });
+ }
+diff --git a/tools/atyrau/test/it/import_events_test.dart b/tools/atyrau/test/it/import_events_test.dart
+index 4b0184d..e823753 100644
+--- a/tools/atyrau/test/it/import_events_test.dart
++++ b/tools/atyrau/test/it/import_events_test.dart
+@@ -114,6 +114,62 @@ FirestoreExport fixtureExport(FirestoreExport ex) {
+   );
+ }
+ 
++/// Both protest ids of the import under [ids] already exist in a fixture
++/// tournament of this test: that import's `protest.filed` is rejected
++/// (`protest_exists`). Returns (qualification protest id, match protest id).
++Future<(String, String)> plantProtestCollisions(
++  Connection admin,
++  String operator,
++  FirestoreExport ex,
++  ImportIds ids,
++  String tag,
++) async {
++  final fixture = await runImport(
++    export: fixtureExport(ex),
++    dbUrl: itDbUrl,
++    operator: operator,
++    decisions: PrecheckDecisions.empty,
++    registry: RegistryDecisions(),
++    slug: uniqueSlug('$tag-fixture'),
++  );
++  expect(fixture.notAccepted, isEmpty);
++  final earlier = (await admin.execute(
++    Sql.named('''
++select u.tournament_id::text, u.stage_id::text, u.id::text, 1
++from public.result_unit u where u.tournament_id = @t::uuid
++order by u.id limit 1'''),
++    parameters: {'t': fixture.structure.tournament},
++  )).single;
++  final spare = await admin.execute(
++    Sql.named('''
++select l.event_id::text from public.event_log l
++where l.tournament_id = @t::uuid and l.type = 'stage.started'
++order by l.event_id limit 2'''),
++    parameters: {'t': earlier[0]},
++  );
++  expect(spare, hasLength(2));
++  String protestOf(ProtestRecordType type) =>
++      ex.protests.entries.singleWhere((e) => e.value.recordType == type).key;
++  final qualProtest = protestOf(ProtestRecordType.qualification);
++  final matchProtest = protestOf(ProtestRecordType.match);
++  for (final (k, id) in [(0, qualProtest), (1, matchProtest)]) {
++    await admin.execute(
++      Sql.named('''
++insert into public.protest_case (id, tournament_id, stage_id, unit_id, side, filed_event_id)
++values (@id::uuid, @t::uuid, @s::uuid, @u::uuid, @side, @e::uuid)'''),
++      parameters: {
++        'id': ids.of('protest/$id'),
++        't': earlier[0],
++        's': earlier[1],
++        'u': earlier[2],
++        'side': earlier[3],
++        'e': spare[k][0],
++      },
++    );
++  }
++  return (qualProtest, matchProtest);
++}
++
+ void main() {
+   late Connection admin;
+   late String operator;
+@@ -470,55 +526,75 @@ group by 1 order by 1'''),
+     expect(File(registryFile).readAsStringSync(), result.decisions.toYaml());
+   });
+ 
+-  test('a stage is certified only when its protests went in and the core '
+-      'reports no flag on it', () async {
+-    final slug = uniqueSlug('certify');
++  test('final review probe 1: a re-run without --reset answers duplicate '
++      'for events rejected in the first run; they stay not accepted with '
++      'the original status and reason', () async {
++    final slug = uniqueSlug('dup-rejected');
+     final ids = ImportIds(slug);
+-    // Both protest ids of this run already exist in a fixture tournament of
+-    // this test: their protest.filed is rejected (protest_exists).
+-    final fixture = await runImport(
+-      export: fixtureExport(ex),
++    final (qualProtest, matchProtest) = await plantProtestCollisions(
++      admin,
++      operator,
++      ex,
++      ids,
++      'dup-rejected',
++    );
++    Future<ImportResult> run() => runImport(
++      export: ex,
+       dbUrl: itDbUrl,
+       operator: operator,
+-      decisions: PrecheckDecisions.empty,
++      decisions: decisions,
+       registry: RegistryDecisions(),
+-      slug: uniqueSlug('certify-fixture'),
++      expected: expected,
++      slug: slug,
+     );
+-    expect(fixture.notAccepted, isEmpty);
+-    final earlier = (await admin.execute(
+-      Sql.named('''
+-select u.tournament_id::text, u.stage_id::text, u.id::text, 1
+-from public.result_unit u where u.tournament_id = @t::uuid
+-order by u.id limit 1'''),
+-      parameters: {'t': fixture.structure.tournament},
+-    )).single;
+-    final spare = await admin.execute(
+-      Sql.named('''
+-select l.event_id::text from public.event_log l
+-where l.tournament_id = @t::uuid and l.type = 'stage.started'
+-order by l.event_id limit 2'''),
+-      parameters: {'t': earlier[0]},
+-    );
+-    expect(spare, hasLength(2));
+-    String protestOf(ProtestRecordType type) =>
+-        ex.protests.entries.singleWhere((e) => e.value.recordType == type).key;
+-    final qualProtest = protestOf(ProtestRecordType.qualification);
+-    final matchProtest = protestOf(ProtestRecordType.match);
+-    for (final (k, id) in [(0, qualProtest), (1, matchProtest)]) {
+-      await admin.execute(
+-        Sql.named('''
+-insert into public.protest_case (id, tournament_id, stage_id, unit_id, side, filed_event_id)
+-values (@id::uuid, @t::uuid, @s::uuid, @u::uuid, @side, @e::uuid)'''),
+-        parameters: {
+-          'id': ids.of('protest/$id'),
+-          't': earlier[0],
+-          's': earlier[1],
+-          'u': earlier[2],
+-          'side': earlier[3],
+-          'e': spare[k][0],
+-        },
++    final first = await run();
++    final filed = {'protest/$qualProtest/filed', 'protest/$matchProtest/filed'};
++    expect({
++      for (final o in first.notAccepted)
++        if (filed.contains(o.key)) o.key,
++    }, filed);
++
++    final second = await run();
++    final report = renderImportReport(second);
++    expect(second.clean, isFalse, reason: report);
++    for (final key in filed) {
++      final o = second.events.outcomes.singleWhere((o) => o.key == key);
++      expect(o.result.status, 'duplicate');
++      expect(o.result.originalStatus, 'rejected');
++      expect(o.result.ok, isFalse);
++      expect(second.notAccepted, contains(o));
++      expect(
++        report,
++        contains(
++          '| `$key` | protest.filed | duplicate | original rejected '
++          'protest_exists |',
++        ),
+       );
+     }
++    expect(
++      report,
++      isNot(contains('Every event was accepted (or is a duplicate')),
++    );
++    // Duplicates of accepted events stay ok.
++    expect(
++      second.events.outcomes.where(
++        (o) => o.result.status == 'duplicate' && o.result.ok,
++      ),
++      isNotEmpty,
++    );
++  });
++
++  test('a stage is certified only when its protests went in and the core '
++      'reports no flag on it', () async {
++    final slug = uniqueSlug('certify');
++    final ids = ImportIds(slug);
++    final (qualProtest, matchProtest) = await plantProtestCollisions(
++      admin,
++      operator,
++      ex,
++      ids,
++      'certify',
++    );
+     // Puta Mens, first-round match 2 played by an athlete of match 1.
+     final changed = withSlot1(
+       ex,
+diff --git a/tools/atyrau/test/precheck_test.dart b/tools/atyrau/test/precheck_test.dart
+index 58c778a..80a9673 100644
+--- a/tools/atyrau/test/precheck_test.dart
++++ b/tools/atyrau/test/precheck_test.dart
+@@ -441,6 +441,37 @@ protest_outcomes:
+       ),
+       ('not a map', '- a\n', 'map'),
+       ('invalid yaml', 'decisions: [\n', 'YAML'),
++      (
++        'bracket_size on a format_param/bracket_size id (the size is the '
++            "bracket_config's)",
++        'decisions:\n  "format_param/bracket_size/Jamby/Womens": '
++            '{decision: format_param, bracket_size: 8}\n',
++        'bracket_size is only for bracket_config_missing',
++      ),
++      (
++        'bracket_size on any other id',
++        'decisions:\n  total_mismatch/athletes/a/Jamby: '
++            '{decision: data_error, bracket_size: 16}\n',
++        'bracket_size is only for bracket_config_missing',
++      ),
++      (
++        'bracket_config_missing decided data_error',
++        'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
++            '{decision: data_error, bracket_size: 16}\n',
++        'must be {decision: format_param, bracket_size: N}',
++      ),
++      (
++        'bracket_config_missing decided fix',
++        'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
++            '{decision: fix, bracket_size: 16}\n',
++        'must be {decision: format_param, bracket_size: N}',
++      ),
++      (
++        'bracket_config_missing without a size',
++        'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
++            'format_param\n',
++        'must be {decision: format_param, bracket_size: N}',
++      ),
+     ]) {
+       test('rejects: $name', () {
+         expect(
+@@ -456,6 +487,28 @@ protest_outcomes:
+       });
+     }
+ 
++    test('bracket_config_missing decided format_param with a size resolves '
++        'its item', () {
++      final items = [
++        PrecheckItem(
++          kind: 'bracket_config_missing',
++          path: 'bracket_config',
++          detail: 'Jamby/Womens',
++          level: ItemLevel.decision,
++          message: 'm',
++        ),
++      ];
++      final result = evaluate(
++        items,
++        PrecheckDecisions.parse(
++          'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
++          '{decision: format_param, bracket_size: 16}\n',
++        ),
++      );
++      expect(result.exitCode, ExitCodes.ok);
++      expect(result.unresolved, isEmpty);
++    });
++
+     test('decisions for no item are listed, not blocking', () {
+       final items = [
+         PrecheckItem(
+diff --git a/tools/atyrau/test/run_test.dart b/tools/atyrau/test/run_test.dart
+index 2f19c53..ae16669 100644
+--- a/tools/atyrau/test/run_test.dart
++++ b/tools/atyrau/test/run_test.dart
+@@ -45,16 +45,34 @@ void main() {
+   setUp(() {
+     dir = Directory.systemTemp.createTempSync('atyrau_run_');
+     addTearDown(() => dir.deleteSync(recursive: true));
++    // The inputs the pre-flight check looks for (contents are the steps'
++    // business; the steps are fakes here).
++    Directory('${dir.path}/export').createSync();
++    File('${dir.path}/export/manifest.json').writeAsStringSync('{}');
++    Directory('${dir.path}/expected').createSync();
++    for (final f in [
++      'protocol_qualification.csv',
++      'protocol_bracket.csv',
++      'unreconciled.csv',
++    ]) {
++      File('${dir.path}/expected/$f').writeAsStringSync('');
++    }
++    File('${dir.path}/kc.yaml').writeAsStringSync('corrections: []\n');
+   });
+ 
+   RunArgs args({
+     String db = defaultDbUrl,
+     bool reset = false,
+     String? operator,
++    String? exportDir,
++    String? expectedDir,
++    String? corrections,
++    String? registry,
+   }) => RunArgs(
+-    exportDir: 'export',
+-    expectedDir: 'expected',
+-    corrections: 'kc.yaml',
++    exportDir: exportDir ?? '${dir.path}/export',
++    expectedDir: expectedDir ?? '${dir.path}/expected',
++    corrections: corrections ?? '${dir.path}/kc.yaml',
++    registry: registry,
+     dbUrl: db,
+     outDir: '${dir.path}/reports',
+     reset: reset,
+@@ -86,11 +104,11 @@ void main() {
+       ]);
+       final imp = f.args[1] as ImportArgs;
+       expect(imp.operator, localOperatorId);
+-      expect(imp.expectedDir, 'expected');
++      expect(imp.expectedDir, '${dir.path}/expected');
+       expect(imp.registry, '${dir.path}/reports/registry_decisions.yaml');
+       expect(imp.report, '${dir.path}/reports/import_report.md');
+       final cmp = f.args[3] as CompareArgs;
+-      expect(cmp.corrections, 'kc.yaml');
++      expect(cmp.corrections, '${dir.path}/kc.yaml');
+       expect(cmp.report, '${dir.path}/reports/compare_report.md');
+       expect(out, contains('run: done'));
+       expect(Directory('${dir.path}/reports').existsSync(), isTrue);
+@@ -162,6 +180,73 @@ void main() {
+     expect(findSupabaseProject(deep.path), Directory(dir.path).absolute.path);
+   });
+ 
++  test('pre-flight: missing inputs stop the run before anything is touched, '
++      'one clear line per path (no raw exception)', () async {
++    final f = Fake();
++    final (code, _, err) = await go(
++      f,
++      args(
++        reset: true,
++        exportDir: '${dir.path}/no-export',
++        expectedDir: '${dir.path}/no-expected',
++        registry: '${dir.path}/no-dir/registry_decisions.yaml',
++      ),
++    );
++    expect(code, ExitCodes.error);
++    expect(f.calls, isEmpty);
++    expect(err, contains('export folder not found: ${dir.path}/no-export'));
++    expect(err, contains('expected folder not found: ${dir.path}/no-expected'));
++    expect(err, contains('folder of --registry not found: ${dir.path}/no-dir'));
++    expect(err, isNot(contains('Exception')));
++
++    File('${dir.path}/expected/protocol_bracket.csv').deleteSync();
++    File('${dir.path}/expected/unreconciled.csv').deleteSync();
++    File('${dir.path}/export/manifest.json').deleteSync();
++    final (code2, _, err2) = await go(f, args());
++    expect(code2, ExitCodes.error);
++    expect(f.calls, isEmpty);
++    expect(err2, contains('${dir.path}/export/manifest.json'));
++    expect(err2, contains('${dir.path}/expected/protocol_bracket.csv'));
++    expect(
++      err2,
++      contains(
++        'unreconciled.csv not found: ${dir.path}/expected/unreconciled.csv',
++      ),
++    );
++  });
++
++  test(
++    'final review probe 7: a missing corrections (and decisions) file is '
++    'no error on the first run — the run says so and every step runs',
++    () async {
++      final f = Fake();
++      final (code, out, err) = await go(
++        f,
++        args(corrections: '${dir.path}/nonexistent.yaml'),
++      );
++      expect(code, ExitCodes.ok, reason: err);
++      expect(f.calls, [
++        'others',
++        'precheck',
++        'operator',
++        'import',
++        'recompute',
++        'compare',
++      ]);
++      expect(
++        out,
++        contains(
++          'corrections file not found: ${dir.path}/nonexistent.yaml — no '
++          'corrections yet',
++        ),
++      );
++      expect(
++        (f.args[3] as CompareArgs).corrections,
++        '${dir.path}/nonexistent.yaml',
++      );
++    },
++  );
++
+   test('the binary knows the command', () {
+     expect(commandHandlers.keys, contains('run'));
+   });

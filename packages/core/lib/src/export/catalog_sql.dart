@@ -6,8 +6,17 @@ import 'sql_literal.dart';
 export 'sql_literal.dart';
 
 /// Пути от корня репозитория (дополнение §3).
+///
+/// Каталог v2 (подпроект 5): `match.completed` разрешён импорту. Миграция v1
+/// (`20260924000600_core_catalog_v1.sql`) уже применена и не меняется;
+/// v2 — полная новая копия каталога (`on conflict do update`).
+///
+/// Каталог v3 (подпроект 5, 5c): `entry.status_changed` разрешён импорту.
+/// v1 и v2 применены и не меняются; v3 — та же полная копия, от v2 она
+/// отличается одной строкой (`entry.status_changed`,
+/// `legacy_import_allowed = true`).
 const catalogMigrationFile =
-    'supabase/migrations/20260924000600_core_catalog_v1.sql';
+    'supabase/migrations/20260929000900_core_catalog_v3.sql';
 const catalogTestFile = 'supabase/tests/generated/catalog.test.sql';
 
 List<String> _types() =>

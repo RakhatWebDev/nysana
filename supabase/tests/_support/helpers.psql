@@ -9,6 +9,7 @@ drop schema if exists tests cascade;
 create schema tests;
 grant usage on schema tests to anon, authenticated, nysana_import, nysana_worker;
 -- pgTAP живёт в extensions; у служебных ролей USAGE на неё нет (откатывается с тестом).
+-- Dart-тесты (вне транзакции) забирают это право сразу после подключения помощников.
 grant usage on schema extensions to nysana_import, nysana_worker;
 
 -- Вход: подставляет JWT-claims, которые читает auth.uid(). `session_id` —

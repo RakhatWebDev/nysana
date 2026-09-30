@@ -105,6 +105,24 @@ void main() {
       ),
       ['draw_not_allowed_for_legacy_import'],
     );
+    // Подпроект 5 (§7.5): перенесённый матч завершается тем же событием.
+    expect(
+      validateEvent(
+        ev('match.completed', {'match_id': match}, source: 'legacy_import'),
+      ),
+      isA<EventOk>(),
+    );
+    // Подпроект 5 (5c): несостоявшийся финал — dns обоих финалистов.
+    expect(
+      validateEvent(
+        ev('entry.status_changed', {
+          'entry_id': match,
+          'status': 'dns',
+          'reason_code': 'legacy_final_not_played',
+        }, source: 'legacy_import'),
+      ),
+      isA<EventOk>(),
+    );
   });
 
   test('corrections and voids must supersede; nothing else may', () {

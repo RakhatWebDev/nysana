@@ -211,6 +211,11 @@ ProjectionSet _foldAggregate(
   String coreVersion,
 ) {
   final competitions = <List<FinalPlace>>[];
+  // Очки участников программ для `qualification_total` (сумма попаданий в
+  // квалификации): из свёртки ядра, не из проекций, и независимо от того,
+  // досчитана ли сетка программы; `dsq` сетки при annul_all исключает
+  // участника (qualificationTotals).
+  final programTotals = <Map<String, int>>[];
   final groupOfEntry = <String, String>{};
   for (final source in snap.sources) {
     final qualification = foldQualification(source.qualification.snapshot, [
@@ -221,6 +226,13 @@ ProjectionSet _foldAggregate(
         : foldElimination(source.elimination!, [
             for (final e in source.eliminationEvents) e.toCoreEvent(),
           ]);
+    programTotals.add(
+      qualificationTotals(
+        qualification: qualification,
+        elimination: elimination,
+        dsqEffect: source.dsqEffect,
+      ),
+    );
     final ranking = finalRanking(
       qualification: qualification,
       elimination: elimination,
@@ -232,6 +244,7 @@ ProjectionSet _foldAggregate(
   final rows = teamStanding(
     params: snap.params,
     competitions: competitions,
+    programTotals: programTotals,
     groupOfEntry: groupOfEntry,
   );
 

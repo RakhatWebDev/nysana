@@ -1,0 +1,7 @@
+# Integration tests (test/it, tag `it`) need the local Supabase stack
+# (127.0.0.1:54322) and share one database: run them one file at a time.
+# CI: atyrau.yml runs `dart test -x it`, db.yml runs `dart test -t it`.
+concurrency: 1
+tags:
+  it:
+    timeout: 10x

@@ -19,14 +19,14 @@ final class FinalPlace {
   };
 }
 
-List<FinalPlace>? finalRanking({
+/// Статус заявки программы по обоим этапам: статус сетки поверх
+/// квалификационного, но `dsq` из любого источника сильнее —
+/// дисквалификация в квалификации не «снимается» статусом active, с которым
+/// участник вошёл в сетку. Общий для итоговых мест и командного зачёта.
+Map<String, EntryStatus> programStatuses({
   required QualificationState qualification,
   EliminationState? elimination,
-  required DsqEffect dsqEffect,
 }) {
-  // Статус сетки поверх квалификационного, но `dsq` из любого источника
-  // сильнее: дисквалификация в квалификации не «снимается» статусом active,
-  // с которым участник вошёл в сетку.
   final status = <String, EntryStatus>{
     for (final r in qualification.standings) r.entryId: r.status,
   };
@@ -35,6 +35,18 @@ List<FinalPlace>? finalRanking({
       if (status[key] != EntryStatus.dsq) status[key] = value;
     }
   }
+  return status;
+}
+
+List<FinalPlace>? finalRanking({
+  required QualificationState qualification,
+  EliminationState? elimination,
+  required DsqEffect dsqEffect,
+}) {
+  final status = programStatuses(
+    qualification: qualification,
+    elimination: elimination,
+  );
   bool removed(String id) =>
       dsqEffect == DsqEffect.annulAll && status[id] == EntryStatus.dsq;
   final qualPos = {

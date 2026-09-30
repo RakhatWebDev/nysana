@@ -1,0 +1,2796 @@
+diff --git a/.github/workflows/atyrau.yml b/.github/workflows/atyrau.yml
+new file mode 100644
+index 0000000..6b4de72
+--- /dev/null
++++ b/.github/workflows/atyrau.yml
+@@ -0,0 +1,18 @@
++name: atyrau
++on: push
++
++jobs:
++  atyrau:
++    runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: tools/atyrau
++    steps:
++      - uses: actions/checkout@v4
++      - uses: dart-lang/setup-dart@v1
++        with:
++          sdk: 3.10.7
++      - run: dart pub get
++      - run: dart format --output=none --set-exit-if-changed .
++      - run: dart analyze --fatal-infos
++      - run: dart test
+diff --git a/tools/atyrau/analysis_options.yaml b/tools/atyrau/analysis_options.yaml
+new file mode 100644
+index 0000000..2266e2f
+--- /dev/null
++++ b/tools/atyrau/analysis_options.yaml
+@@ -0,0 +1,12 @@
++include: package:lints/recommended.yaml
++
++analyzer:
++  language:
++    strict-casts: true
++    strict-inference: true
++    strict-raw-types: true
++
++linter:
++  rules:
++    - avoid_dynamic_calls
++    - prefer_final_locals
+diff --git a/tools/atyrau/bin/atyrau.dart b/tools/atyrau/bin/atyrau.dart
+new file mode 100644
+index 0000000..04bc0c8
+--- /dev/null
++++ b/tools/atyrau/bin/atyrau.dart
+@@ -0,0 +1,10 @@
++import 'dart:io';
++
++import 'package:atyrau/src/cli.dart';
++
++Future<void> main(List<String> args) async {
++  final code = await runCli(args, out: stdout, err: stderr);
++  await stdout.flush();
++  await stderr.flush();
++  exit(code);
++}
+diff --git a/tools/atyrau/lib/src/cli.dart b/tools/atyrau/lib/src/cli.dart
+new file mode 100644
+index 0000000..2f0ff79
+--- /dev/null
++++ b/tools/atyrau/lib/src/cli.dart
+@@ -0,0 +1,320 @@
++import 'package:args/args.dart';
++
++/// Process exit codes of the tool.
++abstract final class ExitCodes {
++  /// Success.
++  static const ok = 0;
++
++  /// Error: bad usage, unreadable input, failed step.
++  static const error = 1;
++
++  /// Undescribed discrepancies (compare) or unresolved precheck items.
++  static const unresolved = 2;
++}
++
++/// Default database URL of the local Supabase stack.
++const defaultDbUrl = 'postgres://postgres:postgres@127.0.0.1:54322/postgres';
++
++/// Parsed arguments of one command.
++sealed class CommandArgs {
++  const CommandArgs();
++}
++
++class PrecheckArgs extends CommandArgs {
++  const PrecheckArgs({required this.exportDir, required this.report});
++
++  final String exportDir;
++  final String report;
++}
++
++class ImportArgs extends CommandArgs {
++  const ImportArgs({
++    required this.exportDir,
++    required this.dbUrl,
++    required this.report,
++  });
++
++  final String exportDir;
++  final String dbUrl;
++  final String report;
++}
++
++class RecomputeArgs extends CommandArgs {
++  const RecomputeArgs({required this.dbUrl});
++
++  final String dbUrl;
++}
++
++class CompareArgs extends CommandArgs {
++  const CompareArgs({
++    required this.exportDir,
++    required this.expectedDir,
++    required this.corrections,
++    required this.report,
++    required this.dbUrl,
++  });
++
++  final String exportDir;
++  final String expectedDir;
++
++  /// Path of `known_corrections.yaml`, null when not given.
++  final String? corrections;
++  final String report;
++  final String dbUrl;
++}
++
++class RunArgs extends CommandArgs {
++  const RunArgs({
++    required this.exportDir,
++    required this.expectedDir,
++    required this.corrections,
++    required this.dbUrl,
++    required this.outDir,
++  });
++
++  final String exportDir;
++  final String expectedDir;
++  final String? corrections;
++  final String dbUrl;
++
++  /// Directory that receives the four reports.
++  final String outDir;
++}
++
++class SynthArgs extends CommandArgs {
++  const SynthArgs({required this.seed, required this.outDir});
++
++  final int seed;
++  final String outDir;
++}
++
++/// Thrown for a usage error; the message is shown with the command usage.
++class UsageError implements Exception {
++  UsageError(this.message);
++
++  final String message;
++
++  @override
++  String toString() => message;
++}
++
++/// One CLI command: its parser and how to turn parsed results into typed args.
++class CommandSpec {
++  CommandSpec({
++    required this.name,
++    required this.summary,
++    required this.parser,
++    required this.build,
++    this.positionals = const [],
++  });
++
++  final String name;
++  final String summary;
++  final ArgParser parser;
++
++  /// Names of the required positional arguments, in order.
++  final List<String> positionals;
++  final CommandArgs Function(ArgResults results) build;
++
++  String get usage {
++    final pos = positionals.map((p) => ' <$p>').join();
++    final opts = parser.usage;
++    return 'atyrau $name$pos [options]\n  $summary'
++        '${opts.isEmpty ? '' : '\n$opts'}';
++  }
++
++  CommandArgs parse(List<String> args) {
++    final ArgResults results;
++    try {
++      results = parser.parse(args);
++    } on FormatException catch (e) {
++      throw UsageError(e.message);
++    }
++    if (results.rest.length < positionals.length) {
++      throw UsageError(
++        'missing argument <${positionals[results.rest.length]}>',
++      );
++    }
++    if (results.rest.length > positionals.length) {
++      throw UsageError(
++        'unexpected argument "${results.rest[positionals.length]}"',
++      );
++    }
++    return build(results);
++  }
++}
++
++String _required(ArgResults r, String name) {
++  final v = r.option(name);
++  if (v == null || v.isEmpty) {
++    throw UsageError('missing required option --$name');
++  }
++  return v;
++}
++
++int _seed(ArgResults r) {
++  final raw = _required(r, 'seed');
++  final v = int.tryParse(raw);
++  if (v == null) {
++    throw UsageError('--seed must be an integer, got "$raw"');
++  }
++  return v;
++}
++
++List<CommandSpec> buildCommands() => [
++  CommandSpec(
++    name: 'precheck',
++    summary: 'Check the export (manifest, shots, sums) and write the report.',
++    positionals: ['export'],
++    parser: ArgParser()
++      ..addOption(
++        'report',
++        defaultsTo: 'precheck_report.md',
++        help: 'Report file.',
++      ),
++    build: (r) =>
++        PrecheckArgs(exportDir: r.rest[0], report: r.option('report')!),
++  ),
++  CommandSpec(
++    name: 'import',
++    summary: 'Import the export through submit_events as nysana_import.',
++    positionals: ['export'],
++    parser: ArgParser()
++      ..addOption('db', help: 'Database URL (required).')
++      ..addOption(
++        'report',
++        defaultsTo: 'import_report.md',
++        help: 'Report file.',
++      ),
++    build: (r) => ImportArgs(
++      exportDir: r.rest[0],
++      dbUrl: _required(r, 'db'),
++      report: r.option('report')!,
++    ),
++  ),
++  CommandSpec(
++    name: 'recompute',
++    summary: 'Run the real worker until the queue and cursor are empty.',
++    parser: ArgParser()..addOption('db', help: 'Database URL (required).'),
++    build: (r) => RecomputeArgs(dbUrl: _required(r, 'db')),
++  ),
++  CommandSpec(
++    name: 'compare',
++    summary:
++        'Compare core, Firestore and protocols; exit 2 on undescribed '
++        'discrepancies.',
++    positionals: ['export', 'expected'],
++    parser: ArgParser()
++      ..addOption('db', defaultsTo: defaultDbUrl, help: 'Database URL.')
++      ..addOption('corrections', help: 'known_corrections.yaml.')
++      ..addOption(
++        'report',
++        defaultsTo: 'compare_report.md',
++        help: 'Report file.',
++      ),
++    build: (r) => CompareArgs(
++      exportDir: r.rest[0],
++      expectedDir: r.rest[1],
++      corrections: r.option('corrections'),
++      report: r.option('report')!,
++      dbUrl: r.option('db')!,
++    ),
++  ),
++  CommandSpec(
++    name: 'run',
++    summary: 'precheck, import, recompute and compare on a clean local stack.',
++    parser: ArgParser()
++      ..addOption('export', help: 'Export directory (required).')
++      ..addOption('expected', help: 'Expected protocols directory (required).')
++      ..addOption('corrections', help: 'known_corrections.yaml.')
++      ..addOption('db', defaultsTo: defaultDbUrl, help: 'Database URL.')
++      ..addOption('out', defaultsTo: '.', help: 'Directory for the reports.'),
++    build: (r) => RunArgs(
++      exportDir: _required(r, 'export'),
++      expectedDir: _required(r, 'expected'),
++      corrections: r.option('corrections'),
++      dbUrl: r.option('db')!,
++      outDir: r.option('out')!,
++    ),
++  ),
++  CommandSpec(
++    name: 'synth',
++    summary: 'Write a synthetic export of the same shape (for CI and tests).',
++    parser: ArgParser()
++      ..addOption('seed', help: 'Integer seed (required).')
++      ..addOption('out', defaultsTo: 'synthetic_export', help: 'Directory.'),
++    build: (r) => SynthArgs(seed: _seed(r), outDir: r.option('out')!),
++  ),
++];
++
++/// A command implementation. Returns the process exit code.
++typedef CommandHandler = Future<int> Function(CommandArgs args, StringSink out);
++
++/// Runs the tool. [handlers] maps a command name to its implementation; a
++/// command without one reports that it is not implemented yet (exit 1).
++Future<int> runCli(
++  List<String> args, {
++  required StringSink out,
++  required StringSink err,
++  Map<String, CommandHandler> handlers = const {},
++}) async {
++  final commands = {for (final c in buildCommands()) c.name: c};
++  String help() {
++    final b = StringBuffer(
++      'Usage: atyrau <command> [arguments]\n\nCommands:\n',
++    );
++    for (final c in commands.values) {
++      b.writeln('  ${c.name.padRight(10)}${c.summary}');
++    }
++    b.write(
++      '\nRun "atyrau <command> --help" for the options of a command.\n'
++      'Exit codes: 0 success, 1 error, '
++      '2 undescribed discrepancies or unresolved precheck items.',
++    );
++    return b.toString();
++  }
++
++  if (args.isEmpty) {
++    err.writeln(help());
++    return ExitCodes.error;
++  }
++  final name = args.first;
++  if (name == 'help' || name == '--help' || name == '-h') {
++    out.writeln(help());
++    return ExitCodes.ok;
++  }
++  final command = commands[name];
++  if (command == null) {
++    err
++      ..writeln('Unknown command "$name".')
++      ..writeln()
++      ..writeln(help());
++    return ExitCodes.error;
++  }
++  final rest = args.sublist(1);
++  if (rest.contains('--help') || rest.contains('-h')) {
++    out.writeln(command.usage);
++    return ExitCodes.ok;
++  }
++  final CommandArgs parsed;
++  try {
++    parsed = command.parse(rest);
++  } on UsageError catch (e) {
++    err
++      ..writeln('atyrau ${command.name}: ${e.message}')
++      ..writeln()
++      ..writeln(command.usage);
++    return ExitCodes.error;
++  }
++  final handler = handlers[name];
++  if (handler == null) {
++    err.writeln('atyrau ${command.name}: not implemented yet.');
++    return ExitCodes.error;
++  }
++  try {
++    return await handler(parsed, out);
++  } on Exception catch (e) {
++    err.writeln('atyrau ${command.name}: $e');
++    return ExitCodes.error;
++  }
++}
+diff --git a/tools/atyrau/lib/src/firestore/model.dart b/tools/atyrau/lib/src/firestore/model.dart
+new file mode 100644
+index 0000000..3e5b593
+--- /dev/null
++++ b/tools/atyrau/lib/src/firestore/model.dart
+@@ -0,0 +1,1004 @@
++/// Typed documents of the old app's Firestore export.
++///
++/// The shapes come from the old app's code (lib/**/*.dart, tools/*.mjs), not
++/// from data. Parsing is strict about types (an error naming the document and
++/// field) and loud about unknown fields (a warning naming the document), so
++/// nothing in an export is dropped silently. See the field table in the
++/// task 3 report for where each field is read and written in the old code.
++library;
++
++import 'dart:convert';
++
++import 'package:crypto/crypto.dart';
++
++/// A non-fatal finding while reading an export.
++class ExportWarning {
++  const ExportWarning(this.path, this.message);
++
++  /// Document path, e.g. `matches/puta_mens_1_16_3` or
++  /// `archives/T_1/results/abc`.
++  final String path;
++  final String message;
++
++  @override
++  String toString() => '$path: $message';
++}
++
++/// Collects warnings during a read.
++class WarningSink {
++  final List<ExportWarning> items = [];
++
++  void add(String path, String message) =>
++      items.add(ExportWarning(path, message));
++}
++
++/// A document that does not have the shape the old app writes.
++class FirestoreFormatException implements Exception {
++  const FirestoreFormatException(this.path, this.message);
++
++  /// Document path (with the field name in [message]).
++  final String path;
++  final String message;
++
++  @override
++  String toString() => '$path: $message';
++}
++
++/// An enum stored as a string in Firestore.
++abstract interface class WireEnum {
++  String get wire;
++}
++
++enum Discipline implements WireEnum {
++  puta('Puta'),
++  jamby('Jamby'),
++  qalqan('Qalqan'),
++  ortaAzia('Orta Azia');
++
++  const Discipline(this.wire);
++  @override
++  final String wire;
++}
++
++enum Category implements WireEnum {
++  mens('Mens'),
++  womens('Womens');
++
++  const Category(this.wire);
++  @override
++  final String wire;
++}
++
++/// Bracket stage as stored in `matches.stage` and `bracket_config.startStage`.
++enum MatchStage implements WireEnum {
++  r32('1_32'),
++  r16('1_16'),
++  r8('1_8'),
++  r4('1_4'),
++  semi('1_2'),
++  third('third'),
++  finalStage('final');
++
++  const MatchStage(this.wire);
++  @override
++  final String wire;
++}
++
++enum MatchStatus implements WireEnum {
++  pending('pending'),
++  inProgress('in_progress'),
++  finished('finished');
++
++  const MatchStatus(this.wire);
++  @override
++  final String wire;
++}
++
++enum ProtestStatus implements WireEnum {
++  pending('pending'),
++  resolved('resolved');
++
++  const ProtestStatus(this.wire);
++  @override
++  final String wire;
++}
++
++enum ProtestRecordType implements WireEnum {
++  match('match'),
++  qualification('qualification');
++
++  const ProtestRecordType(this.wire);
++  @override
++  final String wire;
++}
++
++enum JudgeRole implements WireEnum {
++  admin('admin'),
++  judge('judge');
++
++  const JudgeRole(this.wire);
++  @override
++  final String wire;
++}
++
++/// A Firestore timestamp as `JSON.stringify` writes it in the export
++/// (`{seconds, nanoseconds}` plus `type` in current SDKs).
++class FsTimestamp {
++  const FsTimestamp(this.seconds, this.nanoseconds);
++
++  final int seconds;
++  final int nanoseconds;
++
++  DateTime get utc => DateTime.fromMicrosecondsSinceEpoch(
++    seconds * 1000000 + nanoseconds ~/ 1000,
++    isUtc: true,
++  );
++
++  @override
++  bool operator ==(Object other) =>
++      other is FsTimestamp &&
++      other.seconds == seconds &&
++      other.nanoseconds == nanoseconds;
++
++  @override
++  int get hashCode => Object.hash(seconds, nanoseconds);
++
++  @override
++  String toString() => utc.toIso8601String();
++}
++
++String _typeName(Object? v) => switch (v) {
++  null => 'null',
++  String() => 'string',
++  bool() => 'boolean',
++  int() => 'integer',
++  num() => 'non-integer number',
++  List() => 'list',
++  Map() => 'object',
++  _ => v.runtimeType.toString(),
++};
++
++/// Reads the fields of one document, tracking which keys were consumed so
++/// [finish] can warn about the rest.
++class FieldReader {
++  FieldReader(this.path, Object? raw, this.warnings)
++    : _map = raw is Map<String, dynamic>
++          ? raw
++          : throw FirestoreFormatException(
++              path,
++              'expected an object, got ${_typeName(raw)}',
++            );
++
++  final String path;
++  final WarningSink warnings;
++  final Map<String, dynamic> _map;
++  final Set<String> _seen = {};
++
++  FirestoreFormatException _bad(String key, String expected, Object? got) =>
++      FirestoreFormatException(
++        path,
++        'field $key: expected $expected, got ${_typeName(got)}',
++      );
++
++  Object? _take(String key) {
++    _seen.add(key);
++    return _map[key];
++  }
++
++  /// True when the key is present (even with a null value).
++  bool has(String key) => _map.containsKey(key);
++
++  String string(String key) {
++    final v = _take(key);
++    if (v == null) {
++      throw FirestoreFormatException(path, 'missing required field $key');
++    }
++    if (v is! String) throw _bad(key, 'string', v);
++    return v;
++  }
++
++  String stringOr(String key, String fallback) => stringOrNull(key) ?? fallback;
++
++  String? stringOrNull(String key) {
++    final v = _take(key);
++    if (v == null) return null;
++    if (v is! String) throw _bad(key, 'string', v);
++    return v;
++  }
++
++  int? intOrNull(String key) => _int(key, _take(key));
++
++  int _intRequired(String key, Object? v) =>
++      _int(key, v) ?? (throw _bad(key, 'integer', v));
++
++  int intOr(String key, int fallback) => intOrNull(key) ?? fallback;
++
++  int integer(String key) {
++    final v = _take(key);
++    if (v == null) {
++      throw FirestoreFormatException(path, 'missing required field $key');
++    }
++    return _intRequired(key, v);
++  }
++
++  int? _int(String key, Object? v) {
++    if (v == null) return null;
++    if (v is int) return v;
++    if (v is double && v == v.truncateToDouble()) return v.toInt();
++    throw _bad(key, 'integer', v);
++  }
++
++  bool? boolOrNull(String key) {
++    final v = _take(key);
++    if (v == null) return null;
++    if (v is! bool) throw _bad(key, 'boolean', v);
++    return v;
++  }
++
++  FsTimestamp? timeOrNull(String key) {
++    final v = _take(key);
++    if (v == null) return null;
++    if (v is Map<String, dynamic>) {
++      final s = v['seconds'] ?? v['_seconds'];
++      final n = v['nanoseconds'] ?? v['_nanoseconds'];
++      if (s is int && n is int) return FsTimestamp(s, n);
++    }
++    throw _bad(key, 'timestamp {seconds, nanoseconds}', v);
++  }
++
++  T enumValue<T extends WireEnum>(String key, List<T> values) {
++    final v = enumOrNull(key, values);
++    if (v == null) {
++      throw FirestoreFormatException(path, 'missing required field $key');
++    }
++    return v;
++  }
++
++  T? enumOrNull<T extends WireEnum>(String key, List<T> values) {
++    final raw = stringOrNull(key);
++    if (raw == null) return null;
++    for (final e in values) {
++      if (e.wire == raw) return e;
++    }
++    throw FirestoreFormatException(
++      path,
++      'field $key: unknown value "$raw" '
++      '(expected one of ${values.map((e) => e.wire).join(', ')})',
++    );
++  }
++
++  List<Object?>? _listOrNull(String key) {
++    final v = _take(key);
++    if (v == null) return null;
++    if (v is! List<dynamic>) throw _bad(key, 'list', v);
++    return v;
++  }
++
++  List<int> intList(String key) {
++    final raw = _listOrNull(key);
++    if (raw == null) return const [];
++    return [for (final e in raw) _intRequired(key, e)];
++  }
++
++  List<String>? stringListOrNull(String key) {
++    final raw = _listOrNull(key);
++    if (raw == null) return null;
++    return [
++      for (final e in raw)
++        e is String ? e : throw _bad(key, 'list of strings', e),
++    ];
++  }
++
++  /// A nested object as its own reader; its path is `$path/$key`.
++  FieldReader? childOrNull(String key) {
++    final v = _take(key);
++    if (v == null) return null;
++    return FieldReader('$path/$key', v, warnings);
++  }
++
++  /// The raw entries of a nested object (for maps keyed by dynamic ids).
++  Map<String, Object?>? mapOrNull(String key) {
++    final v = _take(key);
++    if (v == null) return null;
++    if (v is! Map<String, dynamic>) throw _bad(key, 'object', v);
++    return v;
++  }
++
++  /// Warns about every key that was never read.
++  void finish() {
++    for (final k in _map.keys) {
++      if (!_seen.contains(k)) warnings.add(path, 'unknown field "$k"');
++    }
++  }
++}
++
++/// Parses a `{"<int>": <int>}` map of round scores.
++Map<int, int> _roundMap(
++  FieldReader r,
++  String key,
++  RegExp keyPattern,
++  String keyShape,
++) {
++  final raw = r.mapOrNull(key);
++  if (raw == null) return const {};
++  final out = <int, int>{};
++  for (final e in raw.entries) {
++    final m = keyPattern.firstMatch(e.key);
++    if (m == null) {
++      throw FirestoreFormatException(
++        r.path,
++        'field $key: round key "${e.key}" does not look like $keyShape',
++      );
++    }
++    final v = e.value;
++    if (v == null) continue; // an unset round: same as absent in the old code
++    if (v is! int) {
++      throw FirestoreFormatException(
++        r.path,
++        'field $key.${e.key}: expected integer, got ${_typeName(v)}',
++      );
++    }
++    out[int.parse(m.group(1)!)] = v;
++  }
++  return Map.unmodifiable(
++    Map.fromEntries(out.entries.toList()..sort((a, b) => a.key - b.key)),
++  );
++}
++
++final _putaKey = RegExp(r'^r(\d+)$');
++final _roundKey = RegExp(r'^round_(\d+)$');
++
++/// `athletes/{id}`, `archives/{id}/results/{id}` and the `athlete1Data` /
++/// `athlete2Data` snapshots inside matches (which add `rank`).
++///
++/// Qualification results are stored as one integer per round, not per arrow:
++/// there are no `shots` in athlete documents.
++class AthleteDoc {
++  const AthleteDoc({
++    required this.fullName,
++    required this.country,
++    required this.category,
++    required this.disciplines,
++    required this.targetAssignment,
++    this.targetPuta,
++    this.targetJamby,
++    this.targetQalqan,
++    this.createdAt,
++    this.totalPuta = 0,
++    this.totalJamby = 0,
++    this.totalQalqan = 0,
++    this.totalOrtaAzia = 0,
++    this.lastCompletedRound,
++    this.lastCompletedRoundJamby,
++    this.lastCompletedRoundOrta,
++    this.lastCompletedRoundQalqan,
++    this.isFinished,
++    this.isFinishedJamby,
++    this.isFinishedOrta,
++    this.isFinishedQalqan,
++    this.putaRounds = const {},
++    this.jambyRounds = const {},
++    this.qalqanRounds = const {},
++    this.ortaAziaRounds = const {},
++    this.shootOffScore,
++    this.shootOffScorePuta,
++    this.shootOffScoreJamby,
++    this.shootOffScoreQalqan,
++    this.photoUrl,
++    this.lastEnteredBy,
++    this.lastEnteredAt,
++    this.isTestData,
++    this.rank,
++  });
++
++  final String fullName;
++  final String country;
++  final Category category;
++  final List<Discipline> disciplines;
++
++  /// Legacy shared target position ("12A"); '' when not assigned.
++  final String targetAssignment;
++  final String? targetPuta;
++  final String? targetJamby;
++  final String? targetQalqan;
++  final FsTimestamp? createdAt;
++  final int totalPuta;
++  final int totalJamby;
++  final int totalQalqan;
++  final int totalOrtaAzia;
++
++  /// Puta progress (the historical name without a suffix).
++  final int? lastCompletedRound;
++  final int? lastCompletedRoundJamby;
++  final int? lastCompletedRoundOrta;
++  final int? lastCompletedRoundQalqan;
++  final bool? isFinished;
++  final bool? isFinishedJamby;
++  final bool? isFinishedOrta;
++  final bool? isFinishedQalqan;
++
++  /// Round number to hits. Puta keys are `r1..r7`, the others `round_1..`.
++  final Map<int, int> putaRounds;
++  final Map<int, int> jambyRounds;
++  final Map<int, int> qalqanRounds;
++  final Map<int, int> ortaAziaRounds;
++
++  /// Legacy shared shoot-off value; the per-discipline fields win over it.
++  final int? shootOffScore;
++  final int? shootOffScorePuta;
++  final int? shootOffScoreJamby;
++  final int? shootOffScoreQalqan;
++  final String? photoUrl;
++  final String? lastEnteredBy;
++  final FsTimestamp? lastEnteredAt;
++  final bool? isTestData;
++
++  /// Seed rank; only present in the athlete snapshots inside matches.
++  final int? rank;
++
++  static AthleteDoc parse(
++    String path,
++    Object? raw,
++    WarningSink warnings, {
++    bool embedded = false,
++  }) {
++    final r = FieldReader(path, raw, warnings);
++    final doc = AthleteDoc(
++      fullName: r.string('fullName'),
++      country: r.stringOr('country', ''),
++      category: r.enumValue('category', Category.values),
++      disciplines: [
++        for (final d in r.stringListOrNull('disciplines') ?? const <String>[])
++          Discipline.values.firstWhere(
++            (e) => e.wire == d,
++            orElse: () => throw FirestoreFormatException(
++              path,
++              'field disciplines: unknown value "$d"',
++            ),
++          ),
++      ],
++      targetAssignment: r.stringOr('targetAssignment', ''),
++      targetPuta: r.stringOrNull('target_puta'),
++      targetJamby: r.stringOrNull('target_jamby'),
++      targetQalqan: r.stringOrNull('target_qalqan'),
++      createdAt: r.timeOrNull('createdAt'),
++      totalPuta: r.intOr('total_puta', 0),
++      totalJamby: r.intOr('total_jamby', 0),
++      totalQalqan: r.intOr('total_qalqan', 0),
++      totalOrtaAzia: r.intOr('total_orta_azia', 0),
++      lastCompletedRound: r.intOrNull('last_completed_round'),
++      lastCompletedRoundJamby: r.intOrNull('last_completed_round_jamby'),
++      lastCompletedRoundOrta: r.intOrNull('last_completed_round_orta'),
++      lastCompletedRoundQalqan: r.intOrNull('last_completed_round_qalqan'),
++      isFinished: r.boolOrNull('isFinished'),
++      isFinishedJamby: r.boolOrNull('isFinishedJamby'),
++      isFinishedOrta: r.boolOrNull('isFinishedOrta'),
++      isFinishedQalqan: r.boolOrNull('isFinishedQalqan'),
++      putaRounds: _roundMap(r, 'puta_rounds', _putaKey, '"r<N>"'),
++      jambyRounds: _roundMap(r, 'jamby_rounds', _roundKey, '"round_<N>"'),
++      qalqanRounds: _roundMap(r, 'qalqan_rounds', _roundKey, '"round_<N>"'),
++      ortaAziaRounds: _roundMap(
++        r,
++        'orta_azia_rounds',
++        _roundKey,
++        '"round_<N>"',
++      ),
++      shootOffScore: r.intOrNull('shootOffScore'),
++      shootOffScorePuta: r.intOrNull('shootOffScore_puta'),
++      shootOffScoreJamby: r.intOrNull('shootOffScore_jamby'),
++      shootOffScoreQalqan: r.intOrNull('shootOffScore_qalqan'),
++      photoUrl: r.stringOrNull('photoUrl'),
++      lastEnteredBy: r.stringOrNull('lastEnteredBy'),
++      lastEnteredAt: r.timeOrNull('lastEnteredAt'),
++      isTestData: r.boolOrNull('isTestData'),
++      rank: embedded ? r.intOrNull('rank') : null,
++    );
++    r.finish();
++    return doc;
++  }
++}
++
++/// One round of a duel: hits of athlete 1 and athlete 2 (null = not entered).
++class DuelRound {
++  const DuelRound(this.athlete1, this.athlete2);
++
++  final int? athlete1;
++  final int? athlete2;
++}
++
++/// `matches.liveRound`: arrow-by-arrow progress of the round in play.
++class LiveRound {
++  const LiveRound({
++    required this.round,
++    required this.shots1,
++    required this.shots2,
++    this.maxArrows,
++  });
++
++  final int round;
++  final List<int> shots1;
++  final List<int> shots2;
++  final int? maxArrows;
++
++  static LiveRound parse(FieldReader r) {
++    final v = LiveRound(
++      round: r.integer('round'),
++      shots1: r.intList('shots1'),
++      shots2: r.intList('shots2'),
++      maxArrows: r.intOrNull('maxArrows'),
++    );
++    r.finish();
++    return v;
++  }
++}
++
++/// `matches.timer`: the shot timer state (broadcast only, no scoring value).
++class MatchTimer {
++  const MatchTimer({
++    this.running,
++    this.startedAt,
++    this.durationSeconds,
++    this.phase,
++    this.athleteTurn,
++    this.shots1 = const [],
++    this.shots2 = const [],
++    this.maxShots,
++    this.roundComplete,
++    this.roundNum,
++    this.isShootOff,
++  });
++
++  final bool? running;
++  final FsTimestamp? startedAt;
++  final int? durationSeconds;
++  final String? phase;
++  final int? athleteTurn;
++  final List<int> shots1;
++  final List<int> shots2;
++  final int? maxShots;
++  final bool? roundComplete;
++  final int? roundNum;
++  final bool? isShootOff;
++
++  static MatchTimer parse(FieldReader r) {
++    final v = MatchTimer(
++      running: r.boolOrNull('running'),
++      startedAt: r.timeOrNull('startedAt'),
++      durationSeconds: r.intOrNull('durationSeconds'),
++      phase: r.stringOrNull('phase'),
++      athleteTurn: r.intOrNull('athleteTurn'),
++      shots1: r.intList('shots1'),
++      shots2: r.intList('shots2'),
++      maxShots: r.intOrNull('maxShots'),
++      roundComplete: r.boolOrNull('roundComplete'),
++      roundNum: r.intOrNull('roundNum'),
++      isShootOff: r.boolOrNull('isShootOff'),
++    );
++    r.finish();
++    return v;
++  }
++}
++
++/// `matches/{id}`. Ids look like `puta_mens_1_16_3` (lowercase discipline,
++/// category, stage, number); `third` and `final` end in `_1`.
++class MatchDoc {
++  const MatchDoc({
++    this.matchId,
++    this.discipline,
++    this.category,
++    this.stage,
++    required this.status,
++    this.athlete1Id,
++    this.athlete2Id,
++    this.athlete1Name,
++    this.athlete2Name,
++    this.athlete1Data,
++    this.athlete2Data,
++    this.score1 = 0,
++    this.score2 = 0,
++    this.winnerId,
++    this.createdAt,
++    this.roundScores = const {},
++    this.shootOff1,
++    this.shootOff2,
++    this.openedBy,
++    this.openedAt,
++    this.liveRound,
++    this.arrowsByRound = const {},
++    this.timer,
++    this.lastEnteredBy,
++    this.lastEnteredAt,
++    this.reopenedBy,
++    this.reopenedAt,
++  });
++
++  /// Field `matchId`, written only by the bracket generator.
++  final String? matchId;
++
++  /// Absent in documents written before the duel screens stamped it.
++  final Discipline? discipline;
++  final Category? category;
++  final MatchStage? stage;
++  final MatchStatus status;
++
++  /// Absent until the winner of the feeding match is promoted here.
++  final String? athlete1Id;
++  final String? athlete2Id;
++  final String? athlete1Name;
++  final String? athlete2Name;
++
++  /// Snapshot of the athlete document at seeding time, with `rank`.
++  final AthleteDoc? athlete1Data;
++  final AthleteDoc? athlete2Data;
++  final int score1;
++  final int score2;
++
++  /// Athlete document id of the winner; null when '' or null in the source.
++  final String? winnerId;
++  final FsTimestamp? createdAt;
++
++  /// Round number (1..3) to hits of both athletes.
++  final Map<int, DuelRound> roundScores;
++  final int? shootOff1;
++  final int? shootOff2;
++  final String? openedBy;
++  final FsTimestamp? openedAt;
++  final LiveRound? liveRound;
++
++  /// Round number to arrows (finals judged shot by shot): athlete 1, 2.
++  final Map<int, ({List<int> athlete1, List<int> athlete2})> arrowsByRound;
++  final MatchTimer? timer;
++  final String? lastEnteredBy;
++  final FsTimestamp? lastEnteredAt;
++  final String? reopenedBy;
++  final FsTimestamp? reopenedAt;
++
++  static MatchDoc parse(String path, Object? raw, WarningSink warnings) {
++    final r = FieldReader(path, raw, warnings);
++
++    final rounds = <int, DuelRound>{};
++    final rawRounds = r.mapOrNull('roundScores');
++    for (final e in (rawRounds ?? const <String, Object?>{}).entries) {
++      final n = int.tryParse(e.key);
++      if (n == null) {
++        throw FirestoreFormatException(
++          path,
++          'field roundScores: round key "${e.key}" is not a number',
++        );
++      }
++      final rr = FieldReader('$path/roundScores/${e.key}', e.value, warnings);
++      rounds[n] = DuelRound(rr.intOrNull('1'), rr.intOrNull('2'));
++      rr.finish();
++    }
++
++    final arrows = <int, ({List<int> athlete1, List<int> athlete2})>{};
++    final rawArrows = r.mapOrNull('arrowsByRound');
++    for (final e in (rawArrows ?? const <String, Object?>{}).entries) {
++      final n = int.tryParse(e.key);
++      if (n == null) {
++        throw FirestoreFormatException(
++          path,
++          'field arrowsByRound: round key "${e.key}" is not a number',
++        );
++      }
++      final ar = FieldReader('$path/arrowsByRound/${e.key}', e.value, warnings);
++      arrows[n] = (athlete1: ar.intList('1'), athlete2: ar.intList('2'));
++      ar.finish();
++    }
++
++    final a1 = r.mapOrNull('athlete1Data');
++    final a2 = r.mapOrNull('athlete2Data');
++    final live = r.childOrNull('liveRound');
++    final timer = r.childOrNull('timer');
++    final winner = r.stringOrNull('winnerId');
++
++    final doc = MatchDoc(
++      matchId: r.stringOrNull('matchId'),
++      discipline: r.enumOrNull('discipline', Discipline.values),
++      category: r.enumOrNull('category', Category.values),
++      stage: r.enumOrNull('stage', MatchStage.values),
++      status: r.enumValue('status', MatchStatus.values),
++      athlete1Id: r.stringOrNull('athlete1Id'),
++      athlete2Id: r.stringOrNull('athlete2Id'),
++      athlete1Name: r.stringOrNull('athlete1Name'),
++      athlete2Name: r.stringOrNull('athlete2Name'),
++      athlete1Data: a1 == null
++          ? null
++          : AthleteDoc.parse(
++              '$path/athlete1Data',
++              a1,
++              warnings,
++              embedded: true,
++            ),
++      athlete2Data: a2 == null
++          ? null
++          : AthleteDoc.parse(
++              '$path/athlete2Data',
++              a2,
++              warnings,
++              embedded: true,
++            ),
++      score1: r.intOr('score1', 0),
++      score2: r.intOr('score2', 0),
++      winnerId: (winner == null || winner.isEmpty) ? null : winner,
++      createdAt: r.timeOrNull('createdAt'),
++      roundScores: Map.unmodifiable(rounds),
++      shootOff1: r.intOrNull('shootOff1'),
++      shootOff2: r.intOrNull('shootOff2'),
++      openedBy: r.stringOrNull('openedBy'),
++      openedAt: r.timeOrNull('openedAt'),
++      liveRound: live == null ? null : LiveRound.parse(live),
++      arrowsByRound: Map.unmodifiable(arrows),
++      timer: timer == null ? null : MatchTimer.parse(timer),
++      lastEnteredBy: r.stringOrNull('lastEnteredBy'),
++      lastEnteredAt: r.timeOrNull('lastEnteredAt'),
++      reopenedBy: r.stringOrNull('reopenedBy'),
++      reopenedAt: r.timeOrNull('reopenedAt'),
++    );
++    r.finish();
++    return doc;
++  }
++}
++
++/// `judges/{email}`. The document id is the judge's email: it is personal
++/// data, so warnings and errors use [label] instead of the id.
++class JudgeDoc {
++  const JudgeDoc({
++    required this.id,
++    required this.role,
++    this.targetStart,
++    this.targetEnd,
++    this.assignedDisciplines,
++    this.lastUpdated,
++  });
++
++  /// The raw document id (an email). Never print it.
++  final String id;
++  final JudgeRole role;
++  final int? targetStart;
++  final int? targetEnd;
++  final List<String>? assignedDisciplines;
++  final FsTimestamp? lastUpdated;
++
++  /// Stable pseudonym derived from the id: `judge-1a2b3c4d`.
++  String get label => judgeLabel(id);
++
++  static JudgeDoc parse(String id, Object? raw, WarningSink warnings) {
++    final r = FieldReader('judges/${judgeLabel(id)}', raw, warnings);
++    final doc = JudgeDoc(
++      id: id,
++      role: r.enumOrNull('role', JudgeRole.values) ?? JudgeRole.judge,
++      targetStart: r.intOrNull('targetStart'),
++      targetEnd: r.intOrNull('targetEnd'),
++      assignedDisciplines: r.stringListOrNull('assignedDisciplines'),
++      lastUpdated: r.timeOrNull('lastUpdated'),
++    );
++    r.finish();
++    return doc;
++  }
++}
++
++/// Stable pseudonym for a judge document id.
++String judgeLabel(String id) =>
++    'judge-${sha256.convert(utf8.encode(id)).toString().substring(0, 8)}';
++
++/// `bracket_config/{discipline_category}` (lowercase), e.g. `puta_mens`.
++class BracketConfigDoc {
++  const BracketConfigDoc({
++    required this.discipline,
++    required this.category,
++    required this.startStage,
++    required this.size,
++    this.updatedAt,
++  });
++
++  final Discipline discipline;
++  final Category category;
++  final MatchStage startStage;
++
++  /// Number of seeded athletes (64, 32, 16, 8 or 4).
++  final int size;
++  final FsTimestamp? updatedAt;
++
++  static BracketConfigDoc parse(String path, Object? raw, WarningSink w) {
++    final r = FieldReader(path, raw, w);
++    final doc = BracketConfigDoc(
++      discipline: r.enumValue('discipline', Discipline.values),
++      category: r.enumValue('category', Category.values),
++      startStage: r.enumValue('startStage', MatchStage.values),
++      size: r.integer('size'),
++      updatedAt: r.timeOrNull('updatedAt'),
++    );
++    r.finish();
++    return doc;
++  }
++}
++
++/// `protests/{autoId}`.
++class ProtestDoc {
++  const ProtestDoc({
++    required this.discipline,
++    required this.category,
++    required this.recordId,
++    required this.recordType,
++    this.disputedByAthleteId,
++    this.disputedByAthleteName,
++    this.scoresAtDispute = const {},
++    this.reportedByJudge,
++    required this.status,
++    this.createdAt,
++    this.resolvedBy,
++    this.resolvedAt,
++    this.resolutionNote,
++  });
++
++  final Discipline discipline;
++  final Category category;
++
++  /// Athlete document id (qualification) or match id (match).
++  final String recordId;
++  final ProtestRecordType recordType;
++  final String? disputedByAthleteId;
++  final String? disputedByAthleteName;
++
++  /// Athlete document id to the score label shown at the dispute.
++  final Map<String, String> scoresAtDispute;
++  final String? reportedByJudge;
++  final ProtestStatus status;
++  final FsTimestamp? createdAt;
++  final String? resolvedBy;
++  final FsTimestamp? resolvedAt;
++
++  /// The only decision content: the old app records "resolved" plus a note.
++  final String? resolutionNote;
++
++  static ProtestDoc parse(String path, Object? raw, WarningSink w) {
++    final r = FieldReader(path, raw, w);
++    final scoresRaw = r.mapOrNull('scoresAtDispute');
++    final scores = <String, String>{};
++    for (final e in (scoresRaw ?? const <String, Object?>{}).entries) {
++      final v = e.value;
++      if (v is! String) {
++        throw FirestoreFormatException(
++          path,
++          'field scoresAtDispute.${e.key}: expected string, got ${_typeName(v)}',
++        );
++      }
++      scores[e.key] = v;
++    }
++    final doc = ProtestDoc(
++      discipline: r.enumValue('discipline', Discipline.values),
++      category: r.enumValue('category', Category.values),
++      recordId: r.string('recordId'),
++      recordType: r.enumValue('recordType', ProtestRecordType.values),
++      disputedByAthleteId: r.stringOrNull('disputedByAthleteId'),
++      disputedByAthleteName: r.stringOrNull('disputedByAthleteName'),
++      scoresAtDispute: Map.unmodifiable(scores),
++      reportedByJudge: r.stringOrNull('reportedByJudge'),
++      status:
++          r.enumOrNull('status', ProtestStatus.values) ?? ProtestStatus.pending,
++      createdAt: r.timeOrNull('createdAt'),
++      resolvedBy: r.stringOrNull('resolvedBy'),
++      resolvedAt: r.timeOrNull('resolvedAt'),
++      resolutionNote: r.stringOrNull('resolutionNote'),
++    );
++    r.finish();
++    return doc;
++  }
++}
++
++/// One entry of `settings/targets`: the target field layout of a discipline.
++class DisciplineTargets {
++  const DisciplineTargets({
++    this.count,
++    this.perTargetMens,
++    this.perTargetWomens,
++    this.perTarget,
++  });
++
++  /// Targets on the field (old default 30).
++  final int? count;
++  final int? perTargetMens;
++  final int? perTargetWomens;
++
++  /// Legacy single value used when the per-category ones are absent.
++  final int? perTarget;
++
++  static DisciplineTargets parse(FieldReader r) {
++    final v = DisciplineTargets(
++      count: r.intOrNull('count'),
++      perTargetMens: r.intOrNull('perTargetMens'),
++      perTargetWomens: r.intOrNull('perTargetWomens'),
++      perTarget: r.intOrNull('perTarget'),
++    );
++    r.finish();
++    return v;
++  }
++}
++
++/// `settings/targets`.
++class TargetsSettings {
++  const TargetsSettings({this.puta, this.jamby, this.qalqan, this.updatedAt});
++
++  final DisciplineTargets? puta;
++  final DisciplineTargets? jamby;
++  final DisciplineTargets? qalqan;
++  final FsTimestamp? updatedAt;
++
++  static TargetsSettings parse(String path, Object? raw, WarningSink w) {
++    final r = FieldReader(path, raw, w);
++    DisciplineTargets? sub(String key) {
++      final c = r.childOrNull(key);
++      return c == null ? null : DisciplineTargets.parse(c);
++    }
++
++    final doc = TargetsSettings(
++      puta: sub('puta'),
++      jamby: sub('jamby'),
++      qalqan: sub('qalqan'),
++      updatedAt: r.timeOrNull('updatedAt'),
++    );
++    r.finish();
++    return doc;
++  }
++}
++
++/// `archives/{id}`: a tournament (or wipe) snapshot header.
++class ArchiveDoc {
++  const ArchiveDoc({this.createdAt, this.tournamentName, this.archiveDate});
++
++  final FsTimestamp? createdAt;
++  final String? tournamentName;
++
++  /// `DateTime.toString()` of the local time, e.g. `2026-09-12 14:03:11.000`.
++  final String? archiveDate;
++
++  static ArchiveDoc parse(String path, Object? raw, WarningSink w) {
++    final r = FieldReader(path, raw, w);
++    final doc = ArchiveDoc(
++      createdAt: r.timeOrNull('createdAt'),
++      tournamentName: r.stringOrNull('tournamentName'),
++      archiveDate: r.stringOrNull('archiveDate'),
++    );
++    r.finish();
++    return doc;
++  }
++}
++
++/// `athletes/{id}/results/{autoId}`: a series saved by the old generic
++/// scoring screen (per-arrow values, kept for completeness).
++class LegacySeriesDoc {
++  const LegacySeriesDoc({
++    required this.discipline,
++    required this.seriesNum,
++    required this.scores,
++    required this.total,
++    this.category,
++    this.target,
++    this.timestamp,
++  });
++
++  /// Kept as text: this screen also knew disciplines the app no longer offers.
++  final String discipline;
++  final int seriesNum;
++  final List<int> scores;
++  final int total;
++  final String? category;
++  final String? target;
++  final FsTimestamp? timestamp;
++
++  static LegacySeriesDoc parse(String path, Object? raw, WarningSink w) {
++    final r = FieldReader(path, raw, w);
++    final doc = LegacySeriesDoc(
++      discipline: r.string('discipline'),
++      seriesNum: r.integer('seriesNum'),
++      scores: r.intList('scores'),
++      total: r.integer('total'),
++      category: r.stringOrNull('category'),
++      target: r.stringOrNull('target'),
++      timestamp: r.timeOrNull('timestamp'),
++    );
++    r.finish();
++    return doc;
++  }
++}
+diff --git a/tools/atyrau/lib/src/firestore/reader.dart b/tools/atyrau/lib/src/firestore/reader.dart
+new file mode 100644
+index 0000000..611de22
+--- /dev/null
++++ b/tools/atyrau/lib/src/firestore/reader.dart
+@@ -0,0 +1,433 @@
++/// Reads a `backup_firestore.mjs --full` export directory.
++///
++/// Layout (from the script): one `<collection>.json` per collection, one
++/// `<parent>__<sub>.json` per subcollection (`{parentId: {docId: data}}`), and
++/// `manifest.json` with the SHA-256 of every file and the document counts.
++library;
++
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:crypto/crypto.dart';
++
++import 'model.dart';
++
++/// The manifest disagrees with the files (missing, altered, miscounted).
++class ManifestException implements Exception {
++  const ManifestException(this.file, this.message);
++
++  /// The file the problem is about (`manifest.json` for the manifest itself).
++  final String file;
++  final String message;
++
++  @override
++  String toString() => '$file: $message';
++}
++
++/// A collection entry of the manifest.
++class ManifestCollection {
++  const ManifestCollection({required this.documents, this.error});
++
++  final int documents;
++
++  /// Firestore error code when the collection could not be read.
++  final String? error;
++}
++
++/// A subcollection entry of the manifest.
++class ManifestSubcollection {
++  const ManifestSubcollection({
++    required this.documents,
++    required this.parentsWithDocuments,
++    required this.errors,
++    required this.errorKinds,
++  });
++
++  final int documents;
++  final int parentsWithDocuments;
++
++  /// Number of parents whose subcollection could not be read.
++  final int errors;
++  final List<String> errorKinds;
++}
++
++class ExportManifest {
++  const ExportManifest({
++    required this.project,
++    required this.createdAt,
++    required this.mode,
++    required this.collections,
++    required this.subcollections,
++    required this.files,
++  });
++
++  final String? project;
++  final String? createdAt;
++  final String? mode;
++  final Map<String, ManifestCollection> collections;
++  final Map<String, ManifestSubcollection> subcollections;
++
++  /// File name to SHA-256 hex.
++  final Map<String, String> files;
++}
++
++/// Everything in an export, typed.
++class FirestoreExport {
++  const FirestoreExport({
++    required this.manifest,
++    required this.athletes,
++    required this.athleteSeries,
++    required this.matches,
++    required this.judges,
++    required this.bracketConfigs,
++    required this.protests,
++    required this.targets,
++    required this.archives,
++    required this.archiveResults,
++    required this.broadcastCount,
++    required this.judgeFeedbackCount,
++    required this.warnings,
++  });
++
++  final ExportManifest manifest;
++
++  /// `athletes`, by document id.
++  final Map<String, AthleteDoc> athletes;
++
++  /// `athletes/*/results`: athlete id to series id to series.
++  final Map<String, Map<String, LegacySeriesDoc>> athleteSeries;
++  final Map<String, MatchDoc> matches;
++
++  /// `judges`, by document id (an email; use [JudgeDoc.label] for output).
++  final Map<String, JudgeDoc> judges;
++  final Map<String, BracketConfigDoc> bracketConfigs;
++  final Map<String, ProtestDoc> protests;
++
++  /// `settings/targets`, null when the export has no such document.
++  final TargetsSettings? targets;
++  final Map<String, ArchiveDoc> archives;
++
++  /// `archives/*/results`: archive id to athlete id to the archived athlete.
++  final Map<String, Map<String, AthleteDoc>> archiveResults;
++
++  /// Documents in `broadcast` (live overlay control): counted, not parsed.
++  final int broadcastCount;
++
++  /// Documents in `judge_feedback` (UX notes): counted, not parsed.
++  final int judgeFeedbackCount;
++
++  /// Unknown files and fields found while reading.
++  final List<ExportWarning> warnings;
++}
++
++const _collections = [
++  'athletes',
++  'matches',
++  'judges',
++  'bracket_config',
++  'protests',
++  'settings',
++  'broadcast',
++  'judge_feedback',
++  'archives',
++];
++
++const _subcollections = [('archives', 'results'), ('athletes', 'results')];
++
++String _subFile(String parent, String name) => '${parent}__$name.json';
++String _subKey(String parent, String name) => '$parent/*/$name';
++
++String _sha256(List<int> bytes) => sha256.convert(bytes).toString();
++
++Map<String, dynamic> _object(String file, Object? v, String what) {
++  if (v is Map<String, dynamic>) return v;
++  throw ManifestException(file, '$what is not a JSON object');
++}
++
++int _manifestInt(String file, Map<String, dynamic> m, String key) {
++  final v = m[key];
++  if (v is int) return v;
++  throw ManifestException(file, 'manifest field $key is not an integer');
++}
++
++ExportManifest _parseManifest(Object? raw) {
++  const file = 'manifest.json';
++  final m = _object(file, raw, 'manifest');
++  final files = <String, String>{};
++  for (final e in _object(file, m['files'], 'manifest.files').entries) {
++    final v = e.value;
++    if (v is! String) {
++      throw ManifestException(file, 'hash of ${e.key} is not a string');
++    }
++    files[e.key] = v;
++  }
++  final collections = <String, ManifestCollection>{};
++  for (final e in _object(
++    file,
++    m['collections'],
++    'manifest.collections',
++  ).entries) {
++    final c = _object(file, e.value, 'manifest.collections.${e.key}');
++    final err = c['error'];
++    collections[e.key] = ManifestCollection(
++      documents: _manifestInt(file, c, 'documents'),
++      error: err?.toString(),
++    );
++  }
++  final subs = <String, ManifestSubcollection>{};
++  for (final e in _object(
++    file,
++    m['subcollections'],
++    'manifest.subcollections',
++  ).entries) {
++    final c = _object(file, e.value, 'manifest.subcollections.${e.key}');
++    final kinds = c['error_kinds'];
++    subs[e.key] = ManifestSubcollection(
++      documents: _manifestInt(file, c, 'documents'),
++      parentsWithDocuments: _manifestInt(file, c, 'parents_with_documents'),
++      errors: _manifestInt(file, c, 'errors'),
++      errorKinds: kinds is List<dynamic>
++          ? [for (final k in kinds) k.toString()]
++          : const [],
++    );
++  }
++  return ExportManifest(
++    project: m['project'] as String?,
++    createdAt: m['created_at'] as String?,
++    mode: m['mode'] as String?,
++    collections: collections,
++    subcollections: subs,
++    files: files,
++  );
++}
++
++Map<String, dynamic> _readJsonFile(File f, String name) {
++  final Object? decoded;
++  try {
++    decoded = jsonDecode(utf8.decode(f.readAsBytesSync()));
++  } on FormatException catch (e) {
++    throw ManifestException(name, 'not valid JSON: ${e.message}');
++  }
++  return _object(name, decoded, 'file content');
++}
++
++/// Reads and verifies the export in [dir]. Throws [ManifestException] when the
++/// manifest and the files disagree (naming the file) and
++/// [FirestoreFormatException] for a document of the wrong shape (naming its
++/// path). Unknown files and fields are returned in [FirestoreExport.warnings].
++FirestoreExport readExport(String dir) {
++  final root = Directory(dir);
++  if (!root.existsSync()) {
++    throw ManifestException(dir, 'export directory does not exist');
++  }
++  final manifestFile = File('$dir/manifest.json');
++  if (!manifestFile.existsSync()) {
++    throw const ManifestException('manifest.json', 'file is missing');
++  }
++  final Object? manifestJson;
++  try {
++    manifestJson = jsonDecode(utf8.decode(manifestFile.readAsBytesSync()));
++  } on FormatException catch (e) {
++    throw ManifestException('manifest.json', 'not valid JSON: ${e.message}');
++  }
++  final manifest = _parseManifest(manifestJson);
++  final warnings = WarningSink();
++
++  // Every file the full export writes must be listed, present and unaltered.
++  final expectedFiles = [
++    for (final c in _collections) '$c.json',
++    for (final (p, n) in _subcollections) _subFile(p, n),
++  ];
++  for (final name in expectedFiles) {
++    if (!manifest.files.containsKey(name)) {
++      throw ManifestException(name, 'not listed in manifest.json');
++    }
++  }
++  for (final entry in manifest.files.entries) {
++    final f = File('$dir/${entry.key}');
++    if (!f.existsSync()) {
++      throw ManifestException(entry.key, 'listed in the manifest but missing');
++    }
++    final actual = _sha256(f.readAsBytesSync());
++    if (actual != entry.value) {
++      throw ManifestException(
++        entry.key,
++        'SHA-256 mismatch: manifest ${entry.value}, file $actual',
++      );
++    }
++    if (!expectedFiles.contains(entry.key)) {
++      warnings.add(entry.key, 'unknown file in the manifest, not read');
++    }
++  }
++  for (final e in root.listSync()) {
++    if (e is! File) continue;
++    final name = e.uri.pathSegments.last;
++    if (name.endsWith('.json') &&
++        name != 'manifest.json' &&
++        !manifest.files.containsKey(name)) {
++      warnings.add(name, 'file is not listed in the manifest, not read');
++    }
++  }
++
++  // The export must not have hidden a read failure behind an empty file.
++  for (final c in _collections) {
++    final entry = manifest.collections[c];
++    if (entry == null) {
++      throw ManifestException(
++        '$c.json',
++        'collection is missing from manifest.collections',
++      );
++    }
++    if (entry.error != null) {
++      throw ManifestException(
++        '$c.json',
++        'the export could not read this collection: ${entry.error}',
++      );
++    }
++  }
++  for (final (p, n) in _subcollections) {
++    final entry = manifest.subcollections[_subKey(p, n)];
++    if (entry == null) {
++      throw ManifestException(
++        _subFile(p, n),
++        'subcollection is missing from manifest.subcollections',
++      );
++    }
++    if (entry.errors > 0) {
++      throw ManifestException(
++        _subFile(p, n),
++        'the export could not read ${entry.errors} parent(s): '
++        '${entry.errorKinds.join(', ')}',
++      );
++    }
++  }
++  for (final k in manifest.collections.keys) {
++    if (!_collections.contains(k)) {
++      warnings.add('manifest.json', 'unknown collection "$k" in the manifest');
++    }
++  }
++
++  // Load and count.
++  final collections = <String, Map<String, dynamic>>{};
++  for (final c in _collections) {
++    final name = '$c.json';
++    final docs = _readJsonFile(File('$dir/$name'), name);
++    final expected = manifest.collections[c]!.documents;
++    if (docs.length != expected) {
++      throw ManifestException(
++        name,
++        'has ${docs.length} documents, the manifest says $expected',
++      );
++    }
++    collections[c] = docs;
++  }
++  final subs = <String, Map<String, dynamic>>{};
++  for (final (p, n) in _subcollections) {
++    final name = _subFile(p, n);
++    final content = _readJsonFile(File('$dir/$name'), name);
++    var total = 0;
++    for (final e in content.entries) {
++      total += _object(name, e.value, 'entry ${e.key}').length;
++    }
++    final entry = manifest.subcollections[_subKey(p, n)]!;
++    if (total != entry.documents) {
++      throw ManifestException(
++        name,
++        'has $total documents, the manifest says ${entry.documents}',
++      );
++    }
++    if (content.length != entry.parentsWithDocuments) {
++      throw ManifestException(
++        name,
++        'has ${content.length} parents, the manifest says '
++        '${entry.parentsWithDocuments}',
++      );
++    }
++    subs[name] = content;
++  }
++
++  // Parse documents.
++  Map<String, T> each<T>(
++    String collection,
++    T Function(String path, Object? raw) parse,
++  ) => {
++    for (final e in collections[collection]!.entries)
++      e.key: parse('$collection/${e.key}', e.value),
++  };
++
++  Map<String, Map<String, T>> eachSub<T>(
++    String parent,
++    String name,
++    T Function(String path, Object? raw) parse,
++  ) {
++    final content = subs[_subFile(parent, name)]!;
++    return {
++      for (final e in content.entries)
++        e.key: {
++          for (final d in _object(
++            _subFile(parent, name),
++            e.value,
++            e.key,
++          ).entries)
++            d.key: parse('$parent/${e.key}/$name/${d.key}', d.value),
++        },
++    };
++  }
++
++  final athletes = each(
++    'athletes',
++    (p, raw) => AthleteDoc.parse(p, raw, warnings),
++  );
++  final athleteSeries = eachSub(
++    'athletes',
++    'results',
++    (p, raw) => LegacySeriesDoc.parse(p, raw, warnings),
++  );
++  final matches = each('matches', (p, raw) => MatchDoc.parse(p, raw, warnings));
++  final judges = {
++    for (final e in collections['judges']!.entries)
++      e.key: JudgeDoc.parse(e.key, e.value, warnings),
++  };
++  final brackets = each(
++    'bracket_config',
++    (p, raw) => BracketConfigDoc.parse(p, raw, warnings),
++  );
++  final protests = each(
++    'protests',
++    (p, raw) => ProtestDoc.parse(p, raw, warnings),
++  );
++  final archives = each(
++    'archives',
++    (p, raw) => ArchiveDoc.parse(p, raw, warnings),
++  );
++  final archiveResults = eachSub(
++    'archives',
++    'results',
++    (p, raw) => AthleteDoc.parse(p, raw, warnings),
++  );
++
++  TargetsSettings? targets;
++  for (final e in collections['settings']!.entries) {
++    if (e.key == 'targets') {
++      targets = TargetsSettings.parse('settings/targets', e.value, warnings);
++    } else {
++      warnings.add('settings/${e.key}', 'unknown settings document, not read');
++    }
++  }
++
++  return FirestoreExport(
++    manifest: manifest,
++    athletes: athletes,
++    athleteSeries: athleteSeries,
++    matches: matches,
++    judges: judges,
++    bracketConfigs: brackets,
++    protests: protests,
++    targets: targets,
++    archives: archives,
++    archiveResults: archiveResults,
++    broadcastCount: collections['broadcast']!.length,
++    judgeFeedbackCount: collections['judge_feedback']!.length,
++    warnings: List.unmodifiable(warnings.items),
++  );
++}
+diff --git a/tools/atyrau/pubspec.yaml b/tools/atyrau/pubspec.yaml
+new file mode 100644
+index 0000000..b6f10e6
+--- /dev/null
++++ b/tools/atyrau/pubspec.yaml
+@@ -0,0 +1,21 @@
++name: atyrau
++description: Import and acceptance tool for ALTYN ORDA Atyrau (Firestore export -> NysanaLive).
++publish_to: none
++
++environment:
++  sdk: ^3.10.0
++
++dependencies:
++  args: ^2.5.0
++  crypto: ^3.0.5
++  nysana_core:
++    path: ../../packages/core
++  nysana_worker:
++    path: ../../server/worker
++  postgres: ^3.5.0
++  uuid: ^4.5.0
++  yaml: ^3.1.0
++
++dev_dependencies:
++  lints: ^5.0.0
++  test: ^1.25.0
+diff --git a/tools/atyrau/test/cli_test.dart b/tools/atyrau/test/cli_test.dart
+new file mode 100644
+index 0000000..eed8e9c
+--- /dev/null
++++ b/tools/atyrau/test/cli_test.dart
+@@ -0,0 +1,213 @@
++import 'package:atyrau/src/cli.dart';
++import 'package:test/test.dart';
++
++Future<({int code, String out, String err, List<CommandArgs> seen})> run(
++  List<String> args,
++) async {
++  final out = StringBuffer();
++  final err = StringBuffer();
++  final seen = <CommandArgs>[];
++  Future<int> capture(CommandArgs a, StringSink _) async {
++    seen.add(a);
++    return ExitCodes.ok;
++  }
++
++  final code = await runCli(
++    args,
++    out: out,
++    err: err,
++    handlers: {for (final c in buildCommands()) c.name: capture},
++  );
++  return (code: code, out: '$out', err: '$err', seen: seen);
++}
++
++void main() {
++  group('unknown command and help', () {
++    test('unknown command exits 1 with the help', () async {
++      final r = await run(['frobnicate']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('Unknown command "frobnicate"'));
++      expect(r.err, contains('Usage: atyrau <command>'));
++      for (final c in ['precheck', 'import', 'recompute', 'compare', 'run']) {
++        expect(r.err, contains(c));
++      }
++      expect(r.seen, isEmpty);
++    });
++
++    test('no arguments exits 1 with the help', () async {
++      final r = await run([]);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('Usage: atyrau <command>'));
++    });
++
++    test('help and --help exit 0', () async {
++      for (final a in ['help', '--help']) {
++        final r = await run([a]);
++        expect(r.code, ExitCodes.ok);
++        expect(r.out, contains('synth'));
++      }
++    });
++
++    test('command --help prints its usage and exits 0', () async {
++      final r = await run(['import', '--help']);
++      expect(r.code, ExitCodes.ok);
++      expect(r.out, contains('atyrau import <export>'));
++      expect(r.seen, isEmpty);
++    });
++  });
++
++  group('precheck', () {
++    test('parses the export and the default report', () async {
++      final r = await run(['precheck', 'exp']);
++      expect(r.code, ExitCodes.ok);
++      final a = r.seen.single as PrecheckArgs;
++      expect(a.exportDir, 'exp');
++      expect(a.report, 'precheck_report.md');
++    });
++
++    test('missing export is an error with usage', () async {
++      final r = await run(['precheck']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('missing argument <export>'));
++      expect(r.err, contains('atyrau precheck <export>'));
++    });
++
++    test('extra positional is an error', () async {
++      final r = await run(['precheck', 'a', 'b']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('unexpected argument "b"'));
++    });
++  });
++
++  group('import', () {
++    test('parses export, db and report', () async {
++      final r = await run([
++        'import',
++        'exp',
++        '--db',
++        'postgres://x',
++        '--report',
++        'r.md',
++      ]);
++      final a = r.seen.single as ImportArgs;
++      expect(a.exportDir, 'exp');
++      expect(a.dbUrl, 'postgres://x');
++      expect(a.report, 'r.md');
++    });
++
++    test('--db is required', () async {
++      final r = await run(['import', 'exp']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('missing required option --db'));
++    });
++  });
++
++  group('recompute', () {
++    test('parses --db', () async {
++      final r = await run(['recompute', '--db', 'postgres://x']);
++      expect((r.seen.single as RecomputeArgs).dbUrl, 'postgres://x');
++    });
++
++    test('--db is required', () async {
++      final r = await run(['recompute']);
++      expect(r.code, ExitCodes.error);
++    });
++  });
++
++  group('compare', () {
++    test('parses both directories, corrections and defaults', () async {
++      final r = await run([
++        'compare',
++        'exp',
++        'expd',
++        '--corrections',
++        'kc.yaml',
++      ]);
++      final a = r.seen.single as CompareArgs;
++      expect(a.exportDir, 'exp');
++      expect(a.expectedDir, 'expd');
++      expect(a.corrections, 'kc.yaml');
++      expect(a.report, 'compare_report.md');
++      expect(a.dbUrl, defaultDbUrl);
++    });
++
++    test('needs both positionals', () async {
++      final r = await run(['compare', 'exp']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('missing argument <expected>'));
++    });
++  });
++
++  group('run', () {
++    test('parses export and expected', () async {
++      final r = await run(['run', '--export', 'e', '--expected', 'x']);
++      final a = r.seen.single as RunArgs;
++      expect(a.exportDir, 'e');
++      expect(a.expectedDir, 'x');
++      expect(a.corrections, isNull);
++      expect(a.outDir, '.');
++    });
++
++    test('--export and --expected are required', () async {
++      expect((await run(['run', '--expected', 'x'])).code, ExitCodes.error);
++      expect((await run(['run', '--export', 'e'])).code, ExitCodes.error);
++    });
++  });
++
++  group('synth', () {
++    test('parses an integer seed', () async {
++      final r = await run(['synth', '--seed', '42', '--out', 'o']);
++      final a = r.seen.single as SynthArgs;
++      expect(a.seed, 42);
++      expect(a.outDir, 'o');
++    });
++
++    test('rejects a non-integer or missing seed', () async {
++      final bad = await run(['synth', '--seed', 'abc']);
++      expect(bad.code, ExitCodes.error);
++      expect(bad.err, contains('--seed must be an integer'));
++      expect((await run(['synth'])).code, ExitCodes.error);
++    });
++  });
++
++  group('errors and handlers', () {
++    test('unknown option is an error with usage', () async {
++      final r = await run(['recompute', '--db', 'x', '--nope']);
++      expect(r.code, ExitCodes.error);
++      expect(r.err, contains('atyrau recompute'));
++    });
++
++    test('a command without a handler reports not implemented', () async {
++      final err = StringBuffer();
++      final code = await runCli(
++        ['recompute', '--db', 'x'],
++        out: StringBuffer(),
++        err: err,
++      );
++      expect(code, ExitCodes.error);
++      expect(err.toString(), contains('not implemented yet'));
++    });
++
++    test('the handler exit code is passed through', () async {
++      final code = await runCli(
++        ['compare', 'a', 'b'],
++        out: StringBuffer(),
++        err: StringBuffer(),
++        handlers: {'compare': (a, o) async => ExitCodes.unresolved},
++      );
++      expect(code, ExitCodes.unresolved);
++    });
++
++    test('a handler exception becomes exit 1', () async {
++      final err = StringBuffer();
++      final code = await runCli(
++        ['compare', 'a', 'b'],
++        out: StringBuffer(),
++        err: err,
++        handlers: {'compare': (a, o) async => throw const FormatException('x')},
++      );
++      expect(code, ExitCodes.error);
++      expect(err.toString(), contains('atyrau compare'));
++    });
++  });
++}
+diff --git a/tools/atyrau/test/firestore_test.dart b/tools/atyrau/test/firestore_test.dart
+new file mode 100644
+index 0000000..043d271
+--- /dev/null
++++ b/tools/atyrau/test/firestore_test.dart
+@@ -0,0 +1,711 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:atyrau/src/firestore/model.dart';
++import 'package:atyrau/src/firestore/reader.dart';
++import 'package:crypto/crypto.dart';
++import 'package:test/test.dart';
++
++// All examples are synthetic and hand-written to the shape the old app writes.
++
++const _ts = {
++  'seconds': 1789000000,
++  'nanoseconds': 500000000,
++  'type': 'firestore/timestamp/1.0',
++};
++
++Map<String, Object?> athleteJson({Map<String, Object?> extra = const {}}) => {
++  'fullName': 'Athlete A1',
++  'country': 'Testland',
++  'category': 'Mens',
++  'disciplines': ['Puta', 'Jamby'],
++  'targetAssignment': '',
++  'target_puta': '12A',
++  'createdAt': _ts,
++  'total_puta': 40,
++  'total_jamby': 20,
++  'total_qalqan': 0,
++  'total_orta_azia': 0,
++  'last_completed_round': 7,
++  'last_completed_round_jamby': 5,
++  'isFinished': true,
++  'isFinishedJamby': true,
++  'puta_rounds': {
++    'r1': 6,
++    'r2': 5,
++    'r3': 9,
++    'r4': 5,
++    'r5': 5,
++    'r6': 5,
++    'r7': 5,
++  },
++  'jamby_rounds': {
++    'round_1': 4,
++    'round_2': 4,
++    'round_3': 4,
++    'round_4': 4,
++    'round_5': 4,
++  },
++  'shootOffScore_puta': 2,
++  'lastEnteredBy': 'judge@example.test',
++  'lastEnteredAt': _ts,
++  ...extra,
++};
++
++Map<String, Object?> matchJson({Map<String, Object?> extra = const {}}) => {
++  'matchId': 'puta_mens_1_16_1',
++  'discipline': 'Puta',
++  'category': 'Mens',
++  'stage': '1_16',
++  'status': 'finished',
++  'athlete1Id': 'a1',
++  'athlete1Name': 'Athlete A1',
++  'athlete1Data': {...athleteJson(), 'rank': 1},
++  'athlete2Id': 'a2',
++  'athlete2Name': 'Athlete A2',
++  'athlete2Data': {...athleteJson(), 'fullName': 'Athlete A2', 'rank': 32},
++  'score1': 20,
++  'score2': 20,
++  'winnerId': 'a1',
++  'createdAt': _ts,
++  'roundScores': {
++    '1': {'1': 7, '2': 6},
++    '2': {'1': 7, '2': 7},
++    '3': {'1': 6, '2': 7},
++  },
++  'shootOff1': 1,
++  'shootOff2': null,
++  'openedBy': 'judge@example.test',
++  'openedAt': _ts,
++  'arrowsByRound': {
++    '1': {
++      '1': [1, 0, 1],
++      '2': [1, 1, 1],
++    },
++  },
++  'liveRound': {
++    'round': 2,
++    'shots1': [1, 1],
++    'shots2': [0],
++    'maxArrows': 9,
++  },
++  'timer': {
++    'running': false,
++    'startedAt': null,
++    'durationSeconds': 0,
++    'phase': 'complete',
++    'shots1': [1],
++    'shots2': [0],
++    'maxShots': 9,
++    'roundComplete': true,
++    'roundNum': 1,
++    'isShootOff': false,
++  },
++  'lastEnteredBy': 'judge@example.test',
++  'lastEnteredAt': _ts,
++  'reopenedBy': 'admin@example.test',
++  'reopenedAt': _ts,
++  ...extra,
++};
++
++Map<String, Object?> pendingMatch() => {
++  'matchId': 'puta_mens_1_8_1',
++  'discipline': 'Puta',
++  'category': 'Mens',
++  'stage': '1_8',
++  'status': 'pending',
++  'score1': 0,
++  'score2': 0,
++  'winnerId': '',
++};
++
++final protestJson = <String, Object?>{
++  'discipline': 'Puta',
++  'category': 'Womens',
++  'recordId': 'a1',
++  'recordType': 'qualification',
++  'disputedByAthleteId': 'a1',
++  'disputedByAthleteName': 'Athlete A1',
++  'scoresAtDispute': {'a1': '40'},
++  'reportedByJudge': 'judge@example.test',
++  'status': 'resolved',
++  'createdAt': _ts,
++  'resolvedBy': 'admin@example.test',
++  'resolvedAt': _ts,
++  'resolutionNote': 'score kept',
++};
++
++class Doc {
++  Doc(this.collections, this.subs);
++  Map<String, Map<String, Object?>> collections;
++  Map<String, Map<String, Map<String, Object?>>> subs;
++}
++
++Doc goodExport() => Doc(
++  {
++    'athletes': {'a1': athleteJson(), 'a2': athleteJson()},
++    'matches': {
++      'puta_mens_1_16_1': matchJson(),
++      'puta_mens_1_8_1': pendingMatch(),
++    },
++    'judges': {
++      'judge@example.test': {
++        'role': 'judge',
++        'targetStart': 1,
++        'targetEnd': 10,
++        'assignedDisciplines': ['Puta'],
++        'lastUpdated': _ts,
++      },
++    },
++    'bracket_config': {
++      'puta_mens': {
++        'discipline': 'Puta',
++        'category': 'Mens',
++        'startStage': '1_16',
++        'size': 32,
++        'updatedAt': _ts,
++      },
++    },
++    'protests': {'p1': protestJson},
++    'settings': {
++      'targets': {
++        'puta': {'count': 30, 'perTargetMens': 4, 'perTargetWomens': 2},
++        'jamby': {'count': 20, 'perTarget': 6},
++        'updatedAt': _ts,
++      },
++    },
++    'broadcast': {
++      'control': {'view': 'overlay'},
++    },
++    'judge_feedback': {
++      'f1': {'text': 'x'},
++    },
++    'archives': {
++      'Tournament_1_1': {
++        'createdAt': _ts,
++        'tournamentName': 'Tournament 2026',
++        'archiveDate': '2026-09-12 14:03:11.000',
++      },
++    },
++  },
++  {
++    'archives__results.json': {
++      'Tournament_1_1': {'a1': athleteJson()},
++    },
++    'athletes__results.json': {
++      'a1': {
++        's1': {
++          'discipline': 'Puta',
++          'seriesNum': 1,
++          'scores': [1, 0, 1],
++          'total': 2,
++          'category': 'Mens',
++          'target': '12A',
++          'timestamp': _ts,
++        },
++      },
++    },
++  },
++);
++
++/// Writes [d] the way backup_firestore.mjs --full does and returns the dir.
++Directory writeExport(
++  Doc d, {
++  void Function(Map<String, Object?> manifest)? tweakManifest,
++}) {
++  final dir = Directory.systemTemp.createTempSync('atyrau_export_');
++  addTearDown(() => dir.deleteSync(recursive: true));
++  const enc = JsonEncoder.withIndent('  ');
++  final files = <String, String>{};
++  String write(String name, Object value) {
++    final text = enc.convert(value);
++    File('${dir.path}/$name').writeAsStringSync(text);
++    return sha256.convert(utf8.encode(text)).toString();
++  }
++
++  final collections = <String, Object?>{};
++  d.collections.forEach((c, docs) {
++    files['$c.json'] = write('$c.json', docs);
++    collections[c] = <String, Object?>{'documents': docs.length, 'error': null};
++  });
++  final subs = <String, Object?>{};
++  d.subs.forEach((file, content) {
++    files[file] = write(file, content);
++    final parent = file.split('__').first;
++    final name = file.split('__').last.replaceAll('.json', '');
++    subs['$parent/*/$name'] = {
++      'documents': content.values.fold<int>(0, (n, m) => n + m.length),
++      'parents_scanned': content.length,
++      'parents_with_documents': content.length,
++      'errors': 0,
++      'error_kinds': <String>[],
++    };
++  });
++  final manifest = <String, Object?>{
++    'project': 'test-project',
++    'created_at': '2026-09-29T00:00:00.000Z',
++    'mode': 'read-only full export',
++    'collections': collections,
++    'subcollections': subs,
++    'files': files,
++  };
++  tweakManifest?.call(manifest);
++  File('${dir.path}/manifest.json').writeAsStringSync(enc.convert(manifest));
++  return dir;
++}
++
++void main() {
++  group('document types', () {
++    test('athlete', () {
++      final w = WarningSink();
++      final a = AthleteDoc.parse('athletes/a1', athleteJson(), w);
++      expect(a.fullName, 'Athlete A1');
++      expect(a.category, Category.mens);
++      expect(a.disciplines, [Discipline.puta, Discipline.jamby]);
++      expect(a.targetPuta, '12A');
++      expect(a.targetAssignment, '');
++      expect(a.totalPuta, 40);
++      expect(a.totalQalqan, 0);
++      expect(a.putaRounds[3], 9);
++      expect(a.putaRounds.keys.toList(), [1, 2, 3, 4, 5, 6, 7]);
++      expect(a.jambyRounds.length, 5);
++      expect(a.shootOffScorePuta, 2);
++      expect(a.shootOffScore, isNull);
++      expect(a.isFinished, isTrue);
++      expect(a.createdAt, const FsTimestamp(1789000000, 500000000));
++      expect(a.rank, isNull);
++      expect(w.items, isEmpty);
++    });
++
++    test('athlete with legacy fields and defaults', () {
++      final w = WarningSink();
++      final a = AthleteDoc.parse('athletes/a1', {
++        'fullName': 'Athlete A1',
++        'category': 'Womens',
++        'disciplines': ['Qalqan'],
++        'shootOffScore': 3,
++        'qalqan_rounds': {'round_1': 9, 'round_2': null},
++        'isTestData': true,
++      }, w);
++      expect(a.country, '');
++      expect(a.totalPuta, 0);
++      expect(a.shootOffScore, 3);
++      expect(a.qalqanRounds, {1: 9});
++      expect(a.isTestData, isTrue);
++      expect(w.items, isEmpty);
++    });
++
++    test('match with everything a duel can carry', () {
++      final w = WarningSink();
++      final m = MatchDoc.parse('matches/m', matchJson(), w);
++      expect(m.stage, MatchStage.r16);
++      expect(m.status, MatchStatus.finished);
++      expect(m.discipline, Discipline.puta);
++      expect(m.athlete1Data!.rank, 1);
++      expect(m.athlete2Data!.rank, 32);
++      expect(m.athlete2Data!.fullName, 'Athlete A2');
++      expect(m.roundScores[2]!.athlete2, 7);
++      expect(m.roundScores.keys.toList(), [1, 2, 3]);
++      expect(m.shootOff1, 1);
++      expect(m.shootOff2, isNull);
++      expect(m.winnerId, 'a1');
++      expect(m.arrowsByRound[1]!.athlete1, [1, 0, 1]);
++      expect(m.liveRound!.shots2, [0]);
++      expect(m.timer!.phase, 'complete');
++      expect(m.timer!.startedAt, isNull);
++      expect(m.reopenedBy, 'admin@example.test');
++      expect(w.items, isEmpty);
++    });
++
++    test('a not yet seeded later-stage match', () {
++      final w = WarningSink();
++      final m = MatchDoc.parse('matches/m', pendingMatch(), w);
++      expect(m.athlete1Id, isNull);
++      expect(m.winnerId, isNull, reason: "'' means no winner");
++      expect(m.roundScores, isEmpty);
++      expect(w.items, isEmpty);
++    });
++
++    test('judge uses a pseudonym, never the email', () {
++      final w = WarningSink();
++      final j = JudgeDoc.parse('judge@example.test', {
++        'role': 'admin',
++        'targetStart': 1,
++        'targetEnd': 5,
++        'assignedDisciplines': ['Puta'],
++        'lastUpdated': _ts,
++        'surprise': 1,
++      }, w);
++      expect(j.role, JudgeRole.admin);
++      expect(j.label, matches(RegExp(r'^judge-[0-9a-f]{8}$')));
++      expect(j.label, judgeLabel('judge@example.test'));
++      expect(w.items.single.path, 'judges/${j.label}');
++      expect(w.items.single.toString(), isNot(contains('example.test')));
++    });
++
++    test('bracket config', () {
++      final w = WarningSink();
++      final b = BracketConfigDoc.parse(
++        'bracket_config/puta_mens',
++        goodExport().collections['bracket_config']!['puta_mens'],
++        w,
++      );
++      expect(b.startStage, MatchStage.r16);
++      expect(b.size, 32);
++      expect(b.discipline, Discipline.puta);
++      expect(w.items, isEmpty);
++    });
++
++    test('protest', () {
++      final w = WarningSink();
++      final p = ProtestDoc.parse('protests/p1', protestJson, w);
++      expect(p.recordType, ProtestRecordType.qualification);
++      expect(p.status, ProtestStatus.resolved);
++      expect(p.scoresAtDispute, {'a1': '40'});
++      expect(p.resolutionNote, 'score kept');
++      expect(w.items, isEmpty);
++    });
++
++    test('settings targets, archive header, legacy series', () {
++      final w = WarningSink();
++      final t = TargetsSettings.parse(
++        'settings/targets',
++        goodExport().collections['settings']!['targets'],
++        w,
++      );
++      expect(t.puta!.perTargetWomens, 2);
++      expect(t.jamby!.perTarget, 6);
++      expect(t.qalqan, isNull);
++      final a = ArchiveDoc.parse('archives/x', {
++        'createdAt': _ts,
++        'tournamentName': 'Tournament 2026',
++        'archiveDate': '2026-09-12 14:03:11.000',
++      }, w);
++      expect(a.tournamentName, 'Tournament 2026');
++      final s = LegacySeriesDoc.parse('athletes/a1/results/s1', {
++        'discipline': 'Kishi Fetih',
++        'seriesNum': 2,
++        'scores': [1, 1],
++        'total': 2,
++      }, w);
++      expect(s.discipline, 'Kishi Fetih');
++      expect(w.items, isEmpty);
++    });
++  });
++
++  group('warnings and errors name the document', () {
++    test('unknown field is a warning with the path', () {
++      final w = WarningSink();
++      AthleteDoc.parse('athletes/a1', athleteJson(extra: {'newField': 1}), w);
++      expect(w.items.single.path, 'athletes/a1');
++      expect(w.items.single.message, contains('newField'));
++    });
++
++    test('unknown field inside a snapshot and a nested object', () {
++      final w = WarningSink();
++      final json = matchJson();
++      (json['athlete1Data']! as Map<String, Object?>)['extraA'] = 1;
++      (json['liveRound']! as Map<String, Object?>)['extraL'] = 1;
++      MatchDoc.parse('matches/m', json, w);
++      expect(
++        w.items.map((e) => e.path),
++        unorderedEquals(['matches/m/athlete1Data', 'matches/m/liveRound']),
++      );
++    });
++
++    test('rank is only known inside match snapshots', () {
++      final w = WarningSink();
++      AthleteDoc.parse('athletes/a1', athleteJson(extra: {'rank': 3}), w);
++      expect(w.items.single.message, contains('rank'));
++    });
++
++    test('wrong type is an error with path and field', () {
++      expect(
++        () => AthleteDoc.parse(
++          'athletes/a1',
++          athleteJson(extra: {'total_puta': 'forty'}),
++          WarningSink(),
++        ),
++        throwsA(
++          isA<FirestoreFormatException>()
++              .having((e) => e.path, 'path', 'athletes/a1')
++              .having((e) => e.message, 'message', contains('total_puta'))
++              .having((e) => e.message, 'message', contains('string')),
++        ),
++      );
++    });
++
++    test('non-integer numbers and bad enums are errors', () {
++      expect(
++        () => AthleteDoc.parse(
++          'athletes/a1',
++          athleteJson(extra: {'total_puta': 1.5}),
++          WarningSink(),
++        ),
++        throwsA(isA<FirestoreFormatException>()),
++      );
++      expect(
++        () => MatchDoc.parse(
++          'matches/m',
++          matchJson(extra: {'stage': '1_64'}),
++          WarningSink(),
++        ),
++        throwsA(
++          isA<FirestoreFormatException>().having(
++            (e) => e.message,
++            'message',
++            contains('1_64'),
++          ),
++        ),
++      );
++    });
++
++    test('a bad round key and a bad nested value are errors', () {
++      expect(
++        () => AthleteDoc.parse(
++          'athletes/a1',
++          athleteJson(
++            extra: {
++              'puta_rounds': {'round_1': 5},
++            },
++          ),
++          WarningSink(),
++        ),
++        throwsA(
++          isA<FirestoreFormatException>().having(
++            (e) => e.message,
++            'message',
++            contains('puta_rounds'),
++          ),
++        ),
++      );
++      expect(
++        () => MatchDoc.parse(
++          'matches/m',
++          matchJson(
++            extra: {
++              'roundScores': {
++                '1': {'1': 'x', '2': 3},
++              },
++            },
++          ),
++          WarningSink(),
++        ),
++        throwsA(
++          isA<FirestoreFormatException>().having(
++            (e) => e.path,
++            'path',
++            'matches/m/roundScores/1',
++          ),
++        ),
++      );
++    });
++
++    test('a missing required field and a non-object document', () {
++      expect(
++        () => AthleteDoc.parse('athletes/a1', {
++          'category': 'Mens',
++          'disciplines': <String>[],
++        }, WarningSink()),
++        throwsA(
++          isA<FirestoreFormatException>().having(
++            (e) => e.message,
++            'message',
++            contains('fullName'),
++          ),
++        ),
++      );
++      expect(
++        () => AthleteDoc.parse('athletes/a1', [1], WarningSink()),
++        throwsA(isA<FirestoreFormatException>()),
++      );
++    });
++  });
++
++  group('readExport', () {
++    test('reads a consistent export without warnings', () {
++      final e = readExport(writeExport(goodExport()).path);
++      expect(e.athletes.keys, ['a1', 'a2']);
++      expect(e.matches.length, 2);
++      expect(e.matches['puta_mens_1_16_1']!.stage, MatchStage.r16);
++      expect(e.judges.values.single.role, JudgeRole.judge);
++      expect(e.bracketConfigs['puta_mens']!.size, 32);
++      expect(e.protests['p1']!.status, ProtestStatus.resolved);
++      expect(e.targets!.puta!.count, 30);
++      expect(e.archives['Tournament_1_1']!.tournamentName, 'Tournament 2026');
++      expect(e.archiveResults['Tournament_1_1']!['a1']!.totalPuta, 40);
++      expect(e.athleteSeries['a1']!['s1']!.total, 2);
++      expect(e.broadcastCount, 1);
++      expect(e.judgeFeedbackCount, 1);
++      expect(e.manifest.files.length, 11);
++      expect(e.warnings, isEmpty);
++    });
++
++    test('unknown fields and unknown files come back as warnings', () {
++      final d = goodExport();
++      d.collections['athletes']!['a1'] = athleteJson(extra: {'weird': 1});
++      d.subs['archives__results.json']!['Tournament_1_1']!['a1'] = athleteJson(
++        extra: {'weirder': 1},
++      );
++      d.collections['settings']!['other'] = {'x': 1};
++      final dir = writeExport(d);
++      File('${dir.path}/stray.json').writeAsStringSync('{}');
++      final e = readExport(dir.path);
++      final paths = e.warnings.map((w) => w.path).toList();
++      expect(paths, contains('athletes/a1'));
++      expect(paths, contains('archives/Tournament_1_1/results/a1'));
++      expect(paths, contains('settings/other'));
++      expect(paths, contains('stray.json'));
++    });
++
++    test('a wrong type surfaces with the document path', () {
++      final d = goodExport();
++      d.collections['matches']!['puta_mens_1_16_1'] = matchJson(
++        extra: {'score1': 'x'},
++      );
++      expect(
++        () => readExport(writeExport(d).path),
++        throwsA(
++          isA<FirestoreFormatException>().having(
++            (e) => e.path,
++            'path',
++            'matches/puta_mens_1_16_1',
++          ),
++        ),
++      );
++    });
++
++    test('a judge error does not leak the email', () {
++      final d = goodExport();
++      d.collections['judges']!['judge@example.test'] = {'targetStart': 'x'};
++      Object? caught;
++      try {
++        readExport(writeExport(d).path);
++      } on FirestoreFormatException catch (e) {
++        caught = e;
++      }
++      expect(caught, isNotNull);
++      expect('$caught', startsWith('judges/judge-'));
++      expect('$caught', isNot(contains('example.test')));
++    });
++
++    void expectManifestError(
++      Doc d,
++      String file,
++      String fragment, {
++      void Function(Directory dir)? mutate,
++      void Function(Map<String, Object?> m)? tweak,
++    }) {
++      final dir = writeExport(d, tweakManifest: tweak);
++      mutate?.call(dir);
++      expect(
++        () => readExport(dir.path),
++        throwsA(
++          isA<ManifestException>()
++              .having((e) => e.file, 'file', file)
++              .having((e) => e.message, 'message', contains(fragment)),
++        ),
++      );
++    }
++
++    test('an altered file fails the SHA-256 check and names the file', () {
++      expectManifestError(
++        goodExport(),
++        'matches.json',
++        'SHA-256 mismatch',
++        mutate: (dir) => File('${dir.path}/matches.json').writeAsStringSync(
++          '${File('${dir.path}/matches.json').readAsStringSync()} ',
++        ),
++      );
++    });
++
++    test('a file listed in the manifest but missing', () {
++      expectManifestError(
++        goodExport(),
++        'protests.json',
++        'missing',
++        mutate: (dir) => File('${dir.path}/protests.json').deleteSync(),
++      );
++    });
++
++    test('a file the full export must have but the manifest lacks', () {
++      expectManifestError(
++        goodExport(),
++        'judges.json',
++        'not listed',
++        tweak: (m) =>
++            (m['files']! as Map<String, Object?>).remove('judges.json'),
++      );
++    });
++
++    test('a wrong document count', () {
++      expectManifestError(
++        goodExport(),
++        'athletes.json',
++        'manifest says 3',
++        tweak: (m) =>
++            ((m['collections']! as Map<String, Object?>)['athletes']!
++                    as Map<String, Object?>)['documents'] =
++                3,
++      );
++    });
++
++    test('a wrong subcollection count', () {
++      expectManifestError(
++        goodExport(),
++        'archives__results.json',
++        'manifest says 5',
++        tweak: (m) =>
++            ((m['subcollections']!
++                        as Map<String, Object?>)['archives/*/results']!
++                    as Map<String, Object?>)['documents'] =
++                5,
++      );
++    });
++
++    test('a collection the export could not read', () {
++      expectManifestError(
++        goodExport(),
++        'judges.json',
++        'permission-denied',
++        tweak: (m) =>
++            ((m['collections']! as Map<String, Object?>)['judges']!
++                    as Map<String, Object?>)['error'] =
++                'permission-denied',
++      );
++    });
++
++    test('a subcollection with read failures', () {
++      expectManifestError(
++        goodExport(),
++        'athletes__results.json',
++        'could not read 2 parent',
++        tweak: (m) {
++          final s =
++              (m['subcollections']!
++                      as Map<String, Object?>)['athletes/*/results']!
++                  as Map<String, Object?>;
++          s['errors'] = 2;
++          s['error_kinds'] = ['permission-denied'];
++        },
++      );
++    });
++
++    test('a missing or invalid manifest.json', () {
++      final dir = writeExport(goodExport());
++      File('${dir.path}/manifest.json').writeAsStringSync('{not json');
++      expect(
++        () => readExport(dir.path),
++        throwsA(
++          isA<ManifestException>().having(
++            (e) => e.file,
++            'file',
++            'manifest.json',
++          ),
++        ),
++      );
++      File('${dir.path}/manifest.json').deleteSync();
++      expect(() => readExport(dir.path), throwsA(isA<ManifestException>()));
++    });
++  });
++}

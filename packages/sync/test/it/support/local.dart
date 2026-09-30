@@ -51,6 +51,12 @@ final class LocalSupabase {
       File('../../supabase/tests/_support/helpers.psql').readAsStringSync(),
       queryMode: QueryMode.simple,
     );
+    // helpers.psql grants the service roles USAGE on `extensions` for pgTAP
+    // (rolled back with a pgTAP transaction). Here it runs outside a
+    // transaction: take it back so the ITs run with production's privileges.
+    await admin.execute(
+      'revoke usage on schema extensions from nysana_import, nysana_worker',
+    );
     return LocalSupabase._(
       env['NYSANA_API_URL']!,
       env['NYSANA_ANON_KEY']!,

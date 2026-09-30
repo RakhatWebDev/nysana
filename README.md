@@ -146,3 +146,29 @@ dart test test/it                   # локальный Supabase: настоя�
 ```
 
 Интеграционные тесты берут адрес и ключи из `NYSANA_API_URL`/`NYSANA_ANON_KEY`/`NYSANA_SERVICE_ROLE_KEY` или из `npx supabase status -o env`. Тест `server_confirmed` запускает воркер (`dart run bin/worker.dart` в `server/worker`). pgTAP ожидает свежую БД (`npx supabase db reset`): IT воркера двигают эпоху его аренды.
+
+## Импорт и приёмка ALTYN ORDA, Атырау (подпроект 5)
+
+`tools/atyrau` — инструмент на чистом Dart: выгрузка Firestore старого приложения → события NysanaLive через `submit_events` (роль `nysana_import`, `source: legacy_import`) → пересчёт настоящим воркером → сравнение трёх источников (ядро / Firestore / протоколы) по §7.6 ядра (спецификация: `docs/superpowers/specs/2026-09-29-nysana-import-design.md`).
+
+| Команда | Что делает |
+|---|---|
+| `synth --seed N` | синтетическая выгрузка той же формы, две копии протоколов, синтетические решения и `known_corrections.yaml` |
+| `precheck <выгрузка>` | проверки §7.2 и манифеста → `precheck_report.md`, решения владельца в `precheck_decisions.yaml` |
+| `reconcile <копия A> <копия B>` | сверка двух переносов протоколов → `acceptance/atyrau/expected` и `unreconciled.csv` |
+| `import <выгрузка> --db … --operator …` | структура, реестр, события → `import_report.md`; повтор — только `duplicate` |
+| `recompute --db …` | воркер в процессе до пустой очереди и курсоров на горизонте |
+| `compare <выгрузка> <expected> --db …` | сравнение по §7.6 с `known_corrections.yaml` → `compare_report.md`; код 2 при неописанном расхождении |
+| `run --export … --expected … [--reset]` | всё подряд на чистом локальном Supabase, остановка на первом шаге с кодом ≠ 0 |
+
+Реальный прогон делает владелец у себя по шагам из `tools/atyrau/README.md` («Owner's runbook»): выгрузка `backup_firestore.mjs --full` → зашифрованный архив (`7z -p -mhe=on` или `age`) → расшифровка во временную папку → две копии протоколов и `reconcile` → `run --reset` (в `tools/atyrau`) → решения по отчётам → повтор до нуля неописанных расхождений → утверждение `known_corrections.yaml` → удаление временной папки. Локальный прогон заканчивается приёмкой; загрузка в целевую базу — вне этого подпроекта (задача 11 или позже), и `import_mode` выключается на целевой базе после приёмки там → фиксация пресетов @1. Только чистый локальный стек: `recompute` сворачивает все турниры в базе. Таблица «псевдоним → человек» хранится только в архиве.
+
+```bash
+cd tools/atyrau
+dart pub get
+dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos
+dart test -x it            # модульные
+dart test -t it            # интеграционные, на локальном Supabase (после npx supabase db reset)
+```
+
+CI: `.github/workflows/atyrau.yml` — модульные тесты и весь `run` на синтетике на свежем стеке Supabase (код 0); интеграционные — в `db.yml`.

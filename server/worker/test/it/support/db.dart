@@ -43,6 +43,12 @@ Future<void> installHelpers(Connection c) async {
     '../../supabase/tests/_support/helpers.psql',
   ).readAsStringSync();
   await c.execute(sql, queryMode: QueryMode.simple);
+  // helpers.psql grants the service roles USAGE on `extensions` for pgTAP
+  // (rolled back with a pgTAP transaction). Here it runs outside a
+  // transaction: take it back so the ITs run with production's privileges.
+  await c.execute(
+    'revoke usage on schema extensions from nysana_import, nysana_worker',
+  );
 }
 
 Future<void> dropHelpers(Connection c) async {

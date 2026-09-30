@@ -1,0 +1,1012 @@
+diff --git a/tools/atyrau/lib/src/cli.dart b/tools/atyrau/lib/src/cli.dart
+index 2f0ff79..80115f3 100644
+--- a/tools/atyrau/lib/src/cli.dart
++++ b/tools/atyrau/lib/src/cli.dart
+@@ -316,5 +316,9 @@ Future<int> runCli(
+   } on Exception catch (e) {
+     err.writeln('atyrau ${command.name}: $e');
+     return ExitCodes.error;
++  } on Error catch (e) {
++    // A bug, not bad input: keep the exit-code contract, no stack trace.
++    err.writeln('atyrau ${command.name}: internal error: $e');
++    return ExitCodes.error;
+   }
+ }
+diff --git a/tools/atyrau/lib/src/firestore/model.dart b/tools/atyrau/lib/src/firestore/model.dart
+index 3e5b593..7e6bd8f 100644
+--- a/tools/atyrau/lib/src/firestore/model.dart
++++ b/tools/atyrau/lib/src/firestore/model.dart
+@@ -1,35 +1,83 @@
+ /// Typed documents of the old app's Firestore export.
+ ///
+ /// The shapes come from the old app's code (lib/**/*.dart, tools/*.mjs), not
+-/// from data. Parsing is strict about types (an error naming the document and
+-/// field) and loud about unknown fields (a warning naming the document), so
+-/// nothing in an export is dropped silently. See the field table in the
+-/// task 3 report for where each field is read and written in the old code.
++/// from data. Parsing is strict about JSON types (an error naming the
++/// document and field), records an unknown enum value as an [ExportIssue]
++/// (the field parses as null, the rest of the document is kept) and is loud
++/// about unknown fields (a warning naming the document), so nothing in an
++/// export is dropped silently. See the field table in the task 3 report for
++/// where each field is read and written in the old code.
+ library;
+ 
+ import 'dart:convert';
+ 
+ import 'package:crypto/crypto.dart';
+ 
++/// How much an [ExportWarning] matters.
++enum WarningLevel {
++  /// Expected in genuine exports; recorded so nothing is dropped silently.
++  info,
++
++  /// Something the code of the old app does not explain.
++  warning,
++}
++
+ /// A non-fatal finding while reading an export.
+ class ExportWarning {
+-  const ExportWarning(this.path, this.message);
++  const ExportWarning(
++    this.path,
++    this.message, {
++    this.level = WarningLevel.warning,
++  });
+ 
+   /// Document path, e.g. `matches/puta_mens_1_16_3` or
+   /// `archives/T_1/results/abc`.
+   final String path;
+   final String message;
++  final WarningLevel level;
+ 
+   @override
+-  String toString() => '$path: $message';
++  String toString() =>
++      level == WarningLevel.info ? '$path: (info) $message' : '$path: $message';
++}
++
++/// A value the tool does not know (an enum value outside what the old code
++/// writes). The document still parses, with the field null (or, for a list,
++/// without the element). Precheck lists every issue as unresolved; import
++/// refuses only when an affected document is in scope.
++class ExportIssue {
++  const ExportIssue(this.path, this.field, this.rawValue, this.message);
++
++  /// Document path (judges use their pseudonym, see [judgeLabel]).
++  final String path;
++
++  /// Field name, e.g. `category` or `disciplines`.
++  final String field;
++
++  /// The value as stored in the export.
++  final Object? rawValue;
++  final String message;
++
++  @override
++  String toString() => '$path: field $field: $message';
+ }
+ 
+-/// Collects warnings during a read.
++/// Collects warnings and issues during a read.
+ class WarningSink {
+   final List<ExportWarning> items = [];
++  final List<ExportIssue> issues = [];
+ 
+-  void add(String path, String message) =>
+-      items.add(ExportWarning(path, message));
++  void add(
++    String path,
++    String message, {
++    WarningLevel level = WarningLevel.warning,
++  }) => items.add(ExportWarning(path, message, level: level));
++
++  void info(String path, String message) =>
++      add(path, message, level: WarningLevel.info);
++
++  void issue(String path, String field, Object? raw, String message) =>
++      issues.add(ExportIssue(path, field, raw, message));
+ }
+ 
+ /// A document that does not have the shape the old app writes.
+@@ -246,27 +294,54 @@ class FieldReader {
+     throw _bad(key, 'timestamp {seconds, nanoseconds}', v);
+   }
+ 
+-  T enumValue<T extends WireEnum>(String key, List<T> values) {
+-    final v = enumOrNull(key, values);
+-    if (v == null) {
+-      throw FirestoreFormatException(path, 'missing required field $key');
+-    }
+-    return v;
++  /// A required enum field. Missing or not a string is an error; an unknown
++  /// value is recorded as an [ExportIssue] and returns null.
++  T? enumValue<T extends WireEnum>(String key, List<T> values) {
++    final raw = string(key);
++    return _enumFrom(key, raw, values);
+   }
+ 
++  /// An optional enum field; an unknown value is an [ExportIssue] (null).
+   T? enumOrNull<T extends WireEnum>(String key, List<T> values) {
+     final raw = stringOrNull(key);
+     if (raw == null) return null;
+-    for (final e in values) {
+-      if (e.wire == raw) return e;
+-    }
+-    throw FirestoreFormatException(
+-      path,
+-      'field $key: unknown value "$raw" '
+-      '(expected one of ${values.map((e) => e.wire).join(', ')})',
+-    );
++    return _enumFrom(key, raw, values);
++  }
++
++  T? _enumFrom<T extends WireEnum>(String key, String raw, List<T> values) {
++    final v = wireValue(raw, values);
++    if (v == null) unknownValue(key, raw, values);
++    return v;
++  }
++
++  /// An optional enum field with the old app's default when absent; an
++  /// unknown value is an [ExportIssue] (null).
++  T? enumOr<T extends WireEnum>(String key, List<T> values, T fallback) {
++    final raw = stringOrNull(key);
++    if (raw == null) return fallback;
++    return _enumFrom(key, raw, values);
+   }
+ 
++  /// A list of enum values; unknown elements are left out, each recorded as
++  /// an [ExportIssue].
++  List<T> enumList<T extends WireEnum>(String key, List<T> values) => [
++    for (final raw in stringListOrNull(key) ?? const <String>[])
++      ?_enumFrom(key, raw, values),
++  ];
++
++  /// Records [raw] as an unknown value of [key].
++  void unknownValue<T extends WireEnum>(
++    String key,
++    String raw,
++    List<T> values,
++  ) => warnings.issue(
++    path,
++    key,
++    raw,
++    'unknown value "$raw" '
++    '(expected one of ${values.map((e) => e.wire).join(', ')})',
++  );
++
+   List<Object?>? _listOrNull(String key) {
+     final v = _take(key);
+     if (v == null) return null;
+@@ -312,6 +387,33 @@ class FieldReader {
+   }
+ }
+ 
++/// The enum value whose wire form is [raw], or null.
++T? wireValue<T extends WireEnum>(
++  String raw,
++  List<T> values, {
++  bool ignoreCase = false,
++}) {
++  final key = ignoreCase ? raw.toLowerCase() : raw;
++  for (final e in values) {
++    if ((ignoreCase ? e.wire.toLowerCase() : e.wire) == key) return e;
++  }
++  return null;
++}
++
++/// The category segment of a match id (`{discipline}_{category}_{stage}_{n}`,
++/// discipline lowercase with spaces as `_`, e.g. `orta_azia_mens_1_8_2`),
++/// read case-insensitively; null when the id does not look like that.
++Category? categoryFromMatchId(String matchId) {
++  for (final d in Discipline.values) {
++    final prefix = '${d.wire.toLowerCase().replaceAll(' ', '_')}_';
++    if (matchId.startsWith(prefix)) {
++      final segment = matchId.substring(prefix.length).split('_').first;
++      return wireValue(segment, Category.values, ignoreCase: true);
++    }
++  }
++  return null;
++}
++
+ /// Parses a `{"<int>": <int>}` map of round scores.
+ Map<int, int> _roundMap(
+   FieldReader r,
+@@ -331,7 +433,11 @@ Map<int, int> _roundMap(
+       );
+     }
+     final v = e.value;
+-    if (v == null) continue; // an unset round: same as absent in the old code
++    if (v == null) {
++      // An unset round: same as absent in the old code.
++      r.warnings.info(r.path, 'field $key.${e.key} is null, read as not set');
++      continue;
++    }
+     if (v is! int) {
+       throw FirestoreFormatException(
+         r.path,
+@@ -391,9 +497,14 @@ class AthleteDoc {
+     this.rank,
+   });
+ 
++  /// Contains personal data — never print.
+   final String fullName;
+   final String country;
+-  final Category category;
++
++  /// Null when the stored value is unknown (see [ExportIssue]).
++  final Category? category;
++
++  /// Unknown values are left out (each one is an [ExportIssue]).
+   final List<Discipline> disciplines;
+ 
+   /// Legacy shared target position ("12A"); '' when not assigned.
+@@ -429,6 +540,8 @@ class AthleteDoc {
+   final int? shootOffScoreJamby;
+   final int? shootOffScoreQalqan;
+   final String? photoUrl;
++
++  /// Judge email. Contains personal data — never print.
+   final String? lastEnteredBy;
+   final FsTimestamp? lastEnteredAt;
+   final bool? isTestData;
+@@ -447,16 +560,7 @@ class AthleteDoc {
+       fullName: r.string('fullName'),
+       country: r.stringOr('country', ''),
+       category: r.enumValue('category', Category.values),
+-      disciplines: [
+-        for (final d in r.stringListOrNull('disciplines') ?? const <String>[])
+-          Discipline.values.firstWhere(
+-            (e) => e.wire == d,
+-            orElse: () => throw FirestoreFormatException(
+-              path,
+-              'field disciplines: unknown value "$d"',
+-            ),
+-          ),
+-      ],
++      disciplines: r.enumList('disciplines', Discipline.values),
+       targetAssignment: r.stringOr('targetAssignment', ''),
+       targetPuta: r.stringOrNull('target_puta'),
+       targetJamby: r.stringOrNull('target_jamby'),
+@@ -616,14 +720,19 @@ class MatchDoc {
+   final String? matchId;
+ 
+   /// Absent in documents written before the duel screens stamped it.
++  /// Unknown values parse as null (see [ExportIssue]).
+   final Discipline? discipline;
+   final Category? category;
+   final MatchStage? stage;
+-  final MatchStatus status;
++
++  /// Null only when the stored value is unknown (an [ExportIssue]).
++  final MatchStatus? status;
+ 
+   /// Absent until the winner of the feeding match is promoted here.
+   final String? athlete1Id;
+   final String? athlete2Id;
++
++  /// Athlete full names. Contain personal data — never print.
+   final String? athlete1Name;
+   final String? athlete2Name;
+ 
+@@ -641,6 +750,8 @@ class MatchDoc {
+   final Map<int, DuelRound> roundScores;
+   final int? shootOff1;
+   final int? shootOff2;
++
++  /// Judge email (edit lock). Contains personal data — never print.
+   final String? openedBy;
+   final FsTimestamp? openedAt;
+   final LiveRound? liveRound;
+@@ -648,8 +759,12 @@ class MatchDoc {
+   /// Round number to arrows (finals judged shot by shot): athlete 1, 2.
+   final Map<int, ({List<int> athlete1, List<int> athlete2})> arrowsByRound;
+   final MatchTimer? timer;
++
++  /// Judge email. Contains personal data — never print.
+   final String? lastEnteredBy;
+   final FsTimestamp? lastEnteredAt;
++
++  /// Judge email. Contains personal data — never print.
+   final String? reopenedBy;
+   final FsTimestamp? reopenedAt;
+ 
+@@ -754,7 +869,9 @@ class JudgeDoc {
+ 
+   /// The raw document id (an email). Never print it.
+   final String id;
+-  final JudgeRole role;
++
++  /// 'judge' when absent (as the old app reads it); null when unknown.
++  final JudgeRole? role;
+   final int? targetStart;
+   final int? targetEnd;
+   final List<String>? assignedDisciplines;
+@@ -767,7 +884,7 @@ class JudgeDoc {
+     final r = FieldReader('judges/${judgeLabel(id)}', raw, warnings);
+     final doc = JudgeDoc(
+       id: id,
+-      role: r.enumOrNull('role', JudgeRole.values) ?? JudgeRole.judge,
++      role: r.enumOr('role', JudgeRole.values, JudgeRole.judge),
+       targetStart: r.intOrNull('targetStart'),
+       targetEnd: r.intOrNull('targetEnd'),
+       assignedDisciplines: r.stringListOrNull('assignedDisciplines'),
+@@ -792,9 +909,10 @@ class BracketConfigDoc {
+     this.updatedAt,
+   });
+ 
+-  final Discipline discipline;
+-  final Category category;
+-  final MatchStage startStage;
++  /// Unknown values parse as null (see [ExportIssue]).
++  final Discipline? discipline;
++  final Category? category;
++  final MatchStage? startStage;
+ 
+   /// Number of seeded athletes (64, 32, 16, 8 or 4).
+   final int size;
+@@ -832,24 +950,39 @@ class ProtestDoc {
+     this.resolutionNote,
+   });
+ 
+-  final Discipline discipline;
+-  final Category category;
++  /// Unknown values parse as null (see [ExportIssue]).
++  final Discipline? discipline;
++
++  /// Read case-insensitively: qualification screens store `Mens`/`Womens`,
++  /// the duel screens the lowercase segment of the match id (`mens`). For a
++  /// match protest the category comes from [recordId] when it can be read
++  /// there (a disagreeing field is a warning). Null when unknown.
++  final Category? category;
+ 
+   /// Athlete document id (qualification) or match id (match).
+   final String recordId;
+-  final ProtestRecordType recordType;
++  final ProtestRecordType? recordType;
+   final String? disputedByAthleteId;
++
++  /// Contains personal data — never print.
+   final String? disputedByAthleteName;
+ 
+   /// Athlete document id to the score label shown at the dispute.
+   final Map<String, String> scoresAtDispute;
++
++  /// Judge email (or 'unknown'). Contains personal data — never print.
+   final String? reportedByJudge;
+-  final ProtestStatus status;
++
++  /// 'pending' when absent; null when unknown.
++  final ProtestStatus? status;
+   final FsTimestamp? createdAt;
++
++  /// Admin email. Contains personal data — never print.
+   final String? resolvedBy;
+   final FsTimestamp? resolvedAt;
+ 
+   /// The only decision content: the old app records "resolved" plus a note.
++  /// Free text that may contain personal data — never print.
+   final String? resolutionNote;
+ 
+   static ProtestDoc parse(String path, Object? raw, WarningSink w) {
+@@ -866,17 +999,34 @@ class ProtestDoc {
+       }
+       scores[e.key] = v;
+     }
++    final recordId = r.string('recordId');
++    final recordType = r.enumValue('recordType', ProtestRecordType.values);
++    final rawCategory = r.string('category');
++    final fromField = wireValue(rawCategory, Category.values, ignoreCase: true);
++    final fromId = recordType == ProtestRecordType.match
++        ? categoryFromMatchId(recordId)
++        : null;
++    if (fromId != null && fromField != fromId) {
++      w.add(
++        path,
++        'field category "$rawCategory" does not match the category '
++        '"${fromId.wire}" of the recordId match id; using the match id',
++      );
++    }
++    final category = fromId ?? fromField;
++    if (category == null) {
++      r.unknownValue('category', rawCategory, Category.values);
++    }
+     final doc = ProtestDoc(
+       discipline: r.enumValue('discipline', Discipline.values),
+-      category: r.enumValue('category', Category.values),
+-      recordId: r.string('recordId'),
+-      recordType: r.enumValue('recordType', ProtestRecordType.values),
++      category: category,
++      recordId: recordId,
++      recordType: recordType,
+       disputedByAthleteId: r.stringOrNull('disputedByAthleteId'),
+       disputedByAthleteName: r.stringOrNull('disputedByAthleteName'),
+       scoresAtDispute: Map.unmodifiable(scores),
+       reportedByJudge: r.stringOrNull('reportedByJudge'),
+-      status:
+-          r.enumOrNull('status', ProtestStatus.values) ?? ProtestStatus.pending,
++      status: r.enumOr('status', ProtestStatus.values, ProtestStatus.pending),
+       createdAt: r.timeOrNull('createdAt'),
+       resolvedBy: r.stringOrNull('resolvedBy'),
+       resolvedAt: r.timeOrNull('resolvedAt'),
+@@ -950,7 +1100,10 @@ class ArchiveDoc {
+   final FsTimestamp? createdAt;
+   final String? tournamentName;
+ 
+-  /// `DateTime.toString()` of the local time, e.g. `2026-09-12 14:03:11.000`.
++  /// Free-form local time text: the app writes Dart `DateTime.toString()`
++  /// (`2026-09-12 14:03:11.000`), tools/reset_discipline.mjs writes JS
++  /// `Date.toString()` (`Sat Sep 12 2026 14:03:11 GMT+0500 (...)`). Not
++  /// parsed; [createdAt] is the reliable time.
+   final String? archiveDate;
+ 
+   static ArchiveDoc parse(String path, Object? raw, WarningSink w) {
+@@ -965,6 +1118,34 @@ class ArchiveDoc {
+   }
+ }
+ 
++/// `archives/{id}/results/{athleteId}`: a copy of an athlete document at
++/// archive time. Archives are only listed, never imported, so they parse
++/// leniently: [raw] is always kept and every problem is a warning.
++class ArchivedAthlete {
++  const ArchivedAthlete(this.raw, this.parsed);
++
++  /// The document as exported. Contains personal data — never print.
++  final Object? raw;
++
++  /// The typed view; null when the document has a wrong JSON type.
++  final AthleteDoc? parsed;
++
++  static ArchivedAthlete parse(String path, Object? raw, WarningSink w) {
++    final local = WarningSink();
++    AthleteDoc? parsed;
++    try {
++      parsed = AthleteDoc.parse(path, raw, local);
++    } on FirestoreFormatException catch (e) {
++      w.add(path, 'archived athlete kept untyped: $e');
++    }
++    w.items.addAll(local.items);
++    for (final i in local.issues) {
++      w.add(i.path, 'archived athlete: field ${i.field}: ${i.message}');
++    }
++    return ArchivedAthlete(raw, parsed);
++  }
++}
++
+ /// `athletes/{id}/results/{autoId}`: a series saved by the old generic
+ /// scoring screen (per-arrow values, kept for completeness).
+ class LegacySeriesDoc {
+diff --git a/tools/atyrau/lib/src/firestore/reader.dart b/tools/atyrau/lib/src/firestore/reader.dart
+index 611de22..100ab3d 100644
+--- a/tools/atyrau/lib/src/firestore/reader.dart
++++ b/tools/atyrau/lib/src/firestore/reader.dart
+@@ -87,6 +87,7 @@ class FirestoreExport {
+     required this.broadcastCount,
+     required this.judgeFeedbackCount,
+     required this.warnings,
++    required this.issues,
+   });
+ 
+   final ExportManifest manifest;
+@@ -107,8 +108,9 @@ class FirestoreExport {
+   final TargetsSettings? targets;
+   final Map<String, ArchiveDoc> archives;
+ 
+-  /// `archives/*/results`: archive id to athlete id to the archived athlete.
+-  final Map<String, Map<String, AthleteDoc>> archiveResults;
++  /// `archives/*/results`: archive id to athlete id to the archived athlete
++  /// (parsed leniently: archives are only listed, not imported).
++  final Map<String, Map<String, ArchivedAthlete>> archiveResults;
+ 
+   /// Documents in `broadcast` (live overlay control): counted, not parsed.
+   final int broadcastCount;
+@@ -118,6 +120,11 @@ class FirestoreExport {
+ 
+   /// Unknown files and fields found while reading.
+   final List<ExportWarning> warnings;
++
++  /// Unknown values in documents that parsed with that field null. Precheck
++  /// lists them as unresolved; import refuses when an affected document is in
++  /// scope.
++  final List<ExportIssue> issues;
+ }
+ 
+ const _collections = [
+@@ -150,11 +157,36 @@ int _manifestInt(String file, Map<String, dynamic> m, String key) {
+   throw ManifestException(file, 'manifest field $key is not an integer');
+ }
+ 
++String? _manifestStringOrNull(
++  String file,
++  Map<String, dynamic> m,
++  String key,
++  String where,
++) {
++  final v = m[key];
++  if (v == null) return null;
++  if (v is String) return v;
++  throw ManifestException(file, 'manifest field $where is not a string');
++}
++
++/// A manifest file name must be a plain name inside the export directory.
++bool _isPlainFileName(String name) =>
++    name.isNotEmpty &&
++    !name.contains('/') &&
++    !name.contains(r'\') &&
++    !name.contains('..');
++
+ ExportManifest _parseManifest(Object? raw) {
+   const file = 'manifest.json';
+   final m = _object(file, raw, 'manifest');
+   final files = <String, String>{};
+   for (final e in _object(file, m['files'], 'manifest.files').entries) {
++    if (!_isPlainFileName(e.key)) {
++      throw ManifestException(
++        file,
++        'file name "${e.key}" is not a plain name in the export directory',
++      );
++    }
+     final v = e.value;
+     if (v is! String) {
+       throw ManifestException(file, 'hash of ${e.key} is not a string');
+@@ -168,10 +200,14 @@ ExportManifest _parseManifest(Object? raw) {
+     'manifest.collections',
+   ).entries) {
+     final c = _object(file, e.value, 'manifest.collections.${e.key}');
+-    final err = c['error'];
+     collections[e.key] = ManifestCollection(
+       documents: _manifestInt(file, c, 'documents'),
+-      error: err?.toString(),
++      error: _manifestStringOrNull(
++        file,
++        c,
++        'error',
++        'collections.${e.key}.error',
++      ),
+     );
+   }
+   final subs = <String, ManifestSubcollection>{};
+@@ -182,19 +218,29 @@ ExportManifest _parseManifest(Object? raw) {
+   ).entries) {
+     final c = _object(file, e.value, 'manifest.subcollections.${e.key}');
+     final kinds = c['error_kinds'];
++    final kindsWhere = 'subcollections.${e.key}.error_kinds';
++    if (kinds != null && kinds is! List<dynamic>) {
++      throw ManifestException(file, 'manifest field $kindsWhere is not a list');
++    }
+     subs[e.key] = ManifestSubcollection(
+       documents: _manifestInt(file, c, 'documents'),
+       parentsWithDocuments: _manifestInt(file, c, 'parents_with_documents'),
+       errors: _manifestInt(file, c, 'errors'),
+-      errorKinds: kinds is List<dynamic>
+-          ? [for (final k in kinds) k.toString()]
+-          : const [],
++      errorKinds: [
++        for (final k in (kinds as List<dynamic>?) ?? const <Object?>[])
++          k is String
++              ? k
++              : throw ManifestException(
++                  file,
++                  'manifest field $kindsWhere has a non-string entry',
++                ),
++      ],
+     );
+   }
+   return ExportManifest(
+-    project: m['project'] as String?,
+-    createdAt: m['created_at'] as String?,
+-    mode: m['mode'] as String?,
++    project: _manifestStringOrNull(file, m, 'project', 'project'),
++    createdAt: _manifestStringOrNull(file, m, 'created_at', 'created_at'),
++    mode: _manifestStringOrNull(file, m, 'mode', 'mode'),
+     collections: collections,
+     subcollections: subs,
+     files: files,
+@@ -214,7 +260,8 @@ Map<String, dynamic> _readJsonFile(File f, String name) {
+ /// Reads and verifies the export in [dir]. Throws [ManifestException] when the
+ /// manifest and the files disagree (naming the file) and
+ /// [FirestoreFormatException] for a document of the wrong shape (naming its
+-/// path). Unknown files and fields are returned in [FirestoreExport.warnings].
++/// path). Unknown files and fields are returned in [FirestoreExport.warnings],
++/// unknown enum values in [FirestoreExport.issues].
+ FirestoreExport readExport(String dir) {
+   final root = Directory(dir);
+   if (!root.existsSync()) {
+@@ -293,7 +340,21 @@ FirestoreExport readExport(String dir) {
+         'subcollection is missing from manifest.subcollections',
+       );
+     }
+-    if (entry.errors > 0) {
++    if (entry.errors > 0 &&
++        _subKey(p, n) == 'athletes/*/results' &&
++        entry.errorKinds.isNotEmpty &&
++        entry.errorKinds.every((k) => k == 'permission-denied')) {
++      // The old app's firestore.rules have no read rule for this
++      // subcollection, and the old app never writes it (only the retired
++      // generic scoring screen did), so every real export reports this.
++      warnings.add(
++        _subFile(p, n),
++        'the export could not read ${entry.errors} parent(s): '
++        'permission-denied — the old firestore.rules have no read rule for '
++        'athletes/{id}/results (a subcollection the old app no longer '
++        'writes); read as empty',
++      );
++    } else if (entry.errors > 0) {
+       throw ManifestException(
+         _subFile(p, n),
+         'the export could not read ${entry.errors} parent(s): '
+@@ -403,7 +464,7 @@ FirestoreExport readExport(String dir) {
+   final archiveResults = eachSub(
+     'archives',
+     'results',
+-    (p, raw) => AthleteDoc.parse(p, raw, warnings),
++    (p, raw) => ArchivedAthlete.parse(p, raw, warnings),
+   );
+ 
+   TargetsSettings? targets;
+@@ -429,5 +490,6 @@ FirestoreExport readExport(String dir) {
+     broadcastCount: collections['broadcast']!.length,
+     judgeFeedbackCount: collections['judge_feedback']!.length,
+     warnings: List.unmodifiable(warnings.items),
++    issues: List.unmodifiable(warnings.issues),
+   );
+ }
+diff --git a/tools/atyrau/test/cli_test.dart b/tools/atyrau/test/cli_test.dart
+index eed8e9c..12c17fa 100644
+--- a/tools/atyrau/test/cli_test.dart
++++ b/tools/atyrau/test/cli_test.dart
+@@ -209,5 +209,20 @@ void main() {
+       expect(code, ExitCodes.error);
+       expect(err.toString(), contains('atyrau compare'));
+     });
++
++    test('a handler Error (a TypeError) becomes exit 1 without a stack '
++        'trace', () async {
++      final err = StringBuffer();
++      final Object v = 5;
++      final code = await runCli(
++        ['compare', 'a', 'b'],
++        out: StringBuffer(),
++        err: err,
++        handlers: {'compare': (a, o) async => (v as String).length},
++      );
++      expect(code, ExitCodes.error);
++      expect(err.toString(), contains('atyrau compare'));
++      expect(err.toString(), isNot(contains('#0')));
++    });
+   });
+ }
+diff --git a/tools/atyrau/test/firestore_test.dart b/tools/atyrau/test/firestore_test.dart
+index 043d271..6a45dd3 100644
+--- a/tools/atyrau/test/firestore_test.dart
++++ b/tools/atyrau/test/firestore_test.dart
+@@ -292,7 +292,11 @@ void main() {
+       expect(a.shootOffScore, 3);
+       expect(a.qalqanRounds, {1: 9});
+       expect(a.isTestData, isTrue);
+-      expect(w.items, isEmpty);
++      // An unset round is dropped, but not silently: an info-level warning.
++      expect(w.items.single.level, WarningLevel.info);
++      expect(w.items.single.path, 'athletes/a1');
++      expect(w.items.single.message, contains('qalqan_rounds.round_2'));
++      expect(w.issues, isEmpty);
+     });
+ 
+     test('match with everything a duel can carry', () {
+@@ -435,7 +439,7 @@ void main() {
+       );
+     });
+ 
+-    test('non-integer numbers and bad enums are errors', () {
++    test('non-integer numbers are errors', () {
+       expect(
+         () => AthleteDoc.parse(
+           'athletes/a1',
+@@ -444,19 +448,51 @@ void main() {
+         ),
+         throwsA(isA<FirestoreFormatException>()),
+       );
++    });
++
++    test('an unknown enum value is an issue, not an error', () {
++      final w = WarningSink();
++      final m = MatchDoc.parse(
++        'matches/m',
++        matchJson(extra: {'stage': '1_64'}),
++        w,
++      );
++      expect(m.stage, isNull);
++      final i = w.issues.single;
++      expect(i.path, 'matches/m');
++      expect(i.field, 'stage');
++      expect(i.rawValue, '1_64');
++    });
++
++    test('unknown category and discipline on a current athlete are issues', () {
++      final w = WarningSink();
++      final a = AthleteDoc.parse(
++        'athletes/a1',
++        athleteJson(
++          extra: {
++            'category': 'Juniors',
++            'disciplines': ['Puta', 'Kishi Fetih'],
++          },
++        ),
++        w,
++      );
++      expect(a.category, isNull);
++      expect(a.disciplines, [Discipline.puta]);
++      expect(w.issues.map((i) => (i.path, i.field, i.rawValue)), [
++        ('athletes/a1', 'category', 'Juniors'),
++        ('athletes/a1', 'disciplines', 'Kishi Fetih'),
++      ]);
++      expect(w.items, isEmpty);
++    });
++
++    test('a JSON type error in an enum field is still an error', () {
+       expect(
+-        () => MatchDoc.parse(
+-          'matches/m',
+-          matchJson(extra: {'stage': '1_64'}),
++        () => AthleteDoc.parse(
++          'athletes/a1',
++          athleteJson(extra: {'category': 1}),
+           WarningSink(),
+         ),
+-        throwsA(
+-          isA<FirestoreFormatException>().having(
+-            (e) => e.message,
+-            'message',
+-            contains('1_64'),
+-          ),
+-        ),
++        throwsA(isA<FirestoreFormatException>()),
+       );
+     });
+ 
+@@ -522,6 +558,79 @@ void main() {
+     });
+   });
+ 
++  group('protest categories', () {
++    Map<String, Object?> matchProtest(String category, String recordId) => {
++      ...protestJson,
++      'category': category,
++      'recordId': recordId,
++      'recordType': 'match',
++      'status': 'pending',
++    };
++
++    test('a match protest stores the lowercase category of the match id', () {
++      final w = WarningSink();
++      final p = ProtestDoc.parse(
++        'protests/p2',
++        matchProtest('mens', 'puta_mens_1_16_1'),
++        w,
++      );
++      expect(p.category, Category.mens);
++      expect(p.recordType, ProtestRecordType.match);
++      expect(w.items, isEmpty);
++      expect(w.issues, isEmpty);
++    });
++
++    test('a qualification protest category is read case-insensitively', () {
++      final w = WarningSink();
++      final p = ProtestDoc.parse('protests/p1', {
++        ...protestJson,
++        'category': 'womens',
++      }, w);
++      expect(p.category, Category.womens);
++      expect(w.issues, isEmpty);
++    });
++
++    test('a match protest whose category disagrees with the match id', () {
++      final w = WarningSink();
++      final p = ProtestDoc.parse(
++        'protests/p2',
++        matchProtest('womens', 'jamby_mens_final_1'),
++        w,
++      );
++      expect(p.category, Category.mens, reason: 'the match id wins');
++      expect(w.items.single.path, 'protests/p2');
++      expect(w.items.single.message, contains('recordId'));
++    });
++
++    test('the category comes from a multi-word discipline match id', () {
++      final w = WarningSink();
++      final p = ProtestDoc.parse('protests/p3', {
++        ...matchProtest('azia', 'orta_azia_womens_1_8_2'),
++        'discipline': 'Orta Azia',
++      }, w);
++      expect(p.category, Category.womens);
++      expect(w.items.single.message, contains('azia'));
++      expect(w.issues, isEmpty);
++    });
++
++    test('an unknown category on a qualification protest is an issue', () {
++      final w = WarningSink();
++      final p = ProtestDoc.parse('protests/p1', {
++        ...protestJson,
++        'category': 'Juniors',
++      }, w);
++      expect(p.category, isNull);
++      expect(w.issues.single.field, 'category');
++    });
++
++    test('categoryFromMatchId', () {
++      expect(categoryFromMatchId('qalqan_womens_1_4_2'), Category.womens);
++      expect(categoryFromMatchId('orta_azia_mens_third_1'), Category.mens);
++      expect(categoryFromMatchId('unknown_mens_1_4_2'), isNull);
++      expect(categoryFromMatchId('puta_juniors_1_4_2'), isNull);
++    });
++  });
++
+   group('readExport', () {
+     test('reads a consistent export without warnings', () {
+       final e = readExport(writeExport(goodExport()).path);
+@@ -533,12 +642,90 @@ void main() {
+       expect(e.protests['p1']!.status, ProtestStatus.resolved);
+       expect(e.targets!.puta!.count, 30);
+       expect(e.archives['Tournament_1_1']!.tournamentName, 'Tournament 2026');
+-      expect(e.archiveResults['Tournament_1_1']!['a1']!.totalPuta, 40);
++      expect(e.archiveResults['Tournament_1_1']!['a1']!.parsed!.totalPuta, 40);
++      expect(
++        e.archiveResults['Tournament_1_1']!['a1']!.raw,
++        isA<Map<String, dynamic>>(),
++      );
+       expect(e.athleteSeries['a1']!['s1']!.total, 2);
+       expect(e.broadcastCount, 1);
+       expect(e.judgeFeedbackCount, 1);
+       expect(e.manifest.files.length, 11);
+       expect(e.warnings, isEmpty);
++      expect(e.issues, isEmpty);
++    });
++
++    test('a lowercase match protest reads through readExport', () {
++      final d = goodExport();
++      d.collections['protests']!['p2'] = {
++        ...protestJson,
++        'category': 'mens',
++        'recordId': 'puta_mens_1_16_1',
++        'recordType': 'match',
++      };
++      final e = readExport(writeExport(d).path);
++      expect(e.protests['p2']!.category, Category.mens);
++      expect(e.issues, isEmpty);
++    });
++
++    test('an unknown category on a current athlete is recorded, no throw', () {
++      final d = goodExport();
++      d.collections['athletes']!['a2'] = athleteJson(
++        extra: {'category': 'Juniors'},
++      );
++      final e = readExport(writeExport(d).path);
++      expect(e.athletes['a2']!.category, isNull);
++      final i = e.issues.single;
++      expect(
++        (i.path, i.field, i.rawValue),
++        ('athletes/a2', 'category', 'Juniors'),
++      );
++    });
++
++    test('archive results parse leniently', () {
++      final d = goodExport();
++      d.subs['archives__results.json']!['Tournament_1_1']!['a2'] = athleteJson(
++        extra: {
++          'disciplines': ['Kishi Fetih'],
++        },
++      );
++      d.subs['archives__results.json']!['Tournament_1_1']!['a3'] = athleteJson(
++        extra: {'total_puta': 'forty'},
++      );
++      final e = readExport(writeExport(d).path);
++      final r = e.archiveResults['Tournament_1_1']!;
++      expect(r['a2']!.parsed!.disciplines, isEmpty);
++      expect(r['a3']!.parsed, isNull);
++      expect((r['a3']!.raw! as Map<String, dynamic>)['total_puta'], 'forty');
++      expect(e.issues, isEmpty, reason: 'archives are only listed');
++      final paths = e.warnings.map((w) => w.path).toList();
++      expect(paths, contains('archives/Tournament_1_1/results/a2'));
++      expect(paths, contains('archives/Tournament_1_1/results/a3'));
++      expect(
++        e.warnings.map((w) => w.message).join('\n'),
++        allOf(contains('Kishi Fetih'), contains('total_puta')),
++      );
++    });
++
++    test('permission-denied on athletes/*/results is a warning', () {
++      final dir = writeExport(
++        goodExport()..subs['athletes__results.json'] = {},
++        tweakManifest: (m) {
++          final s =
++              (m['subcollections']!
++                      as Map<String, Object?>)['athletes/*/results']!
++                  as Map<String, Object?>;
++          s['errors'] = 2;
++          s['error_kinds'] = ['permission-denied'];
++        },
++      );
++      final e = readExport(dir.path);
++      expect(e.athleteSeries, isEmpty);
++      final w = e.warnings.singleWhere(
++        (w) => w.path == 'athletes__results.json',
++      );
++      expect(w.message, contains('firestore.rules'));
++      expect(w.message, contains('permission-denied'));
+     });
+ 
+     test('unknown fields and unknown files come back as warnings', () {
+@@ -675,22 +862,64 @@ void main() {
+       );
+     });
+ 
+-    test('a subcollection with read failures', () {
++    void Function(Map<String, Object?>) subErrors(
++      String key,
++      List<String> kinds,
++    ) => (m) {
++      final s =
++          (m['subcollections']! as Map<String, Object?>)[key]!
++              as Map<String, Object?>;
++      s['errors'] = 2;
++      s['error_kinds'] = kinds;
++    };
++
++    test('a subcollection with other read failures stays fatal', () {
+       expectManifestError(
+         goodExport(),
+         'athletes__results.json',
+         'could not read 2 parent',
+-        tweak: (m) {
+-          final s =
+-              (m['subcollections']!
+-                      as Map<String, Object?>)['athletes/*/results']!
+-                  as Map<String, Object?>;
+-          s['errors'] = 2;
+-          s['error_kinds'] = ['permission-denied'];
+-        },
++        tweak: subErrors('athletes/*/results', [
++          'permission-denied',
++          'unavailable',
++        ]),
++      );
++      expectManifestError(
++        goodExport(),
++        'archives__results.json',
++        'permission-denied',
++        tweak: subErrors('archives/*/results', ['permission-denied']),
+       );
+     });
+ 
++    test('a malformed manifest value is a ManifestException', () {
++      for (final tweak in <void Function(Map<String, Object?>)>[
++        (m) => m['project'] = 5,
++        (m) => m['created_at'] = <String>[],
++        (m) =>
++            ((m['collections']! as Map<String, Object?>)['judges']!
++                    as Map<String, Object?>)['error'] =
++                7,
++        (m) =>
++            ((m['subcollections']!
++                        as Map<String, Object?>)['archives/*/results']!
++                    as Map<String, Object?>)['error_kinds'] =
++                'permission-denied',
++      ]) {
++        expectManifestError(goodExport(), 'manifest.json', '', tweak: tweak);
++      }
++    });
++
++    test('a manifest file key that escapes the directory is rejected', () {
++      for (final key in ['../x.json', 'a/b.json', r'a\b.json', '..']) {
++        expectManifestError(
++          goodExport(),
++          'manifest.json',
++          key,
++          tweak: (m) => (m['files']! as Map<String, Object?>)[key] = 'ab',
++        );
++      }
++    });
++
+     test('a missing or invalid manifest.json', () {
+       final dir = writeExport(goodExport());
+       File('${dir.path}/manifest.json').writeAsStringSync('{not json');

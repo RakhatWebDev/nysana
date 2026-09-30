@@ -2,4 +2,4 @@
 /// новая формула подсчёта, изменение порядка/состава выходных строк или
 /// золотых дайджестов ядра (`test/golden/digests.g.dart`) — сигнал к её
 /// увеличению.
-const String coreVersion = '1.1.0';
+const String coreVersion = '1.2.0';
