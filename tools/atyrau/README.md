@@ -327,10 +327,15 @@ Two people transcribe the PDFs in `$WORK/protocols-pdf` independently into
 copies of the templates, `$WORK/copy_a/` and `$WORK/copy_b/` (keys only, no
 names; `templates/README.md`, confirm it on one real page first):
 
+First session only — later sessions already have the transcriptions restored
+from the archive in step 3, and copying the templates again would overwrite
+them. `cp -n` never overwrites an existing file, so the block is safe to run
+anyway:
+
 ```
 mkdir -p "$WORK/copy_a" "$WORK/copy_b" "$WORK/reports"
-cp <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_a/"
-cp <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_b/"
+cp -n <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_a/"
+cp -n <repo>/tools/atyrau/templates/protocol_*.csv "$WORK/copy_b/"
 ```
 
 Then:
