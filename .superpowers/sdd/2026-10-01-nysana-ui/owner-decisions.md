@@ -17,3 +17,4 @@
 
 2026-10-02 (after the old-admin inventory):
 - Late entrant after qualification has started: ALLOWED while the stage is running, as a separate event marked by the head judge (option a). Needs core/DB support (today the stage field is frozen at stage.started).
+- Field layout at tournament level (per discipline), no place shared by two programmes of one discipline — APPROVED (2026-10-02).
