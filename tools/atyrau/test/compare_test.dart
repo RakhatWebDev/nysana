@@ -547,6 +547,54 @@ corrections:
     items:
       - {id: a/b, core: '2', firestore: '3', protocol: '3'}
 ''';
+    test('data_error describes firestore_error and manual', () {
+      for (final values in [
+        "core: '2', firestore: '3', protocol: '2'",
+        "core: '1', firestore: '2', protocol: '3'",
+      ]) {
+        final text = good
+            .replaceAll('legacy_rule', 'data_error')
+            .replaceAll("core: '2', firestore: '3', protocol: '3'", values);
+        expect(
+          KnownCorrections.parse(text).corrections.single.category.wire,
+          'data_error',
+        );
+      }
+    });
+
+    test('pinned values in compare_report are masked unless they look like '
+        'values compare prints', () {
+      final item = run().discrepancies.first;
+      String yaml(String protocol) =>
+          '''
+corrections:
+  - id: c-1
+    category: legacy_rule
+    what: w
+    why: y
+    approved_by: owner
+    items:
+      - {id: ${item.id}, core: '17C', firestore: '(none)', protocol: '$protocol'}
+''';
+      for (final (protocol, shownAs) in [
+        ('Synth Pseudonym Seven', null),
+        ('bye', 'protocol bye'),
+        ('-', 'protocol -'),
+        ('12', 'protocol 12'),
+      ]) {
+        final r = run(with_: KnownCorrections.parse(yaml(protocol)));
+        final report = renderCompareReport(r, slug: 'compare-unit');
+        expect(report, contains('described values changed: `c-1` approved '));
+        expect(report, contains('core 17C, Firestore (none), '));
+        if (shownAs == null) {
+          expect(report, isNot(contains(protocol)));
+          expect(report, contains('protocol value #'));
+        } else {
+          expect(report, contains(shownAs));
+        }
+      }
+    });
+
     test('the synthetic file round-trips', () {
       final text = File(
         '${dir.path}/known_corrections.yaml',

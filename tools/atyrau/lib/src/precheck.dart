@@ -212,6 +212,24 @@ class PrecheckDecisions {
           wireOf(Resolution.values, (r) => r.wire, raw, id),
         );
       }
+      // bracket_size means something only for a programme without a
+      // bracket_config (a format_param/bracket_size item takes the size of
+      // its bracket_config): anywhere else it would be silently ignored.
+      final d = decisions[id]!;
+      if (id.startsWith('bracket_config_missing/')) {
+        if (d.resolution != Resolution.formatParam || d.bracketSize == null) {
+          throw DecisionsFormatException(
+            'decisions.$id: must be {decision: format_param, bracket_size: N} '
+            '(the bracket size of a programme without a bracket_config)',
+          );
+        }
+      } else if (d.bracketSize != null) {
+        throw DecisionsFormatException(
+          'decisions.$id: bracket_size is only for bracket_config_missing/… '
+          'decisions (a format_param/bracket_size item takes the size of its '
+          'bracket_config)',
+        );
+      }
     });
     final outcomes = <String, ProtestOutcome>{
       for (final e in section('protest_outcomes').entries)
@@ -908,6 +926,7 @@ class PrecheckResult {
 PrecheckResult evaluate(List<PrecheckItem> items, PrecheckDecisions d) {
   for (final i in items) {
     if (i.kind != 'format_param' &&
+        i.kind != 'bracket_config_missing' &&
         d.decisions[i.id]?.resolution == Resolution.formatParam) {
       throw DecisionsFormatException(
         '${i.id}: format_param is only for format_param items (use '

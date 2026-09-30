@@ -60,7 +60,9 @@ tournament discipline, and compare checks against it; a size that is not a
 power of two is refused with an error; a programme without a
 `bracket_config` document gets `bracket_config_missing/bracket_config/<D>/<C>`
 and the import refuses it until it is decided
-`{decision: format_param, bracket_size: N}`); `fix` = corrected before
+`{decision: format_param, bracket_size: N}` — any other decision there, or
+`bracket_size` on any other id, is an error of the decisions file, exit 1);
+`fix` = corrected before
 import. Info findings (stale
 arrows after a reopen, a winner without a score, a bye, a final not played,
 archives, the unreadable `athletes/*/results`) need nothing.
@@ -182,7 +184,7 @@ refused (exit 1):
 | `tie_order_protocol` (§7.6) | `firestore_error` (the core took the protocol's order), `manual` |
 | `boundary_order_firestore` (§7.6) | `protocol_edit` (the core took Firestore's order, the protocol shows none or another), `manual` |
 | `protocol_edit` | `protocol_edit` (a hand edit or a transcription error, checked against the PDF), `coverage` (e.g. a lost protocol page) |
-| `data_error` | `firestore_error` (an old-data error decided in precheck) |
+| `data_error` | `firestore_error` (an old-data error decided in precheck), `manual` |
 
 `protocol_edit`, `data_error` and the verdict `firestore_error` are the
 accepted addition to §7.6 (subproject 5 spec §4.1). Unreconciled rows cannot
@@ -190,7 +192,10 @@ be described: check the PDF and reconcile again. Exit 2 while any
 discrepancy is undescribed; `compare_report.md` lists each one (item, the
 three values, verdict, why it is undescribed), the described ones with their
 entry, correction items that match nothing, and the protocol coverage. The
-report prints the entry id and category only, never its free text.
+report prints the entry id and category only, never its free text; an approved value is
+printed as it is only when it looks like a value compare prints (a number,
+`-`, `(none)`, a target key such as `12A`, `bye`, a coverage word), else
+masked (`value #<hash8> (N chars)`).
 
 ## Run: the whole acceptance in one command
 

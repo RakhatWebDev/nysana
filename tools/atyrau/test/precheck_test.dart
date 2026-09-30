@@ -441,6 +441,37 @@ protest_outcomes:
       ),
       ('not a map', '- a\n', 'map'),
       ('invalid yaml', 'decisions: [\n', 'YAML'),
+      (
+        'bracket_size on a format_param/bracket_size id (the size is the '
+            "bracket_config's)",
+        'decisions:\n  "format_param/bracket_size/Jamby/Womens": '
+            '{decision: format_param, bracket_size: 8}\n',
+        'bracket_size is only for bracket_config_missing',
+      ),
+      (
+        'bracket_size on any other id',
+        'decisions:\n  total_mismatch/athletes/a/Jamby: '
+            '{decision: data_error, bracket_size: 16}\n',
+        'bracket_size is only for bracket_config_missing',
+      ),
+      (
+        'bracket_config_missing decided data_error',
+        'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
+            '{decision: data_error, bracket_size: 16}\n',
+        'must be {decision: format_param, bracket_size: N}',
+      ),
+      (
+        'bracket_config_missing decided fix',
+        'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
+            '{decision: fix, bracket_size: 16}\n',
+        'must be {decision: format_param, bracket_size: N}',
+      ),
+      (
+        'bracket_config_missing without a size',
+        'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
+            'format_param\n',
+        'must be {decision: format_param, bracket_size: N}',
+      ),
     ]) {
       test('rejects: $name', () {
         expect(
@@ -455,6 +486,28 @@ protest_outcomes:
         );
       });
     }
+
+    test('bracket_config_missing decided format_param with a size resolves '
+        'its item', () {
+      final items = [
+        PrecheckItem(
+          kind: 'bracket_config_missing',
+          path: 'bracket_config',
+          detail: 'Jamby/Womens',
+          level: ItemLevel.decision,
+          message: 'm',
+        ),
+      ];
+      final result = evaluate(
+        items,
+        PrecheckDecisions.parse(
+          'decisions:\n  "bracket_config_missing/bracket_config/Jamby/Womens": '
+          '{decision: format_param, bracket_size: 16}\n',
+        ),
+      );
+      expect(result.exitCode, ExitCodes.ok);
+      expect(result.unresolved, isEmpty);
+    });
 
     test('decisions for no item are listed, not blocking', () {
       final items = [

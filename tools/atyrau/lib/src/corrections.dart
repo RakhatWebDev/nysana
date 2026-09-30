@@ -27,6 +27,7 @@ library;
 
 import 'package:yaml/yaml.dart';
 
+import 'firestore/model.dart' show maskValue;
 import 'verdict.dart';
 
 /// Why a discrepancy is accepted.
@@ -69,7 +70,8 @@ enum CorrectionCategory {
   /// - `protocol_edit`: the protocol differs from what was recorded →
   ///   `protocol_edit`, or `coverage` (a lost page, a row with nothing
   ///   behind it);
-  /// - `data_error`: an old-data error → `firestore_error` only.
+  /// - `data_error`: an old-data error → `firestore_error`, or `manual`
+  ///   (e.g. the protocol differs as well).
   ///
   /// Nothing describes `unreconciled`.
   Set<Verdict> get verdicts => switch (this) {
@@ -77,9 +79,32 @@ enum CorrectionCategory {
     tieOrderProtocol => {Verdict.firestoreError, Verdict.manual},
     boundaryOrderFirestore => {Verdict.protocolEdit, Verdict.manual},
     protocolEdit => {Verdict.protocolEdit, Verdict.coverage},
-    dataError => {Verdict.firestoreError},
+    dataError => {Verdict.firestoreError, Verdict.manual},
   };
 }
+
+/// The words `compare` prints for coverage items.
+const _coverageWords = {
+  'entry',
+  'athlete',
+  'row',
+  'no row',
+  'match',
+  'no match',
+  'no entry',
+  'no imported athlete',
+  'no programme',
+  'copies disagree',
+};
+
+/// A value as `compare` prints it: a number, `-`, `(none)`, a target key
+/// (`12A`), `bye` or a coverage word.
+bool printableValue(String v) =>
+    RegExp(r'^(-?[0-9]+|-|\(none\)|[0-9]+[A-Z]|bye)$').hasMatch(v) ||
+    _coverageWords.contains(v);
+
+/// [v] when [printableValue], else [maskValue].
+String shownPinned(String v) => printableValue(v) ? v : maskValue(v);
 
 /// One described item: its id and the approved values, as `compare` prints
 /// them.
@@ -98,7 +123,12 @@ class PinnedItem {
 
   Verdict get verdict => verdictOf(id, core, firestore, protocol);
 
-  String get values => 'core $core, Firestore $firestore, protocol $protocol';
+  /// The approved values for a report or a message: each as it is when it
+  /// looks like a value compare prints ([printableValue]), else masked —
+  /// the file is the owner's free text.
+  String get values =>
+      'core ${shownPinned(core)}, Firestore ${shownPinned(firestore)}, '
+      'protocol ${shownPinned(protocol)}';
 }
 
 /// One described discrepancy (or group of them).
