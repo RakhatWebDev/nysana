@@ -203,3 +203,92 @@ Result: all planted value changes that alter a compared value end non-zero. Conf
 
 Fresh `run --reset` (exit 0): event_log 7537 (all `accepted`), person 79 (78 athletes + operator), person_claim 78, entry 214, stage 12, match 176; registry md5 d7ae9bdb…. `import` twice more on the same DB with the same registry: both **exit 0**, 7537 × `duplicate`, counts unchanged (no new event_log/person/person_claim rows), registry_decisions.yaml byte-identical, the two import_report.md files identical. Since every journal row is `accepted`, each duplicate's `original_status` is `accepted` (cf. probe 1 for the rejected case). A third import with a **new, empty** registry path also exits 0, creates no person, and regenerates a registry file identical to the first (default decisions give deterministic ids).
 Result: idempotency holds. No finding.
+
+## Part B — probe 12: pgTAP + atyrau IT, fresh and after worker/sync IT
+
+Script `$S/p12/p12.sh` (logs in `$S/p12/`), one DB, in order: `db reset` → `supabase test db` → atyrau `dart test -t it` → worker `dart test test/it` → sync `dart test test/it` → `supabase test db` → atyrau IT again.
+- fresh reset: pgTAP **PASS** (31 files, 944 tests; import_registry, import_status_changed, generated catalog/conformance ok); atyrau IT **13/13** (2:07).
+- worker IT 50/50, sync IT 15/15.
+- pgTAP again: **FAIL** in exactly the three known non-isolated files (issue #8): journal.test.sql #27 "worker lease starts at epoch 0" (have 3), roles_worker.test.sql #3–5 (lease epoch 3 → `stale_epoch`, `proj_begin_required`), timer_draw.test.sql (subquery returns >1 row at line 50, bad plan 5/17). All import-related files still ok (import_registry, import_status_changed, generated catalog/conformance).
+- atyrau IT again on the dirty DB: **13/13** (2:04) — no cross-suite dependence; the `recompute --force` in compare_test folds the worker/sync IT tournaments too without harm.
+Side observation (feeds the next section): `has_schema_privilege('nysana_worker','extensions','usage')` was **f** after reset/pgTAP/atyrau IT and **t** after the worker IT — the Dart ITs run `_support/helpers.psql` outside a transaction, and its `grant usage on schema extensions to nysana_import, nysana_worker` persists.
+Result: no finding for this branch; issue #8 unchanged (same three files).
+
+## Part B — worker extensions privilege
+
+Fresh `db reset` (no Dart IT run on it), synthetic `run --reset` → exit 0 (worker_cursor for the import tournament = `1.2.0`, 12 stages with `started_at`). Scratch in `$S/wx/`.
+- Privileges on the fresh DB: `extensions` nspacl = `{postgres=UC, anon=U, authenticated=U, service_role=U, dashboard_user=UC}`; `has_schema_privilege(…,'extensions','usage')`: nysana_worker **f**, nysana_import **f** (authenticated/anon/service_role t). `has_function_privilege(…,'nysana_private.uuid_v7()','execute')`: nysana_worker t (20260927000100), nysana_import t (20260924002200:73). `extensions.gen_random_bytes` itself is PUBLIC-executable — only the schema USAGE is missing.
+- `set local role nysana_worker|nysana_import; select nysana_private.uuid_v7()` → **42501 permission denied for schema extensions** (uuid_v7 is `security invoker`, util.sql:15-19 calls `extensions.gen_random_bytes`).
+- **Real reproduction with the worker binary**: `update worker_cursor set core_version = '1.1.0'` (= the state of every tournament on production after this branch's 1.1.0 → 1.2.0 bump), `NYSANA_DB_URL=postgres://postgres:postgres@…/postgres dart run bin/worker.dart` → "lease acquired" then `"worker failed" … 42501: permission denied for schema extensions` at `PgStore.enqueueRecomputeJob` ← `RecomputeQueue.checkCoreVersion` (recompute.dart:218) ← `runWorker` (app.dart:122), **exit 1**; cursor stays `1.1.0`, no job row. Second start: identical exit 1 → **crash loop** on deploy (and no projection is ever refreshed).
+- Same path is also hit in steady state by `selfCheck` (drift found) and by budget continuations of a recompute job (`continued_as`, seen 3× on the synthetic tournament) — any of them fails with 42501 once running.
+- Main's migrations: no `grant usage on schema extensions` to nysana_worker or nysana_import anywhere in `supabase/migrations` (on the branch or `origin/main`). The only such grant is `supabase/tests/_support/helpers.psql:12` (`grant usage on schema extensions to nysana_import, nysana_worker`). The earlier fix 97ee421 (20260927000100, on main) granted only EXECUTE on uuid_v7; its pgTAP pin (worker_role.test.sql:17-21, "nysana_worker can enqueue a recompute job") passes only because helpers.psql granted USAGE in the same transaction. Worse, the Dart ITs (server/db_it, server/worker, packages/sync `installHelpers`) run helpers.psql **outside** a transaction, so after the first Dart IT the grant is permanent on that DB (probe 12: f → t after the worker IT) — every test environment runs with a privilege production does not have. So the bug is **pre-existing on main**, latent there only because main never bumps coreVersion after a cursor exists; this branch's bump makes it fire on the first deploy.
+- nysana_import: the only uuid_v7 calls in its own security context would be the id defaults of category, competition, delegation, discipline, entry, organization (tables it may insert into). The atyrau tool always passes explicit ids (structure.dart:490-755), and its event path runs in `security definer` functions (ingest, own_event_status, import_person_claim; `event_hash`/`doc_hash`/`draw_lots`/quarantine uuid_v7 all run under definer owners) — **not affected today**, but latent (any insert without an id fails). No other custom-role path to `extensions.*` found (worker/sync/atyrau Dart code calls none directly).
+- Fix options, both verified in rolled-back transactions (`$S/wx/fix.sql`) and fix B also with the worker binary (cursor 1.1.0 → worker runs, 4 `core_version` jobs `done` incl. 3 continuations, cursor → 1.2.0):
+  - A `grant usage on schema extensions to nysana_worker, nysana_import` — same as anon/authenticated already have; but USAGE opens the whole schema: all pgcrypto / uuid-ossp / pg_jsonschema functions (PUBLIC-executable) and the PUBLIC-readable `pg_stat_statements` / `pg_stat_statements_info` views (other roles' query texts are masked for non-privileged roles, stats are not).
+  - B `alter function nysana_private.uuid_v7() security definer` (owner postgres, `search_path = ''` already set, no arguments, reads no table) — grants exactly one capability (a random v7 UUID) and fixes every role at once; nothing to inject. **Recommended: B** (narrowest; one expand migration; also removes the latent nysana_import trap). A is acceptable if the team prefers parity with `authenticated`.
+- Tests that should pin it: (1) worker IT: in setUp `revoke usage on schema extensions from nysana_worker` (the Dart ITs leave it granted — or better, stop leaking it: run helpers.psql's grant only inside pgTAP transactions / revoke it in `dropHelpers`), seed a tournament with a started stage, `update worker_cursor set core_version = '0.0.0'`, call `RecomputeQueue.checkCoreVersion` through a `PgStore.connect(workerDbUrl)` (i.e. as nysana_worker) → a queued `core_version` job exists and the cursor equals `coreVersion`; ideally also start `runWorker` against that stale cursor and wait for `role: active` (app_test pattern). (2) pgTAP worker_role.test.sql: `revoke usage on schema extensions from nysana_worker, nysana_import` before the "can enqueue a recompute job" `lives_ok` (rolled back with the test) so helpers.psql no longer masks it.
+Severity: **Critical for deployment of this branch** (worker cannot start after deploy; pre-existing defect, made reachable by the coreVersion bump). Must be fixed in this PR or in a migration merged before it.
+
+## Part B — full suites
+
+Script `$S/full/full.sh` (logs `$S/full/`), branch HEAD 94932b4 (code = d4cb815 + notes), working tree clean apart from this notes file. Offline first, then one fresh `db reset` and the DB suites in db.yml order, then the synthetic run on that same DB.
+| suite | result |
+|---|---|
+| `dart format` / `dart analyze --fatal-infos` — core, atyrau, worker, sync, db_it | all clean |
+| packages/core `dart test -p vm` | 253/253 |
+| packages/core `dart test -p chrome` (`/opt/chrome-nosandbox`) | 243/243 |
+| server/worker `test/unit` | 94/94 |
+| packages/sync `test/unit` | 140/140 |
+| tools/atyrau `-x it` | 219/219 |
+| `db reset` → `supabase test db` | PASS, 31 files / 944 tests |
+| server/db_it | 14/14 |
+| server/worker `test/it` | 50/50 |
+| packages/sync `test/it` | 15/15 |
+| tools/atyrau `-t it` | 13/13 (2:02) |
+| synth `--seed 1` → reconcile copy_a/copy_b_checked → `run --reset` | synth 0; reconcile 0 (214 qualification, 352 bracket rows, 0 discrepancies); **run exit 0**: precheck 10 decided / 6 info; import 7537 events, 0 not accepted, 0 flagged stages; recompute 1 pass, 0 jobs; compare 2922 items, 15 discrepancies, 0 undescribed |
+Caveat: every DB suite after the first Dart IT runs with the leaked `grant usage on schema extensions to nysana_worker, nysana_import` (see previous section), so green suites say nothing about the worker's real privileges; the synthetic run needs no recompute job, so it does not exercise it either.
+
+## Verdict
+
+### Must fix before the PR
+
+Critical
+1. **Worker cannot start after deploy** (Part B, worker extensions privilege; pre-existing on main, made reachable by this branch's coreVersion 1.1.0 → 1.2.0). `nysana_private.uuid_v7()` is `security invoker` and nysana_worker has no USAGE on `extensions` → `checkCoreVersion` (app.dart:122, outside the loop's try) fails 42501 on every stale cursor → exit 1, crash loop, projections never refreshed; `selfCheck` and budget continuations fail the same way. Fix: expand migration `alter function nysana_private.uuid_v7() security definer` (preferred: no args, no table access, `search_path=''`; also covers nysana_import's id defaults) — or `grant usage on schema extensions to nysana_worker, nysana_import` (wider: whole schema incl. PUBLIC-readable pg_stat_statements). Pin: worker IT running `checkCoreVersion` (ideally `runWorker` to `active`) as nysana_worker against a stale cursor with USAGE explicitly revoked; pgTAP worker_role.test.sql revoking USAGE before its enqueue `lives_ok`; and stop the Dart ITs leaking helpers.psql's `grant usage on schema extensions` (revoke in `dropHelpers` or move that grant into pgTAP-only setup) so tests run with production privileges.
+
+Important
+2. **Duplicate of a rejected event counts as accepted** (Part A §3, probe 1 confirmed): re-run without `--reset` → run exit 0 while `protest.filed`/`protest.legacy_decided` stay rejected in the journal. Fix: session.dart — read `original_status`/`original_reason` from submit_events' duplicate answers; ok only when the original is `accepted`, otherwise report it as not accepted with the original reason (import exit 2). Add an IT (pre-insert a colliding protest, run, clear, re-run without reset → exit 2).
+3. **Fold error invisible to import/compare** (Part A §3, probe 2 confirmed): `proj_stage_status.error` is never read. Fix: import and compare exit 2 when any stage of the tournament has `error is not null`; also check `core_version = coreVersion` and `computed_at_seq` ≥ the stage's last admitted event. IT: set `error` on one stage after a clean run → compare exit 2.
+4. **Runbook step 8 archives into the repo and deletes the only plain decisions** (Part A §6): `ARCHIVE=$PWD/…` runs in `tools/atyrau`. Fix: absolute `ARCHIVE=~/atyrau-work/atyrau-2026.7z`, and state the working directory of every step (decrypt in `~/atyrau-work` before step 3).
+5. **First real run always dies at compare without a report** (Part A §3/§6 Minor, raised after probe 7): `--corrections` pointing at the not-yet-written `acceptance/atyrau/known_corrections.yaml` → raw PathNotFoundException, exit 1, no compare_report.md. Fix: missing corrections file = empty set (as for decisions), plus a pre-flight existence check of every input path before import; or commit `corrections: []`.
+Cheap, fix in the same wave (Minor by severity): 6. missing `expected/unreconciled.csv` → exit 1 (probe 5 showed disagreeing rows can then be "described" as `protocol_edit`).
+
+### Minor — carry into a follow-up issue
+
+DB / security
+- legacy status guard: restrict the elimination-stage lookup to `e.tournament_id` (20260929001000:57-60; probe 3 — not exploitable).
+- `import_person_claim`: `link` accepts a merged (`merged_into`) / anonymized person (probe 4); person-existence oracle across orgs via `link` (negligible).
+- pgTAP isolation issue #8 unchanged (journal #27, roles_worker #3-5, timer_draw after worker/sync IT — probe 12).
+Personal data / hygiene
+- owner free text echoed in reports: pinned values (compare.dart:302-305), unused item ids (compare.dart:717), stale decision/protest_outcome keys (precheck.dart:1038-1042) → validate shapes or `maskValue`.
+- protocol-cell parse errors echo raw cell text (protocols.dart:320, 421-466) → mask / column+line only.
+- default report/decision paths are the cwd → `tools/atyrau/.gitignore` for `*_report.md`, `precheck_decisions.yaml`, `registry_decisions.yaml`, `synthetic_export/`.
+- runbook: `BACKUP_EMAIL` in shell history; remind to rotate the admin password hard-coded in the old repo's tools.
+Acceptance coverage
+- compare checks final places only on final/third rows and no team standing (decide in spec or add items).
+- core entries outside the plan are never reported (probe 6) → coverage item per core standing/final-ranking entry not in the plan; `duplicate_mismatch` needs a readable reason ("export changed — use --reset").
+- unparseable Firestore match ids skipped silently in precheck/import/compare (probe 9) → precheck item.
+- CI `run_synthetic` asserts exit 0 only → grep compare_report for the expected verdict.
+- shoot-off values and per-end values are not compare items (probe 10a/g) — document.
+- cosmetic: missing Firestore athlete printed as `athletes/` (probe 10f); runbook step 6 should explain that a `data_error` decision imports the old value, so compare labels it `protocol_edit` (probe 10b).
+Decisions / consistency
+- `data_error` should accept `manual`; `bracket_config_missing` accepts any resolution (probe 8 A/B); `bracket_size` accepted and silently ignored on other ids (probe 8 C) → refuse.
+- `fix` never verified for value-less check ids → unresolved when the item still appears, or reword the report.
+- one helper each for "final not played" (events.dart:907-913 vs compare.dart:449-454), match-id parsing (structure.dart vs precheck `_fromMatchId`), preset bracket size / power-of-two, max per end; precheck `cutItems` population ≠ import's; compare should call `planImport` with the decisions.
+Runbook / spec / code quality
+- runbook step ordering and working directories (step 3 before decrypt, relative paths); spec §7 command (`dart run bin/atyrau.dart run` in tools/atyrau); "reconcile + compare one programme first" before full transcription.
+- split oversized files (synth 1617, events 1235, model 1208, precheck 1146, compare 819 lines); dedupe `_cell` ×3, `_hash8`/`maskValue`; drop the unreachable "not implemented yet" path.
+- Info kept: `teamStanding best_member` zero-padding sentence in spec; commit 74ec116 wording.
+
+### Final verdict
+
+**Fix wave first.** The branch is functionally solid — every suite is green (core 253 VM / 243 Chrome, worker 94+50, sync 140+15, atyrau 219+13, db_it 14, pgTAP 944), the synthetic end-to-end run exits 0, the new DB surface holds (no cross-tournament/org write path; probes 3-4), idempotency holds (probe 11), and planted discrepancies are caught (probe 10). But it must not be merged/deployed as is: item 1 makes the worker crash-loop on the first deploy of coreVersion 1.2.0, and items 2-3 let the acceptance run exit 0 with events missing from the journal or with a stage whose fold failed. Items 1-6 are all small and local (one migration + tests; ~20 lines in session.dart; one query in import/compare; runbook text; missing-file handling); no deeper investigation needed. Re-review scope after the wave: the new migration + worker IT, session.dart/compare.dart diffs, and a rerun of probes 1, 2, 5, 7 and the worker-binary stale-cursor start.
