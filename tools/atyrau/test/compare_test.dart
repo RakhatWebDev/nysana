@@ -149,6 +149,33 @@ void main() {
     corrections: with_ ?? corrections,
   );
 
+  test('core projection problems make compare exit 2 even with every '
+      'discrepancy described; the report lists them', () {
+    const line =
+        '`Puta/Mens bracket`: the core fold failed '
+        '(proj_stage_status.error is set)';
+    final r = compareSources(
+      plan: plan,
+      st: st,
+      core: CoreData(
+        standings: core.standings,
+        matches: core.matches,
+        places: core.places,
+        stageProblems: const [line],
+      ),
+      protocols: expected,
+      unreconciled: const [],
+      corrections: corrections,
+    );
+    expect(r.undescribed, isEmpty);
+    expect(r.exitCode, ExitCodes.unresolved);
+    final report = renderCompareReport(r, slug: 'compare-unit');
+    expect(report, contains('## Core projections'));
+    expect(report, contains('- $line'));
+    expect(report, contains('cannot be trusted (exit 2)'));
+    expect(run().exitCode, ExitCodes.ok);
+  });
+
   group('the §7.6 table', () {
     test('every combination', () {
       expect(classify('1', '1', '1'), Verdict.agree);

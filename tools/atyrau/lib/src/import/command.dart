@@ -51,9 +51,13 @@ class ImportResult {
   final List<ImportNote> notes;
   final EventLog events;
 
-  /// Every event accepted (or a duplicate of an accepted one) and no stage
-  /// flagged by the core.
-  bool get clean => notAccepted.isEmpty && events.flags.isEmpty;
+  /// Every event accepted (or a duplicate of an accepted one), no stage
+  /// flagged by the core and every started stage's projections folded
+  /// without error by this core version up to its last admitted event.
+  bool get clean =>
+      notAccepted.isEmpty &&
+      events.flags.isEmpty &&
+      events.stageProblems.isEmpty;
 
   /// Events not in the journal as admitted ([SubmitResult.ok]): anything but
   /// `accepted` or a `duplicate` of an accepted (or admitted) event.
@@ -214,6 +218,21 @@ String renderImportReport(ImportResult r) {
   b.writeln();
 
   b
+    ..writeln('## Core projections after the import')
+    ..writeln();
+  if (r.events.stageProblems.isEmpty) {
+    b.writeln(
+      'Every started stage is folded without error by the running core '
+      'version, up to its last admitted event.',
+    );
+  } else {
+    for (final l in r.events.stageProblems) {
+      b.writeln('- $l');
+    }
+  }
+  b.writeln();
+
+  b
     ..writeln('## Core flags after the import')
     ..writeln();
   if (r.events.flags.isEmpty) {
@@ -354,7 +373,9 @@ Future<int> importCommand(
   final bad = result.notAccepted.length;
   out.writeln(
     'import: ${result.events.outcomes.length} event(s), $bad not accepted, '
-    '${result.events.flags.length} stage(s) with core flags; report '
+    '${result.events.flags.length} stage(s) with core flags, '
+    '${result.events.stageProblems.length} core projection problem(s); '
+    'report '
     '${a.report}, registry ${a.registry}',
   );
   return result.clean ? ExitCodes.ok : ExitCodes.unresolved;

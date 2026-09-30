@@ -38,6 +38,7 @@ import '../firestore/reader.dart' show FirestoreExport;
 import '../precheck.dart' show PrecheckDecisions, ProtestOutcome;
 import '../protocols.dart';
 import '../recompute.dart';
+import '../stage_health.dart';
 import 'session.dart';
 import 'structure.dart';
 
@@ -61,6 +62,11 @@ class EventLog {
 
   /// Stage id → programme label.
   final Map<String, String> stageLabels = {};
+
+  /// After the last fold: stages whose projections cannot be trusted
+  /// ([stageHealthProblems]; fold failed, another core version, behind the
+  /// journal).
+  final List<String> stageProblems = [];
 
   void note(String section, String path, String message) =>
       notes.add(ImportNote(section, path, message));
@@ -342,6 +348,9 @@ Future<EventLog> importEvents({
     final f = await x.flagsOf(stage);
     if (f.isNotEmpty) x.log.flags[stage] = f;
   }
+  x.log.stageProblems.addAll(
+    await stageHealthProblems(worker.reader, x.t, labels: x.log.stageLabels),
+  );
   // What the core made of the matches the old system never finished (5c:
   // an unplayed final).
   for (final (path, match) in x.unplayed) {

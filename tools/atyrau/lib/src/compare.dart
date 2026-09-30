@@ -31,6 +31,7 @@ import 'import/events.dart' show compareOld;
 import 'import/session.dart';
 import 'import/structure.dart';
 import 'protocols.dart';
+import 'stage_health.dart';
 import 'verdict.dart';
 
 export 'verdict.dart';
@@ -98,6 +99,7 @@ class CoreData {
     required this.standings,
     required this.matches,
     required this.places,
+    this.stageProblems = const [],
   });
 
   /// Qualification stage id → entry id → (rank, total).
@@ -108,6 +110,10 @@ class CoreData {
 
   /// Competition id → entry id → final place.
   final Map<String, Map<String, int>> places;
+
+  /// Stages whose projections cannot be trusted ([stageHealthProblems]):
+  /// fold failed, another core version, behind the journal. Any → exit 2.
+  final List<String> stageProblems;
 }
 
 /// Reads [CoreData] of the programmes of [plan] (connection as
@@ -193,7 +199,18 @@ where m.stage_id = @s::uuid''',
         r['e']! as String: r['place']! as int,
     };
   }
-  return CoreData(standings: standings, matches: matches, places: places);
+  final labels = <String, String>{
+    for (final p in plan.programs) ...{
+      st.qualificationStage(p.discipline, p.category): '${p.key} qualification',
+      st.bracketStage(p.discipline, p.category): '${p.key} bracket',
+    },
+  };
+  return CoreData(
+    standings: standings,
+    matches: matches,
+    places: places,
+    stageProblems: await stageHealthProblems(c, st.tournament, labels: labels),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +245,11 @@ class CompareResult {
     required this.corrections,
     required this.unreconciledFound,
     required this.protocolRows,
+    this.stageProblems = const [],
   });
+
+  /// [CoreData.stageProblems]: the core's values cannot be trusted (exit 2).
+  final List<String> stageProblems;
 
   /// Every compared item (agreeing ones too).
   final List<CompareItem> items;
@@ -288,7 +309,9 @@ class CompareResult {
     ];
   }
 
-  int get exitCode => undescribed.isEmpty ? ExitCodes.ok : ExitCodes.unresolved;
+  int get exitCode => undescribed.isEmpty && stageProblems.isEmpty
+      ? ExitCodes.ok
+      : ExitCodes.unresolved;
 }
 
 String _num(int? v) => v == null ? noValue : '$v';
@@ -611,6 +634,7 @@ CompareResult compareSources({
     items: items,
     corrections: corrections ?? KnownCorrections.empty,
     unreconciledFound: unreconciled != null,
+    stageProblems: core.stageProblems,
     protocolRows: {
       for (final k in ProtocolKind.values) k: protocols[k]!.rows.length,
     },
@@ -642,7 +666,11 @@ String renderCompareReport(CompareResult r, {required String slug}) {
     )
     ..writeln()
     ..writeln(
-      u.isEmpty
+      u.isEmpty && r.stageProblems.isNotEmpty
+          ? '**The core\'s projections cannot be trusted (exit 2)** — see '
+                '"Core projections" below; run recompute (or fix the fold) '
+                'and compare again.'
+          : u.isEmpty
           ? '**No undescribed discrepancy.** Every discrepancy is described in '
                 'known_corrections.yaml; the file still needs the owner\'s '
                 'approval (core spec §7.6).'
@@ -660,6 +688,20 @@ String renderCompareReport(CompareResult r, {required String slug}) {
     for (final i in r.items)
       if (i.verdict == Verdict.unreconciled) i,
   ];
+  b
+    ..writeln('## Core projections')
+    ..writeln();
+  if (r.stageProblems.isEmpty) {
+    b.writeln(
+      'Every started stage is folded without error by the running core '
+      'version, up to its last admitted event.',
+    );
+  } else {
+    for (final l in r.stageProblems) {
+      b.writeln('- $l');
+    }
+  }
+  b.writeln();
   b
     ..writeln('## Coverage of the protocols')
     ..writeln();
@@ -813,7 +855,9 @@ Future<int> compareCommand(
   final u = result.undescribed.length;
   out.writeln(
     'compare: ${result.items.length} item(s), $d discrepanc'
-    '${d == 1 ? 'y' : 'ies'}, $u undescribed; report ${a.report}',
+    '${d == 1 ? 'y' : 'ies'}, $u undescribed'
+    '${result.stageProblems.isEmpty ? '' : ', ${result.stageProblems.length} core projection problem(s)'}'
+    '; report ${a.report}',
   );
   return result.exitCode;
 }

@@ -9,6 +9,9 @@ import 'package:atyrau/src/corrections.dart';
 import 'package:atyrau/src/firestore/reader.dart';
 import 'package:atyrau/src/import/command.dart';
 import 'package:atyrau/src/import/registry.dart';
+import 'package:atyrau/src/import/session.dart';
+import 'package:atyrau/src/import/structure.dart';
+import 'package:atyrau/src/firestore/model.dart';
 import 'package:atyrau/src/precheck.dart';
 import 'package:atyrau/src/protocols.dart';
 import 'package:atyrau/src/synth.dart';
@@ -28,6 +31,7 @@ void main() {
   late Directory dir;
   late FirestoreExport ex;
   late String slug;
+  late String operator;
 
   Map<String, Object?> caseOf(String name) => [
     for (final c in bundle.manifest['cases']! as List<Object?>)
@@ -84,7 +88,7 @@ void main() {
 
   setUpAll(() async {
     admin = await openAdmin();
-    final operator = await createOperator(admin);
+    operator = await createOperator(admin);
     dir = tempDir('atyrau_it_compare_');
     bundle = synth(1)..writeTo(dir.path);
     ex = readExport('${dir.path}/export');
@@ -345,5 +349,89 @@ from public.organization limit 1'''),
         '| `qualification/Puta/Womens/${k['target']}${k['position']}/row` |',
       ),
     );
+  });
+  test('final review probe 2: a stage whose fold failed, was folded by '
+      'another core version or lags the journal makes compare and import '
+      'exit 2', () async {
+    final st = StructureIds(ImportIds(slug));
+    final failed = st.bracketStage(Discipline.puta, Category.mens);
+    final stale = st.qualificationStage(Discipline.qalqan, Category.womens);
+    final behind = st.qualificationStage(Discipline.jamby, Category.mens);
+    final saved = await admin.execute(
+      Sql.named('''
+select stage_id::text, error, core_version, computed_at_seq
+from public.proj_stage_status where stage_id = any(@s::uuid[])'''),
+      parameters: {
+        's': [failed, stale, behind],
+      },
+    );
+    expect(saved, hasLength(3));
+    addTearDown(() async {
+      for (final r in saved) {
+        await admin.execute(
+          Sql.named('''
+update public.proj_stage_status
+set error = @e, core_version = @v, computed_at_seq = @q
+where stage_id = @s::uuid'''),
+          parameters: {'s': r[0], 'e': r[1], 'v': r[2], 'q': r[3]},
+        );
+      }
+    });
+    await admin.execute(
+      Sql.named(
+        "update public.proj_stage_status set error = 'probe' "
+        'where stage_id = @s::uuid',
+      ),
+      parameters: {'s': failed},
+    );
+    await admin.execute(
+      Sql.named(
+        "update public.proj_stage_status set core_version = '0.0.1' "
+        'where stage_id = @s::uuid',
+      ),
+      parameters: {'s': stale},
+    );
+    await admin.execute(
+      Sql.named(
+        'update public.proj_stage_status set computed_at_seq = 1 '
+        'where stage_id = @s::uuid',
+      ),
+      parameters: {'s': behind},
+    );
+    const lines = [
+      '`Puta/Mens bracket`: the core fold failed',
+      '`Qalqan/Womens qualification`: folded by core 0.0.1, this tool runs '
+          'core ',
+      '`Jamby/Mens qualification`: projections behind the journal (computed '
+          'at seq 1, last admitted event seq ',
+    ];
+
+    final (code, report) = await compare(
+      corrections: '${dir.path}/known_corrections.yaml',
+      report: 'compare_probe2.md',
+    );
+    expect(code, ExitCodes.unresolved, reason: report);
+    for (final l in lines) {
+      expect(report, contains(l));
+    }
+    expect(report, isNot(contains('probe')));
+
+    final again = await runImport(
+      export: ex,
+      dbUrl: itDbUrl,
+      operator: operator,
+      decisions: PrecheckDecisions.parse(
+        File('${dir.path}/precheck_decisions.yaml').readAsStringSync(),
+      ),
+      registry: RegistryDecisions(),
+      expected: readProtocolDir('${dir.path}/expected'),
+      slug: slug,
+    );
+    final importReport = renderImportReport(again);
+    expect(again.notAccepted, isEmpty, reason: importReport);
+    expect(again.clean, isFalse, reason: importReport);
+    for (final l in lines) {
+      expect(importReport, contains(l));
+    }
   });
 }
