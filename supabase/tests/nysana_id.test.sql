@@ -1,0 +1,497 @@
+begin;
+\ir _support/helpers.psql
+select plan(114);
+
+-- Nysana ID (спецификация платформы §3): номер, формы имени, управляемые
+-- профили, согласие представителя, заявки на профиль, публичное
+-- представление. Имена только синтетические (Тестов / Testov).
+
+-- Учётка без профиля: строка auth.users, без person и app_user.
+create function pg_temp.auth_user(p_key text) returns uuid
+language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, email, aud, role)
+  values (v, p_key || '-' || v || '@test.local', 'authenticated', 'authenticated');
+  perform tests.put(p_key, v::text);
+  return v;
+end $$;
+
+create function pg_temp.id(p_key text) returns uuid
+language sql stable as $$ select tests.val(p_key)::uuid $$;
+
+-- Формы kk и ru (и латиница, если задана) одного синтетического имени.
+create function pg_temp.names(p_given text, p_latin_given text default null) returns jsonb
+language sql immutable as $$
+  select jsonb_build_object(
+    'kk', jsonb_build_object('family_name', 'Тестов', 'given_name', p_given,
+                             'patronymic', 'Тестұлы'),
+    'ru', jsonb_build_object('family_name', 'Тестов', 'given_name', p_given,
+                             'patronymic', 'Тестович'))
+    || case when p_latin_given is null then '{}'::jsonb
+            else jsonb_build_object('latin', jsonb_build_object(
+                   'family_name', 'Testov', 'given_name', p_latin_given)) end
+$$;
+
+do $$
+declare v_op uuid;
+begin
+  perform tests.world();
+  v_op := tests.new_user('operator');
+  insert into public.platform_staff (user_id, role) values (v_op, 'operator');
+  perform tests.put('op', v_op::text);
+  perform tests.put('stranger', tests.new_user('stranger')::text);
+  perform pg_temp.auth_user('u1');
+  perform pg_temp.auth_user('u2');
+  perform pg_temp.auth_user('parent');
+  perform pg_temp.auth_user('claimer');
+  perform pg_temp.auth_user('claimer2');
+  perform pg_temp.auth_user('claimer3');
+  perform pg_temp.auth_user('claimer4');
+end $$;
+
+-- 1) Номер выдаёт сервер (§3.3, решение A)
+select is((select start_value from pg_sequences
+            where schemaname = 'nysana_private' and sequencename = 'nysana_no_seq'),
+  10001::bigint, 'the Nysana ID sequence starts at 10001 (owner decision A)');
+select col_not_null('public', 'person', 'nysana_no', 'person.nysana_no is not null');
+select col_is_unique('public', 'person', array['nysana_no'], 'person.nysana_no is unique');
+select is((select count(*)::int from public.person where nysana_no is null or nysana_no <= 10000),
+  0, 'no person is left without a number and none is in the reserved league range');
+
+do $$
+declare v uuid;
+begin
+  insert into public.person (family_name, given_name, nysana_no)
+  values ('Тестов', 'Қолмен', 42) returning id into v;
+  perform tests.put('manual', v::text);
+end $$;
+select is((select nysana_no from public.person where id = pg_temp.id('manual')),
+  currval('nysana_private.nysana_no_seq'),
+  'a supplied nysana_no is ignored: the trigger draws it from the sequence');
+select throws_ok(
+  format('update public.person set nysana_no = nysana_no + 1 where id = %L', pg_temp.id('manual')),
+  'P0001', 'nysana_no_immutable', 'nysana_no cannot be changed');
+select is(public.nysana_no_text(42), 'KZ-0042', 'a small number is padded to four digits');
+select is(public.nysana_no_text(10001), 'KZ-10001', 'a five-digit number is not truncated');
+
+-- 2) register_self
+do $$ begin perform tests.login(pg_temp.id('u1')); end $$;
+set local role authenticated;
+select throws_ok($$ select public.register_self('{}', '1990-05-01', 'm', 'KZ') $$,
+  'P0001', 'names_required', 'register_self needs a complete name form');
+select throws_ok($$ select public.register_self(
+    '{"ru": {"family_name": "Тестов", "given_name": "  "}}', '1990-05-01', 'm', 'KZ') $$,
+  'P0001', 'names_required', 'a blank given name does not complete a form');
+select throws_ok($$ select public.register_self(
+    '{"de": {"family_name": "Testow", "given_name": "Test"}}', '1990-05-01', 'm', 'KZ') $$,
+  '22023', 'names_invalid', 'an unknown name form is rejected');
+select throws_ok($$ select public.register_self(
+    '{"latin": {"family_name": "Testov", "given_name": "Test", "patronymic": "X"}}',
+    '1990-05-01', 'm', 'KZ') $$,
+  '22023', 'names_invalid', 'the latin form takes no patronymic');
+select throws_ok($$ select public.register_self('{"ru": "Тестов"}', '1990-05-01', 'm', 'KZ') $$,
+  '22023', 'names_invalid', 'a name form must be an object');
+select throws_ok(format('select public.register_self(%L, %L, %L, %L)',
+    pg_temp.names('Нысанбек'), current_date - 3650, 'm', 'KZ'),
+  'P0001', 'minor_requires_guardian', 'a minor cannot self-register');
+do $$ begin
+  perform tests.put('r1', public.register_self(
+    pg_temp.names('Нысанбек', 'Nysanbek'), '1990-05-01', 'm', 'KZ')::text);
+  perform tests.put('p_u1', tests.val('r1')::jsonb ->> 'person_id');
+end $$;
+select throws_ok(format('select public.register_self(%L, %L, %L, %L, true)',
+    pg_temp.names('Екінші'), '1991-01-01', 'm', 'KZ'),
+  'P0001', 'already_registered', 'a second register_self is rejected');
+select is((public.person_full(pg_temp.id('p_u1'))).birth_date, '1990-05-01'::date,
+  'self reads own birth date via person_full');
+select lives_ok(format('select public.update_person(%L, p_sex => %L)', pg_temp.id('p_u1'), 'm'),
+  'self edits own profile');
+reset role;
+
+select is(tests.val('r1')::jsonb - 'person_id' - 'nysana_no',
+  jsonb_build_object('status', 'created', 'nysana_no_text',
+    public.nysana_no_text((tests.val('r1')::jsonb ->> 'nysana_no')::bigint)),
+  'register_self reports the new number and its text');
+select is((select person_id from public.app_user where id = pg_temp.id('u1')), pg_temp.id('p_u1'),
+  'register_self links the caller to the new person');
+select is((select nysana_no from public.person where id = pg_temp.id('p_u1')),
+  (tests.val('r1')::jsonb ->> 'nysana_no')::bigint, 'the reported number is the stored one');
+select is((select jsonb_build_array(family_name, given_name, patronymic, latin_name, is_minor_profile)
+           from public.person where id = pg_temp.id('p_u1')),
+  '["Тестов", "Нысанбек", "Тестович", "Testov Nysanbek", false]'::jsonb,
+  'base fields come from the ru form, latin_name from the latin form');
+select is((select array_agg(locale order by locale) from public.person_name
+            where person_id = pg_temp.id('p_u1')),
+  array['kk', 'ru'], 'the kk and ru forms are stored');
+
+do $$ begin perform tests.login(pg_temp.id('u2')); end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.put('r2', public.register_self(
+    pg_temp.names('Нысанбек'), '1990-11-11', 'f', 'KZ')::text);
+end $$;
+reset role;
+select is(tests.val('r2')::jsonb ->> 'status', 'candidates', 'a similar record returns candidates');
+select is(tests.val('r2')::jsonb -> 'candidates',
+  jsonb_build_array(jsonb_build_object(
+    'person_id', pg_temp.id('p_u1'),
+    'nysana_no_text', tests.val('r1')::jsonb ->> 'nysana_no_text',
+    'display_name', 'Тестов Нысанбек Тестұлы', 'birth_year', 1990, 'country', 'KZ',
+    'has_owner', true)),
+  'a candidate carries only the number, display name, birth year, country and owner flag');
+select ok((select person_id is null from public.app_user where id = pg_temp.id('u2'))
+          and (select count(*) from public.person where given_name = 'Нысанбек') = 1,
+  'the candidates path creates nothing');
+do $$ begin perform tests.login(pg_temp.id('u2')); end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.put('r2', public.register_self(
+    pg_temp.names('Нысанбек'), '1990-11-11', 'f', 'KZ', p_confirm_new => true)::text);
+end $$;
+reset role;
+select is((select person_id from public.app_user where id = pg_temp.id('u2'))::text,
+  tests.val('r2')::jsonb ->> 'person_id', 'p_confirm_new creates the person and links it');
+select isnt(tests.val('r2')::jsonb ->> 'nysana_no', tests.val('r1')::jsonb ->> 'nysana_no',
+  'two registrations get different numbers (true concurrency: server/db_it)');
+
+do $$ begin perform tests.logout(); end $$;
+set local role authenticated;
+select throws_ok($$ select public.register_self(
+    '{"ru": {"family_name": "Тестов", "given_name": "Аноним"}}', null, null, null) $$,
+  '42501', 'not_authorized', 'register_self needs a signed-in user');
+reset role;
+
+-- 3) Поиск похожих
+do $$ begin perform tests.login(pg_temp.id('stranger')); end $$;
+set local role authenticated;
+select is((select count(*)::int from public.find_person_candidates(
+    '{"kk": {"family_name": " тестов", "given_name": "НЫСАНБЕК "}}')),
+  2, 'candidates match trimmed names case-insensitively across forms');
+select is((select array_agg(person_id::text order by person_id) from public.find_person_candidates(
+    '{"latin": {"family_name": "TESTOV", "given_name": "nysanbek"}}')),
+  array[tests.val('p_u1')], 'the latin form matches latin_name');
+select is((select count(*)::int from public.find_person_candidates(
+    '{"ru": {"family_name": "Тестов", "given_name": "Нысанбек"}}', 1991)),
+  0, 'another birth year is not a candidate');
+select is((select array_agg(person_id::text) from public.find_person_candidates(
+    '{"ru": {"family_name": "Тестов", "given_name": "Нысанбек"}}', 1990)),
+  array[tests.val('p_u1'), tests.val('r2')::jsonb ->> 'person_id'],
+  'candidates of the same year come ordered by number');
+select throws_ok($$ select * from public.find_person_candidates('{"ru": {"family_name": "Тестов"}}') $$,
+  'P0001', 'names_required', 'a search needs a complete form');
+reset role;
+
+-- 4) Управляемые профили и согласие представителя
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+select throws_ok(format('select public.create_managed_person(%L, %L, %L, %L, %L)',
+    pg_temp.names('Балақай'), current_date - 3000, 'f', 'KZ', 'parent'),
+  'P0001', 'guardian_consent_required', 'a child''s profile needs guardian consent');
+select throws_ok(format('select public.create_managed_person(%L, %L, %L, %L, %L, p_is_minor => true)',
+    pg_temp.names('Балақай'), '2000-01-01', 'f', 'KZ', 'parent'),
+  'P0001', 'guardian_consent_required', 'the minor flag needs guardian consent too');
+select throws_ok(format('select public.create_managed_person(%L, %L, %L, %L, %L)',
+    pg_temp.names('Ересек'), '1980-01-01', 'm', 'KZ', 'uncle'),
+  '22023', 'relation_invalid', 'an unknown relation is rejected');
+reset role;
+select is((select count(*)::int from public.person where given_name = 'Балақай'), 0,
+  'a rejected child''s profile leaves nothing behind');
+
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.put('rm', public.create_managed_person(pg_temp.names('Балақай'),
+    current_date - 3000, 'f', 'KZ', 'parent', p_guardian_consent => true)::text);
+  perform tests.put('ward', tests.val('rm')::jsonb ->> 'person_id');
+  perform tests.put('adult', public.create_managed_person(pg_temp.names('Ересек'),
+    '1980-01-01', 'm', 'KZ', 'coach')::jsonb ->> 'person_id');
+  perform tests.put('adult2', public.create_managed_person(pg_temp.names('Үшінші'),
+    '1985-01-01', 'm', 'KZ', 'organizer')::jsonb ->> 'person_id');
+  perform tests.put('latin_only', public.create_managed_person(
+    '{"latin": {"family_name": "Testova", "given_name": "Latyn"}}',
+    '1970-01-01', 'f', 'DE', 'creator')::jsonb ->> 'person_id');
+end $$;
+reset role;
+select is(tests.val('rm')::jsonb ->> 'status', 'created', 'with consent the child''s profile is created');
+select is((select jsonb_build_array(is_minor_profile, guardian_consent_at is not null, guardian_consent_by)
+           from public.person where id = pg_temp.id('ward')),
+  jsonb_build_array(true, true, pg_temp.id('parent')),
+  'the child''s profile records the guardian consent and who gave it');
+select is((select jsonb_agg(jsonb_build_array(relation, ended_at)) from public.person_manager
+            where person_id = pg_temp.id('ward') and user_id = pg_temp.id('parent')),
+  '[["parent", null]]'::jsonb, 'the creator becomes the active manager');
+select is((select person_id from public.app_user where id = pg_temp.id('parent')), null,
+  'creating a managed profile does not link the creator');
+select is((select jsonb_build_array(is_minor_profile, guardian_consent_at, guardian_consent_by)
+           from public.person where id = pg_temp.id('adult')),
+  '[false, null, null]'::jsonb, 'an adult managed profile is not a child''s');
+select is((select jsonb_build_array(family_name, given_name, latin_name)
+           from public.person where id = pg_temp.id('latin_only')),
+  '["Testova", "Latyn", "Testova Latyn"]'::jsonb, 'a latin-only name fills the base fields');
+
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+select lives_ok(format('select public.update_person(%L, p_country => %L)', pg_temp.id('ward'), 'KG'),
+  'a manager edits the ward');
+select throws_ok(format('select public.update_person(%L, p_country => %L)', pg_temp.id('p_u1'), 'KG'),
+  '42501', 'not_authorized', 'a manager does not edit a stranger');
+select is((public.person_full(pg_temp.id('ward'))).birth_date, current_date - 3000,
+  'a manager reads the ward''s birth date');
+select throws_ok(format('select public.person_full(%L)', pg_temp.id('p_u1')),
+  '42501', 'not_authorized', 'a manager does not read a stranger''s birth date');
+select is(tests.count_as(format('select 1 from public.person where id = %L', pg_temp.id('ward'))),
+  1::bigint, 'a manager sees the ward''s profile row');
+select lives_ok(format('select public.update_person(%L, %L)', pg_temp.id('ward'),
+    '{"ru": {"family_name": "Тестова", "given_name": "Балақай", "patronymic": "Тестовна"}}'),
+  'a manager edits the ru form');
+reset role;
+select is((select country from public.person where id = pg_temp.id('ward')), 'KG',
+  'the manager''s edit is stored');
+select is((select jsonb_object_agg(locale, concat_ws(' ', family_name, given_name, patronymic))
+           from public.person_name where person_id = pg_temp.id('ward')),
+  '{"kk": "Тестов Балақай Тестұлы", "ru": "Тестова Балақай Тестовна"}'::jsonb,
+  'editing the ru form leaves the kk form untouched');
+select is((select concat_ws(' ', family_name, given_name, patronymic)
+           from public.person where id = pg_temp.id('ward')),
+  'Тестова Балақай Тестовна', 'base fields follow the ru form');
+
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+select lives_ok(format('select public.update_person(%L, %L)', pg_temp.id('ward'), '{"kk": null}'),
+  'a form set to null is removed');
+select throws_ok(format('select public.update_person(%L, %L)', pg_temp.id('ward'), '{"ru": null}'),
+  'P0001', 'names_required', 'the last name form cannot be removed');
+reset role;
+select is((select array_agg(locale) from public.person_name where person_id = pg_temp.id('ward')),
+  array['ru'], 'only the ru form remains');
+
+-- 5) Отображаемое имя
+select is(public.person_display_name(pg_temp.id('p_u1'), 'kk'), 'Тестов Нысанбек Тестұлы',
+  'kk display name uses the kk form');
+select is(public.person_display_name(pg_temp.id('p_u1'), 'ru'), 'Тестов Нысанбек Тестович',
+  'ru display name uses the ru form');
+select is(public.person_display_name(pg_temp.id('p_u1'), 'en'), 'Testov Nysanbek',
+  'en display name is the latin form');
+select is(public.person_display_name(pg_temp.id('ward'), 'kk'), 'Тестова Балақай Тестовна',
+  'a missing kk form falls back to the base fields');
+select is(public.person_display_name(pg_temp.id('ward'), 'en'), 'Тестова Балақай Тестовна',
+  'without a latin form en falls back to the base fields');
+update public.person set name_order = 'given_family' where id = pg_temp.id('p_u1');
+select is(public.person_display_name(pg_temp.id('p_u1'), 'ru'), 'Нысанбек Тестович Тестов',
+  'given_family puts the given name first');
+select is(public.person_display_name(gen_random_uuid(), 'ru'), null,
+  'an unknown person has no display name');
+
+-- 6) Видимость
+do $$ begin perform tests.login(pg_temp.id('stranger')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.person where id = %L', pg_temp.id('ward'))),
+  0::bigint, 'a stranger does not see a child''s profile row');
+select is(tests.count_as(format('select 1 from public.person_name where person_id = %L', pg_temp.id('ward'))),
+  0::bigint, 'nor its name forms');
+select is(tests.count_as(format('select 1 from public.person where id = %L', pg_temp.id('p_u1'))),
+  1::bigint, 'an adult profile row stays readable by signed-in users');
+select throws_ok('select birth_date from public.person limit 1', '42501', null,
+  'a stranger cannot read birth dates');
+select throws_ok(format('select public.person_full(%L)', pg_temp.id('p_u1')),
+  '42501', 'not_authorized', 'a stranger does not read full data');
+select is((select jsonb_build_array(is_minor, country, display_name_ru)
+           from public.person_public where person_id = pg_temp.id('ward')),
+  '[true, null, "Тестова Балақай Тестовна"]'::jsonb,
+  'a stranger sees the child in person_public with the name only');
+select is(tests.count_as(format('select 1 from public.person_manager where person_id = %L',
+    pg_temp.id('ward'))),
+  0::bigint, 'a stranger does not see who manages a profile');
+select is((select jsonb_agg(jsonb_build_array(birth_year, country, has_owner))
+           from public.find_person_candidates(
+             '{"ru": {"family_name": "Тестова", "given_name": "Балақай"}}', 1950)),
+  '[[null, null, false]]'::jsonb,
+  'a child''s candidate shows no birth year or country, whatever year is asked');
+reset role;
+
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.person_manager where person_id = %L',
+    pg_temp.id('ward'))),
+  1::bigint, 'a manager sees own management record');
+reset role;
+
+update public.person set is_minor_profile = true, guardian_consent_at = now()
+where id = tests.wid('p1');
+do $$ begin perform tests.login(tests.wid('u_sec')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.person where id = %L', tests.wid('p1'))),
+  1::bigint, 'tournament staff see an entered child');
+reset role;
+do $$ begin perform tests.login(tests.wid('u_none')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.person where id = %L', tests.wid('p1'))),
+  0::bigint, 'a user outside the tournament does not');
+reset role;
+
+select columns_are('public', 'person_public', array[
+    'person_id', 'nysana_no', 'nysana_no_text', 'display_name_kk', 'display_name_ru',
+    'display_name_en', 'country', 'is_minor'],
+  'person_public exposes no birth date, sex or identifiers');
+update public.person set consent_status = 'withdrawn' where id = pg_temp.id('latin_only');
+select is((select count(*)::int from public.person_public where person_id = pg_temp.id('latin_only')),
+  0, 'withdrawn consent hides the person from person_public');
+
+set local role anon;
+select is((select nysana_no_text from public.person_public where person_id = pg_temp.id('p_u1')),
+  tests.val('r1')::jsonb ->> 'nysana_no_text', 'anon reads person_public');
+select is(public.person_display_name(pg_temp.id('p_u1'), 'en'), 'Testov Nysanbek',
+  'anon may compute display names');
+select throws_ok('select 1 from public.person limit 1', '42501', null, 'anon cannot read person');
+select throws_ok(format('select 1 from public.%I limit 1', t), '42501', null, 'anon cannot read ' || t)
+from unnest(array['person_name', 'person_manager', 'profile_request']) t;
+select throws_ok(s, '42501', null, 'anon cannot execute ' || f)
+from (values
+  ('register_self', $$ select public.register_self('{}', null, null, null) $$),
+  ('create_managed_person', $$ select public.create_managed_person('{}', null, null, null, 'parent') $$),
+  ('request_profile', $$ select public.request_profile(gen_random_uuid()) $$),
+  ('resolve_profile_request', $$ select public.resolve_profile_request(gen_random_uuid(), 'reject') $$),
+  ('find_person_candidates', $$ select * from public.find_person_candidates('{}') $$),
+  ('update_person', $$ select public.update_person(gen_random_uuid()) $$)
+) v (f, s);
+reset role;
+
+-- 7) Заявки на профиль — разбирает только оператор
+do $$ begin perform tests.login(pg_temp.id('claimer')); end $$;
+set local role authenticated;
+select throws_ok(format('select public.request_profile(%L)', pg_temp.id('p_u1')),
+  'P0001', 'profile_owned', 'a profile with an owner cannot be requested');
+select throws_ok(format('select public.request_profile(%L)', gen_random_uuid()),
+  '22023', 'unknown_person', 'an unknown person cannot be requested');
+do $$ begin
+  perform tests.put('q1', public.request_profile(pg_temp.id('ward'), 'это мой профиль')::text);
+end $$;
+select throws_ok(format('select public.request_profile(%L)', pg_temp.id('ward')),
+  'P0001', 'request_pending', 'one pending request per person and requester');
+select is(tests.count_as('select 1 from public.profile_request'), 1::bigint,
+  'the requester sees own request');
+select throws_ok(format('select public.resolve_profile_request(%L, %L)', tests.val('q1'), 'approve'),
+  '42501', 'not_authorized', 'the requester cannot resolve own request');
+reset role;
+
+do $$ begin perform tests.login(pg_temp.id('stranger')); end $$;
+set local role authenticated;
+select throws_ok(format('select public.request_profile(%L)', pg_temp.id('ward')),
+  'P0001', 'already_registered', 'a user with a profile cannot request another');
+select is(tests.count_as('select 1 from public.profile_request'), 0::bigint,
+  'a stranger does not see other people''s requests');
+reset role;
+
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+select throws_ok(format('select public.resolve_profile_request(%L, %L)', tests.val('q1'), 'approve'),
+  '42501', 'not_authorized', 'a manager cannot resolve a request');
+reset role;
+
+do $$ begin perform tests.login(pg_temp.id('op')); end $$;
+set local role authenticated;
+select throws_ok(format('select public.resolve_profile_request(%L, %L)', tests.val('q1'), 'accept'),
+  '22023', 'action_invalid', 'an unknown action is rejected');
+select lives_ok(format('select public.resolve_profile_request(%L, %L, p_note => %L)',
+    tests.val('q1'), 'approve', 'проверено'),
+  'the operator approves a claim');
+select throws_ok(format('select public.resolve_profile_request(%L, %L)', tests.val('q1'), 'reject'),
+  'P0001', 'request_not_pending', 'a request is resolved once');
+select is(tests.count_as(format('select 1 from public.profile_request where id = %L', tests.val('q1'))),
+  1::bigint, 'the operator sees the request queue');
+reset role;
+select is((select person_id from public.app_user where id = pg_temp.id('claimer')), pg_temp.id('ward'),
+  'approval links the requester to the profile');
+select is((select count(*)::int from public.person_manager
+            where person_id = pg_temp.id('ward') and ended_at is null),
+  0, 'approval ends the managers by default');
+select is((select jsonb_build_array(status, resolved_by, resolved_at is not null, resolution_note)
+           from public.profile_request where id = tests.val('q1')::uuid),
+  jsonb_build_array('approved', pg_temp.id('op'), true, 'проверено'),
+  'the resolution records who, when and why');
+
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+select is(tests.count_as(format('select 1 from public.person where id = %L', pg_temp.id('ward'))),
+  0::bigint, 'an ended manager no longer sees the child''s profile');
+select throws_ok(format('select public.update_person(%L, p_country => %L)', pg_temp.id('ward'), 'KZ'),
+  '42501', 'not_authorized', 'nor edits it');
+reset role;
+do $$ begin perform tests.login(pg_temp.id('claimer')); end $$;
+set local role authenticated;
+select is((public.person_full(pg_temp.id('ward'))).birth_date, current_date - 3000,
+  'the new owner reads the full profile');
+reset role;
+
+do $$ begin perform tests.login(pg_temp.id('claimer2')); end $$;
+set local role authenticated;
+do $$ begin perform tests.put('q2', public.request_profile(pg_temp.id('adult'))::text); end $$;
+reset role;
+do $$ begin perform tests.login(pg_temp.id('op')); end $$;
+set local role authenticated;
+do $$ begin
+  perform public.resolve_profile_request(tests.val('q2')::uuid, 'approve', p_end_managers => false);
+end $$;
+reset role;
+select is((select count(*)::int from public.person_manager
+            where person_id = pg_temp.id('adult') and ended_at is null),
+  1, 'p_end_managers = false keeps the managers');
+
+do $$ begin perform tests.login(pg_temp.id('claimer3')); end $$;
+set local role authenticated;
+do $$ begin perform tests.put('q3', public.request_profile(pg_temp.id('adult2'))::text); end $$;
+reset role;
+do $$ begin perform tests.login(pg_temp.id('claimer4')); end $$;
+set local role authenticated;
+do $$ begin perform tests.put('q4', public.request_profile(pg_temp.id('adult2'))::text); end $$;
+reset role;
+do $$ begin perform tests.login(pg_temp.id('op')); end $$;
+set local role authenticated;
+do $$ begin perform public.resolve_profile_request(tests.val('q3')::uuid, 'approve'); end $$;
+select throws_ok(format('select public.resolve_profile_request(%L, %L)', tests.val('q4'), 'approve'),
+  'P0001', 'profile_conflict', 'a profile is handed over only once');
+select lives_ok(format('select public.resolve_profile_request(%L, %L)', tests.val('q4'), 'reject'),
+  'the operator rejects the competing request');
+reset role;
+select is((select jsonb_build_array(u.person_id, q.status) from public.app_user u, public.profile_request q
+           where u.id = pg_temp.id('claimer4') and q.id = tests.val('q4')::uuid),
+  '[null, "rejected"]'::jsonb, 'a rejected request links nothing');
+
+-- 8) Слияние сохраняет номер целевой записи
+do $$
+declare a uuid; b uuid;
+begin
+  insert into public.person (family_name, given_name) values ('Тестов', 'Дубль') returning id into a;
+  insert into public.person (family_name, given_name) values ('Тестов', 'Негізгі') returning id into b;
+  perform tests.put('dup', a::text);
+  perform tests.put('main', b::text);
+  perform tests.put('main_no', (select nysana_no from public.person where id = b)::text);
+end $$;
+do $$ begin perform tests.login(pg_temp.id('op')); end $$;
+set local role authenticated;
+do $$ begin perform public.merge_person(pg_temp.id('dup'), pg_temp.id('main')); end $$;
+reset role;
+select is((select nysana_no from public.person where id = pg_temp.id('main')),
+  tests.val('main_no')::bigint, 'merge_person keeps the target''s number');
+select is((select array_agg(person_id) from public.person_public
+            where person_id in (pg_temp.id('dup'), pg_temp.id('main'))),
+  array[pg_temp.id('main')], 'the merged duplicate leaves person_public');
+do $$ begin perform tests.login(pg_temp.id('claimer4')); end $$;
+set local role authenticated;
+select throws_ok(format('select public.request_profile(%L)', pg_temp.id('dup')),
+  '22023', 'unknown_person', 'a merged record cannot be requested');
+select is((select count(*)::int from public.find_person_candidates(
+    '{"ru": {"family_name": "Тестов", "given_name": "Дубль"}}')),
+  0, 'a merged record is not a candidate');
+reset role;
+
+-- 9) Первый номер пустого реестра. ALTER SEQUENCE транзакционна и
+-- откатывается вместе с тестом; проверка последняя, чтобы рестарт не
+-- задел людей, созданных выше.
+alter sequence nysana_private.nysana_no_seq restart;
+select is(nextval('nysana_private.nysana_no_seq'), 10001::bigint,
+  'on an empty registry the first number issued is 10001');
+
+select * from finish();
+rollback;
