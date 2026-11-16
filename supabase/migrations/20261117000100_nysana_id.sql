@@ -57,6 +57,27 @@ alter table public.person
   add constraint person_minor_consent
     check (not is_minor_profile or guardian_consent_at is not null);
 
+-- Младше 18 лет на сегодня; дата не задана — не по возрасту.
+create function nysana_private.is_minor_age(p_birth_date date) returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(p_birth_date > current_date - interval '18 years', false)
+$$;
+revoke execute on function nysana_private.is_minor_age(date) from public;
+
+-- Фактически детский профиль: отмечен как детский ИЛИ младше 18 лет по дате
+-- рождения. Единственное правило всех проверок видимости (person_read,
+-- person_public, find_person_candidates): ребёнок защищён, каким бы путём
+-- ни появилась запись (импорт, заявка, правка даты), а совершеннолетний
+-- становится видимым сам. Обе функции чистые и вызываются в политике и в
+-- представлении с правами читающего — поэтому открыты anon и authenticated.
+create function nysana_private.is_minor(p_is_minor_profile boolean, p_birth_date date)
+returns boolean language sql stable set search_path = '' as $$
+  select coalesce(p_is_minor_profile, false) or nysana_private.is_minor_age(p_birth_date)
+$$;
+revoke execute on function nysana_private.is_minor(boolean, date) from public;
+grant execute on function nysana_private.is_minor_age(date) to anon, authenticated;
+grant execute on function nysana_private.is_minor(boolean, date) to anon, authenticated;
+
 -- Номер и признак детского профиля публичны (см. person_public) — колонки
 -- открываем тем же, кто читает строку; дата рождения по-прежнему закрыта.
 grant select (nysana_no, is_minor_profile) on public.person to authenticated;
@@ -155,11 +176,12 @@ revoke execute on function nysana_private.sees_entered_person(uuid) from public;
 grant execute on function nysana_private.sees_entered_person(uuid) to authenticated;
 
 -- Взрослые профили читаются как раньше (судейские и заявочные экраны на
--- этом стоят); детский — только свой, подопечный, оператору и персоналу
--- турнира, где ребёнок заявлен. Остальным — public.person_public.
+-- этом стоят); детский (nysana_private.is_minor) — только свой, подопечный,
+-- оператору и персоналу турнира, где ребёнок заявлен. Остальным —
+-- public.person_public.
 drop policy person_read on public.person;
 create policy person_read on public.person for select to authenticated using (
-  not is_minor_profile
+  not nysana_private.is_minor(is_minor_profile, birth_date)
   or nysana_private.can_manage_person(id)
   or nysana_private.sees_entered_person(id));
 
@@ -171,6 +193,57 @@ create policy person_manager_read on public.person_manager for select to authent
          or nysana_private.is_platform_operator());
 create policy profile_request_read on public.profile_request for select to authenticated
   using (requested_by = auth.uid() or nysana_private.is_platform_operator());
+
+-- Публикация имени (основная спецификация §3.9, решение владельца 5b в
+-- docs/superpowers/specs/2026-09-29-nysana-import-design.md): имя на
+-- публичных страницах — только при согласии granted с results_publication.
+-- Одно правило для nysana_private.entry_display и person_public. Чистая
+-- функция; в представлении вызывается с правами читающего — открыта anon.
+create function nysana_private.name_published(
+  p_status public.consent_status, p_scope text[]) returns boolean
+language sql immutable set search_path = '' as $$
+  select p_status = 'granted' and 'results_publication' = any (p_scope)
+$$;
+revoke execute on function nysana_private.name_published(public.consent_status, text[]) from public;
+grant execute on function nysana_private.name_published(public.consent_status, text[])
+  to anon, authenticated;
+
+-- Как в 20260924002100_public_realtime.sql, только условие согласия — через
+-- общее name_published (поведение то же).
+create or replace function nysana_private.entry_display(p_entry uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case
+    when e.kind = 'team' then e.name
+    when nysana_private.name_published(p.consent_status, p.consent_scope)
+      then jsonb_build_object('family_name', p.family_name, 'given_name', p.given_name,
+                              'latin_name', p.latin_name)
+    else jsonb_build_object('placeholder', true, 'bib', e.bib)
+  end
+  from public.entry e
+  left join lateral (
+    select m.person_id from public.entry_member m
+    where m.entry_id = e.id and e.kind = 'individual' and m.role = 'athlete'
+    order by m.seq limit 1
+  ) am on true
+  left join public.person p on p.id = am.person_id
+  where e.id = p_entry
+$$;
+
+-- Профиль занят, если с ним или с любой слитой в него записью (по цепочкам
+-- merged_into) связана учётка: слияние не переносит app_user.person_id, и
+-- без этого выживший дубль занятого профиля выглядел бы свободным. Одно
+-- правило для request_profile, resolve_profile_request и
+-- find_person_candidates.has_owner.
+create index person_merged_into_idx on public.person (merged_into) where merged_into is not null;
+create function nysana_private.person_owned(p_person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  with recursive merged (id) as (
+    select p_person
+    union
+    select p.id from public.person p join merged m on p.merged_into = m.id)
+  select exists (select 1 from public.app_user u join merged m on m.id = u.person_id)
+$$;
+revoke execute on function nysana_private.person_owned(uuid) from public;
 
 -- 8. Имена. Вход всех функций — p_names jsonb:
 --   {"kk": {"family_name", "given_name", "patronymic"?},
@@ -275,17 +348,20 @@ grant execute on function
 -- только свою форму, JSON null её удаляет. Должна остаться хотя бы одна
 -- полная форма. Базовые поля:
 --   * после правки есть форма kk/ru — ru, иначе kk (R1.3);
---   * kk/ru нет ни после, ни до правки (запись импорта или заявки: базовые
---     имена без person_name) — базовые поля не трогаются, меняется только
---     latin_name, иначе правка одной латиницы стёрла бы прежние имена;
 --   * эта правка убрала последнюю форму kk/ru — латиница: из входа, если
 --     она там есть, иначе разбиением latin_name по первому пробелу
---     (latin_name = фамилия || ' ' || имя, многословная фамилия теряется).
+--     (latin_name = фамилия || ' ' || имя, многословная фамилия теряется);
+--   * kk/ru нет ни до, ни после правки: базовые поля выведены из латиницы
+--     (фамилия || ' ' || имя = прежний latin_name — так их пишет
+--     create_person) — следуют новой латинице; иначе это запись импорта или
+--     заявки (свои базовые имена без person_name) — базовые поля не
+--     трогаются, меняется только latin_name.
 create function nysana_private.apply_names(p_person uuid, p_patch jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_forms jsonb;
   v_had_local boolean;
+  v_latin_base boolean;
   v_latin text;
   v_base jsonb;
 begin
@@ -294,7 +370,10 @@ begin
            'patronymic', n.patronymic))), '{}')
   into v_forms from public.person_name n where n.person_id = p_person;
   v_had_local := v_forms ? 'kk' or v_forms ? 'ru';
-  select btrim(p.latin_name) into v_latin from public.person p where p.id = p_person;
+  select btrim(p.latin_name),
+         not v_had_local and coalesce(p.family_name || ' ' || p.given_name = p.latin_name, false)
+  into v_latin, v_latin_base
+  from public.person p where p.id = p_person;
   if strpos(v_latin, ' ') > 0 then
     v_forms := v_forms || jsonb_build_object('latin', jsonb_build_object(
       'family_name', split_part(v_latin, ' ', 1),
@@ -320,7 +399,7 @@ begin
 
   if v_forms ? 'ru' or v_forms ? 'kk' then
     v_base := coalesce(v_forms -> 'ru', v_forms -> 'kk');
-  elsif v_had_local then
+  elsif v_had_local or v_latin_base then
     v_base := v_forms -> 'latin';
   end if;
   update public.person p
@@ -361,13 +440,6 @@ begin
 end $$;
 revoke execute on function nysana_private.create_person(jsonb, date, text, text, boolean) from public;
 
--- Детский профиль: младше 18 лет на дату создания.
-create function nysana_private.is_minor_age(p_birth_date date) returns boolean
-language sql stable set search_path = '' as $$
-  select coalesce(p_birth_date > current_date - interval '18 years', false)
-$$;
-revoke execute on function nysana_private.is_minor_age(date) from public;
-
 create function nysana_private.created_json(p public.person) returns jsonb
 language sql immutable set search_path = '' as $$
   select jsonb_build_object('status', 'created', 'person_id', p.id,
@@ -393,9 +465,10 @@ grant execute on function public.person_display_name(uuid, text) to authenticate
 
 -- 10. Поиск похожих (§3.2 «Дубли»): совпадение фамилии И имени (без учёта
 -- регистра и крайних пробелов) с любой хранимой формой — базовой, kk/ru,
--- латиницей. Отдаёт ограниченные поля. У детских профилей год рождения и
--- страна скрыты, и фильтр по году к ним не применяется: иначе перебором
--- p_birth_year год рождения ребёнка восстанавливался бы.
+-- латиницей. Отдаёт ограниченные поля. У детских профилей
+-- (nysana_private.is_minor) год рождения и страна скрыты, и фильтр по году к
+-- ним не применяется: иначе перебором p_birth_year год рождения ребёнка
+-- восстанавливался бы. has_owner — с учётом слияний (person_owned).
 create function public.find_person_candidates(p_names jsonb, p_birth_year int default null)
 returns table (person_id uuid, nysana_no_text text, display_name text, birth_year int,
                country text, has_owner boolean)
@@ -416,12 +489,15 @@ begin
   select p.id,
          public.nysana_no_text(p.nysana_no),
          public.person_display_name(p.id, v_locale),
-         case when not p.is_minor_profile then extract(year from p.birth_date)::int end,
-         case when not p.is_minor_profile then p.country end,
-         exists (select 1 from public.app_user u where u.person_id = p.id)
+         case when not nysana_private.is_minor(p.is_minor_profile, p.birth_date)
+              then extract(year from p.birth_date)::int end,
+         case when not nysana_private.is_minor(p.is_minor_profile, p.birth_date)
+              then p.country end,
+         nysana_private.person_owned(p.id)
   from public.person p
   where p.merged_into is null and p.anonymized_at is null
-    and (p_birth_year is null or p.birth_date is null or p.is_minor_profile
+    and (p_birth_year is null or p.birth_date is null
+         or nysana_private.is_minor(p.is_minor_profile, p.birth_date)
          or extract(year from p.birth_date) = p_birth_year)
     and exists (
       select 1 from q
@@ -446,7 +522,8 @@ $$;
 revoke execute on function nysana_private.candidates_json(jsonb, date) from public;
 
 -- 11. Свой профиль (§3.2). Ребёнок сам не регистрируется: его профиль
--- заводит представитель, а забирает он его позже заявкой.
+-- заводит представитель, а забирает он его позже заявкой. Дата рождения
+-- обязательна — без неё возраст не проверить.
 create function public.register_self(
   p_names jsonb, p_birth_date date, p_sex text, p_country text,
   p_confirm_new boolean default false)
@@ -462,6 +539,9 @@ begin
     raise exception 'not_authorized' using errcode = '42501';
   end if;
   v_forms := nysana_private.names_forms(p_names);
+  if p_birth_date is null then
+    raise exception 'birth_date_required' using errcode = 'P0001';
+  end if;
   insert into public.app_user (id) values (v_uid) on conflict (id) do nothing;
   select * into v_user from public.app_user u where u.id = v_uid for update;
   if v_user.person_id is not null then
@@ -538,7 +618,7 @@ begin
                  where p.id = p_person and p.merged_into is null and p.anonymized_at is null) then
     raise exception 'unknown_person' using errcode = '22023';
   end if;
-  if exists (select 1 from public.app_user u where u.person_id = p_person) then
+  if nysana_private.person_owned(p_person) then
     raise exception 'profile_owned' using errcode = 'P0001';
   end if;
   insert into public.profile_request (kind, person_id, requested_by, note)
@@ -583,7 +663,7 @@ begin
     select * into v_person from public.person p where p.id = r.person_id for update;
     if v_requester.person_id is not null
        or v_person.merged_into is not null or v_person.anonymized_at is not null
-       or exists (select 1 from public.app_user u where u.person_id = r.person_id) then
+       or nysana_private.person_owned(r.person_id) then
       raise exception 'profile_conflict' using errcode = 'P0001';
     end if;
     update public.app_user set person_id = r.person_id where id = r.requested_by;
@@ -600,19 +680,37 @@ end $$;
 
 -- 15. Правка профиля: сам человек, активный управляющий, оператор. Прямой
 -- UPDATE на person клиенту по-прежнему закрыт. null-аргумент — без
--- изменений.
+-- изменений. Если итоговая дата рождения делает человека ребёнком, а
+-- профиль не отмечен детским: владелец учётки о себе — minor_requires_guardian
+-- (ребёнок сам не регистрируется); управляющий или оператор — только с
+-- отметкой согласия представителя, и профиль становится детским.
 create function public.update_person(
   p_person uuid, p_names jsonb default null, p_birth_date date default null,
-  p_sex text default null, p_country text default null)
+  p_sex text default null, p_country text default null,
+  p_guardian_consent boolean default false)
 returns void language plpgsql security definer set search_path = '' as $$
-declare v_patch jsonb;
+declare
+  v_patch jsonb;
+  v_person public.person;
+  v_make_minor boolean := false;
 begin
   if not nysana_private.can_manage_person(p_person) then
     raise exception 'not_authorized' using errcode = '42501';
   end if;
-  perform 1 from public.person p where p.id = p_person for update;
+  select * into v_person from public.person p where p.id = p_person for update;
   if not found then
     raise exception 'unknown_person' using errcode = '22023';
+  end if;
+  if not v_person.is_minor_profile
+     and nysana_private.is_minor_age(coalesce(p_birth_date, v_person.birth_date)) then
+    if exists (select 1 from public.app_user u
+               where u.id = auth.uid() and u.person_id = p_person) then
+      raise exception 'minor_requires_guardian' using errcode = 'P0001';
+    end if;
+    if not coalesce(p_guardian_consent, false) then
+      raise exception 'guardian_consent_required' using errcode = 'P0001';
+    end if;
+    v_make_minor := true;
   end if;
   if p_names is not null then
     v_patch := nysana_private.names_norm(p_names);
@@ -623,7 +721,10 @@ begin
   update public.person p
   set birth_date = coalesce(p_birth_date, p.birth_date),
       sex = coalesce(p_sex, p.sex),
-      country = coalesce(p_country, p.country)
+      country = coalesce(p_country, p.country),
+      is_minor_profile = p.is_minor_profile or v_make_minor,
+      guardian_consent_at = case when v_make_minor then now() else p.guardian_consent_at end,
+      guardian_consent_by = case when v_make_minor then auth.uid() else p.guardian_consent_by end
   where p.id = p_person;
 end $$;
 
@@ -655,7 +756,8 @@ revoke execute on function
 revoke execute on function public.request_profile(uuid, text) from public, anon;
 revoke execute on function public.resolve_profile_request(uuid, text, boolean, text) from public, anon;
 revoke execute on function public.find_person_candidates(jsonb, int) from public, anon;
-revoke execute on function public.update_person(uuid, jsonb, date, text, text) from public, anon;
+revoke execute on function public.update_person(uuid, jsonb, date, text, text, boolean)
+  from public, anon;
 grant execute on function public.register_self(jsonb, date, text, text, boolean) to authenticated;
 grant execute on function
   public.create_managed_person(jsonb, date, text, text, text, boolean, boolean, boolean)
@@ -663,11 +765,15 @@ grant execute on function
 grant execute on function public.request_profile(uuid, text) to authenticated;
 grant execute on function public.resolve_profile_request(uuid, text, boolean, text) to authenticated;
 grant execute on function public.find_person_candidates(jsonb, int) to authenticated;
-grant execute on function public.update_person(uuid, jsonb, date, text, text) to authenticated;
+grant execute on function public.update_person(uuid, jsonb, date, text, text, boolean)
+  to authenticated;
 
 -- 17. Публичное представление человека (§3.2, §6): номер, имя, страна; у
--- детского профиля — без страны. Без даты рождения, пола и идентификаторов;
--- без слитых, обезличенных и отозвавших согласие.
+-- детского профиля (nysana_private.is_minor) — без страны. Без даты
+-- рождения, пола и идентификаторов; без слитых и обезличенных. Только люди с
+-- согласием на публикацию результатов (name_published — то же правило, что
+-- у entry_display: основная спецификация §3.9, решение владельца 5b);
+-- регистрация согласие сама не записывает.
 --
 -- Представление намеренно обходит RLS на person: гость не читает person
 -- вовсе, а детский профиль скрыт от посторонних политикой person_read.
@@ -692,17 +798,19 @@ create view nysana_private.person_public_source with (security_barrier = true) a
            p.family_name, p.given_name, p.patronymic, p.latin_name) as display_name_ru,
          nysana_private.display_name('en', p.name_order, null, null, null,
            p.family_name, p.given_name, p.patronymic, p.latin_name) as display_name_en,
-         case when not p.is_minor_profile then p.country end as country,
-         p.is_minor_profile as is_minor
+         case when not nysana_private.is_minor(p.is_minor_profile, p.birth_date)
+              then p.country end as country,
+         nysana_private.is_minor(p.is_minor_profile, p.birth_date) as is_minor
   from public.person p
   left join public.person_name kk on kk.person_id = p.id and kk.locale = 'kk'
   left join public.person_name ru on ru.person_id = p.id and ru.locale = 'ru'
   where p.merged_into is null
     and p.anonymized_at is null
-    and p.consent_status <> 'withdrawn';
+    and nysana_private.name_published(p.consent_status, p.consent_scope);
 comment on view nysana_private.person_public_source is
   'Intentionally bypasses person RLS (owner rights, not security_invoker): '
-  'public person view exposing only number, display names, country (null for minors). '
+  'public person view exposing only number, display names, country (null for minors), '
+  'only for people whose consent is granted with results_publication. '
   'Read it through public.person_public.';
 revoke all on nysana_private.person_public_source from public, anon, authenticated;
 grant select on nysana_private.person_public_source to anon, authenticated;
@@ -713,8 +821,9 @@ create view public.person_public with (security_invoker = true) as
   from nysana_private.person_public_source s;
 comment on view public.person_public is
   'Public registry view (Nysana ID). Intentionally bypasses person RLS via '
-  'nysana_private.person_public_source: no birth date, sex or identifiers; '
-  'merged, anonymized and consent-withdrawn people are excluded; country is null for minors.';
+  'nysana_private.person_public_source: no birth date, sex or identifiers; only people '
+  'whose consent is granted with results_publication; merged and anonymized people are '
+  'excluded; country is null for minors.';
 revoke all on public.person_public from anon, authenticated;
 grant select on public.person_public to anon, authenticated;
 
