@@ -49,9 +49,18 @@ create trigger person_nysana_no before insert or update on public.person
 -- с нестрогим телом) планировщик не встраивает, и каждая строка person_read
 -- и person_public платила бы за вызов с сохранением GUC (~50x на скане).
 -- Это не security definer — правило «definer → set search_path = ''» к ним не
--- относится; в телах только встроенные функции и операторы (pg_catalog
--- просматривается первым) и полные имена всего остального. Тест
--- nysana_id.test.sql закрепляет proconfig is null. null на входе — null.
+-- относится. Но без SET тело разбирается с search_path вызывающего, и
+-- «pg_catalog просматривается первым» не защищает всё: для типа проекта
+-- (public.consent_status) в pg_catalog есть лишь полиморфный
+-- anyenum = anyenum, и точное совпадение «=» из любой схемы пути его
+-- обойдёт; явный путь вида «evil, pg_catalog» обходит и встроенные
+-- операторы. Поэтому сравнения, от которых зависят видимость и
+-- публикация (согласие в name_published, возраст в is_minor_age), записаны
+-- через operator(pg_catalog.…) и от пути не зависят. Помощники отображения
+-- (nysana_no_text, join_name, display_name) только собирают текст из уже
+-- отобранных строк на встроенных текстовых функциях; фильтры от них не
+-- зависят. Тест nysana_id.test.sql закрепляет встраиваемость: volatility,
+-- proconfig is null, не definer, не strict. null на входе — null.
 create function public.nysana_no_text(p_no bigint) returns text
 language sql immutable as $$
   select 'KZ-' || lpad(p_no::text, greatest(4, length(p_no::text)), '0')
@@ -71,7 +80,8 @@ alter table public.person
 -- set search_path — встраивается (см. nysana_no_text).
 create function nysana_private.is_minor_age(p_birth_date date) returns boolean
 language sql stable as $$
-  select coalesce(p_birth_date > current_date - interval '18 years', false)
+  select coalesce(p_birth_date operator(pg_catalog.>)
+                    (current_date operator(pg_catalog.-) interval '18 years'), false)
 $$;
 revoke execute on function nysana_private.is_minor_age(date) from public;
 
@@ -216,7 +226,8 @@ create policy profile_request_read on public.profile_request for select to authe
 create function nysana_private.name_published(
   p_status public.consent_status, p_scope text[]) returns boolean
 language sql immutable as $$
-  select p_status = 'granted' and 'results_publication' = any (p_scope)
+  select p_status operator(pg_catalog.=) 'granted'
+     and 'results_publication' operator(pg_catalog.=) any (p_scope)
 $$;
 revoke execute on function nysana_private.name_published(public.consent_status, text[]) from public;
 grant execute on function nysana_private.name_published(public.consent_status, text[])
@@ -705,8 +716,11 @@ end $$;
 -- взрослого (по nysana_private.is_minor) ребёнком: владелец учётки о себе —
 -- minor_requires_guardian (ребёнок сам не регистрируется); управляющий или
 -- оператор — только с отметкой согласия представителя, и профиль становится
--- детским. Прочие правки (пол, страна, имена) существующего детского
--- профиля этим правилом не блокируются.
+-- детским. Дату рождения того, кто сейчас ребёнок (по is_minor), меняет
+-- только оператор: самому владельцу и управляющим (в том числе тренеру или
+-- организатору) — minor_birth_date_locked, иначе одна правка снимала бы
+-- защиту ребёнка; в 18 лет правка не нужна — правило is_minor решает само.
+-- Прочие правки (пол, страна, имена) детского профиля не блокируются.
 create function public.update_person(
   p_person uuid, p_names jsonb default null, p_birth_date date default null,
   p_sex text default null, p_country text default null,
@@ -723,6 +737,12 @@ begin
   select * into v_person from public.person p where p.id = p_person for update;
   if not found then
     raise exception 'unknown_person' using errcode = '22023';
+  end if;
+  if p_birth_date is not null
+     and p_birth_date is distinct from v_person.birth_date
+     and nysana_private.is_minor(v_person.is_minor_profile, v_person.birth_date)
+     and not nysana_private.is_platform_operator() then
+    raise exception 'minor_birth_date_locked' using errcode = 'P0001';
   end if;
   if p_birth_date is not null
      and p_birth_date is distinct from v_person.birth_date

@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(151);
+select plan(156);
 
 -- Nysana ID (спецификация платформы §3): номер, формы имени, управляемые
 -- профили, согласие представителя, заявки на профиль, публичное
@@ -75,17 +75,21 @@ select throws_ok(
 select is(public.nysana_no_text(42), 'KZ-0042', 'a small number is padded to four digits');
 select is(public.nysana_no_text(10001), 'KZ-10001', 'a five-digit number is not truncated');
 -- Построчные чистые помощники должны встраиваться: SET-клауза, security
--- definer или strict это запрещают (person_read/person_public ~50x медленнее).
+-- definer, strict или volatility строже тела (immutable при stable concat_ws
+-- или current_date) это запрещают (person_read/person_public ~50x медленнее).
 select is((select array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text)
-           from pg_proc p
-           where p.oid in ('public.nysana_no_text(bigint)'::regprocedure,
-                           'nysana_private.is_minor_age(date)'::regprocedure,
-                           'nysana_private.is_minor(boolean, date)'::regprocedure,
-                           'nysana_private.name_published(public.consent_status, text[])'::regprocedure,
-                           'nysana_private.join_name(text, text, text, text)'::regprocedure,
-                           'nysana_private.display_name(text, text, text, text, text, text, text, text, text)'::regprocedure)
-             and (p.proconfig is not null or p.prosecdef or p.proisstrict)),
-  null, 'per-row helpers stay inlinable: no SET clause, not security definer, not strict');
+           from (values
+             ('public.nysana_no_text(bigint)'::regprocedure, 'i'::"char"),
+             ('nysana_private.is_minor_age(date)'::regprocedure, 's'),
+             ('nysana_private.is_minor(boolean, date)'::regprocedure, 's'),
+             ('nysana_private.name_published(public.consent_status, text[])'::regprocedure, 'i'),
+             ('nysana_private.join_name(text, text, text, text)'::regprocedure, 's'),
+             ('nysana_private.display_name(text, text, text, text, text, text, text, text, text)'::regprocedure, 's')
+           ) e (f, volatility)
+           join pg_proc p on p.oid = e.f
+           where p.proconfig is not null or p.prosecdef or p.proisstrict
+              or p.provolatile <> e.volatility),
+  null, 'per-row helpers stay inlinable: expected volatility, no SET clause, not security definer, not strict');
 
 -- 2) register_self
 do $$ begin perform tests.login(pg_temp.id('u1')); end $$;
@@ -252,6 +256,20 @@ do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
 set local role authenticated;
 select lives_ok(format('select public.update_person(%L, p_country => %L)', pg_temp.id('ward'), 'KG'),
   'a manager edits the ward');
+-- Дату рождения ребёнка меняет только оператор (F1''): отмеченный ребёнок
+-- без даты не становится взрослым правкой управляющего.
+do $$ begin
+  perform tests.put('flag_child', public.create_managed_person(
+    '{"ru": {"family_name": "Тестов", "given_name": "Белгі"}}', null, 'f', 'KZ', 'coach',
+    p_is_minor => true, p_guardian_consent => true)::jsonb ->> 'person_id');
+end $$;
+select throws_ok(format('select public.update_person(%L, p_birth_date => %L)',
+    pg_temp.id('flag_child'), '1990-01-01'),
+  'P0001', 'minor_birth_date_locked',
+  'a manager cannot un-minor a flagged child with an adult birth date');
+select lives_ok(format('select public.update_person(%L, p_country => %L)',
+    pg_temp.id('flag_child'), 'KG'),
+  'a manager still edits a minor''s country');
 select throws_ok(format('select public.update_person(%L, p_country => %L)', pg_temp.id('p_u1'), 'KG'),
   '42501', 'not_authorized', 'a manager does not edit a stranger');
 select is((public.person_full(pg_temp.id('ward'))).birth_date, current_date - 3000,
@@ -517,13 +535,22 @@ select throws_ok(format('select public.update_person(%L, p_birth_date => %L)',
     pg_temp.id('just_adult'), current_date - 4000),
   'P0001', 'guardian_consent_required',
   'the operator gives an adult a child''s birth date only with guardian consent');
+select lives_ok(format('select public.update_person(%L, p_birth_date => %L)',
+    pg_temp.id('flag_child'), '1990-01-01'),
+  'the operator changes a minor''s birth date');
 reset role;
 do $$ begin perform tests.login(pg_temp.id('kid')); end $$;
 set local role authenticated;
 select lives_ok(format('select public.update_person(%L, p_sex => %L, p_country => %L)',
     pg_temp.id('kid_person'), 'f', 'KG'),
   'an unflagged under-18 owner edits own sex and country');
+select throws_ok(format('select public.update_person(%L, p_birth_date => %L)',
+    pg_temp.id('kid_person'), '1990-01-01'),
+  'P0001', 'minor_birth_date_locked',
+  'the self-owner of a child by birth date cannot change the birth date');
 reset role;
+select is((select birth_date from public.person where id = pg_temp.id('flag_child')),
+  '1990-01-01'::date, 'the operator''s birth date change is stored');
 select is((select jsonb_build_array(sex, country, is_minor_profile)
            from public.person where id = pg_temp.id('kid_person')),
   '["f", "KG", false]'::jsonb, 'the owner''s edit is stored and does not flag the profile');
