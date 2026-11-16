@@ -247,15 +247,45 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function nysana_private.join_name(text, text, text, text) from public;
 
+-- Выбор отображаемого имени из уже прочитанных значений (данных не
+-- читает): kk/ru — своя форма, en — латиница; иначе базовые поля, иначе
+-- латиница. Общая логика public.person_display_name и person_public_source.
+-- Функции в представлении выполняются с правами читающего (даже в
+-- представлении с правами владельца), поэтому обе чистые функции открыты
+-- anon: они ничего не раскрывают сами по себе.
+create function nysana_private.display_name(
+  p_locale text, p_order text,
+  p_form_family text, p_form_given text, p_form_patronymic text,
+  p_family text, p_given text, p_patronymic text, p_latin text) returns text
+language sql immutable set search_path = '' as $$
+  select coalesce(
+    nysana_private.join_name(p_order, p_form_family, p_form_given, p_form_patronymic),
+    case when p_locale = 'en' then nullif(btrim(p_latin), '') end,
+    nysana_private.join_name(p_order, p_family, p_given, p_patronymic),
+    nullif(btrim(p_latin), ''))
+$$;
+revoke execute on function
+  nysana_private.display_name(text, text, text, text, text, text, text, text, text) from public;
+grant execute on function nysana_private.join_name(text, text, text, text) to anon, authenticated;
+grant execute on function
+  nysana_private.display_name(text, text, text, text, text, text, text, text, text)
+  to anon, authenticated;
+
 -- Применяет формы к существующему человеку: присутствующий ключ заменяет
 -- только свою форму, JSON null её удаляет. Должна остаться хотя бы одна
--- полная форма; базовые поля — ru, иначе kk, иначе латиница. Латиница
--- хранится одной строкой latin_name = фамилия || ' ' || имя: если её нет во
--- входе, части берутся разбиением latin_name по первому пробелу.
+-- полная форма. Базовые поля:
+--   * после правки есть форма kk/ru — ru, иначе kk (R1.3);
+--   * kk/ru нет ни после, ни до правки (запись импорта или заявки: базовые
+--     имена без person_name) — базовые поля не трогаются, меняется только
+--     latin_name, иначе правка одной латиницы стёрла бы прежние имена;
+--   * эта правка убрала последнюю форму kk/ru — латиница: из входа, если
+--     она там есть, иначе разбиением latin_name по первому пробелу
+--     (latin_name = фамилия || ' ' || имя, многословная фамилия теряется).
 create function nysana_private.apply_names(p_person uuid, p_patch jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_forms jsonb;
+  v_had_local boolean;
   v_latin text;
   v_base jsonb;
 begin
@@ -263,6 +293,7 @@ begin
            'family_name', n.family_name, 'given_name', n.given_name,
            'patronymic', n.patronymic))), '{}')
   into v_forms from public.person_name n where n.person_id = p_person;
+  v_had_local := v_forms ? 'kk' or v_forms ? 'ru';
   select btrim(p.latin_name) into v_latin from public.person p where p.id = p_person;
   if strpos(v_latin, ' ') > 0 then
     v_forms := v_forms || jsonb_build_object('latin', jsonb_build_object(
@@ -287,11 +318,18 @@ begin
     set family_name = excluded.family_name, given_name = excluded.given_name,
         patronymic = excluded.patronymic;
 
-  v_base := coalesce(v_forms -> 'ru', v_forms -> 'kk', v_forms -> 'latin');
+  if v_forms ? 'ru' or v_forms ? 'kk' then
+    v_base := coalesce(v_forms -> 'ru', v_forms -> 'kk');
+  elsif v_had_local then
+    v_base := v_forms -> 'latin';
+  end if;
   update public.person p
-  set family_name = v_base ->> 'family_name',
-      given_name = v_base ->> 'given_name',
-      patronymic = v_base ->> 'patronymic',
+  set family_name = case when v_base is null then p.family_name
+                         else v_base ->> 'family_name' end,
+      given_name = case when v_base is null then p.given_name
+                        else v_base ->> 'given_name' end,
+      patronymic = case when v_base is null then p.patronymic
+                        else v_base ->> 'patronymic' end,
       latin_name = case when p_patch ? 'latin'
                         then (p_patch #>> '{latin,family_name}') || ' '
                              || (p_patch #>> '{latin,given_name}')
@@ -337,24 +375,21 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function nysana_private.created_json(public.person) from public;
 
--- 9. Отображаемое имя: kk/ru — своя форма, en — латиница; иначе базовые
--- поля, иначе латиница. Читает его и гость (public.person_public).
+-- 9. Отображаемое имя по id (nysana_private.display_name). Только для
+-- вошедших: по uuid функция отдала бы имя и слитой, обезличенной или
+-- отозвавшей согласие записи. Гость читает имена только через
+-- public.person_public с его фильтрами.
 create function public.person_display_name(p_person uuid, p_locale text) returns text
 language sql stable security definer set search_path = '' as $$
-  select case
-    when n.person_id is not null
-      then nysana_private.join_name(p.name_order, n.family_name, n.given_name, n.patronymic)
-    when p_locale = 'en' and nullif(btrim(p.latin_name), '') is not null
-      then btrim(p.latin_name)
-    else coalesce(nysana_private.join_name(p.name_order, p.family_name, p.given_name, p.patronymic),
-                  nullif(btrim(p.latin_name), ''))
-  end
+  select nysana_private.display_name(p_locale, p.name_order,
+           n.family_name, n.given_name, n.patronymic,
+           p.family_name, p.given_name, p.patronymic, p.latin_name)
   from public.person p
   left join public.person_name n on n.person_id = p.id and n.locale = p_locale
   where p.id = p_person
 $$;
-revoke execute on function public.person_display_name(uuid, text) from public;
-grant execute on function public.person_display_name(uuid, text) to anon, authenticated;
+revoke execute on function public.person_display_name(uuid, text) from public, anon;
+grant execute on function public.person_display_name(uuid, text) to authenticated;
 
 -- 10. Поиск похожих (§3.2 «Дубли»): совпадение фамилии И имени (без учёта
 -- регистра и крайних пробелов) с любой хранимой формой — базовой, kk/ru,
@@ -642,16 +677,26 @@ grant execute on function public.update_person(uuid, jsonb, date, text, text) to
 -- фильтра. Наружу оно выходит через public.person_public с
 -- security_invoker = true: все представления схемы public — security_invoker
 -- (инвариант rls.test.sql), а гранты на источник есть только на select.
+-- Имена — из соединения с person_name и чистой nysana_private.display_name:
+-- функции представления выполняются с правами читающего, а
+-- public.person_display_name гостю закрыт.
 create view nysana_private.person_public_source with (security_barrier = true) as
   select p.id as person_id,
          p.nysana_no,
          public.nysana_no_text(p.nysana_no) as nysana_no_text,
-         public.person_display_name(p.id, 'kk') as display_name_kk,
-         public.person_display_name(p.id, 'ru') as display_name_ru,
-         public.person_display_name(p.id, 'en') as display_name_en,
+         nysana_private.display_name('kk', p.name_order,
+           kk.family_name, kk.given_name, kk.patronymic,
+           p.family_name, p.given_name, p.patronymic, p.latin_name) as display_name_kk,
+         nysana_private.display_name('ru', p.name_order,
+           ru.family_name, ru.given_name, ru.patronymic,
+           p.family_name, p.given_name, p.patronymic, p.latin_name) as display_name_ru,
+         nysana_private.display_name('en', p.name_order, null, null, null,
+           p.family_name, p.given_name, p.patronymic, p.latin_name) as display_name_en,
          case when not p.is_minor_profile then p.country end as country,
          p.is_minor_profile as is_minor
   from public.person p
+  left join public.person_name kk on kk.person_id = p.id and kk.locale = 'kk'
+  left join public.person_name ru on ru.person_id = p.id and ru.locale = 'ru'
   where p.merged_into is null
     and p.anonymized_at is null
     and p.consent_status <> 'withdrawn';

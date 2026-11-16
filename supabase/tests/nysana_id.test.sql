@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(114);
+select plan(118);
 
 -- Nysana ID (спецификация платформы §3): номер, формы имени, управляемые
 -- профили, согласие представителя, заявки на профиль, публичное
@@ -266,6 +266,51 @@ reset role;
 select is((select array_agg(locale) from public.person_name where person_id = pg_temp.id('ward')),
   array['ru'], 'only the ru form remains');
 
+-- Базовые поля без форм kk/ru: запись импорта сохраняет свои имена;
+-- снятие последней формы kk/ru берёт латиницу из входа, иначе из latin_name.
+do $$
+declare v uuid;
+begin
+  insert into public.person (family_name, given_name, patronymic)
+  values ('Тестов', 'Мұрағат', 'Тестович') returning id into v;
+  perform tests.put('legacy', v::text);
+end $$;
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.put('swap', public.create_managed_person(
+    '{"ru": {"family_name": "Тестов", "given_name": "Ауыс", "patronymic": "Тестович"}}',
+    '1975-01-01', 'm', 'KZ', 'creator')::jsonb ->> 'person_id');
+  perform tests.put('split', public.create_managed_person(
+    '{"ru": {"family_name": "Тестов", "given_name": "Бөлу"},
+      "latin": {"family_name": "Testov", "given_name": "Bolu"}}',
+    '1975-01-01', 'm', 'KZ', 'creator')::jsonb ->> 'person_id');
+  perform public.update_person(pg_temp.id('swap'),
+    '{"ru": null, "latin": {"family_name": "Van Testov", "given_name": "Auys"}}');
+  perform public.update_person(pg_temp.id('split'), '{"ru": null}');
+end $$;
+reset role;
+do $$ begin perform tests.login(pg_temp.id('op')); end $$;
+set local role authenticated;
+do $$ begin
+  perform public.update_person(pg_temp.id('legacy'),
+    '{"latin": {"family_name": "Testov", "given_name": "Muragat"}}');
+end $$;
+reset role;
+select is((select jsonb_build_array(family_name, given_name, patronymic, latin_name)
+           from public.person where id = pg_temp.id('legacy')),
+  '["Тестов", "Мұрағат", "Тестович", "Testov Muragat"]'::jsonb,
+  'a legacy record edited with a latin form only keeps its base names');
+select is((select jsonb_build_array(family_name, given_name, patronymic, latin_name,
+                                    (select count(*) from public.person_name n where n.person_id = p.id))
+           from public.person p where p.id = pg_temp.id('swap')),
+  '["Van Testov", "Auys", null, "Van Testov Auys", 0]'::jsonb,
+  'removing the last ru form with a latin form takes the base from that structured form');
+select is((select jsonb_build_array(family_name, given_name, latin_name)
+           from public.person where id = pg_temp.id('split')),
+  '["Testov", "Bolu", "Testov Bolu"]'::jsonb,
+  'removing the last ru form without a latin form splits latin_name');
+
 -- 5) Отображаемое имя
 select is(public.person_display_name(pg_temp.id('p_u1'), 'kk'), 'Тестов Нысанбек Тестұлы',
   'kk display name uses the kk form');
@@ -292,6 +337,8 @@ select is(tests.count_as(format('select 1 from public.person_name where person_i
   0::bigint, 'nor its name forms');
 select is(tests.count_as(format('select 1 from public.person where id = %L', pg_temp.id('p_u1'))),
   1::bigint, 'an adult profile row stays readable by signed-in users');
+select is(public.person_display_name(pg_temp.id('p_u1'), 'en'), 'Testov Nysanbek',
+  'signed-in users may compute display names');
 select throws_ok('select birth_date from public.person limit 1', '42501', null,
   'a stranger cannot read birth dates');
 select throws_ok(format('select public.person_full(%L)', pg_temp.id('p_u1')),
@@ -339,10 +386,13 @@ select is((select count(*)::int from public.person_public where person_id = pg_t
   0, 'withdrawn consent hides the person from person_public');
 
 set local role anon;
-select is((select nysana_no_text from public.person_public where person_id = pg_temp.id('p_u1')),
-  tests.val('r1')::jsonb ->> 'nysana_no_text', 'anon reads person_public');
-select is(public.person_display_name(pg_temp.id('p_u1'), 'en'), 'Testov Nysanbek',
-  'anon may compute display names');
+select is((select jsonb_build_array(nysana_no_text, display_name_en, display_name_ru)
+           from public.person_public where person_id = pg_temp.id('p_u1')),
+  jsonb_build_array(tests.val('r1')::jsonb ->> 'nysana_no_text', 'Testov Nysanbek',
+                    'Нысанбек Тестович Тестов'),
+  'anon reads numbers and display names through person_public');
+select throws_ok(format('select public.person_display_name(%L, %L)', pg_temp.id('p_u1'), 'en'),
+  '42501', null, 'anon cannot execute person_display_name');
 select throws_ok('select 1 from public.person limit 1', '42501', null, 'anon cannot read person');
 select throws_ok(format('select 1 from public.%I limit 1', t), '42501', null, 'anon cannot read ' || t)
 from unnest(array['person_name', 'person_manager', 'profile_request']) t;
