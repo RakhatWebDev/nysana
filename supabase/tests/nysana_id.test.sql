@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(143);
+select plan(151);
 
 -- Nysana ID (спецификация платформы §3): номер, формы имени, управляемые
 -- профили, согласие представителя, заявки на профиль, публичное
@@ -74,6 +74,18 @@ select throws_ok(
   'P0001', 'nysana_no_immutable', 'nysana_no cannot be changed');
 select is(public.nysana_no_text(42), 'KZ-0042', 'a small number is padded to four digits');
 select is(public.nysana_no_text(10001), 'KZ-10001', 'a five-digit number is not truncated');
+-- Построчные чистые помощники должны встраиваться: SET-клауза, security
+-- definer или strict это запрещают (person_read/person_public ~50x медленнее).
+select is((select array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text)
+           from pg_proc p
+           where p.oid in ('public.nysana_no_text(bigint)'::regprocedure,
+                           'nysana_private.is_minor_age(date)'::regprocedure,
+                           'nysana_private.is_minor(boolean, date)'::regprocedure,
+                           'nysana_private.name_published(public.consent_status, text[])'::regprocedure,
+                           'nysana_private.join_name(text, text, text, text)'::regprocedure,
+                           'nysana_private.display_name(text, text, text, text, text, text, text, text, text)'::regprocedure)
+             and (p.proconfig is not null or p.prosecdef or p.proisstrict)),
+  null, 'per-row helpers stay inlinable: no SET clause, not security definer, not strict');
 
 -- 2) register_self
 do $$ begin perform tests.login(pg_temp.id('u1')); end $$;
@@ -334,6 +346,40 @@ select is((select jsonb_build_array(family_name, given_name, latin_name)
   '["Testova", "Tipa", "Testova Tipa"]'::jsonb,
   'latin-derived base fields follow a latin edit');
 
+-- Без формы latin в правке базовые поля не пересчитываются (двусловная
+-- фамилия не режется), и латиница с отчеством — запись импорта.
+do $$
+declare v uuid;
+begin
+  insert into public.person (family_name, given_name, patronymic, latin_name)
+  values ('Testov', 'Legacy', 'Testovich', 'Testov Legacy') returning id into v;
+  perform tests.put('legacy_latin', v::text);
+end $$;
+do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
+set local role authenticated;
+do $$ begin
+  perform tests.put('two_word', public.create_managed_person(
+    '{"latin": {"family_name": "Van Testov", "given_name": "Eki"}}',
+    '1975-01-01', 'm', 'NL', 'creator')::jsonb ->> 'person_id');
+  perform public.update_person(pg_temp.id('two_word'), '{"ru": null}');
+end $$;
+reset role;
+do $$ begin perform tests.login(pg_temp.id('op')); end $$;
+set local role authenticated;
+do $$ begin
+  perform public.update_person(pg_temp.id('legacy_latin'),
+    '{"latin": {"family_name": "Testov", "given_name": "Legasi"}}');
+end $$;
+reset role;
+select is((select jsonb_build_array(family_name, given_name, latin_name)
+           from public.person where id = pg_temp.id('two_word')),
+  '["Van Testov", "Eki", "Van Testov Eki"]'::jsonb,
+  'an edit without a latin form keeps a two-word latin family name');
+select is((select jsonb_build_array(family_name, given_name, patronymic, latin_name)
+           from public.person where id = pg_temp.id('legacy_latin')),
+  '["Testov", "Legacy", "Testovich", "Testov Legasi"]'::jsonb,
+  'a latin-script legacy base with a patronymic keeps it on a latin edit');
+
 -- Дата рождения ребёнка у взрослого профиля — только с согласием
 -- представителя, и профиль становится детским.
 do $$ begin perform tests.login(pg_temp.id('parent')); end $$;
@@ -393,6 +439,18 @@ begin
   values ('Тестов', 'Кәмелет', (current_date - interval '18 years')::date, 'KZ')
   returning id into v;
   perform tests.put('just_adult', v::text);
+  -- отмеченный детским, но по известной дате рождения ему 20 лет
+  insert into public.person (family_name, given_name, birth_date, country, is_minor_profile,
+                             guardian_consent_at, consent_status, consent_scope)
+  values ('Тестов', 'Өскен', (current_date - interval '20 years')::date, 'KZ', true,
+          now(), 'granted', '{results_publication}')
+  returning id into v;
+  perform tests.put('flagged_adult', v::text);
+  -- ребёнок по дате без отметки, профиль забран своей учёткой
+  insert into public.person (family_name, given_name, birth_date, sex, country)
+  values ('Тестов', 'Бала', current_date - 4500, 'm', 'KZ') returning id into v;
+  perform tests.put('kid_person', v::text);
+  insert into public.app_user (id, person_id) values (pg_temp.auth_user('kid'), v);
 end $$;
 do $$ begin perform tests.login(pg_temp.id('stranger')); end $$;
 set local role authenticated;
@@ -404,6 +462,12 @@ select is(tests.count_as(format('select 1 from public.person where id = %L',
 select is(tests.count_as(format('select 1 from public.person where id = %L',
     pg_temp.id('just_adult'))),
   1::bigint, 'a person who turned 18 today is visible again');
+select is(tests.count_as(format('select 1 from public.person where id = %L',
+    pg_temp.id('flagged_adult'))),
+  1::bigint, 'a flagged profile with a birth date 18+ years ago is visible to strangers');
+select is((select jsonb_build_array(is_minor, country)
+           from public.person_public where person_id = pg_temp.id('flagged_adult')),
+  '[false, "KZ"]'::jsonb, 'a flagged profile with an adult birth date shows its country');
 select is((select jsonb_agg(jsonb_build_array(birth_year, country))
            from public.find_person_candidates(
              '{"ru": {"family_name": "Тестов", "given_name": "Импортбала"}}')),
@@ -442,13 +506,27 @@ select is(tests.count_as(format('select 1 from public.person_manager where perso
   1::bigint, 'a manager sees own management record');
 reset role;
 
+-- Правило представителя срабатывает только на смене даты рождения,
+-- превращающей взрослого в ребёнка; прочие правки детского профиля — нет.
 do $$ begin perform tests.login(pg_temp.id('op')); end $$;
 set local role authenticated;
-select throws_ok(format('select public.update_person(%L, p_country => %L)',
+select lives_ok(format('select public.update_person(%L, p_country => %L)',
     pg_temp.id('import_child'), 'KG'),
+  'the operator edits an existing child''s country without a new consent');
+select throws_ok(format('select public.update_person(%L, p_birth_date => %L)',
+    pg_temp.id('just_adult'), current_date - 4000),
   'P0001', 'guardian_consent_required',
-  'the operator edits an unflagged child only with guardian consent');
+  'the operator gives an adult a child''s birth date only with guardian consent');
 reset role;
+do $$ begin perform tests.login(pg_temp.id('kid')); end $$;
+set local role authenticated;
+select lives_ok(format('select public.update_person(%L, p_sex => %L, p_country => %L)',
+    pg_temp.id('kid_person'), 'f', 'KG'),
+  'an unflagged under-18 owner edits own sex and country');
+reset role;
+select is((select jsonb_build_array(sex, country, is_minor_profile)
+           from public.person where id = pg_temp.id('kid_person')),
+  '["f", "KG", false]'::jsonb, 'the owner''s edit is stored and does not flag the profile');
 
 update public.person set is_minor_profile = true, guardian_consent_at = now()
 where id = tests.wid('p1');

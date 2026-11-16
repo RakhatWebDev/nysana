@@ -42,8 +42,18 @@ create trigger person_nysana_no before insert or update on public.person
 
 -- Текст номера: KZ- и не меньше четырёх цифр (как KZ-ID лиги). lpad(..., 4)
 -- обрезал бы 10001 до 1000, поэтому ширина — max(4, длина числа).
+--
+-- Чистые построчные помощники этой миграции (nysana_no_text, is_minor_age,
+-- is_minor, name_published, join_name, display_name) намеренно без
+-- set search_path и без strict: SQL-функцию с SET-клаузой (и strict-функцию
+-- с нестрогим телом) планировщик не встраивает, и каждая строка person_read
+-- и person_public платила бы за вызов с сохранением GUC (~50x на скане).
+-- Это не security definer — правило «definer → set search_path = ''» к ним не
+-- относится; в телах только встроенные функции и операторы (pg_catalog
+-- просматривается первым) и полные имена всего остального. Тест
+-- nysana_id.test.sql закрепляет proconfig is null. null на входе — null.
 create function public.nysana_no_text(p_no bigint) returns text
-language sql immutable strict set search_path = '' as $$
+language sql immutable as $$
   select 'KZ-' || lpad(p_no::text, greatest(4, length(p_no::text)), '0')
 $$;
 revoke execute on function public.nysana_no_text(bigint) from public;
@@ -57,22 +67,26 @@ alter table public.person
   add constraint person_minor_consent
     check (not is_minor_profile or guardian_consent_at is not null);
 
--- Младше 18 лет на сегодня; дата не задана — не по возрасту.
+-- Младше 18 лет на сегодня; дата не задана — не по возрасту. Без
+-- set search_path — встраивается (см. nysana_no_text).
 create function nysana_private.is_minor_age(p_birth_date date) returns boolean
-language sql stable set search_path = '' as $$
+language sql stable as $$
   select coalesce(p_birth_date > current_date - interval '18 years', false)
 $$;
 revoke execute on function nysana_private.is_minor_age(date) from public;
 
--- Фактически детский профиль: отмечен как детский ИЛИ младше 18 лет по дате
--- рождения. Единственное правило всех проверок видимости (person_read,
--- person_public, find_person_candidates): ребёнок защищён, каким бы путём
--- ни появилась запись (импорт, заявка, правка даты), а совершеннолетний
--- становится видимым сам. Обе функции чистые и вызываются в политике и в
--- представлении с правами читающего — поэтому открыты anon и authenticated.
+-- Фактически детский профиль: известная дата рождения решает (младше 18 лет
+-- на сегодня — ребёнок, и отмеченный ребёнок в 18 становится взрослым сам);
+-- отметка is_minor_profile решает, только если дата неизвестна.
+-- Единственное правило всех проверок видимости (person_read, person_public,
+-- find_person_candidates): ребёнок защищён, каким бы путём ни появилась
+-- запись (импорт, заявка, правка даты). Обе функции чистые, встраиваются и
+-- вызываются в политике и в представлении с правами читающего — поэтому
+-- открыты anon и authenticated.
 create function nysana_private.is_minor(p_is_minor_profile boolean, p_birth_date date)
-returns boolean language sql stable set search_path = '' as $$
-  select coalesce(p_is_minor_profile, false) or nysana_private.is_minor_age(p_birth_date)
+returns boolean language sql stable as $$
+  select case when p_birth_date is not null then nysana_private.is_minor_age(p_birth_date)
+              else coalesce(p_is_minor_profile, false) end
 $$;
 revoke execute on function nysana_private.is_minor(boolean, date) from public;
 grant execute on function nysana_private.is_minor_age(date) to anon, authenticated;
@@ -201,7 +215,7 @@ create policy profile_request_read on public.profile_request for select to authe
 -- функция; в представлении вызывается с правами читающего — открыта anon.
 create function nysana_private.name_published(
   p_status public.consent_status, p_scope text[]) returns boolean
-language sql immutable set search_path = '' as $$
+language sql immutable as $$
   select p_status = 'granted' and 'results_publication' = any (p_scope)
 $$;
 revoke execute on function nysana_private.name_published(public.consent_status, text[]) from public;
@@ -308,10 +322,12 @@ end $$;
 revoke execute on function nysana_private.names_forms(jsonb) from public;
 
 -- Части имени через одиночные пробелы, пустые пропускаются; given_family
--- ставит имя первым.
+-- ставит имя первым. stable, а не immutable: concat_ws — stable, а
+-- immutable-функцию с не-immutable телом планировщик не встраивает
+-- (то же для display_name).
 create function nysana_private.join_name(
   p_order text, p_family text, p_given text, p_patronymic text) returns text
-language sql immutable set search_path = '' as $$
+language sql stable as $$
   select nullif(case when p_order = 'given_family'
     then concat_ws(' ', nullif(btrim(p_given), ''), nullif(btrim(p_patronymic), ''),
                    nullif(btrim(p_family), ''))
@@ -330,7 +346,7 @@ create function nysana_private.display_name(
   p_locale text, p_order text,
   p_form_family text, p_form_given text, p_form_patronymic text,
   p_family text, p_given text, p_patronymic text, p_latin text) returns text
-language sql immutable set search_path = '' as $$
+language sql stable as $$
   select coalesce(
     nysana_private.join_name(p_order, p_form_family, p_form_given, p_form_patronymic),
     case when p_locale = 'en' then nullif(btrim(p_latin), '') end,
@@ -351,11 +367,13 @@ grant execute on function
 --   * эта правка убрала последнюю форму kk/ru — латиница: из входа, если
 --     она там есть, иначе разбиением latin_name по первому пробелу
 --     (latin_name = фамилия || ' ' || имя, многословная фамилия теряется);
---   * kk/ru нет ни до, ни после правки: базовые поля выведены из латиницы
---     (фамилия || ' ' || имя = прежний latin_name — так их пишет
---     create_person) — следуют новой латинице; иначе это запись импорта или
---     заявки (свои базовые имена без person_name) — базовые поля не
---     трогаются, меняется только latin_name.
+--   * kk/ru нет ни до, ни после правки, и правка несёт форму latin: если
+--     базовые поля выведены из латиницы (отчества нет и фамилия || ' ' ||
+--     имя = прежний latin_name — так их пишет create_person), они следуют
+--     новой латинице;
+--   * в остальных случаях (запись импорта или заявки со своими базовыми
+--     именами, в том числе латиницей с отчеством; правка без формы latin)
+--     базовые поля не трогаются, меняется только latin_name.
 create function nysana_private.apply_names(p_person uuid, p_patch jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -371,7 +389,10 @@ begin
   into v_forms from public.person_name n where n.person_id = p_person;
   v_had_local := v_forms ? 'kk' or v_forms ? 'ru';
   select btrim(p.latin_name),
-         not v_had_local and coalesce(p.family_name || ' ' || p.given_name = p.latin_name, false)
+         not v_had_local
+           and coalesce(jsonb_typeof(p_patch -> 'latin') = 'object', false)
+           and p.patronymic is null
+           and coalesce(p.family_name || ' ' || p.given_name = p.latin_name, false)
   into v_latin, v_latin_base
   from public.person p where p.id = p_person;
   if strpos(v_latin, ' ') > 0 then
@@ -680,10 +701,12 @@ end $$;
 
 -- 15. Правка профиля: сам человек, активный управляющий, оператор. Прямой
 -- UPDATE на person клиенту по-прежнему закрыт. null-аргумент — без
--- изменений. Если итоговая дата рождения делает человека ребёнком, а
--- профиль не отмечен детским: владелец учётки о себе — minor_requires_guardian
--- (ребёнок сам не регистрируется); управляющий или оператор — только с
--- отметкой согласия представителя, и профиль становится детским.
+-- изменений. Если переданная дата рождения отличается от хранимой и делает
+-- взрослого (по nysana_private.is_minor) ребёнком: владелец учётки о себе —
+-- minor_requires_guardian (ребёнок сам не регистрируется); управляющий или
+-- оператор — только с отметкой согласия представителя, и профиль становится
+-- детским. Прочие правки (пол, страна, имена) существующего детского
+-- профиля этим правилом не блокируются.
 create function public.update_person(
   p_person uuid, p_names jsonb default null, p_birth_date date default null,
   p_sex text default null, p_country text default null,
@@ -701,8 +724,10 @@ begin
   if not found then
     raise exception 'unknown_person' using errcode = '22023';
   end if;
-  if not v_person.is_minor_profile
-     and nysana_private.is_minor_age(coalesce(p_birth_date, v_person.birth_date)) then
+  if p_birth_date is not null
+     and p_birth_date is distinct from v_person.birth_date
+     and not nysana_private.is_minor(v_person.is_minor_profile, v_person.birth_date)
+     and nysana_private.is_minor_age(p_birth_date) then
     if exists (select 1 from public.app_user u
                where u.id = auth.uid() and u.person_id = p_person) then
       raise exception 'minor_requires_guardian' using errcode = 'P0001';
