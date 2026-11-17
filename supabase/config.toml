@@ -247,6 +247,13 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# Sign-in by a one-time email code (owner decision B, stage 1 plan): the
+# default template carries only a link, so the local one shows the 6-digit
+# code. packages/id's integration test reads it from Mailpit.
+[auth.email.template.magic_link]
+subject = "Nysana Live: кіру коды / код входа / sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

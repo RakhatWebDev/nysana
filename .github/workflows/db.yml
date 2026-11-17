@@ -26,8 +26,10 @@ jobs:
       - name: Load cached images
         if: steps.images.outputs.cache-hit == 'true'
         run: for f in ~/docker-images/*.tar; do docker load -i "$f"; done
+      # Mailpit stays on: without it GoTrue cannot send the email sign-in
+      # code (HTTP 500), and id_it reads the code from it.
       - name: Start Supabase
-        run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta
+        run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,postgres-meta
       - name: pgTAP
         run: npx supabase test db
       - name: db_it
@@ -42,6 +44,14 @@ jobs:
       - name: atyrau_it
         working-directory: tools/atyrau
         run: dart pub get && dart test -t it
+      # After the Dart steps, so they keep setup-dart's SDK on PATH.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.6
+          channel: stable
+      - name: id_it
+        working-directory: packages/id
+        run: flutter pub get && flutter test -t it --run-skipped
       - name: Save Docker images for the cache
         if: steps.images.outputs.cache-hit != 'true'
         run: |
