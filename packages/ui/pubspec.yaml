@@ -10,6 +10,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -18,6 +21,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true
   # Inter 4.1 static faces from the rsms/inter release (extras/ttf), OFL.
   # Apps reach them as TextStyle(fontFamily: 'Inter', package: 'nysana_ui').
   fonts:
