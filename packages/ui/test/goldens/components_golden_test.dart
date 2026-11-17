@@ -8,6 +8,9 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 const _width = 400.0;
 
+/// The focused field of the text_field golden, focused in its `act`.
+FocusNode? _textFieldFocus;
+
 /// One golden per brightness: [build] on a [_width]×[height] surface in
 /// [locale] (Kazakh by default, so the goldens show its letters), saved as
 /// `png/<name>_<light|dark>.png`.
@@ -118,19 +121,43 @@ void main() {
 
   _golden(
     'text_field',
-    height: 360,
+    height: 500,
+    // Idle (empty, filled), focused, error (filled, empty), disabled
+    // (empty, filled): each state has its own label colour and fill.
     build: () {
-      final filled = TextEditingController(text: 'Әлия Нұрланқызы');
-      addTearDown(filled.dispose);
+      TextEditingController text(String value) {
+        final c = TextEditingController(text: value);
+        addTearDown(c.dispose);
+        return c;
+      }
+
+      final focus = _textFieldFocus = FocusNode();
+      addTearDown(focus.dispose);
       return _column([
         const NysanaTextField(label: 'Аты-жөні', hint: 'Әлия'),
-        NysanaTextField(label: 'Аты-жөні', controller: filled),
-        const NysanaTextField(
+        NysanaTextField(label: 'Аты-жөні', controller: text('Әлия Нұрланқызы')),
+        NysanaTextField(label: 'Қала', hint: 'Атырау', focusNode: focus),
+        NysanaTextField(
           label: 'Электрондық пошта',
+          controller: text('aliya@'),
           errorText: 'Поштаны тексеріңіз',
         ),
+        const NysanaTextField(label: 'Телефон', errorText: 'Нөмірді енгізіңіз'),
         const NysanaTextField(label: 'Нөмір', enabled: false),
+        NysanaTextField(
+          label: 'Nysana ID',
+          controller: text('KZ-10001'),
+          enabled: false,
+        ),
       ]);
+    },
+    act: (tester) async {
+      // A steady caret instead of a blinking one, so the frame is stable.
+      EditableText.debugDeterministicCursor = true;
+      addTearDown(() => EditableText.debugDeterministicCursor = false);
+      _textFieldFocus!.requestFocus();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
     },
   );
 

@@ -55,6 +55,18 @@ void main() {
         }
       });
 
+      test('error works as text (field label, error message) everywhere', () {
+        // The disabled label and text (onSurface at 38 %) are not checked:
+        // WCAG 1.4.3 exempts inactive components.
+        for (final MapEntry(key: name, value: bg) in surfaces.entries) {
+          expect(
+            contrastRatio(s.error, bg),
+            greaterThanOrEqualTo(_text),
+            reason: 'error on $name',
+          );
+        }
+      });
+
       test('every on-colour reads on its fill', () {
         final pairs = {
           'onPrimary/primary': (s.onPrimary, s.primary),

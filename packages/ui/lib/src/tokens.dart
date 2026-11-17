@@ -280,6 +280,17 @@ final class NysanaColors extends ThemeExtension<NysanaColors> {
       Object.hash(accent, onAccent, success, warning, error, info);
 }
 
+/// Opacities applied to theme colours to show a state (Material 3 values).
+abstract final class NysanaOpacity {
+  /// Disabled text, labels and icons: onSurface at 38 %. WCAG exempts
+  /// inactive components from contrast minimums.
+  static const double disabledContent = 0.38;
+
+  /// Disabled field fill: onSurface at 4 % over the page, in place of the
+  /// enabled field's white (light) or inset (dark) fill.
+  static const double disabledFill = 0.04;
+}
+
 /// Spacing scale (logical pixels), a 4-pt grid.
 abstract final class NysanaSpacing {
   static const double xxs = 2;

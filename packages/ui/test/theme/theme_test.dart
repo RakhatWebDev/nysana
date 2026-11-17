@@ -155,6 +155,27 @@ void main() {
     }
   });
 
+  test('the field fill dims when disabled and stays put otherwise', () {
+    for (final b in Brightness.values) {
+      final theme = NysanaTheme.of(b);
+      final s = theme.colorScheme;
+      final fill = theme.inputDecorationTheme.fillColor!;
+      Color resolve(Set<WidgetState> states) =>
+          WidgetStateProperty.resolveAs(fill, states);
+      for (final states in [
+        <WidgetState>{},
+        {WidgetState.focused},
+        {WidgetState.error},
+        {WidgetState.focused, WidgetState.error},
+      ]) {
+        expect(resolve(states), s.surfaceContainerLowest, reason: '$b $states');
+      }
+      final dimmed = s.onSurface.withValues(alpha: NysanaOpacity.disabledFill);
+      expect(resolve({WidgetState.disabled}), dimmed, reason: '$b');
+      expect(resolve({WidgetState.disabled, WidgetState.error}), dimmed);
+    }
+  });
+
   test('density is fixed so web, desktop and Android lay out alike', () {
     expect(NysanaTheme.light().visualDensity, VisualDensity.standard);
     expect(

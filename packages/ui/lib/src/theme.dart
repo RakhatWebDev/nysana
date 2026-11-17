@@ -51,6 +51,18 @@ abstract final class NysanaTheme {
           borderRadius: BorderRadius.circular(NysanaRadii.md),
           borderSide: BorderSide(color: color, width: width),
         );
+    // Field label colour by state, in Material's precedence: disabled, then
+    // error, then focused.
+    Color fieldLabel(Set<WidgetState> states) {
+      if (states.contains(WidgetState.disabled)) {
+        return scheme.onSurface.withValues(
+          alpha: NysanaOpacity.disabledContent,
+        );
+      }
+      if (states.contains(WidgetState.error)) return scheme.error;
+      if (states.contains(WidgetState.focused)) return scheme.primary;
+      return scheme.onSurfaceVariant;
+    }
 
     return ThemeData(
       useMaterial3: true,
@@ -105,17 +117,26 @@ abstract final class NysanaTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerLowest,
+        // State-dependent, so InputDecorator resolves them per state rather
+        // than one flat value overriding its focus, error and disabled looks.
+        fillColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? scheme.onSurface.withValues(alpha: NysanaOpacity.disabledFill)
+              : scheme.surfaceContainerLowest,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: NysanaSpacing.lg,
           vertical: NysanaSpacing.md,
         ),
-        labelStyle: NysanaTypeScale.bodyLarge.copyWith(
-          color: scheme.onSurfaceVariant,
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (states) =>
+              NysanaTypeScale.bodyLarge.copyWith(color: fieldLabel(states)),
         ),
-        floatingLabelStyle: NysanaTypeScale.bodyMedium.copyWith(
-          color: scheme.primary,
-          fontWeight: FontWeight.w500,
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => NysanaTypeScale.bodyMedium.copyWith(
+            color: fieldLabel(states),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         hintStyle: NysanaTypeScale.bodyLarge.copyWith(
           color: scheme.onSurfaceVariant,
