@@ -47,12 +47,21 @@ void main() {
 
   test('network failures', () {
     expect(idErrorOf(AuthRetryableFetchException()), IdError.network);
-    expect(
-      idErrorOf(AuthRetryableFetchException(message: 'm', statusCode: '503')),
-      IdError.network,
-    );
     expect(idErrorOf(http.ClientException('m')), IdError.network);
     expect(idErrorOf(TimeoutException('m')), IdError.network);
+  });
+
+  test('a server failure (HTTP 5xx) is not a missing connection', () {
+    // GoTrue without its mail server: HTTP 500 unexpected_failure, which
+    // gotrue raises as a retryable fetch error with the status code.
+    expect(
+      idErrorOf(AuthRetryableFetchException(message: 'm', statusCode: '500')),
+      IdError.unknown,
+    );
+    expect(
+      idErrorOf(AuthRetryableFetchException(message: 'm', statusCode: '503')),
+      IdError.unknown,
+    );
   });
 
   test('other auth and data failures are unknown', () {

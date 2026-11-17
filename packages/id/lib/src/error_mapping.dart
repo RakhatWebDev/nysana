@@ -15,7 +15,10 @@ import 'id_error.dart';
 /// (`otp_expired`); [BackendIdRepository] tells them apart by the time since
 /// it sent the code.
 IdError idErrorOf(Object error) => switch (error) {
-  AuthRetryableFetchException() => IdError.network,
+  // No status code: the request never got an answer. With one, it is an
+  // HTTP 5xx from the server (e.g. GoTrue without its mail server).
+  AuthRetryableFetchException(:final statusCode) =>
+    statusCode == null ? IdError.network : IdError.unknown,
   AuthException(:final code, :final statusCode) =>
     _authCodes[code] ??
         (statusCode == '429' ? IdError.rateLimited : IdError.unknown),
