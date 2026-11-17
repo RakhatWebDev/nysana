@@ -117,11 +117,13 @@ final class SupabaseIdBackend implements IdBackend {
 
   @override
   Future<String?> ownPersonId(String userId) async {
-    final row = await _client
-        .from('app_user')
-        .select('person_id')
-        .eq('id', userId)
-        .maybeSingle();
+    final row = await _retried(
+      () => _client
+          .from('app_user')
+          .select('person_id')
+          .eq('id', userId)
+          .maybeSingle(),
+    );
     return row?['person_id'] as String?;
   }
 
@@ -129,12 +131,19 @@ final class SupabaseIdBackend implements IdBackend {
   Future<List<PersonRecord>> people(List<String> ids) async {
     final peopleRead = Future.wait([
       for (final id in ids)
-        _client.rpc<Map<String, dynamic>>('person_full', params: {'p_id': id}),
+        _retried(
+          () => _client.rpc<Map<String, dynamic>>(
+            'person_full',
+            params: {'p_id': id},
+          ),
+        ),
     ]);
-    final namesRead = _client
-        .from('person_name')
-        .select('person_id, locale, family_name, given_name, patronymic')
-        .inFilter('person_id', ids);
+    final namesRead = _retried(
+      () => _client
+          .from('person_name')
+          .select('person_id, locale, family_name, given_name, patronymic')
+          .inFilter('person_id', ids),
+    );
     final rows = await peopleRead;
     final names = await namesRead;
     return [
@@ -148,13 +157,15 @@ final class SupabaseIdBackend implements IdBackend {
 
   @override
   Future<List<ManagedPerson>> managedPeople(String userId) async {
-    final rows = await _client
-        .from('person_manager')
-        .select('person_id, relation')
-        .eq('user_id', userId)
-        .isFilter('ended_at', null)
-        .order('created_at', ascending: true)
-        .order('id', ascending: true);
+    final rows = await _retried(
+      () => _client
+          .from('person_manager')
+          .select('person_id, relation')
+          .eq('user_id', userId)
+          .isFilter('ended_at', null)
+          .order('created_at', ascending: true)
+          .order('id', ascending: true),
+    );
     return [
       for (final r in rows)
         ManagedPerson(
@@ -166,26 +177,30 @@ final class SupabaseIdBackend implements IdBackend {
 
   @override
   Future<bool> isOperator(String userId) async {
-    final row = await _client
-        .from('platform_staff')
-        .select('role')
-        .eq('user_id', userId)
-        .eq('role', 'operator')
-        .maybeSingle();
+    final row = await _retried(
+      () => _client
+          .from('platform_staff')
+          .select('role')
+          .eq('user_id', userId)
+          .eq('role', 'operator')
+          .maybeSingle(),
+    );
     return row != null;
   }
 
   @override
   Future<PendingClaim?> pendingClaim(String userId) async {
-    final row = await _client
-        .from('profile_request')
-        .select('id, person_id, created_at')
-        .eq('requested_by', userId)
-        .eq('kind', 'claim_profile')
-        .eq('status', 'pending')
-        .order('created_at', ascending: false)
-        .limit(1)
-        .maybeSingle();
+    final row = await _retried(
+      () => _client
+          .from('profile_request')
+          .select('id, person_id, created_at')
+          .eq('requested_by', userId)
+          .eq('kind', 'claim_profile')
+          .eq('status', 'pending')
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle(),
+    );
     if (row == null) return null;
     return PendingClaim(
       id: row['id'] as String,
@@ -200,6 +215,25 @@ final class SupabaseIdBackend implements IdBackend {
     await _background.close();
   }
 }
+
+/// PostgREST can reject a token GoTrue has just issued as "JWT issued at
+/// future" (PGRST303). On the local stack, one of three parallel reads with
+/// the same fresh token failed so, and the same request a moment later
+/// passed. Such a read is retried once.
+Future<T> _retried<T>(Future<T> Function() read) async {
+  try {
+    return await read();
+  } on PostgrestException catch (e) {
+    if (!_issuedAtFuture(e)) rethrow;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    return read();
+  }
+}
+
+/// `maybeSingle()` reports a PostgREST error as code 401 with the raw JSON
+/// body as the message.
+bool _issuedAtFuture(PostgrestException e) =>
+    e.code == 'PGRST303' || e.message.contains('"PGRST303"');
 
 PersonRecord _personRecord(
   Map<String, dynamic> p,

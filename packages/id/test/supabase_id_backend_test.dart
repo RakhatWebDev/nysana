@@ -1,13 +1,16 @@
-// Compile-level smoke test of the Supabase wiring (no server: the email
-// flow against a real one is test/it/email_sign_in_test.dart).
+// Smoke test of the Supabase wiring without a server (the email flow
+// against a real one is test/it/email_sign_in_test.dart).
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthClientOptions, SupabaseClient;
+    show AuthClientOptions, PostgrestException, SupabaseClient;
 
 final class FakeGoogle implements GoogleAuthAdapter {
   final background = StreamController<GoogleCredential>.broadcast();
@@ -74,5 +77,70 @@ void main() {
     expect(repo.current, const SessionRestoring());
     await pumpEventQueue();
     expect(repo.current, const GuestSession());
+  });
+
+  group('PostgREST "JWT issued at future" (PGRST303)', () {
+    // Seen on the local stack: of three parallel reads with one fresh
+    // token, PostgREST rejected one as issued in the future; the same
+    // request a moment later passes.
+    http.Response issuedAtFuture(http.Request request) => http.Response(
+      jsonEncode({
+        'code': 'PGRST303',
+        'details': 'Unauthorized',
+        'hint': null,
+        'message': 'JWT issued at future',
+      }),
+      401,
+      request: request,
+      headers: {'content-type': 'application/json'},
+    );
+
+    SupabaseIdBackend over(http.Client http) => SupabaseIdBackend(
+      SupabaseClient(
+        'http://127.0.0.1:9',
+        'anon-key',
+        httpClient: http,
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      ),
+      google,
+    );
+
+    test('a read is retried once', () async {
+      var calls = 0;
+      final retried = over(
+        MockClient((request) async {
+          calls++;
+          return calls == 1
+              ? issuedAtFuture(request)
+              : http.Response(
+                  jsonEncode([
+                    {'person_id': 'p-1'},
+                  ]),
+                  200,
+                  request: request,
+                  headers: {'content-type': 'application/json'},
+                );
+        }),
+      );
+      addTearDown(retried.dispose);
+      expect(await retried.ownPersonId('u-1'), 'p-1');
+      expect(calls, 2);
+    });
+
+    test('a second rejection is the error', () async {
+      var calls = 0;
+      final rejected = over(
+        MockClient((request) async {
+          calls++;
+          return issuedAtFuture(request);
+        }),
+      );
+      addTearDown(rejected.dispose);
+      await expectLater(
+        rejected.isOperator('u-1'),
+        throwsA(isA<PostgrestException>()),
+      );
+      expect(calls, 2);
+    });
   });
 }
