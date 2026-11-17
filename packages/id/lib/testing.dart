@@ -1,0 +1,4 @@
+/// Test helpers for apps built on nysana_id.
+library;
+
+export 'src/testing/fake_id_repository.dart';

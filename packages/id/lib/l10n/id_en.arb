@@ -1,0 +1,39 @@
+{
+  "@@locale": "en",
+  "errorInvalidEmail": "This email address looks wrong. Check it and try again.",
+  "@errorInvalidEmail": {
+    "description": "IdError.invalidEmail: the email is malformed (checked on the device) or the server rejected it."
+  },
+  "errorCodeInvalid": "The code is wrong. Check it and try again.",
+  "@errorCodeInvalid": {
+    "description": "IdError.codeInvalid: the 6-digit email code is wrong or not 6 digits."
+  },
+  "errorCodeExpired": "The code has expired. Request a new one.",
+  "@errorCodeExpired": {
+    "description": "IdError.codeExpired: the email code is older than its lifetime."
+  },
+  "errorRateLimited": "Too many attempts. Wait a minute and try again.",
+  "@errorRateLimited": {
+    "description": "IdError.rateLimited: the server limits how often codes are sent or sign-ins are tried."
+  },
+  "errorNetwork": "No connection. Check the internet and try again.",
+  "@errorNetwork": {
+    "description": "IdError.network: the server could not be reached."
+  },
+  "errorCancelled": "Sign-in cancelled.",
+  "@errorCancelled": {
+    "description": "IdError.cancelled: the person closed the Google sign-in. Usually not shown as an error."
+  },
+  "errorGoogleUnavailable": "Google sign-in is not available right now. Sign in with email.",
+  "@errorGoogleUnavailable": {
+    "description": "IdError.googleUnavailable: Google sign-in is not set up or not supported on this device."
+  },
+  "errorSessionExpired": "Your session has ended. Sign in again.",
+  "@errorSessionExpired": {
+    "description": "IdError.sessionExpired: the session could not be renewed or was ended elsewhere."
+  },
+  "errorUnknown": "Something went wrong. Try again.",
+  "@errorUnknown": {
+    "description": "IdError.unknown: any other failure."
+  }
+}
