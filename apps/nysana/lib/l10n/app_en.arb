@@ -1,0 +1,119 @@
+{
+  "@@locale": "en",
+  "appTitle": "Nysana Live",
+  "@appTitle": {
+    "description": "The app name: window and task-switcher title. The same in every language."
+  },
+  "shellTabHome": "Home",
+  "@shellTabHome": {
+    "description": "Bottom bar tab: the home screen."
+  },
+  "shellTabTournaments": "Tournaments",
+  "@shellTabTournaments": {
+    "description": "Bottom bar tab: official tournaments."
+  },
+  "shellTabLeague": "League",
+  "@shellTabLeague": {
+    "description": "Bottom bar tab: the league (regular round-robin tournaments)."
+  },
+  "shellTabTraining": "Training",
+  "@shellTabTraining": {
+    "description": "Bottom bar tab: the training diary."
+  },
+  "shellTabProfile": "Profile",
+  "@shellTabProfile": {
+    "description": "Bottom bar tab: the person's own Nysana ID profile."
+  },
+  "shellNotFound": "There is no such page",
+  "@shellNotFound": {
+    "description": "Shown for an address the app does not know."
+  },
+  "shellNotFoundAction": "Go to Home",
+  "@shellNotFoundAction": {
+    "description": "Button on the unknown-address screen that opens the home screen."
+  },
+  "homeTagline": "Archery tournaments, league and training in one app",
+  "@homeTagline": {
+    "description": "The home screen's empty state: what the app is."
+  },
+  "tournamentsEmpty": "Official events will appear here: entries, brackets, judging, results and protocols",
+  "@tournamentsEmpty": {
+    "description": "Empty Tournaments section: what will be here."
+  },
+  "leagueEmpty": "Regular round-robin league tournaments will appear here: rounds and tables",
+  "@leagueEmpty": {
+    "description": "Empty League section: what will be here."
+  },
+  "trainingEmpty": "Your training diary will appear here, with analytics and a link to your coach",
+  "@trainingEmpty": {
+    "description": "Empty Training section: what will be here."
+  },
+  "profileGuestInvite": "Sign in to keep your profile and get a Nysana ID number",
+  "@profileGuestInvite": {
+    "description": "Profile tab for a guest: the invitation to sign in."
+  },
+  "profileSignIn": "Sign in",
+  "@profileSignIn": {
+    "description": "Button under the guest invitation that opens sign-in."
+  },
+  "profilePlaceholder": "Your Nysana ID profile will be here",
+  "@profilePlaceholder": {
+    "description": "Profile tab for a signed-in person, until the profile screens exist."
+  },
+  "profileSignOut": "Sign out",
+  "@profileSignOut": {
+    "description": "Button on the Profile tab that signs the person out."
+  },
+  "profileSignInTitle": "Sign in",
+  "@profileSignInTitle": {
+    "description": "Title of the sign-in screen."
+  },
+  "profileSignInPlaceholder": "Sign-in by email and with Google will be here",
+  "@profileSignInPlaceholder": {
+    "description": "The sign-in screen, until sign-in exists."
+  },
+  "profileSignInUnavailable": "This build is not connected to a server, so sign-in is unavailable",
+  "@profileSignInUnavailable": {
+    "description": "The sign-in screen of a build made without server settings."
+  },
+  "profilePublicPlaceholder": "The athlete's public page will appear here",
+  "@profilePublicPlaceholder": {
+    "description": "The public page of a person (by Nysana ID number), until it exists."
+  },
+  "profilePublicNotFound": "Athlete page not found",
+  "@profilePublicNotFound": {
+    "description": "The public page address holds no valid Nysana ID number."
+  },
+  "settingsLanguage": "Language",
+  "@settingsLanguage": {
+    "description": "Heading of the language choice."
+  },
+  "settingsLanguageKk": "Қазақша",
+  "@settingsLanguageKk": {
+    "description": "Kazakh, written in Kazakh (endonym). The same in every language."
+  },
+  "settingsLanguageRu": "Русский",
+  "@settingsLanguageRu": {
+    "description": "Russian, written in Russian (endonym). The same in every language."
+  },
+  "settingsLanguageEn": "English",
+  "@settingsLanguageEn": {
+    "description": "English, written in English (endonym). The same in every language."
+  },
+  "settingsTheme": "Theme",
+  "@settingsTheme": {
+    "description": "Heading of the light/dark theme choice."
+  },
+  "settingsThemeSystem": "System default",
+  "@settingsThemeSystem": {
+    "description": "Theme choice: follow the device's light or dark setting."
+  },
+  "settingsThemeLight": "Light",
+  "@settingsThemeLight": {
+    "description": "Theme choice: always light."
+  },
+  "settingsThemeDark": "Dark",
+  "@settingsThemeDark": {
+    "description": "Theme choice: always dark."
+  }
+}

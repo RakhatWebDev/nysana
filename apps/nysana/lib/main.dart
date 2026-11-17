@@ -1,0 +1,74 @@
+import 'dart:developer' as developer;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:nysana_id/nysana_id.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app/app.dart';
+import 'app/unconfigured_id_repository.dart';
+import 'shared/config.dart';
+import 'shared/preferences.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Path URLs on the web: https://<host>/p/KZ-10001, never /#/p/….
+  usePathUrlStrategy();
+  const config = AppConfig.fromEnvironment();
+  // Read before the first frame, so it already has the saved language and
+  // theme.
+  final prefs = await SharedPreferences.getInstance();
+  // One Google adapter per launch, made here and never in a provider or a
+  // build method: GIS initialises once per page, so a second adapter would
+  // be redirect-only. Only the Supabase backend gets it.
+  final GoogleAuthAdapter google = kIsWeb
+      ? WebGoogleAuthAdapter(clientId: config.googleWebClientId)
+      : AndroidGoogleAuthAdapter(serverClientId: config.googleWebClientId);
+  if (config.isConfigured) {
+    await Supabase.initialize(
+      url: config.apiUrl,
+      publishableKey: config.anonKey,
+    );
+  }
+  runApp(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        if (config.isConfigured)
+          idRepositoryProvider.overrideWith((ref) {
+            final repo = BackendIdRepository(
+              SupabaseIdBackend(
+                Supabase.instance.client,
+                google,
+                // On the web, Google's page returns to this app's own origin
+                // unless NYSANA_OAUTH_REDIRECT_URL says otherwise.
+                oauthRedirectTo: kIsWeb
+                    ? (config.oauthRedirectUrl.isEmpty
+                          ? Uri.base.origin
+                          : config.oauthRedirectUrl)
+                    : null,
+              ),
+              onError: (e, st) => developer.log(
+                'nysana_id error',
+                name: 'nysana_id',
+                error: e,
+                stackTrace: st,
+              ),
+            );
+            ref.onDispose(repo.dispose);
+            return repo;
+          })
+        else
+          // No server settings (CI, a build without defines): a guest-only
+          // shell that never touches Supabase.
+          idRepositoryProvider.overrideWithValue(
+            const UnconfiguredIdRepository(),
+          ),
+      ],
+      child: const NysanaApp(),
+    ),
+  );
+}

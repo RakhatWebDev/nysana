@@ -1,0 +1,68 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nysana/shared/config.dart';
+
+void main() {
+  group('AppConfig.isConfigured', () {
+    test('an absolute http or https URL with a host and an anon key', () {
+      expect(
+        const AppConfig(
+          apiUrl: 'http://127.0.0.1:54321',
+          anonKey: 'anon',
+        ).isConfigured,
+        isTrue,
+      );
+      expect(
+        const AppConfig(
+          apiUrl: 'https://abc.supabase.co',
+          anonKey: 'anon',
+        ).isConfigured,
+        isTrue,
+      );
+      expect(
+        const AppConfig(
+          apiUrl: 'HTTPS://abc.supabase.co',
+          anonKey: 'anon',
+        ).isConfigured,
+        isTrue,
+      );
+    });
+
+    test('not without an anon key', () {
+      expect(
+        const AppConfig(apiUrl: 'https://abc.supabase.co').isConfigured,
+        isFalse,
+      );
+    });
+
+    test('not without a usable URL', () {
+      for (final url in [
+        '',
+        'abc.supabase.co',
+        '127.0.0.1:54321',
+        'localhost:54321',
+        'ftp://abc.supabase.co',
+        'http://',
+        'https:///rest',
+        '/relative/path',
+        'not a url',
+        'http://[broken',
+      ]) {
+        expect(
+          AppConfig(apiUrl: url, anonKey: 'anon').isConfigured,
+          isFalse,
+          reason: url,
+        );
+      }
+    });
+
+    test('the defaults (no --dart-define) are unconfigured', () {
+      const config = AppConfig.fromEnvironment();
+      expect(config.apiUrl, isEmpty);
+      expect(config.anonKey, isEmpty);
+      expect(config.googleWebClientId, isEmpty);
+      expect(config.oauthRedirectUrl, isEmpty);
+      expect(config.isConfigured, isFalse);
+      expect(const AppConfig().isConfigured, isFalse);
+    });
+  });
+}

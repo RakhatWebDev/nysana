@@ -1,0 +1,317 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'nysana_app_localizations_en.dart';
+import 'nysana_app_localizations_kk.dart';
+import 'nysana_app_localizations_ru.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of NysanaAppLocalizations
+/// returned by `NysanaAppLocalizations.of(context)`.
+///
+/// Applications need to include `NysanaAppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/nysana_app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: NysanaAppLocalizations.localizationsDelegates,
+///   supportedLocales: NysanaAppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the NysanaAppLocalizations.supportedLocales
+/// property.
+abstract class NysanaAppLocalizations {
+  NysanaAppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static NysanaAppLocalizations of(BuildContext context) {
+    return Localizations.of<NysanaAppLocalizations>(
+      context,
+      NysanaAppLocalizations,
+    )!;
+  }
+
+  static const LocalizationsDelegate<NysanaAppLocalizations> delegate =
+      _NysanaAppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ru'),
+    Locale('kk'),
+    Locale('en'),
+  ];
+
+  /// The app name: window and task-switcher title. The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana Live'**
+  String get appTitle;
+
+  /// Bottom bar tab: the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get shellTabHome;
+
+  /// Bottom bar tab: official tournaments.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments'**
+  String get shellTabTournaments;
+
+  /// Bottom bar tab: the league (regular round-robin tournaments).
+  ///
+  /// In en, this message translates to:
+  /// **'League'**
+  String get shellTabLeague;
+
+  /// Bottom bar tab: the training diary.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get shellTabTraining;
+
+  /// Bottom bar tab: the person's own Nysana ID profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get shellTabProfile;
+
+  /// Shown for an address the app does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no such page'**
+  String get shellNotFound;
+
+  /// Button on the unknown-address screen that opens the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Home'**
+  String get shellNotFoundAction;
+
+  /// The home screen's empty state: what the app is.
+  ///
+  /// In en, this message translates to:
+  /// **'Archery tournaments, league and training in one app'**
+  String get homeTagline;
+
+  /// Empty Tournaments section: what will be here.
+  ///
+  /// In en, this message translates to:
+  /// **'Official events will appear here: entries, brackets, judging, results and protocols'**
+  String get tournamentsEmpty;
+
+  /// Empty League section: what will be here.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular round-robin league tournaments will appear here: rounds and tables'**
+  String get leagueEmpty;
+
+  /// Empty Training section: what will be here.
+  ///
+  /// In en, this message translates to:
+  /// **'Your training diary will appear here, with analytics and a link to your coach'**
+  String get trainingEmpty;
+
+  /// Profile tab for a guest: the invitation to sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to keep your profile and get a Nysana ID number'**
+  String get profileGuestInvite;
+
+  /// Button under the guest invitation that opens sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get profileSignIn;
+
+  /// Profile tab for a signed-in person, until the profile screens exist.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Nysana ID profile will be here'**
+  String get profilePlaceholder;
+
+  /// Button on the Profile tab that signs the person out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get profileSignOut;
+
+  /// Title of the sign-in screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get profileSignInTitle;
+
+  /// The sign-in screen, until sign-in exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in by email and with Google will be here'**
+  String get profileSignInPlaceholder;
+
+  /// The sign-in screen of a build made without server settings.
+  ///
+  /// In en, this message translates to:
+  /// **'This build is not connected to a server, so sign-in is unavailable'**
+  String get profileSignInUnavailable;
+
+  /// The public page of a person (by Nysana ID number), until it exists.
+  ///
+  /// In en, this message translates to:
+  /// **'The athlete\'s public page will appear here'**
+  String get profilePublicPlaceholder;
+
+  /// The public page address holds no valid Nysana ID number.
+  ///
+  /// In en, this message translates to:
+  /// **'Athlete page not found'**
+  String get profilePublicNotFound;
+
+  /// Heading of the language choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguage;
+
+  /// Kazakh, written in Kazakh (endonym). The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'Қазақша'**
+  String get settingsLanguageKk;
+
+  /// Russian, written in Russian (endonym). The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'Русский'**
+  String get settingsLanguageRu;
+
+  /// English, written in English (endonym). The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLanguageEn;
+
+  /// Heading of the light/dark theme choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// Theme choice: follow the device's light or dark setting.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsThemeSystem;
+
+  /// Theme choice: always light.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// Theme choice: always dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+}
+
+class _NysanaAppLocalizationsDelegate
+    extends LocalizationsDelegate<NysanaAppLocalizations> {
+  const _NysanaAppLocalizationsDelegate();
+
+  @override
+  Future<NysanaAppLocalizations> load(Locale locale) {
+    return SynchronousFuture<NysanaAppLocalizations>(
+      lookupNysanaAppLocalizations(locale),
+    );
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'kk', 'ru'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_NysanaAppLocalizationsDelegate old) => false;
+}
+
+NysanaAppLocalizations lookupNysanaAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return NysanaAppLocalizationsEn();
+    case 'kk':
+      return NysanaAppLocalizationsKk();
+    case 'ru':
+      return NysanaAppLocalizationsRu();
+  }
+
+  throw FlutterError(
+    'NysanaAppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}
