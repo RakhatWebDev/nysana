@@ -1,0 +1,51 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:google_sign_in/google_sign_in.dart'
+    show GoogleSignInException, GoogleSignInExceptionCode;
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthException, AuthRetryableFetchException;
+
+import 'id_error.dart';
+
+/// Maps a raw SDK error to an [IdError]. The error's message is dropped.
+///
+/// GoTrue answers a wrong email code and an expired one alike
+/// (`otp_expired`); [BackendIdRepository] tells them apart by the time since
+/// it sent the code.
+IdError idErrorOf(Object error) => switch (error) {
+  AuthRetryableFetchException() => IdError.network,
+  AuthException(:final code, :final statusCode) =>
+    _authCodes[code] ??
+        (statusCode == '429' ? IdError.rateLimited : IdError.unknown),
+  http.ClientException() || TimeoutException() => IdError.network,
+  GoogleSignInException(:final code) => switch (code) {
+    GoogleSignInExceptionCode.canceled => IdError.cancelled,
+    GoogleSignInExceptionCode.clientConfigurationError ||
+    GoogleSignInExceptionCode.providerConfigurationError ||
+    GoogleSignInExceptionCode.uiUnavailable => IdError.googleUnavailable,
+    _ => IdError.unknown,
+  },
+  PlatformException(:final code) => switch (code) {
+    'sign_in_canceled' => IdError.cancelled,
+    'network_error' => IdError.network,
+    _ => IdError.unknown,
+  },
+  _ => IdError.unknown,
+};
+
+/// GoTrue error codes
+/// (https://supabase.com/docs/guides/auth/debugging/error-codes).
+const _authCodes = <String, IdError>{
+  'otp_expired': IdError.codeExpired,
+  'invalid_credentials': IdError.codeInvalid,
+  'email_address_invalid': IdError.invalidEmail,
+  'validation_failed': IdError.invalidEmail,
+  'over_email_send_rate_limit': IdError.rateLimited,
+  'over_request_rate_limit': IdError.rateLimited,
+  'session_expired': IdError.sessionExpired,
+  'session_not_found': IdError.sessionExpired,
+  'refresh_token_not_found': IdError.sessionExpired,
+  'refresh_token_already_used': IdError.sessionExpired,
+};
