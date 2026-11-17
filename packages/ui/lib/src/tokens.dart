@@ -90,7 +90,7 @@ abstract final class NysanaColorSchemes {
     onErrorContainer: _darkOnErrorContainer,
     surface: Color(0xFF150C26), // hue 261°, lightness 10 %
     onSurface: NysanaBrand.cream, // 17.36
-    onSurfaceVariant: Color(0xFFCBC1DA), // 7.74 on Highest
+    onSurfaceVariant: Color(0xFFCBC1DA), // 7.57 on Highest
     surfaceContainerLowest: Color(0xFF100820), // inset fields
     surfaceContainerLow: Color(0xFF1E1433), // cards
     surfaceContainer: Color(0xFF241839), // bottom bar
