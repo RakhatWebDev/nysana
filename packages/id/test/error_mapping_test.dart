@@ -27,6 +27,11 @@ void main() {
       'session_not_found': IdError.sessionExpired,
       'refresh_token_not_found': IdError.sessionExpired,
       'refresh_token_already_used': IdError.sessionExpired,
+      'session_missing': IdError.sessionExpired,
+      // The web redirect returns ?error=access_denied when the person
+      // cancels on Google's page: no banner, as for any Google cancel.
+      'access_denied': IdError.cancelled,
+      'server_error': IdError.unknown,
       'signup_disabled': IdError.unknown,
     };
     for (final MapEntry(key: code, value: error) in table.entries) {

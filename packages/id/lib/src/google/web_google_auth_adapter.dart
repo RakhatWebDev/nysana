@@ -14,28 +14,45 @@ import 'google_auth_adapter.dart';
 /// * When [available] is true, the app shows [button] (Google's own button:
 ///   GIS opens its popup only from it). Its ID tokens arrive on
 ///   [credentials]; a non-cancel failure there turns into [GoogleRedirect].
-/// * When GIS cannot load (blocked, offline, misconfigured), the app shows
-///   its own button, which calls [authenticate]: always [GoogleRedirect].
+/// * When GIS fails to load, or has not loaded within the load timeout
+///   (blocked, offline, misconfigured), [available] is false and the app
+///   shows its own button, which calls [authenticate]: always
+///   [GoogleRedirect].
 final class WebGoogleAuthAdapter implements GoogleAuthAdapter {
-  /// [clientId] is the web OAuth client id (Google Cloud).
-  WebGoogleAuthAdapter({required this.clientId, GoogleSignIn? signIn})
-    : _signIn = signIn ?? GoogleSignIn.instance;
+  /// [clientId] is the web OAuth client id (Google Cloud). [loadTimeout]
+  /// bounds the wait for the GIS script.
+  WebGoogleAuthAdapter({
+    required this.clientId,
+    GoogleSignIn? signIn,
+    Duration loadTimeout = const Duration(seconds: 8),
+  }) : _signIn = signIn ?? GoogleSignIn.instance,
+       _loadTimeout = loadTimeout;
 
   final String clientId;
   final GoogleSignIn _signIn;
-  Future<bool>? _available;
+  final Duration _loadTimeout;
+  Future<void>? _load;
+  bool _loaded = false;
 
-  /// Whether GIS loaded and [button] can be shown. A failure is retried on
-  /// the next call.
-  Future<bool> get available => _available ??= () async {
+  /// GIS is initialised once: google_sign_in_web throws on a second
+  /// `initialize`, even after a failed one.
+  Future<void> _start() => _load ??= _signIn
+      .initialize(clientId: clientId)
+      .then((_) => _loaded = true);
+
+  /// Whether GIS has loaded and [button] can be shown. False when the load
+  /// failed or has not finished within the load timeout: the GIS loader has
+  /// no error handler or time limit of its own, so a blocked script would
+  /// leave it pending forever. A later call waits for the same load again,
+  /// so a slow load that finishes after all turns this true.
+  Future<bool> get available async {
     try {
-      await _signIn.initialize(clientId: clientId);
+      await _start().timeout(_loadTimeout);
       return true;
     } catch (_) {
-      _available = null;
       return false;
     }
-  }();
+  }
 
   /// Google's sign-in button (web only; an empty box elsewhere). Show it only
   /// after [available] is true. [locale] is kk, ru or en.
@@ -73,10 +90,10 @@ final class WebGoogleAuthAdapter implements GoogleAuthAdapter {
         ),
       );
 
+  /// Reaches Google only once GIS has loaded; never waits for a pending
+  /// load.
   @override
   Future<void> signOut() async {
-    final available = _available;
-    if (available == null || !await available) return;
-    await _signIn.signOut();
+    if (_loaded) await _signIn.signOut();
   }
 }

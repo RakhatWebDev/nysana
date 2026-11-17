@@ -206,6 +206,9 @@ final class BackendIdRepository implements IdRepository {
 
   void _onBackgroundError(Object error) {
     final mapped = _fail(error, StackTrace.current).error!;
+    // A web redirect's error can be replayed before the first auth event:
+    // settle the session first.
+    if (_current is SessionRestoring) _onAuthChange();
     if (mapped == IdError.cancelled) return;
     if (_current is GuestSession) _emit(GuestSession(reason: mapped));
   }

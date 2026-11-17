@@ -51,4 +51,9 @@ const _authCodes = <String, IdError>{
   'session_not_found': IdError.sessionExpired,
   'refresh_token_not_found': IdError.sessionExpired,
   'refresh_token_already_used': IdError.sessionExpired,
+  // A stored session that cannot be read back (reported on the auth stream).
+  'session_missing': IdError.sessionExpired,
+  // The web redirect returns `?error=access_denied` when the person cancels
+  // on Google's page: no banner, as for any Google cancel.
+  'access_denied': IdError.cancelled,
 };

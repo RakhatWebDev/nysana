@@ -17,13 +17,16 @@ import 'session.dart';
 final class SupabaseIdBackend implements IdBackend {
   /// [oauthRedirectTo]: where Google's page returns to on the web redirect
   /// fallback (the app's URL; Supabase's site URL when null).
+  /// [googleSignOutTimeout] bounds Google's best-effort sign-out.
   SupabaseIdBackend(
     SupabaseClient client,
     GoogleAuthAdapter google, {
     String? oauthRedirectTo,
+    Duration googleSignOutTimeout = const Duration(seconds: 3),
   }) : _client = client,
        _google = google,
-       _oauthRedirectTo = oauthRedirectTo {
+       _oauthRedirectTo = oauthRedirectTo,
+       _googleSignOutTimeout = googleSignOutTimeout {
     _googleSub = google.credentials.listen(
       (credential) => _signInWith(
         credential,
@@ -35,8 +38,11 @@ final class SupabaseIdBackend implements IdBackend {
   final SupabaseClient _client;
   final GoogleAuthAdapter _google;
   final String? _oauthRedirectTo;
+  final Duration _googleSignOutTimeout;
+  final _authEvents = StreamController<void>.broadcast();
   final _background = StreamController<Object>.broadcast();
   late final StreamSubscription<GoogleCredential> _googleSub;
+  StreamSubscription<AuthState>? _authSub;
 
   GoTrueClient get _auth => _client.auth;
 
@@ -47,22 +53,50 @@ final class SupabaseIdBackend implements IdBackend {
   };
 
   /// One event on listen, then one per auth event. `onAuthStateChange`
-  /// replays its history to every listener; the repository re-reads
-  /// [currentUser] each time, so that is harmless. Its stream errors are
-  /// refresh failures the SDK retries; a session it gives up on arrives as
-  /// `signedOut`.
+  /// replays its latest event to every new listener; the repository re-reads
+  /// [currentUser] each time, so that is harmless.
   @override
   Stream<void> get authChanges => Stream<void>.multi((listener) {
+    _listenToAuth();
     listener.add(null);
-    final sub = _auth.onAuthStateChange.listen(
-      (_) => listener.add(null),
-      onError: (Object _) {},
-    );
+    final sub = _authEvents.stream.listen(listener.add, onDone: listener.close);
     listener.onCancel = sub.cancel;
   });
 
+  /// Failures from the Google-rendered button, and the errors
+  /// `onAuthStateChange` carries apart from the SDK's own refresh retries:
+  /// on the web, supabase_flutter reports a failed redirect return there
+  /// (`?error=...` in the URL, a failed PKCE code exchange) and nowhere else.
   @override
-  Stream<Object> get backgroundSignInErrors => _background.stream;
+  Stream<Object> get backgroundSignInErrors => Stream<Object>.multi((listener) {
+    _listenToAuth();
+    final sub = _background.stream.listen(listener.add, onDone: listener.close);
+    listener.onCancel = sub.cancel;
+  });
+
+  /// One subscription to `onAuthStateChange` for the backend's life, made
+  /// when the repository first listens, so that it gets a redirect error the
+  /// subject replays.
+  void _listenToAuth() => _authSub ??= _auth.onAuthStateChange.listen(
+    (_) => _authEvents.add(null),
+    onError: _onAuthError,
+  );
+
+  void _onAuthError(Object error) {
+    // A refresh the SDK retries; a session it gives up on arrives as
+    // `signedOut`.
+    if (error is AuthRetryableFetchException) return;
+    // The subject replays its latest event, an error included, to every new
+    // listener. The first backend over a client must see a replayed
+    // redirect error: Supabase.initialize handled the return before the app
+    // built the repository. A backend made later over the same client would
+    // get the same error object again, as a stale banner. So each client
+    // remembers the error already forwarded, and an identical replay is
+    // dropped.
+    if (identical(_forwardedAuthError[_auth], error)) return;
+    _forwardedAuthError[_auth] = error;
+    _background.add(error);
+  }
 
   @override
   Future<void> sendEmailCode(String email) =>
@@ -101,14 +135,15 @@ final class SupabaseIdBackend implements IdBackend {
   }
 
   /// Supabase first: its local session goes even when the server call
-  /// fails. Google's sign-out is best effort.
+  /// fails. Google's sign-out is best effort and bounded, so no adapter can
+  /// block sign-out.
   @override
   Future<void> signOut() async {
     try {
       await _auth.signOut();
     } finally {
       try {
-        await _google.signOut();
+        await _google.signOut().timeout(_googleSignOutTimeout);
       } catch (_) {
         // Nothing to do: the Supabase session is what signs the person in.
       }
@@ -212,9 +247,15 @@ final class SupabaseIdBackend implements IdBackend {
   @override
   Future<void> dispose() async {
     await _googleSub.cancel();
+    await _authSub?.cancel();
+    await _authEvents.close();
     await _background.close();
   }
 }
+
+/// Per auth client, the last stream error a backend forwarded (see
+/// `_onAuthError`). It lives and goes with the client.
+final _forwardedAuthError = Expando<Object>('forwarded auth error');
 
 /// PostgREST can reject a token GoTrue has just issued as "JWT issued at
 /// future" (PGRST303). On the local stack, one of three parallel reads with

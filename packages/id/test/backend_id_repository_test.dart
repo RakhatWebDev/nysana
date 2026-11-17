@@ -309,6 +309,21 @@ void main() {
       },
     );
 
+    test(
+      'a background error before the first auth event still shows',
+      () async {
+        // The web redirect's error can be replayed before the stored session
+        // is known: the repository settles the session first.
+        final early = BackendIdRepository(backend, clock: () => now);
+        addTearDown(early.dispose);
+        backend.backgroundSignInFails(
+          const AuthApiException('server_error', statusCode: '400'),
+        );
+        await settle();
+        expect(early.current, const GuestSession(reason: IdError.unknown));
+      },
+    );
+
     test('closing the Google button popup is not an error', () async {
       backend.backgroundSignInFails(
         const GoogleSignInException(code: GoogleSignInExceptionCode.canceled),

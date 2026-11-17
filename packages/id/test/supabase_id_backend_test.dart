@@ -1,5 +1,10 @@
 // Smoke test of the Supabase wiring without a server (the email flow
 // against a real one is test/it/email_sign_in_test.dart).
+//
+// notifyException is how supabase_flutter reports a failed web redirect
+// return (an error in the URL, a failed PKCE exchange); it is marked
+// @internal, so the tests that raise it say so.
+// ignore_for_file: invalid_use_of_internal_member
 
 import 'dart:async';
 import 'dart:convert';
@@ -10,11 +15,19 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthClientOptions, PostgrestException, SupabaseClient;
+    show
+        AuthClientOptions,
+        AuthException,
+        AuthRetryableFetchException,
+        PostgrestException,
+        SupabaseClient;
 
 final class FakeGoogle implements GoogleAuthAdapter {
   final background = StreamController<GoogleCredential>.broadcast();
   int signOuts = 0;
+
+  /// signOut never completes while set (an adapter stuck on Google).
+  bool signOutHangs = false;
 
   @override
   Future<GoogleCredential> authenticate() async => const GoogleIdToken('t');
@@ -23,7 +36,10 @@ final class FakeGoogle implements GoogleAuthAdapter {
   Stream<GoogleCredential> get credentials => background.stream;
 
   @override
-  Future<void> signOut() async => signOuts++;
+  Future<void> signOut() {
+    signOuts++;
+    return signOutHangs ? Completer<void>().future : Future.value();
+  }
 }
 
 void main() {
@@ -77,6 +93,102 @@ void main() {
     expect(repo.current, const SessionRestoring());
     await pumpEventQueue();
     expect(repo.current, const GuestSession());
+  });
+
+  test('a Google sign-out that never ends cannot block sign-out', () async {
+    google.signOutHangs = true;
+    final bounded = SupabaseIdBackend(
+      client,
+      google,
+      googleSignOutTimeout: const Duration(milliseconds: 50),
+    );
+    addTearDown(bounded.dispose);
+    await bounded.signOut().timeout(const Duration(seconds: 2));
+    expect(google.signOuts, 1);
+    expect(bounded.currentUser, isNull);
+  });
+
+  group('errors on the auth stream (the web redirect return)', () {
+    const secret = 'RAW-REDIRECT-ERROR-91c2';
+
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    test('reach the session as a guest reason, once, and onError', () async {
+      final observed = <Object>[];
+      final repoBackend = SupabaseIdBackend(client, google);
+      final repo = BackendIdRepository(
+        repoBackend,
+        onError: (e, _) => observed.add(e),
+      );
+      addTearDown(repo.dispose);
+      final background = <Object>[];
+      final seen = <Session>[];
+      final subs = [
+        repoBackend.backgroundSignInErrors.listen(background.add),
+        repo.sessions.listen(seen.add),
+      ];
+      addTearDown(() => Future.wait([for (final s in subs) s.cancel()]));
+      await settle();
+      expect(repo.current, const GuestSession());
+
+      client.auth.notifyException(
+        const AuthException(secret, code: 'server_error'),
+      );
+      await settle();
+
+      expect(background, hasLength(1));
+      expect(repo.current, const GuestSession(reason: IdError.unknown));
+      expect(observed.single, isA<AuthException>());
+      expect([repo.current, ...seen].join(' | '), isNot(contains(secret)));
+    });
+
+    test('raised before the backend existed: shown to the first '
+        'repository only', () async {
+      // Supabase.initialize handles the redirect return before the app
+      // builds the repository; the stream replays its latest event.
+      client.auth.notifyException(
+        const AuthException(secret, code: 'server_error'),
+      );
+      final first = BackendIdRepository(SupabaseIdBackend(client, google));
+      await settle();
+      expect(first.current, const GuestSession(reason: IdError.unknown));
+      await first.dispose();
+
+      // A re-created repository gets the same replayed error: stale.
+      final again = BackendIdRepository(SupabaseIdBackend(client, google));
+      addTearDown(again.dispose);
+      await settle();
+      expect(again.current, const GuestSession());
+    });
+
+    test("a cancel on Google's page shows no banner", () async {
+      final repo = BackendIdRepository(SupabaseIdBackend(client, google));
+      addTearDown(repo.dispose);
+      await settle();
+      client.auth.notifyException(
+        const AuthException('The user denied access', code: 'access_denied'),
+      );
+      await settle();
+      expect(repo.current, const GuestSession());
+    });
+
+    test("the SDK's own refresh retries are not forwarded", () async {
+      final repoBackend = SupabaseIdBackend(client, google);
+      final repo = BackendIdRepository(repoBackend);
+      addTearDown(repo.dispose);
+      final background = <Object>[];
+      final sub = repoBackend.backgroundSignInErrors.listen(background.add);
+      addTearDown(sub.cancel);
+      await settle();
+      client.auth.notifyException(AuthRetryableFetchException());
+      await settle();
+      expect(background, isEmpty);
+      expect(repo.current, const GuestSession());
+    });
   });
 
   group('PostgREST "JWT issued at future" (PGRST303)', () {

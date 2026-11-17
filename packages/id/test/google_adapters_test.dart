@@ -12,6 +12,10 @@ import 'package:nysana_id/src/error_mapping.dart';
 final class FakeGoogleSignInPlatform extends GoogleSignInPlatform {
   final inits = <InitParameters>[];
   Object? initError;
+
+  /// init waits for this while set: a GIS script that is blocked never
+  /// loads, and the real loader has no error handler or time limit.
+  Completer<void>? initGate;
   bool authenticateSupported = true;
   Object? authenticateError;
   String? idToken = 'google-id-token';
@@ -21,6 +25,7 @@ final class FakeGoogleSignInPlatform extends GoogleSignInPlatform {
   @override
   Future<void> init(InitParameters params) async {
     inits.add(params);
+    if (initGate case final gate?) await gate.future;
     if (initError case final e?) throw e;
   }
 
@@ -146,20 +151,49 @@ void main() {
   });
 
   group('WebGoogleAuthAdapter', () {
-    WebGoogleAuthAdapter adapter() =>
-        WebGoogleAuthAdapter(clientId: 'web-client-id');
+    const loadTimeout = Duration(milliseconds: 50);
+    WebGoogleAuthAdapter adapter() => WebGoogleAuthAdapter(
+      clientId: 'web-client-id',
+      loadTimeout: loadTimeout,
+    );
 
     test('GIS available after initialising with the client id', () async {
       expect(await adapter().available, isTrue);
       expect(platform.inits.single.clientId, 'web-client-id');
     });
 
-    test('GIS unavailable when it cannot load; retried later', () async {
-      platform.initError = StateError('script blocked');
+    test('GIS that never loads: unavailable within the timeout, and '
+        'sign-out does not wait for it', () async {
+      platform.initGate = Completer<void>(); // never completed
+      final a = adapter();
+      final watch = Stopwatch()..start();
+      expect(await a.available.timeout(const Duration(seconds: 2)), isFalse);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+      await a.signOut().timeout(const Duration(seconds: 2));
+      expect(platform.signOuts, 0);
+    });
+
+    test(
+      'GIS that fails to load: unavailable; initialised only once',
+      () async {
+        platform.initError = StateError('script blocked');
+        final a = adapter();
+        expect(await a.available, isFalse);
+        expect(await a.available, isFalse);
+        // google_sign_in_web throws on a second initialize: never call it.
+        expect(platform.inits, hasLength(1));
+      },
+    );
+
+    test('a slow load that finishes later turns available true', () async {
+      final gate = platform.initGate = Completer<void>();
       final a = adapter();
       expect(await a.available, isFalse);
-      platform.initError = null;
+      gate.complete();
       expect(await a.available, isTrue);
+      expect(platform.inits, hasLength(1));
+      await a.signOut();
+      expect(platform.signOuts, 1);
     });
 
     test("the app's own button falls back to the redirect", () async {

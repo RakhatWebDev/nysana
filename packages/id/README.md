@@ -30,10 +30,14 @@ app ──► IdRepository ◄── BackendIdRepository ──► IdBackend ◄
 - `GoogleAuthAdapter`: Google's side. `AndroidGoogleAuthAdapter
   (serverClientId: <web client id>)` uses `google_sign_in` 7 `authenticate()`.
   `WebGoogleAuthAdapter(clientId: <web client id>)`: when `available`, show
-  its `button()` (Google's own button; sign-ins arrive by themselves). When
-  Google Identity Services cannot load, show your own button calling
-  `signInWithGoogle()`: that is the OAuth redirect fallback. The client ids
-  come from the app (owner decision C: in secrets).
+  its `button()` (Google's own button; sign-ins arrive by themselves).
+  `available` is false when Google Identity Services fails to load or has
+  not loaded within `loadTimeout` (8 s; a blocked script never reports an
+  error). Then show your own button calling `signInWithGoogle()`: that is
+  the OAuth redirect fallback. GIS is initialised once. A failure on the
+  redirect's return (an error in the URL, a failed code exchange) arrives
+  as `GuestSession.reason`; a cancel on Google's page shows nothing. The
+  client ids come from the app (owner decision C: in secrets).
 
 ### Session
 

@@ -18,8 +18,10 @@ abstract interface class IdBackend {
   /// [currentUser]; a repeated event is harmless.
   Stream<void> get authChanges;
 
-  /// Failures of sign-ins that no call started: the Google-rendered button
-  /// on the web. Raw errors.
+  /// Failures of sign-ins that no call started, raw: on the web, the
+  /// Google-rendered button and the return from the OAuth redirect (an error
+  /// in the URL, a failed code exchange). Each failure once: a replay of one
+  /// already reported is not repeated.
   Stream<Object> get backgroundSignInErrors;
 
   /// Sends a one-time sign-in code; creates the user if new.
