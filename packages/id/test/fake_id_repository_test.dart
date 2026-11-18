@@ -41,6 +41,12 @@ void main() {
     expect(id.current, const GuestSession());
   });
 
+  test('setting the session after dispose is ignored', () async {
+    await id.dispose();
+    id.session = const SignedInSession(userId: 'u1', profile: ProfileNone());
+    expect(id.current, const GuestSession());
+  });
+
   test('handlers script the outcome', () async {
     id.onVerifyEmailCode = (email, code) async {
       id.session = const SignedInSession(userId: 'u1', profile: ProfileNone());

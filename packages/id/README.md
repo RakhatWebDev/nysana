@@ -87,11 +87,11 @@ Widget tests script the session with `FakeIdRepository`:
 ```dart
 import 'package:nysana_id/testing.dart';
 
-final id = FakeIdRepository(const GuestSession())
-  ..onVerifyEmailCode = (email, code) async {
-    id.session = const SignedInSession(userId: 'u1', profile: ProfileNone());
-    return const IdResult.ok();
-  };
+final id = FakeIdRepository(const GuestSession());
+id.onVerifyEmailCode = (email, code) async {
+  id.session = const SignedInSession(userId: 'u1', profile: ProfileNone());
+  return const IdResult.ok();
+};
 await tester.pumpWidget(ProviderScope(
   overrides: [idRepositoryProvider.overrideWithValue(id)],
   child: const App(),

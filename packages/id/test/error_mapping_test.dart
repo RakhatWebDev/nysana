@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,32 @@ void main() {
     }
   });
 
+  test('access_denied with a GoTrue error_code is not a cancel', () {
+    // The web redirect return: gotrue's getSessionFromUrl raises
+    // AuthException(<error_description>, statusCode: <error_code>,
+    // code: <error>). GoTrue adds an error_code to access_denied for a
+    // server-side rejection, and none when the person cancels on Google.
+    expect(
+      idErrorOf(
+        const AuthException(
+          'x',
+          statusCode: 'signup_disabled',
+          code: 'access_denied',
+        ),
+      ),
+      IdError.unknown,
+    );
+    expect(
+      idErrorOf(
+        const AuthException(
+          'Error in URL with unspecified error_description',
+          code: 'access_denied',
+        ),
+      ),
+      IdError.cancelled,
+    );
+  });
+
   test('HTTP 429 without a known code is rate limiting', () {
     expect(
       idErrorOf(const AuthException('m', statusCode: '429')),
@@ -54,6 +81,17 @@ void main() {
     expect(idErrorOf(AuthRetryableFetchException()), IdError.network);
     expect(idErrorOf(http.ClientException('m')), IdError.network);
     expect(idErrorOf(TimeoutException('m')), IdError.network);
+  });
+
+  test('IOException from a mid-body or TLS failure is network', () {
+    for (final error in <Object>[
+      const SocketException('m'),
+      const HandshakeException('m'),
+      const TlsException('m'),
+      const HttpException('m'),
+    ]) {
+      expect(idErrorOf(error), IdError.network, reason: '$error');
+    }
   });
 
   test('a server failure (HTTP 5xx) is not a missing connection', () {

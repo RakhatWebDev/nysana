@@ -8,14 +8,11 @@ import '../session.dart';
 /// what the app sees, and the `on…` handlers to script the commands.
 ///
 /// ```dart
-/// final id = FakeIdRepository(const GuestSession())
-///   ..onVerifyEmailCode = (email, code) async {
-///     id.session = const SignedInSession(
-///       userId: 'u1',
-///       profile: ProfileNone(),
-///     );
-///     return const IdResult.ok();
-///   };
+/// final id = FakeIdRepository(const GuestSession());
+/// id.onVerifyEmailCode = (email, code) async {
+///   id.session = const SignedInSession(userId: 'u1', profile: ProfileNone());
+///   return const IdResult.ok();
+/// };
 /// await tester.pumpWidget(ProviderScope(
 ///   overrides: [idRepositoryProvider.overrideWithValue(id)],
 ///   child: const App(),
@@ -40,10 +37,11 @@ final class FakeIdRepository implements IdRepository {
   Future<IdResult> Function()? onSignOut;
   Future<IdResult> Function()? onRefresh;
 
-  /// The session the app sees. Setting it emits on [sessions].
+  /// The session the app sees. Setting it emits on [sessions]; after
+  /// [dispose] it is ignored.
   Session get session => _session;
   set session(Session next) {
-    if (next == _session) return;
+    if (_changes.isClosed || next == _session) return;
     _session = next;
     _changes.add(next);
   }

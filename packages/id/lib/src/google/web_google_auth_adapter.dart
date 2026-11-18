@@ -18,6 +18,11 @@ import 'google_auth_adapter.dart';
 ///   (blocked, offline, misconfigured), [available] is false and the app
 ///   shows its own button, which calls [authenticate]: always
 ///   [GoogleRedirect].
+///
+/// Never call `attemptLightweightAuthentication` (One Tap). The plugin
+/// feeds One Tap dismissals into `authenticationEvents`, which this adapter
+/// turns into [GoogleRedirect], so a dismissed card would navigate to
+/// Google without a click (`test/one_tap_guard_test.dart` checks `lib/`).
 final class WebGoogleAuthAdapter implements GoogleAuthAdapter {
   /// [clientId] is the web OAuth client id (Google Cloud). [loadTimeout]
   /// bounds the wait for the GIS script.

@@ -197,11 +197,18 @@ final class BackendIdRepository implements IdRepository {
   }
 
   /// After a sign-in call succeeded: take up the new session and wait for
-  /// its profile read.
+  /// its profile read, and for any read that superseded it (a [refresh]
+  /// meanwhile), so the result reflects the latest one. A session that ended
+  /// meanwhile is [IdError.sessionExpired].
   Future<IdResult> _signedIn() async {
     _onAuthChange();
-    await _read;
-    return const IdResult.ok();
+    for (var read = _read; read != null; read = _read) {
+      await read;
+      if (identical(read, _read)) break;
+    }
+    return _current is SignedInSession
+        ? const IdResult.ok()
+        : const IdResult.failed(IdError.sessionExpired);
   }
 
   void _onBackgroundError(Object error) {

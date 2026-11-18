@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthException, AuthRetryableFetchException;
 
 import 'id_error.dart';
+import 'io_error_stub.dart' if (dart.library.io) 'io_error_io.dart';
 
 /// Maps a raw SDK error to an [IdError]. The error's message is dropped.
 ///
@@ -19,6 +20,13 @@ IdError idErrorOf(Object error) => switch (error) {
   // HTTP 5xx from the server (e.g. GoTrue without its mail server).
   AuthRetryableFetchException(:final statusCode) =>
     statusCode == null ? IdError.network : IdError.unknown,
+  // The web redirect return raises AuthException(statusCode: <error_code>,
+  // code: <error>). GoTrue sends access_denied with an error_code
+  // (signup_disabled, user_banned, …) for a server-side rejection, and
+  // without one when the person cancels on Google's page.
+  AuthException(code: 'access_denied', :final statusCode?)
+      when !_httpStatus.hasMatch(statusCode) =>
+    _authCodes[statusCode] ?? IdError.unknown,
   AuthException(:final code, :final statusCode) =>
     _authCodes[code] ??
         (statusCode == '429' ? IdError.rateLimited : IdError.unknown),
@@ -35,8 +43,12 @@ IdError idErrorOf(Object error) => switch (error) {
     'network_error' => IdError.network,
     _ => IdError.unknown,
   },
+  _ when isIoError(error) => IdError.network,
   _ => IdError.unknown,
 };
+
+/// An HTTP status code, as opposed to a GoTrue `error_code` from the URL.
+final _httpStatus = RegExp(r'^\d+$');
 
 /// GoTrue error codes
 /// (https://supabase.com/docs/guides/auth/debugging/error-codes).

@@ -647,6 +647,81 @@ void main() {
     });
   });
 
+  group('the sign-in result and overlapping reads', () {
+    setUp(() async {
+      backend.restore();
+      await settle();
+    });
+
+    test('verify waits for a read that superseded its own', () async {
+      final first = backend.gate = Completer<void>();
+      var done = false;
+      final verifying = repo
+          .verifyEmailCode('alice@id.test', '123456')
+          .whenComplete(() => done = true);
+      await settle();
+      expect(repo.current, signedIn(const ProfileLoading()));
+
+      // A refresh supersedes the sign-in's own read. Only the first step of
+      // each read waits: the sign-in's read can then finish on its own.
+      final second = backend.gate = Completer<void>();
+      final refreshing = repo.refresh();
+      backend.gate = null;
+      first.complete();
+      await settle();
+      expect(done, isFalse, reason: 'the newer read is still running');
+      expect(repo.current, signedIn(const ProfileLoading()));
+
+      final me = record('p-alice', 10001);
+      giveProfile(alice, me);
+      second.complete();
+      expect(await verifying, const IdResult.ok());
+      expect(repo.current, signedIn(ProfileLoaded(profileOf(me))));
+      expect(await refreshing, const IdResult.ok());
+    });
+
+    test(
+      'an older read finishing last does not overwrite a newer one',
+      () async {
+        await repo.verifyEmailCode('alice@id.test', '123456');
+        expect(repo.current, signedIn(const ProfileNone()));
+
+        final older = backend.gate = Completer<void>();
+        final olderRead = repo.refresh();
+        final newer = backend.gate = Completer<void>();
+        final newerRead = repo.refresh();
+
+        final newProfile = record('p-new', 10002, given: 'Новая');
+        giveProfile(alice, newProfile);
+        newer.complete();
+        expect(await newerRead, const IdResult.ok());
+        expect(repo.current, signedIn(ProfileLoaded(profileOf(newProfile))));
+
+        // The older read now reads other data and finishes last.
+        final oldProfile = record('p-old', 10003, given: 'Старая');
+        giveProfile(alice, oldProfile);
+        older.complete();
+        await olderRead;
+        await settle();
+        expect(repo.current, signedIn(ProfileLoaded(profileOf(newProfile))));
+      },
+    );
+
+    test('a sign-in whose session ends during the read returns '
+        'sessionExpired', () async {
+      final gate = backend.gate = Completer<void>();
+      final verifying = repo.verifyEmailCode('alice@id.test', '123456');
+      await settle();
+      expect(repo.current, signedIn(const ProfileLoading()));
+
+      backend.endSession();
+      await settle();
+      gate.complete();
+      expect(await verifying, const IdResult.failed(IdError.sessionExpired));
+      expect(repo.current, const GuestSession(reason: IdError.sessionExpired));
+    });
+  });
+
   group('sessions stream', () {
     test('emits the current session first, then each change once', () async {
       backend.restore();
