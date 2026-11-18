@@ -1,0 +1,526 @@
+<title>Интерфейсы NysanaLive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: an index of screens, then each screen as a desktop frame (sidebar + content) in its own horizontal scroller. Tokens mirror the Figma "Основы" page. */
+:root{
+  --canvas:#FAF5EA; --surface:#FFFFFF; --surface-alt:#F3EADA; --primary:#3A1B6B; --on-primary:#FFFFFF; --accent:#C8962E;
+  --text:#231436; --text-2:#6E6180; --border:#E3D6BF;
+  --ok:#1E7A46; --muted:#6E6180; --warn:#B7791F; --bad:#B42318; --info-bg:#EFE7FA; --warn-bg:#FDF1D6; --bad-bg:#FDE7E5;
+  --hit:#1E7A46; --miss:#B42318; --page:#EFE6D4;
+  --f:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --canvas:#150A28; --surface:#211238; --surface-alt:#2C1848; --primary:#E7BE5A; --on-primary:#1B0D33; --accent:#E7BE5A;
+  --text:#F6F1FA; --text-2:#B7A9C9; --border:#3B2560; --ok:#4CC38A; --muted:#B7A9C9; --warn:#F2B84B; --bad:#F97066;
+  --info-bg:#2E1A4D; --warn-bg:#3D2E0E; --bad-bg:#3F1414; --hit:#4CC38A; --miss:#F97066; --page:#0E061C; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --canvas:#150A28; --surface:#211238; --surface-alt:#2C1848; --primary:#E7BE5A; --on-primary:#1B0D33; --accent:#E7BE5A;
+  --text:#F6F1FA; --text-2:#B7A9C9; --border:#3B2560; --ok:#4CC38A; --muted:#B7A9C9; --warn:#F2B84B; --bad:#F97066;
+  --info-bg:#2E1A4D; --warn-bg:#3D2E0E; --bad-bg:#3F1414; --hit:#4CC38A; --miss:#F97066; --page:#0E061C; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--text);font-family:var(--f);font-size:14px;line-height:1.45;padding-inline:16px;padding-block:24px 64px}
+.wrap{max-width:1360px;margin-inline:auto;display:flex;flex-direction:column;gap:40px}
+header.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+h1{font-size:28px;margin:0;text-wrap:balance}
+.lead{color:var(--text-2);max-width:70ch;margin:6px 0 0}
+.theme{display:flex;gap:6px}
+.theme button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+.theme button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+nav.idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+nav.idx a{display:flex;gap:10px;padding:10px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--text);text-decoration:none}
+nav.idx a span{color:var(--text-2);font-variant-numeric:tabular-nums;min-width:22px}
+nav.idx a:hover,nav.idx a:focus-visible{border-color:var(--primary);outline:none}
+section.shot{display:flex;flex-direction:column;gap:10px;scroll-margin-top:16px}
+section.shot h2{font-size:18px;margin:0}
+section.shot p.why{margin:0;color:var(--text-2);max-width:90ch}
+.scroll{overflow-x:auto;border-radius:14px;border:1px solid var(--border)}
+.frame{width:1280px;min-height:720px;display:grid;grid-template-columns:220px 1fr;background:var(--canvas)}
+.frame.bare{grid-template-columns:1fr}
+.side{background:#3A1B6B;color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:3px}
+:root[data-theme="dark"] .side{background:#211238}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .side{background:#211238} }
+.side b{font-size:18px}.side small{font-size:11px;opacity:.85;margin-bottom:14px}
+.side div{padding:9px 11px;border-radius:8px;font-weight:500;font-size:13px}
+.side div.on{background:#C8962E}
+.main{padding:28px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.head{display:flex;gap:10px;align-items:center}
+.head .t{flex:1;min-width:0}
+.head h3{font-size:26px;margin:0}
+.head .sub{color:var(--text-2)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;font-weight:500;font-size:13px;background:var(--primary);color:var(--on-primary);white-space:nowrap}
+.btn.sec{background:var(--surface-alt);color:var(--primary)}
+.btn.bad{background:var(--bad-bg);color:var(--bad)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap}
+.c-ok{background:var(--info-bg);color:var(--ok)}.c-warn{background:var(--warn-bg);color:var(--warn)}.c-bad{background:var(--bad-bg);color:var(--bad)}.c-mut{background:var(--surface-alt);color:var(--text-2)}.c-pr{background:var(--info-bg);color:var(--primary)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h4{margin:0;font-size:16px}
+.row{display:flex;gap:16px;align-items:flex-start}.row>*{min-width:0}
+.grow{flex:1}
+.note{padding:12px 14px;border-radius:8px;background:var(--info-bg)}
+.note.w{background:var(--warn-bg)}.note.b{background:var(--bad-bg)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
+th{background:var(--surface-alt);color:var(--text-2);font-size:11px;font-weight:500;text-align:left;padding:9px 12px;letter-spacing:.02em}
+td{padding:10px 12px;border-top:1px solid var(--border)}
+tr.hl td{background:var(--warn-bg)}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:11px;color:var(--text-2)}
+.in{padding:9px 11px;border-radius:8px;border:1px solid var(--border);background:var(--canvas)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps span{padding:6px 10px;border-radius:999px;font-size:12px;background:var(--surface);border:1px solid var(--border);color:var(--text-2)}
+.steps span.done{color:var(--ok);border-color:var(--ok)}.steps span.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.overlay{background:rgba(20,8,40,.55);display:flex;align-items:center;justify-content:center;padding:40px}
+.dlg{background:var(--surface);border-radius:16px;padding:24px;width:600px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dlg h4{margin:0;font-size:22px}
+.kv{display:flex;justify-content:space-between;gap:12px}.kv span:first-child{color:var(--text-2)}
+.tgt{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.tg{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:8px;display:flex;flex-direction:column;gap:4px;font-size:12px}
+.tg b{font-size:15px;color:var(--primary)}
+.slot{display:flex;justify-content:space-between;gap:4px;padding:2px 6px;border-radius:6px;background:var(--surface-alt)}
+.slot.w{background:var(--info-bg)}.slot.x{background:var(--bad-bg);color:var(--bad)}.slot.e{background:transparent;border:1px dashed var(--border);color:var(--text-2)}
+.big{font-size:56px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums;line-height:1}
+.dots{display:flex;gap:5px}.dots i{width:16px;height:16px;border-radius:50%;background:var(--hit)}.dots i.m{background:var(--miss)}.dots i.o{background:transparent;border:2px solid var(--border)}
+code{font-size:12px;background:var(--surface-alt);padding:1px 5px;border-radius:5px}
+@media (max-width:700px){ h1{font-size:22px} }
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.group{display:flex;flex-direction:column;gap:10px}
+.group h2.g{font-size:22px;margin:0}
+.phones{display:flex;gap:20px;flex-wrap:wrap}
+.phone{width:360px;max-width:100%;height:760px;border-radius:28px;border:1px solid var(--border);background:var(--canvas);display:flex;flex-direction:column;overflow:hidden}
+.pbar{background:var(--primary);color:var(--on-primary);padding:36px 16px 12px;display:flex;flex-direction:column;gap:4px}
+.pbar b{font-size:18px}
+.pbody{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.prow{background:var(--surface);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.prow small{color:var(--text-2)}
+.pt{font-size:20px;color:var(--primary)}
+.pbtn{background:var(--primary);color:var(--on-primary);border-radius:14px;padding:16px;text-align:center;font-weight:600;font-size:17px}
+.kpad{background:var(--surface);padding:12px 14px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpad span{background:var(--surface-alt);border-radius:12px;padding:12px 0;text-align:center;font-weight:600;font-size:18px}
+.kpad span.go{background:var(--primary);color:var(--on-primary)}
+.kpad span.blank{background:transparent}
+.hitpad{background:var(--surface);padding:12px 14px 22px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hitpad span{color:#fff;border-radius:16px;padding:30px 0;text-align:center;font-weight:600;font-size:18px}
+.toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toggle span{text-align:center;padding:9px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:500}
+.toggle span.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+</style>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>Интерфейсы NysanaLive</h1>
+    <p class="lead">Все экраны админки (подпроект 6a) и приложения судьи (6b) в одном месте, в стиле макетов Figma. Переключатель темы показывает светлую и тёмную версии. Данные — примеры.</p>
+  </div>
+  <div class="theme" role="group" aria-label="Тема">
+    <button id="t-sys" aria-pressed="true">Системная</button><button id="t-light" aria-pressed="false">Светлая</button><button id="t-dark" aria-pressed="false">Тёмная</button>
+  </div>
+</header>
+<div class="group"><h2 class="g">Админка · 31 экран</h2><nav class="idx" id="idx-a" aria-label="Экраны админки"></nav></div>
+<div class="group"><h2 class="g">Приложение судьи · 8 экранов</h2><nav class="idx" id="idx-j" aria-label="Экраны судьи"></nav></div>
+<div class="group" id="admin-block"><h2 class="g">Админка</h2></div>
+<section class="shot" data-g="a" id="login" data-t="Вход">
+<h2>Вход</h2><p class="why">Один вход для организаторов, секретарей и судей; язык выбирается сразу.</p>
+<div class="scroll"><div class="frame bare" style="background:#3A1B6B;align-items:center;justify-items:center"><div class="dlg" style="width:420px">
+<h4 style="color:var(--primary);font-size:28px">NysanaLive</h4><div style="color:var(--text-2)">Вход для организаторов и судей</div>
+<div class="f"><label>Email</label><div class="in">sekretar@altynorda.kz</div></div>
+<div class="f"><label>Код из письма</label><div class="in">••••••</div></div>
+<span class="btn" style="justify-content:center">Войти</span>
+<div class="kv"><span>Не пришёл код? Отправить снова</span><span>Қаз · Рус · Eng</span></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s1" data-t="Список турниров">
+<h2>Список турниров</h2><p class="why">Уровень организации. Создать, открыть, «по образцу прошлого» (копия настроек без участников), статусы и архив вместо старого «Начать новый турнир».</p>
+<div class="scroll"><div class="frame bare"><div class="main">
+<div class="head"><div class="t"><h3>Федерация «Алтын Орда»</h3><div class="sub">Турниры организации · администратор: Р. Жусупов</div></div><span class="btn sec">По образцу прошлого</span><span class="btn">+ Новый турнир</span></div>
+<table><tr><th>Турнир</th><th>Даты</th><th>Место</th><th>Статус</th><th>Программ</th><th>Заявок</th><th></th></tr>
+<tr><td><b>ALTYN ORDA 2027</b></td><td>11–15 янв 2027</td><td>Атырау</td><td><span class="chip c-warn">регистрация открыта</span></td><td>6</td><td>214</td><td><span class="btn sec">Открыть</span></td></tr>
+<tr><td>Кубок Алматы 2027</td><td>март 2027</td><td>Алматы</td><td><span class="chip c-mut">черновик</span></td><td>4</td><td>—</td><td><span class="btn sec">Продолжить настройку</span></td></tr>
+<tr><td>ALTYN ORDA 2026</td><td>11–15 сен 2026</td><td>Атырау</td><td><span class="chip c-ok">закрыт · перенесён</span></td><td>6</td><td>214</td><td><span class="btn sec">Итоги</span></td></tr>
+<tr><td>Кубок степи 2025</td><td>июнь 2025</td><td>Шымкент</td><td><span class="chip c-mut">в архиве</span></td><td>3</td><td>96</td><td><span class="btn sec">Итоги</span></td></tr></table>
+<div class="note">Статусы: черновик → регистрация открыта → идёт → закрыт → в архиве. Закрытый турнир нельзя изменить, только посмотреть и выгрузить протоколы.</div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s2" data-t="Мастер «Новый турнир»">
+<h2>Мастер «Новый турнир» — шаг 1</h2><p class="why">Двенадцать шагов конструктора (спецификация §4). Шаги можно проходить в любом порядке; незаконченные отмечены. После мастера те же разделы — обычные страницы.</p>
+<div class="scroll"><div class="frame bare"><div class="main">
+<div class="head"><div class="t"><h3>Новый турнир</h3><div class="sub">Черновик сохраняется сам</div></div><span class="btn sec">Сохранить и выйти</span><span class="btn">Далее: подписи и протесты →</span></div>
+<div class="steps"><span class="on">1 Турнир</span><span>2 Подписи и протесты</span><span>3 Дисциплины</span><span>4 Раскладка поля</span><span>5 Категории</span><span>6 Программы</span><span>7 Делегации</span><span>8 Участники</span><span>9 Места</span><span>10 Персонал</span><span>11 Устройства</span><span>12 Проверка</span></div>
+<div class="row"><div class="card grow">
+<div class="grid3"><div class="f"><label>Название · қазақша</label><div class="in">ALTYN ORDA 2027</div></div><div class="f"><label>Название · русский</label><div class="in">ALTYN ORDA 2027</div></div><div class="f"><label>Название · English</label><div class="in">ALTYN ORDA 2027</div></div></div>
+<div class="grid3"><div class="f"><label>Адрес на сайте</label><div class="in">nysana.kz/t/<b>altyn-orda-2027</b></div></div><div class="f"><label>Даты</label><div class="in">11.01.2027 — 15.01.2027</div></div><div class="f"><label>Часовой пояс</label><div class="in">Азия/Атырау · UTC+5</div></div></div>
+<div class="grid3"><div class="f"><label>Место</label><div class="in">Атырау, ипподром «Алтын Орда»</div></div><div class="f"><label>Видимость</label><div class="in">Публичный — сайт и TV</div></div><div class="f"><label>Языки интерфейса и протоколов</label><div class="in">Қазақша · Русский · English</div></div></div>
+</div><div class="card" style="width:320px"><h4>Готовность</h4><div class="kv"><span>Турнир</span><span class="chip c-warn">заполняется</span></div><div class="kv"><span>Дисциплины</span><span class="chip c-mut">0 из 3</span></div><div class="kv"><span>Участники</span><span class="chip c-mut">0</span></div><div class="kv"><span>Персонал</span><span class="chip c-mut">0</span></div><div class="note">Турнир нельзя открыть для регистрации, пока не утверждены правила всех дисциплин.</div></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="overview" data-t="Обзор турнира">
+<h2>Обзор турнира</h2><p class="why">Счётчики, свежесть сервера и таблица этапов с единственным главным действием в каждой строке.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Обзор"></div><div class="main">
+<div class="head"><div class="t"><h3>Обзор турнира</h3><div class="sub">ALTYN ORDA 2027 · идёт · день 2 из 5</div></div><span class="btn sec">Экспорт протоколов</span><span class="btn">Новая программа</span></div>
+<div class="note w"><b>Сервер отстаёт на 12 с.</b> Этап «Жамбы Ж · квалификация» посчитан с ошибкой — его итоги не обновляются. Сообщено оператору.</div>
+<div class="grid3" style="grid-template-columns:repeat(4,1fr)"><div class="card"><span style="color:var(--text-2)">Заявок</span><b style="font-size:24px">214</b></div><div class="card"><span style="color:var(--text-2)">Судей на площадке</span><b style="font-size:24px">18 / 20</b></div><div class="card"><span style="color:var(--text-2)">В карантине</span><b style="font-size:24px;color:var(--warn)">3</b></div><div class="card"><span style="color:var(--text-2)">Открытых протестов</span><b style="font-size:24px;color:var(--bad)">1</b></div></div>
+<table><tr><th>Программа</th><th>Этап</th><th>Состояние</th><th>Итоги</th><th>Флаги</th><th>Действие</th></tr>
+<tr><td>Пута · Мужчины</td><td>Квалификация</td><td><span class="chip c-ok">сертифицирован</span></td><td style="color:var(--ok)">актуальны · 12 с назад</td><td>—</td><td><span class="btn">Начать сетку</span></td></tr>
+<tr><td>Пута · Мужчины</td><td>Сетка 32</td><td><span class="chip c-warn">идёт</span></td><td style="color:var(--ok)">актуальны · 3 с назад</td><td><span class="chip c-bad">конфликт сетки: 1</span></td><td><span class="btn sec">Открыть</span></td></tr>
+<tr><td>Пута · Женщины</td><td>Квалификация</td><td><span class="chip c-warn">идёт</span></td><td style="color:var(--ok)">актуальны · 5 с назад</td><td><span class="chip c-warn">равенство на границе</span></td><td><span class="btn">Перестрелка</span></td></tr>
+<tr><td>Калкан · Мужчины</td><td>Квалификация</td><td><span class="chip c-ok">подтверждён</span></td><td style="color:var(--ok)">актуальны · 40 с назад</td><td>—</td><td><span class="btn">Сертифицировать</span></td></tr>
+<tr><td>Жамбы · Женщины</td><td>Квалификация</td><td><span class="chip c-bad">ошибка расчёта</span></td><td style="color:var(--bad)">не обновляются</td><td>—</td><td><span class="btn sec">Подробнее</span></td></tr></table>
+</div></div></div></section>
+<section class="shot" data-g="a" id="programs" data-t="Программы и этапы">
+<h2>Программы и этапы</h2><p class="why">Программа = дисциплина × категория; этапы создаются по правилам дисциплины.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>Программы и этапы</h3><div class="sub">Правила берутся из дисциплины турнира</div></div><span class="btn sec">Дисциплины</span><span class="btn">Новая программа</span></div>
+<div class="row"><div class="grow" style="display:flex;flex-direction:column;gap:12px">
+<div class="card"><div class="kv"><h4>Пута · Мужчины</h4><span class="chip c-pr">Пута @1</span></div><div class="kv"><span>Квалификация · 7×9 · итог подхода</span><span class="chip c-ok">сертифицирован</span></div><div class="kv"><span>Сетка 32 · 3 раунда × 9</span><span class="chip c-warn">идёт</span></div></div>
+<div class="card"><div class="kv"><h4>Пута · Женщины</h4><span class="chip c-pr">Пута @1</span></div><div class="kv"><span>Квалификация · 7×9</span><span class="chip c-warn">идёт</span></div><div class="kv"><span>Сетка 16 (переопределено для категории)</span><span class="chip c-mut">не начат</span></div></div>
+<div class="card"><div class="kv"><h4>Жамбы · Женщины</h4><span class="chip c-pr">Жамбы @1</span></div><div class="kv"><span>Квалификация · 5×5</span><span class="chip c-mut">не начат</span></div><div class="kv"><span>Сетка 16 · 3 раунда × 5</span><span class="chip c-mut">не начат</span></div></div>
+<div class="card"><div class="kv"><h4>Командный зачёт</h4><span class="chip c-pr">сумма трёх лучших</span></div><div class="kv"><span>Все программы · по делегациям</span><span class="chip c-warn">считается</span></div></div>
+</div>
+<div class="card" style="width:360px"><h4>Новая программа</h4><div class="f"><label>Дисциплина</label><div class="in">Пута</div></div><div class="f"><label>Категория</label><div class="in">Юниоры до 18</div></div><div class="f"><label>Размер сетки для категории</label><div class="in">как в дисциплине (32)</div></div><div class="note">Этапы создаются по правилам дисциплины; окно протеста копируется в этапы.</div><div class="row"><span class="btn sec">Отмена</span><span class="btn">Создать</span></div></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s3" data-t="Дисциплины и конструктор формата">
+<h2>Дисциплины и конструктор формата</h2><p class="why">Дисциплина из пресета, копией с изменениями или своя. Параметры проверяет ядро прямо в форме; после проверки техделегат утверждает правила подписью.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>Дисциплина: Пута</h3><div class="sub">Основа: пресет ALTYN ORDA · Пута @1 · изменений нет</div></div><span class="btn sec">Проверить</span><span class="btn">Утвердить правила</span></div>
+<div class="row">
+<div class="card grow"><h4>Этап 1 · Квалификация</h4>
+<div class="grid3"><div class="f"><label>Подходов</label><div class="in">7</div></div><div class="f"><label>Стрел в подходе</label><div class="in">9</div></div><div class="f"><label>Значения стрелы</label><div class="in">0 · 1</div></div></div>
+<div class="grid3"><div class="f"><label>Ввод</label><div class="in">Итог подхода (число попаданий)</div></div><div class="f"><label>Время на подход</label><div class="in">180 с</div></div><div class="f"><label>Окно протеста</label><div class="in">30 мин от отправки результата</div></div></div>
+<div class="f"><label>Порядок при равенстве</label><div class="in">Сумма → перестрелка (без счёта по десяткам и фамилии)</div></div>
+<div class="f"><label>Перестрелка на границе отбора</label><div class="in">Фаза 1: 9 стрел · Фаза 2: 1 стрела · Фаза 3: ближе к центру (мм)</div></div>
+</div>
+<div class="card grow"><h4>Этап 2 · Сетка</h4>
+<div class="grid2"><div class="f"><label>Размер сетки</label><div class="in">32 · фиксированный (категория может переопределить)</div></div><div class="f"><label>Бой за 3-е место</label><div class="in">Да</div></div></div>
+<div class="grid2"><div class="f"><label>Свободные проходы</label><div class="in">Лучшим по посеву</div></div><div class="f"><label>Дисквалификация</label><div class="in">Аннулирует все результаты</div></div></div>
+<div class="f"><label>Матч</label><div class="in">3 раунда × 9 стрел · ввод: судья выбирает перед раундом «итог» или «по выстрелу»</div></div>
+<div class="f"><label>Окно протеста</label><div class="in">30 мин от завершения матча</div></div>
+</div></div>
+<div class="note b"><b>Ошибка в параметрах:</b> <code>$.stages[1].params.bracket_size.size</code> — размер сетки должен быть степенью двойки (указано 24).</div>
+<div class="note">Подписи утверждения: техделегат — ждёт. После начала этапа правила меняются только переутверждением двумя подписями.</div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s5" data-t="Категории и делегации">
+<h2>Категории и делегации</h2><p class="why">Категории — ключ, название на трёх языках, пол, возраст. Делегации — страна или команда; число участников видно сразу.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main"><div class="row">
+<div class="grow" style="display:flex;flex-direction:column;gap:12px"><div class="head"><div class="t"><h3>Категории</h3></div><span class="btn">+ Категория</span></div>
+<table><tr><th>Ключ</th><th>Название</th><th>Пол</th><th>Возраст</th></tr><tr><td>men</td><td>Ерлер · Мужчины · Men</td><td>М</td><td>взрослые</td></tr><tr><td>women</td><td>Әйелдер · Женщины · Women</td><td>Ж</td><td>взрослые</td></tr><tr><td>u18</td><td>Жасөспірімдер · Юниоры · Juniors</td><td>смешанная</td><td>до 18</td></tr></table></div>
+<div class="grow" style="display:flex;flex-direction:column;gap:12px"><div class="head"><div class="t"><h3>Делегации</h3></div><span class="btn">+ Делегация</span></div>
+<table><tr><th>Делегация</th><th>Страна</th><th>Участников</th><th>Представитель</th></tr><tr><td>Алматы</td><td>KZ</td><td>38</td><td>—</td></tr><tr><td>Астана</td><td>KZ</td><td>31</td><td>А. Нургалиев</td></tr><tr><td>Атырау</td><td>KZ</td><td>44</td><td>—</td></tr><tr><td>Кыргызстан</td><td>KG</td><td>12</td><td>—</td></tr></table></div>
+</div></div></div></div></section>
+<section class="shot" data-g="a" id="s4" data-t="Раскладка поля">
+<h2>Раскладка поля и места на мишенях</h2><p class="why">Раскладка на дисциплину: мишени и буквы мест для каждой категории (общее поле мужчин и женщин). Одно место не могут занять две программы одной дисциплины.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Заявки"></div><div class="main">
+<div class="head"><div class="t"><h3>Поле: Пута</h3><div class="sub">20 мишеней · мужчины A–C, женщины D · вместимость 80 · заявок 74</div></div><span class="btn sec">Стартовый лист PDF</span><span class="btn sec">Распределить: по алфавиту ▾</span><span class="btn">Сохранить</span></div>
+<div class="row"><div class="card grow"><div class="tgt" id="field"></div></div>
+<div class="card" style="width:300px"><h4>Без места · 2</h4><div class="kv"><span>Бекзат Орманов · М</span><span class="btn sec">Поставить</span></div><div class="kv"><span>Жанна Сейтқали · Ж</span><span class="btn sec">Поставить</span></div>
+<div class="note w">Место 7C занято дважды: Пута М и Пута Ж. Сохранить нельзя, пока конфликт не снят.</div>
+<div class="note">Распределение перезаписывает только участников без места, если не выбрано «всех заново».</div></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="entries" data-t="Заявки">
+<h2>Заявки</h2><p class="why">Участники турнира, места, согласие на публикацию и новые люди на проверку.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Заявки"></div><div class="main">
+<div class="head"><div class="t"><h3>Заявки · 214</h3><div class="sub">Личные данные видит только секретарь</div></div><span class="btn sec">Импорт CSV</span><span class="btn">Добавить заявку</span></div>
+<table><tr><th>№</th><th>Участник</th><th>Делегация</th><th>Программы</th><th>Место</th><th>Статус</th><th>Согласие</th></tr>
+<tr><td>1204</td><td>Асқар Серікұлы</td><td>Алматы</td><td>Пута М · Калкан М</td><td>12A</td><td><span class="chip c-ok">допущен</span></td><td><span class="chip c-mut">публикация: да</span></td></tr>
+<tr><td>1205</td><td>Ерлан Досжанов</td><td>Астана</td><td>Пута М</td><td>14B</td><td><span class="chip c-ok">допущен</span></td><td><span class="chip c-mut">не спрошено</span></td></tr>
+<tr><td>2101</td><td>Айгерім Нұрланқызы</td><td>Шымкент</td><td>Калкан Ж · Жамбы Ж</td><td>7D</td><td><span class="chip c-ok">допущен</span></td><td><span class="chip c-mut">публикация: да</span></td></tr>
+<tr><td>2102</td><td>Жанна Сейтқали</td><td>Атырау</td><td>Жамбы Ж</td><td>—</td><td><span class="chip c-warn">ждёт проверки</span></td><td><span class="chip c-mut">не спрошено</span></td></tr></table>
+<div class="card" style="background:var(--warn-bg)"><h4>Новые люди на проверку · 2</h4>
+<div class="kv"><span><b>Жанна Сейтқали, 2006 · Атырау</b><br>Похожа на «Жанна Сейткали, 2006» (ALTYN ORDA 2026)</span><span class="row"><span class="btn sec">Это она</span><span class="btn">Новый человек</span></span></div>
+<div class="kv"><span><b>Бекзат Орманов, 2004 · Алматы</b><br>Совпадений в реестре нет</span><span class="btn">Новый человек</span></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s6" data-t="Импорт участников из CSV">
+<h2>Импорт участников из CSV</h2><p class="why">Загрузка файла, сопоставление колонок, предпросмотр с ошибками по строкам и кандидатами-дублями из реестра. Импортируются только строки без ошибок.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Заявки"></div><div class="main">
+<div class="head"><div class="t"><h3>Импорт: participants_2027.csv</h3><div class="sub">120 строк · 112 готово · 5 похожих на людей из реестра · 3 с ошибками</div></div><span class="btn sec">Другой файл</span><span class="btn">Импортировать 112</span></div>
+<div class="card"><h4>Колонки</h4><div class="grid3"><div class="f"><label>Фамилия ← «Тегі»</label><div class="in">Тегі</div></div><div class="f"><label>Имя ← «Аты»</label><div class="in">Аты</div></div><div class="f"><label>Дата рождения ← «Туған күні»</label><div class="in">Туған күні</div></div></div></div>
+<table><tr><th>Стр.</th><th>Участник</th><th>Делегация</th><th>Программы</th><th>Проверка</th></tr>
+<tr><td>4</td><td>Асқар Серікұлы, 2001</td><td>Алматы</td><td>Пута М · Калкан М</td><td><span class="chip c-warn">похож на человека из реестра</span> <span class="btn sec">Это он</span></td></tr>
+<tr><td>5</td><td>Ерлан Досжанов, 1999</td><td>Астана</td><td>Пута М</td><td><span class="chip c-ok">готово</span></td></tr>
+<tr class="hl"><td>17</td><td>Мадина Серік, —</td><td>Шымкент</td><td>Пута Ж</td><td><span class="chip c-bad">нет даты рождения</span></td></tr>
+<tr class="hl"><td>23</td><td>Томирис Ахмет, 2003</td><td>Тараз</td><td>Жамбы Ж</td><td><span class="chip c-bad">делегации «Тараз» нет — создать?</span></td></tr></table>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s7" data-t="Карточка человека">
+<h2>Карточка человека</h2><p class="why">Полные данные видит секретарь турнира, где человек заявлен. Правка ФИО и согласия пишется в журнал с именем правившего.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Заявки"></div><div class="main">
+<div class="head"><div class="t"><h3>Асқар Серікұлы</h3><div class="sub">В реестре с 2026 · участвовал в 2 турнирах</div></div><span class="btn sec">История правок</span><span class="btn">Сохранить</span></div>
+<div class="row"><div class="card grow"><div class="grid2"><div class="f"><label>Фамилия</label><div class="in">Серікұлы</div></div><div class="f"><label>Имя</label><div class="in">Асқар</div></div><div class="f"><label>Латиницей</label><div class="in">Askar Serikuly</div></div><div class="f"><label>Дата рождения</label><div class="in">14.03.2001</div></div><div class="f"><label>Пол</label><div class="in">Мужской</div></div><div class="f"><label>Страна</label><div class="in">Казахстан</div></div></div></div>
+<div class="card" style="width:340px"><h4>Согласие на публикацию</h4><div class="kv"><span>Имя на сайте и TV</span><span class="chip c-ok">да</span></div><div class="kv"><span>Фото</span><span class="chip c-mut">не спрошено</span></div><div class="note">Без согласия на сайте показывается «Участник № 1204». В протоколах организатора имя есть всегда.</div></div></div>
+<table><tr><th>Турнир</th><th>Программа</th><th>Место</th></tr><tr><td>ALTYN ORDA 2026</td><td>Пута М</td><td>1</td></tr><tr><td>ALTYN ORDA 2027</td><td>Пута М · Калкан М</td><td>—</td></tr></table>
+</div></div></div></section>
+<section class="shot" data-g="a" id="staff" data-t="Судьи и назначения">
+<h2>Судьи и назначения</h2><p class="why">Роль, область (дисциплины, категории, мишени) и срок действия.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Судьи и назначения"></div><div class="main">
+<div class="head"><div class="t"><h3>Судьи и назначения · 20</h3></div><span class="btn sec">Приглашения</span><span class="btn">Пригласить по email</span></div>
+<table><tr><th>Судья</th><th>Роль</th><th>Область</th><th>Действует</th><th>Сейчас</th><th></th></tr>
+<tr><td>Нұрлан Касымов</td><td><span class="chip c-pr">главный судья</span></td><td>Весь турнир</td><td>11–15 янв</td><td><span class="chip c-ok">работает · до 22:00</span></td><td><span class="btn sec">Изменить</span></td></tr>
+<tr><td>Нұргүл Ахметова</td><td><span class="chip c-pr">судья</span></td><td>Пута М · мишени 9–16</td><td>11–15 янв</td><td><span class="chip c-bad">аренда истекла</span></td><td><span class="btn sec">Изменить</span></td></tr>
+<tr><td>Бауыржан Серік</td><td><span class="chip c-pr">судья</span></td><td>Калкан Ж · мишени 1–8</td><td>11–15 янв</td><td><span class="chip c-ok">работает · до 22:00</span></td><td><span class="btn sec">Изменить</span></td></tr>
+<tr><td>Гүлмира Әлиева</td><td><span class="chip c-pr">хронометрист</span></td><td>Пута · все категории</td><td>11–15 янв</td><td><span class="chip c-mut">не начинала</span></td><td><span class="btn sec">Изменить</span></td></tr>
+<tr><td>Данияр Оспанов</td><td><span class="chip c-pr">коллегия протестов</span></td><td>Все программы</td><td>11–15 янв</td><td><span class="chip c-mut">не начинал</span></td><td><span class="btn sec">Изменить</span></td></tr></table>
+<div class="note">Если забрать область у работающего судьи, его устройство закроет ввод в изъятой части и покажет, кто и что изменил. Очередь не удаляется.</div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s8" data-t="Приглашения персонала">
+<h2>Приглашения персонала</h2><p class="why">Приглашение по email: человек входит по коду из письма, связывается с реестром, назначения появляются сами. Отдельно от «Судьи и назначения», где правятся роли и области.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Судьи и назначения"></div><div class="main">
+<div class="head"><div class="t"><h3>Приглашения · 6</h3></div><span class="btn">+ Пригласить</span></div>
+<div class="row"><div class="grow"><table><tr><th>Email</th><th>Роль и область</th><th>Отправлено</th><th>Статус</th><th></th></tr>
+<tr><td>n.kasymov@mail.kz</td><td>главный судья · весь турнир</td><td>02.10</td><td><span class="chip c-ok">принято · связан с реестром</span></td><td></td></tr>
+<tr><td>n.akhmetova@mail.kz</td><td>судья · Пута М · мишени 9–16</td><td>02.10</td><td><span class="chip c-warn">ждёт разбора человека</span></td><td><span class="btn sec">Разобрать</span></td></tr>
+<tr><td>b.serik@gmail.com</td><td>судья · Калкан Ж · мишени 1–8</td><td>03.10</td><td><span class="chip c-mut">не открыто</span></td><td><span class="btn sec">Отправить снова</span></td></tr></table></div>
+<div class="card" style="width:340px"><h4>Новое приглашение</h4><div class="f"><label>Email</label><div class="in">d.ospanov@mail.kz</div></div><div class="f"><label>Роль</label><div class="in">Коллегия протестов</div></div><div class="f"><label>Область</label><div class="in">Все программы</div></div><div class="f"><label>Действует</label><div class="in">11–15 янв 2027</div></div><span class="btn">Отправить приглашение</span></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="devices" data-t="Устройства">
+<h2>Устройства</h2><p class="why">Отзыв выключает конкретный планшет; отстранить человека — через назначение.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Устройства"></div><div class="main">
+<div class="head"><div class="t"><h3>Устройства · 19</h3></div></div>
+<table><tr><th>Устройство</th><th>Судья</th><th>Последняя связь</th><th>Очередь</th><th>Приложение</th><th>Состояние</th><th></th></tr>
+<tr><td>Pixel 7 · «Линия 2»</td><td>Нұргүл Ахметова</td><td>14:32</td><td>5 событий</td><td>1.3.0</td><td><span class="chip c-warn">без связи 12 мин</span></td><td><span class="btn bad">Отозвать</span></td></tr>
+<tr><td>iPad 10 · «Линия 1»</td><td>Бауыржан Серік</td><td>сейчас</td><td>0</td><td>1.3.0</td><td><span class="chip c-ok">в работе</span></td><td><span class="btn bad">Отозвать</span></td></tr>
+<tr><td>Redmi Note 12</td><td>Ерболат Қали</td><td>вчера 19:05</td><td>2 события</td><td>1.2.0</td><td><span class="chip c-bad">отозвано</span></td><td style="color:var(--text-2)">досылка до 17 янв</td></tr></table>
+<div class="note w">Минимальная версия приложения — 1.3.0. Устройства со старой версией не получат аренду, пока приложение не обновят.</div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="qual" data-t="Этап: квалификация">
+<h2>Этап: квалификация</h2><p class="why">Таблица по подходам, равенство на границе отбора, переход к перестрелке.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>Пута · Женщины · Квалификация</h3><div class="sub">Идёт · подход 6 из 7 · в сетку проходят 16</div></div><span class="btn sec">Опоздавший</span><span class="btn sec">Протокол</span><span class="btn">Закрыть ввод</span></div>
+<div class="note w row" style="align-items:center"><span class="grow">Равенство на границе отбора: места 16–17 · сумма 41 у двух участниц. Нужна перестрелка: 9 стрел → 1 стрела → ближе к центру.</span><span class="btn">Провести перестрелку</span></div>
+<table><tr><th>Место</th><th>Участница</th><th>Место на поле</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>Сумма</th><th>Статус</th></tr>
+<tr><td>15</td><td>Алия Қуаныш</td><td>11D</td><td>7</td><td>7</td><td>6</td><td>7</td><td>7</td><td>6</td><td>40</td><td><span class="chip c-ok">сдан</span></td></tr>
+<tr class="hl"><td>16</td><td>Мадина Серік</td><td>5D</td><td>7</td><td>6</td><td>7</td><td>7</td><td>7</td><td>7</td><td>41</td><td><span class="chip c-warn">равенство</span></td></tr>
+<tr class="hl"><td>16</td><td>Томирис Ахмет</td><td>8D</td><td>6</td><td>7</td><td>7</td><td>7</td><td>7</td><td>7</td><td>41</td><td><span class="chip c-warn">равенство</span></td></tr>
+<tr><td>18</td><td>Ақмарал Бек</td><td>2D</td><td>6</td><td>6</td><td>7</td><td>7</td><td>6</td><td>7</td><td>39</td><td><span class="chip c-ok">сдан</span></td></tr></table>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s10" data-t="Равенства и жребий">
+<h2>Равенства и жребий</h2><p class="why">Группа равных на границе отбора: счёт перестрелки по фазам, итоговый порядок, метод. Жребий — если регламент так решает.</p>
+<div class="scroll"><div class="frame bare overlay"><div class="dlg">
+<h4>Равенство: места 32–33</h4><div class="sub" style="color:var(--text-2)">Пута · Женщины · сумма 41 · проходит одна</div>
+<table><tr><th>Участница</th><th>Фаза 1 · 9 стрел</th><th>Фаза 2 · 1 стрела</th><th>Порядок</th></tr><tr><td>Мадина Серік · 5A</td><td>6</td><td>1</td><td><b>1</b></td></tr><tr><td>Томирис Ахмет · 8D</td><td>6</td><td>0</td><td><b>2</b></td></tr></table>
+<div class="kv"><span>Метод</span><span>Перестрелка</span></div>
+<div class="note">Счёт по фазам проверяется правилами дисциплины. Если после ввода новых результатов равенство станет другим, решение пометится как устаревшее.</div>
+<div class="row"><span class="btn sec">Жребий</span><span class="grow"></span><span class="btn sec">Отмена</span><span class="btn">Записать решение</span></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s11" data-t="Опоздавший участник">
+<h2>Опоздавший участник</h2><p class="why">Решение владельца: пока квалификация идёт, главный судья добавляет опоздавшего отдельным событием. Место — свободное на поле.</p>
+<div class="scroll"><div class="frame bare overlay"><div class="dlg">
+<h4>Добавить опоздавшего</h4><div class="sub" style="color:var(--text-2)">Пута · Мужчины · квалификация идёт · подход 3 из 7</div>
+<div class="grid2"><div class="f"><label>Участник</label><div class="in">Бекзат Орманов · Алматы</div></div><div class="f"><label>Место</label><div class="in">12C (свободно)</div></div></div>
+<div class="note w">Участник войдёт в этап с текущего подхода. Пропущенные подходы — по регламенту: ноль или досдача. Событие подписывается вашим именем.</div>
+<div class="row"><span class="grow"></span><span class="btn sec">Отмена</span><span class="btn">Добавить в этап</span></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s12" data-t="Статус участника">
+<h2>Статус участника: не вышел / дисквалифицирован / снят</h2><p class="why">С понятным объяснением последствий по правилам дисциплины.</p>
+<div class="scroll"><div class="frame bare overlay"><div class="dlg">
+<h4>Изменить статус: Руслан Тоқтаров</h4>
+<div class="grid3"><div class="in">Не вышел</div><div class="in" style="border-color:var(--bad);color:var(--bad)">Дисквалифицирован</div><div class="in">Снят</div></div>
+<div class="f"><label>Причина</label><div class="in">Нарушение правил безопасности, п. 7.3</div></div>
+<div class="note b">По правилам дисциплины дисквалификация аннулирует все результаты участника, в том числе квалификацию. Соперник в текущем матче проходит дальше.</div>
+<div class="row"><span class="grow"></span><span class="btn sec">Отмена</span><span class="btn bad">Дисквалифицировать</span></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="bracket" data-t="Этап: сетка">
+<h2>Этап: сетка</h2><p class="why">Матчи по раундам, флаги сетки и переход к карточке матча.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>Пута · Мужчины · Сетка 32</h3><div class="sub">Идёт · 1/8 финала · итоги актуальны 3 с назад</div></div><span class="btn sec">Протокол</span><span class="btn">Подтвердить этап</span></div>
+<div class="note b row" style="align-items:center"><span class="grow">Конфликт сетки: в матче 1/8 №3 очки у участника, который не должен там быть.</span><span class="btn">Разобрать</span></div>
+<div class="row" style="gap:28px">
+<div style="display:flex;flex-direction:column;gap:12px;width:230px"><small style="color:var(--text-2)">1/16</small>
+<div class="card" style="padding:0;gap:0"><div class="kv" style="padding:7px 10px"><b>1 · Асқар С.</b><b style="color:var(--primary)">19</b></div><div class="kv" style="padding:7px 10px;border-top:1px solid var(--border)"><span>32 · Ильяс Б.</span><span>11</span></div></div>
+<div class="card" style="padding:0;gap:0"><div class="kv" style="padding:7px 10px"><span>16 · Дәурен Қ.</span><span>15</span></div><div class="kv" style="padding:7px 10px;border-top:1px solid var(--border)"><b>17 · Руслан Т.</b><b style="color:var(--primary)">17</b></div></div>
+<div class="card" style="padding:0;gap:0"><div class="kv" style="padding:7px 10px"><b>9 · Ерлан Д.</b><b style="color:var(--primary)">16</b></div><div class="kv" style="padding:7px 10px;border-top:1px solid var(--border)"><span>24 · Мирас Ә.</span><span>14</span></div></div>
+<div class="card" style="padding:0;gap:0"><div class="kv" style="padding:7px 10px"><b>8 · Нұрсұлтан Ж.</b><b style="color:var(--primary)">18</b></div><div class="kv" style="padding:7px 10px;border-top:1px solid var(--border)"><span>25 · Тимур О.</span><span>12</span></div></div></div>
+<div style="display:flex;flex-direction:column;gap:12px;width:230px;padding-top:48px"><small style="color:var(--text-2)">1/8</small>
+<div class="card" style="padding:0;gap:0"><div class="kv" style="padding:7px 10px"><b>1 · Асқар С.</b><b style="color:var(--primary)">13</b></div><div class="kv" style="padding:7px 10px;border-top:1px solid var(--border)"><span>17 · Руслан Т.</span><span>12</span></div></div>
+<div class="card" style="padding:0;gap:0;border:2px solid var(--bad);margin-top:56px"><div class="kv" style="padding:7px 10px"><b>9 · Ерлан Д. ⚠</b><b style="color:var(--primary)">14</b></div><div class="kv" style="padding:7px 10px;border-top:1px solid var(--border)"><span>8 · Нұрсұлтан Ж.</span><span>9</span></div></div></div>
+<div style="display:flex;flex-direction:column;gap:12px;width:230px;padding-top:150px"><small style="color:var(--text-2)">1/4</small>
+<div class="card" style="padding:0;gap:0"><div class="kv" style="padding:7px 10px"><span>1 · Асқар С.</span><span>—</span></div><div class="kv" style="padding:7px 10px;border-top:1px solid var(--border)"><span>—</span><span>—</span></div></div></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s13" data-t="Карточка матча">
+<h2>Карточка матча для главного судьи</h2><p class="why">Раунды по сторонам, история событий и все решения главного судьи в одном месте.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>Пута М · 1/8 · матч 3</h3><div class="sub">9 · Ерлан Досжанов (14B) — 8 · Нұрсұлтан Жақсылық (6C)</div></div><span class="chip c-bad">конфликт сетки</span></div>
+<div class="row"><div class="grow" style="display:flex;flex-direction:column;gap:12px">
+<table><tr><th>Сторона</th><th>Раунд 1</th><th>Раунд 2</th><th>Раунд 3</th><th>Перестрелка</th><th>Итог</th></tr><tr><td>Ерлан Досжанов</td><td>5 <span class="chip c-mut">по выстрелу</span></td><td>4</td><td>5</td><td>—</td><td><b>14</b></td></tr><tr><td>Нұрсұлтан Жақсылық</td><td>4</td><td>5</td><td>—</td><td>—</td><td>9</td></tr></table>
+<div class="card"><h4>История</h4><div class="kv"><span>15:02 · Н. Ахметова</span><span>раунд 3, сторона 1: 5 (по выстрелу: <span class="dots" style="display:inline-flex"><i></i><i class="m"></i><i></i><i></i><i class="m"></i><i></i><i class="m"></i><i class="m"></i><i class="m"></i></span>)</span></div><div class="kv"><span>14:55 · Н. Ахметова</span><span>раунд 2, сторона 2: 5</span></div></div></div>
+<div class="card" style="width:330px"><h4>Решения</h4><span class="btn sec">Исправить значение…</span><span class="btn sec">Аннулировать значение…</span><span class="btn sec">Завершить матч</span><span class="btn sec">Перестрелка: замер в мм / решение судьи</span><span class="btn sec">Поправить участника в сетке</span><span class="btn sec">Поменять посев</span><div class="note w">Каждое решение требует основания и пишется в журнал.</div></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s9" data-t="Жизненный цикл этапа">
+<h2>Жизненный цикл этапа</h2><p class="why">Одна полоса состояний с единственным доступным следующим шагом. Для сетки «Начать этап» показывает посев из итогов квалификации.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>Калкан · Мужчины · Квалификация</h3><div class="sub">Проекции актуальны 4 с назад</div></div><span class="btn sec">Перенести окно протеста</span></div>
+<div class="steps"><span class="done">✓ Начат 11.01 09:00</span><span class="done">✓ Ввод закрыт 12:41</span><span class="on">Подтверждение</span><span>Сертификация</span><span>Публикация</span></div>
+<div class="row"><div class="card grow"><h4>Проверка перед подтверждением</h4><div class="kv"><span>Все подходы сданы</span><span class="chip c-ok">да</span></div><div class="kv"><span>Флаги</span><span class="chip c-ok">нет</span></div><div class="kv"><span>Равенства на границе</span><span class="chip c-ok">разрешены</span></div><div class="kv"><span>Открытые протесты</span><span class="chip c-ok">нет</span></div><div class="kv"><span>Окна протестов</span><span class="chip c-warn">закроется последнее в 13:11</span></div><span class="btn" style="align-self:flex-start">Подтвердить этап</span></div>
+<div class="card" style="width:360px"><h4>Отозвать сертификацию</h4><div class="note w">Только с основанием. После отзыва этап снова принимает исправления; сетка, если уже начата, помечается.</div><div class="f"><label>Основание</label><div class="in">—</div></div><span class="btn bad" style="align-self:flex-start">Отозвать</span></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="cert" data-t="Сертификация этапа">
+<h2>Сертификация этапа</h2><p class="why">Проверки, подписи и предупреждение: сервер не сертифицирует этап по устаревшим итогам.</p>
+<div class="scroll"><div class="frame bare overlay"><div class="dlg">
+<h4>Сертифицировать этап</h4><div style="color:var(--text-2)">Калкан · Мужчины · Квалификация</div>
+<div class="kv"><span>Итоги</span><span style="color:var(--ok)">✓ посчитаны после последнего события</span></div><div class="kv"><span>Флаги</span><span style="color:var(--ok)">✓ нет</span></div><div class="kv"><span>Открытые протесты</span><span style="color:var(--ok)">✓ нет</span></div><div class="kv"><span>Окна протестов</span><span style="color:var(--ok)">✓ все закрыты</span></div>
+<div class="kv"><span>Нұрлан Касымов · главный судья</span><span style="color:var(--ok)">подписано 16:40</span></div><div class="kv"><span>Вы · секретарь</span><span style="color:var(--warn)">ждёт вашей подписи</span></div>
+<div class="note">Если после подписи придёт новое событие этапа, сертификация не пройдёт — сервер проверяет это сам.</div>
+<div class="row"><span class="grow"></span><span class="btn sec">Отмена</span><span class="btn">Подписать и сертифицировать</span></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="quarantine" data-t="Карантин">
+<h2>Карантин</h2><p class="why">События, которые сервер не принял сразу: принять или отклонить, по одному или пачкой.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Карантин"></div><div class="main">
+<div class="head"><div class="t"><h3>Карантин · 3 события</h3></div><span class="btn sec">Загрузить файл с устройства</span><span class="btn sec">Отклонить выбранные</span><span class="btn">Принять выбранные</span></div>
+<div class="note">Принятое событие занимает своё исходное место в порядке ввода. Решение пишется в журнал с вашим именем.</div>
+<table><tr><th></th><th>Когда</th><th>Судья · устройство</th><th>Что</th><th>Причина</th><th>Подпись</th></tr>
+<tr><td>☐</td><td>14:41:07</td><td>Н. Ахметова · Pixel 7</td><td>Пута М · 14B · подход 4 · 7</td><td><span class="chip c-warn">аренда истекла</span></td><td style="color:var(--text-2)">не требуется</td></tr>
+<tr><td>☐</td><td>14:38:55</td><td>Н. Ахметова · Pixel 7</td><td>Пута М · 14B · подход 3 · 6</td><td><span class="chip c-warn">аренда истекла</span></td><td style="color:var(--text-2)">не требуется</td></tr>
+<tr><td>☐</td><td>13:02:10</td><td>из файла</td><td>Калкан Ж · 7B · подход 2 · 8</td><td><span class="chip c-warn">ручная загрузка</span></td><td style="color:var(--ok)">подпись верна</td></tr></table>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s14" data-t="Бумажная карточка и файл очереди">
+<h2>Ввод с бумажной карточки и загрузка файла очереди</h2><p class="why">Резерв на случай отказа устройств. Файл очереди с планшета загружается в карантин; подпись устройства проверяется, поддельные события загрузить нельзя.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Карантин"></div><div class="main"><div class="row">
+<div class="card grow"><h4>Ввод с бумажной карточки</h4><div class="grid3"><div class="f"><label>Программа</label><div class="in">Калкан Ж</div></div><div class="f"><label>Мишень</label><div class="in">7B · Айгерім Нұрланқызы</div></div><div class="f"><label>Подход</label><div class="in">4</div></div></div><div class="f"><label>Итог подхода</label><div class="in big" style="font-size:36px">8</div></div><div class="f"><label>Судья карточки</label><div class="in">Б. Серік (подпись на бумаге)</div></div><span class="btn" style="align-self:flex-start">Записать с пометкой «с бумаги»</span></div>
+<div class="card grow"><h4>Файл очереди с устройства</h4><div class="in" style="border-style:dashed;text-align:center;padding:28px">Перетащите файл .nysana сюда или выберите</div>
+<table><tr><th>Проверка</th><th>Событий</th></tr><tr><td><span class="chip c-ok">подпись верна</span></td><td>14</td></tr><tr><td><span class="chip c-bad">подпись не совпадает — не загрузятся</span></td><td>2</td></tr></table><span class="btn" style="align-self:flex-start">Загрузить 14 в карантин</span></div>
+</div></div></div></div></section>
+<section class="shot" data-g="a" id="protests" data-t="Протесты">
+<h2>Протесты</h2><p class="why">Подписи коллегии, разногласие, кворум «большинство».</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Протесты"></div><div class="main">
+<div class="head"><div class="t"><h3>Протесты · 1 открыт</h3><div class="sub">Коллегия: главный судья, мандатная комиссия, информатор · кворум: большинство</div></div><span class="btn sec">Архив решений</span></div>
+<div class="row"><div class="card grow"><div class="kv"><h4>Протест №7 · Пута М · 1/8 · матч 3</h4><span class="chip c-warn">осталось 18 мин</span></div>
+<div style="color:var(--text-2)">Подала делегация Астана · 15:02 · раунд 2, сторона 2 — оспаривается 6 попаданий</div>
+<div class="kv"><span>Нұрлан Касымов · главный судья</span><b style="color:var(--ok)">удовлетворить</b></div><div class="kv"><span>Айдос Бекмұратов · мандатная</span><b style="color:var(--bad)">отклонить</b></div><div class="kv"><span>Сәуле Мұратова · информатор</span><span style="color:var(--text-2)">ещё не подписала</span></div>
+<div class="note b">Мнения разошлись. Решение будет, когда подписи большинства совпадут.</div>
+<div class="row"><span class="btn">Подписать: удовлетворить</span><span class="btn sec">Подписать: отклонить</span></div></div>
+<div class="card" style="width:340px"><h4>Что изменится</h4><div>Если удовлетворят: раунд 2 стороны 2 станет 7, счёт 14 : 14 — назначается перестрелка. Сетка дальше пересчитается.</div><span class="chip c-warn">результат матча заморожен до решения</span></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s15" data-t="Таймер этапа">
+<h2>Таймер этапа</h2><p class="why">Пуск, пауза, стоп и фаза. Время на экранах судей, сайта и TV одно и то же.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>Таймер · Пута М · Квалификация</h3><div class="sub">Хронометрист: Г. Әлиева</div></div></div>
+<div class="row"><div class="card grow" style="align-items:center;padding:36px"><div class="big" style="font-size:120px">02:14</div><div style="color:var(--text-2)">Подход 4 · пары AB · из 180 с</div><div class="row"><span class="btn">Пауза</span><span class="btn sec">Стоп</span><span class="btn sec">Следующая фаза</span></div></div>
+<div class="card" style="width:320px"><h4>Фаза</h4><div class="in">Подход 4 · AB</div><div class="f"><label>Длительность</label><div class="in">180 с (из правил дисциплины)</div></div></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="results" data-t="Итоги и протоколы">
+<h2>Итоги и протоколы</h2><p class="why">Итоговые места по программам, состояние подписей, протоколы PDF.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Итоги и протоколы"></div><div class="main">
+<div class="head"><div class="t"><h3>Итоги и протоколы</h3><div class="sub">Официальные итоги считает сервер</div></div><span class="btn sec">Протокол PDF</span><span class="btn sec">Дипломы PDF</span><span class="btn">Опубликовать итоги</span></div>
+<div class="steps"><span class="on">Пута М</span><span>Пута Ж</span><span>Калкан М</span><span>Калкан Ж</span><span>Жамбы М</span><span>Жамбы Ж</span><span>Командный зачёт</span></div>
+<div class="row"><div class="grow"><table><tr><th>Место</th><th>Участник</th><th>Делегация</th><th>Квалификация</th><th>Сетка</th></tr><tr><td>1</td><td>Асқар Серікұлы</td><td>Алматы</td><td>58</td><td>финал 16 : 14</td></tr><tr><td>2</td><td>Ерлан Досжанов</td><td>Астана</td><td>55</td><td>финал 14 : 16</td></tr><tr><td>3</td><td>Руслан Тоқтаров</td><td>Кыргызстан</td><td>56</td><td>за 3-е 15 : 12</td></tr><tr><td>4</td><td>Нұрсұлтан Жақсылық</td><td>Атырау</td><td>54</td><td>за 3-е 12 : 15</td></tr></table></div>
+<div class="card" style="width:320px"><h4>Состояние программы</h4><div class="kv"><span>Квалификация</span><span style="color:var(--ok)">сертифицирован</span></div><div class="kv"><span>Сетка</span><span style="color:var(--ok)">сертифицирован</span></div><div class="kv"><span>Публикация</span><span style="color:var(--warn)">не опубликовано</span></div></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s16" data-t="Командный зачёт">
+<h2>Командный зачёт</h2><p class="why">ALTYN ORDA: сумма попаданий в квалификации трёх лучших участников команды; при равенстве выше команда с лучшим участником.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Итоги и протоколы"></div><div class="main">
+<div class="head"><div class="t"><h3>Командный зачёт</h3><div class="sub">Все программы · обновлено 6 с назад</div></div><span class="btn sec">Протокол PDF</span></div>
+<table><tr><th>Место</th><th>Делегация</th><th>Сумма</th><th>Трое лучших</th></tr><tr><td>1</td><td>Алматы</td><td>171</td><td>58 · 57 · 56</td></tr><tr><td>2</td><td>Атырау</td><td>168</td><td>58 · 55 · 55</td></tr><tr><td>3</td><td>Астана</td><td>168</td><td>57 · 56 · 55 <span class="chip c-pr">ниже по лучшему участнику</span></td></tr><tr><td>4</td><td>Кыргызстан</td><td>160</td><td>55 · 53 · 52</td></tr></table>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s17" data-t="Публикация и ссылки">
+<h2>Публикация и ссылки</h2><p class="why">Что видно публике, ссылка на страницу турнира и QR-постер для площадки.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Итоги и протоколы"></div><div class="main">
+<div class="head"><div class="t"><h3>Публикация</h3></div><span class="btn sec">QR-постер PDF</span></div>
+<div class="row"><div class="card grow"><h4>Видимость</h4><div class="kv"><span>Турнир</span><span class="chip c-ok">публичный</span></div><div class="kv"><span>Ссылка</span><span>nysana.kz/t/altyn-orda-2027</span></div><div class="kv"><span>Живые результаты</span><span class="chip c-ok">показываются</span></div><div class="kv"><span>Имена</span><span>по согласию участника</span></div></div>
+<div class="grow"><table><tr><th>Этап</th><th>Публикация</th></tr><tr><td>Пута М · квалификация</td><td><span class="chip c-ok">опубликован</span></td></tr><tr><td>Пута М · сетка</td><td><span class="chip c-mut">после сертификации</span></td></tr><tr><td>Калкан М · квалификация</td><td><span class="btn">Опубликовать</span></td></tr></table></div></div>
+</div></div></div></section>
+<section class="shot" data-g="a" id="s18" data-t="История единицы">
+<h2>История единицы результата</h2><p class="why">Кто, что и когда ввёл по подходу или раунду — из журнала событий, включая исправления и карантин.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Программы и этапы"></div><div class="main">
+<div class="head"><div class="t"><h3>14B · подход 4 · Пута М</h3><div class="sub">Итог сейчас: 7 · официально</div></div></div>
+<table><tr><th>Время</th><th>Кто</th><th>Событие</th><th>Значение</th><th>Приём</th></tr><tr><td>14:41:07</td><td>Н. Ахметова · Pixel 7</td><td>ввод</td><td>7</td><td><span class="chip c-warn">карантин: аренда истекла</span></td></tr><tr><td>14:52:30</td><td>Н. Касымов</td><td>карантин: принято</td><td>—</td><td><span class="chip c-ok">принято</span></td></tr><tr><td>15:10:02</td><td>Н. Касымов</td><td>исправление · протест №6 удовлетворён</td><td>6 → 7</td><td><span class="chip c-ok">принято</span></td></tr></table>
+</div></div></div></section>
+<section class="shot" data-g="a" id="settings" data-t="Настройки турнира">
+<h2>Настройки турнира</h2><p class="why">Всё, что меняется после мастера; каждое изменение пишется в журнал.</p>
+<div class="scroll"><div class="frame"><div class="side" data-on="Настройки"></div><div class="main">
+<div class="head"><div class="t"><h3>Настройки турнира</h3></div><span class="btn">Сохранить</span></div>
+<div class="grid3"><div class="card"><h4>Турнир</h4><div class="f"><label>Название</label><div class="in">ALTYN ORDA 2027</div></div><div class="f"><label>Даты</label><div class="in">11–15 января 2027</div></div><div class="f"><label>Видимость</label><div class="in">Публичный</div></div><div class="f"><label>Языки</label><div class="in">Қаз · Рус · Eng</div></div></div>
+<div class="card"><h4>Работа судей</h4><div class="f"><label>Конец рабочего дня аренды</label><div class="in">22:00</div></div><div class="f"><label>Запас</label><div class="in">2 часа</div></div><div class="f"><label>Мин. версия приложения</label><div class="in">1.3.0</div></div><div class="f"><label>Досылка после отзыва</label><div class="in">72 часа</div></div></div>
+<div class="card"><h4>Подписи и протесты</h4><div class="f"><label>Сертификация</label><div class="in">2 подписи · главный судья + секретарь</div></div><div class="f"><label>Коллегия протестов</label><div class="in">главный судья · мандатная · информатор</div></div><div class="f"><label>Кворум</label><div class="in">большинство</div></div><div class="f"><label>Ключ выгрузки</label><div class="in">задан федерацией · 4F2A…91C0</div></div></div></div>
+</div></div></div></section>
+<div class="group" id="judge-block"><h2 class="g">Приложение судьи</h2></div>
+<section class="shot" id="j-login" data-g="j" data-t="Вход">
+<h2>Вход</h2><p class="why">Вход по коду из письма; устройство запоминается.</p>
+<div class="phones"><div class="phone" style="background:#3A1B6B;justify-content:center">
+<div class="pbody" style="gap:14px"><div style="font-size:32px;font-weight:700;color:#E7BE5A">NysanaLive</div><div style="color:#fff">Судейский ввод</div>
+<div class="f"><label style="color:#fff">Email</label><div class="in" style="background:#fff;color:#231436">n.akhmetova@mail.kz</div></div>
+<div class="f"><label style="color:#fff">Код из письма</label><div class="in" style="background:#fff;color:#231436">••••••</div></div>
+<div class="pbtn" style="background:#C8962E;color:#fff">Войти</div>
+<div style="color:#fff;font-size:12px">Қазақша · Русский · English</div><div style="color:#fff;font-size:12px">Одно устройство — один судья. Это устройство запомнится как «Pixel 7 · Линия 2».</div></div>
+</div></div></section>
+<section class="shot" id="j-start" data-g="j" data-t="Начать работу">
+<h2>Начать работу</h2><p class="why">Назначение судьи и аренда для работы без связи.</p>
+<div class="phones"><div class="phone"><div class="pbar"><div class="kv"><b>ALTYN ORDA 2027</b><span class="chip" style="background:#C8962E;color:#fff">☁ 0</span></div><small>Главный судья: Н. Касымов</small></div>
+<div class="pbody"><h3 style="margin:0">Ваше назначение</h3>
+<div class="prow"><span>Дисциплина</span><b>Пута</b></div><div class="prow"><span>Категория</span><b>Мужчины</b></div><div class="prow"><span>Мишени</span><b>9–16</b></div><div class="prow"><span>Этап</span><b>Квалификация · идёт</b></div>
+<div class="note">После начала работы ввод доступен и без связи. Аренда действует до 22:00 и продлевается сама, когда есть сеть.</div><div class="grow"></div><div class="pbtn">Начать работу</div></div></div></div></section>
+<section class="shot" id="j-list" data-g="j" data-t="Участники на мишенях">
+<h2>Участники на моих мишенях</h2><p class="why">Кому вводить следующий подход; статус каждого.</p>
+<div class="phones"><div class="phone"><div class="pbar"><div class="kv"><b>Пута · Мужчины</b><span class="chip" style="background:#C8962E;color:#fff">☁ 0</span></div><small>Мишени 9–16 · подход 4 из 7</small></div>
+<div class="pbody" style="gap:8px">
+<div class="prow"><b class="pt">9A</b><span class="grow">Ерлан Досжанов<br><small>сумма после 3: 21</small></span><span class="chip c-ok">сдан</span></div>
+<div class="prow"><b class="pt">10A</b><span class="grow">Руслан Тоқтаров<br><small>сумма после 3: 20</small></span><span class="chip" style="background:var(--primary);color:var(--on-primary)">ввести</span></div>
+<div class="prow"><b class="pt">11A</b><span class="grow">Тимур Оразов<br><small>сумма после 3: 18</small></span><span class="chip c-warn">ждёт решения</span></div>
+<div class="prow"><b class="pt">12A</b><span class="grow">Асқар Серікұлы<br><small>сумма после 3: 21</small></span><span class="chip c-ok">сдан</span></div>
+<div class="prow"><b class="pt">14B</b><span class="grow">Дәурен Қасым<br><small>сумма после 3: 20</small></span><span class="chip c-ok">сдан</span></div></div></div></div></section>
+<section class="shot" id="j-qual" data-g="j" data-t="Квалификация: итог подхода">
+<h2>Квалификация: итог подхода (Пута, Калкан, Жамбы)</h2><p class="why">Как в старом приложении: только число попаданий за подход.</p>
+<div class="phones">
+<div class="phone"><div class="pbar"><div class="kv"><b>Пута · Мужчины</b><span class="chip" style="background:#C8962E;color:#fff">☁ 2 не отправлено</span></div><small>Квалификация · аренда до 22:00</small></div>
+<div class="pbody"><div class="prow"><span class="grow"><b>Асқар Серікұлы</b><br><small>Подходы 1–3: 7 · 7 · 7 · сумма 21</small></span><b class="pt">12A</b></div>
+<div class="prow" style="flex-direction:column;align-items:center"><small>Подход 4 · сколько попаданий из 9?</small><div class="big">8</div></div><div class="grow"></div></div>
+<div class="kpad" data-keys="1,2,3,4,5,6,7,8,9,0,⌫,Готово"></div></div>
+<div class="phone"><div class="pbar"><div class="kv"><b>Жамбы · Женщины</b><span class="chip" style="background:#C8962E;color:#fff">☁ 0</span></div><small>Квалификация · подход 3 из 5</small></div>
+<div class="pbody"><div class="prow"><span class="grow"><b>Айгерім Нұрланқызы</b><br><small>Подходы 1–2: 4 · 5 · сумма 9</small></span><b class="pt">7D</b></div>
+<div class="prow" style="flex-direction:column;align-items:center"><small>Подход 3 · сколько попаданий из 5?</small><div class="big">4</div></div><div class="grow"></div></div>
+<div class="kpad" data-keys="1,2,3,4,5,,0,⌫,Готово"></div></div></div></section>
+<section class="shot" id="j-duel" data-g="j" data-t="Дуэль: два режима">
+<h2>Дуэль: «Итог раунда» и «По выстрелу»</h2><p class="why">Режим выбирается перед каждым раундом, на всех стадиях от 1/16 до финала.</p>
+<div class="phones">
+<div class="phone"><div class="pbar"><div class="kv"><b>Пута · Мужчины</b><span class="chip" style="background:#C8962E;color:#fff">☁ 0</span></div><small>Сетка · 1/16 · матч 3</small></div>
+<div class="pbody"><div class="toggle"><span class="on">Итог раунда</span><span>По выстрелу</span></div><small style="color:var(--text-2)">Режим выбирается до начала раунда</small>
+<div class="prow" style="border:2px solid var(--primary)"><span class="grow"><b>Асқар Серікұлы</b><br><small>12A · Р1: 7 · Р2: 6</small></span><b class="big" style="font-size:28px">13</b></div>
+<div class="prow"><span class="grow"><b>Ерлан Досжанов</b><br><small>14B · Р1: 6 · Р2: 6</small></span><b style="font-size:28px">12</b></div>
+<div class="prow" style="flex-direction:column;align-items:center"><small>Раунд 3 · итог стороны 1 из 9</small><div class="big">7</div></div></div>
+<div class="kpad" data-keys="1,2,3,4,5,6,7,8,9,0,⌫,Готово"></div></div>
+<div class="phone"><div class="pbar"><div class="kv"><b>Пута · Мужчины</b><span class="chip" style="background:#C8962E;color:#fff">☁ 0</span></div><small>Сетка · финал</small></div>
+<div class="pbody"><div class="toggle"><span>Итог раунда</span><span class="on">По выстрелу</span></div><small style="color:var(--text-2)">Табло обновляется после каждой стрелы</small>
+<div class="prow" style="border:2px solid var(--primary)"><span class="grow"><b>Асқар Серікұлы</b><br><small>12A · Р1: 7 · Р2: 6</small></span><b class="big" style="font-size:28px">15</b></div>
+<div class="prow"><span class="grow"><b>Ерлан Досжанов</b><br><small>14B · Р1: 6 · Р2: 7</small></span><b style="font-size:28px">13</b></div>
+<div class="prow" style="flex-direction:column;align-items:center"><small>Раунд 3 · сторона 1 · стрела 4 из 9</small><div class="dots"><i></i><i class="m"></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div><small>↶ Отменить последнюю стрелу</small></div><div class="grow"></div></div>
+<div class="hitpad"><span style="background:var(--miss)">Промах · 0</span><span style="background:var(--hit)">Попал · 1</span></div></div></div></section>
+<section class="shot" id="j-shootoff" data-g="j" data-t="Перестрелка">
+<h2>Перестрелка на границе отбора</h2><p class="why">Счёт по фазам; после последней фазы решает судья.</p>
+<div class="phones"><div class="phone"><div class="pbar"><div class="kv"><b>Перестрелка · Пута Ж</b><span class="chip" style="background:#C8962E;color:#fff">☁ 0</span></div><small>Места 16–17 · фаза 1: 9 стрел</small></div>
+<div class="pbody"><div class="note w">Равная сумма 41 у двух участниц. Проходит одна.</div>
+<div class="prow"><span class="grow"><b>Мадина Серік · 5D</b><br><small>попаданий из 9</small></span><b class="big" style="font-size:28px">6</b></div>
+<div class="prow"><span class="grow"><b>Томирис Ахмет · 8D</b><br><small>попаданий из 9</small></span><b style="font-size:28px">—</b></div>
+<small style="color:var(--text-2)">Если снова равенство — фаза 2: 1 стрела, затем ближе к центру. После последней фазы решает судья.</small><div class="grow"></div></div>
+<div class="kpad" data-keys="1,2,3,4,5,6,7,8,9,0,⌫,Готово"></div></div></div></section>
+<section class="shot" id="j-queue" data-g="j" data-t="Очередь и статусы">
+<h2>Очередь отправки и статусы</h2><p class="why">Что ушло на сервер и что с ним стало; красная полоса при истёкшей аренде.</p>
+<div class="phones"><div class="phone"><div class="pbar"><div class="kv"><b>Очередь отправки</b><span class="chip" style="background:#C8962E;color:#fff">☁ 5 не отправлено</span></div><small>Нет сети · последняя связь 14:32</small></div>
+<div style="background:var(--miss);color:#fff;padding:10px 16px;font-weight:500">Аренда истекла. Ввод уйдёт на проверку главному судье.</div>
+<div class="pbody" style="gap:8px">
+<div class="prow"><span class="grow">12A · подход 5</span><span class="chip c-mut">не отправлено</span></div>
+<div class="prow"><span class="grow">14B · подход 4<br><small>Аренда истекла — решает главный судья</small></span><span class="chip c-warn">на проверке</span></div>
+<div class="prow"><span class="grow">9C · подход 3<br><small>Мишень вне вашего назначения</small></span><span class="chip c-bad">отклонено</span></div>
+<div class="prow"><span class="grow">11A · подход 4<br><small>Расхождение с другим судьёй</small></span><span class="chip c-warn">ждёт решения</span></div>
+<div class="prow"><span class="grow">12A · подход 3</span><span class="chip c-ok">подтверждено сервером</span></div><div class="grow"></div>
+<div class="pbtn" style="background:var(--surface-alt);color:var(--primary)">Выгрузить очередь в файл</div></div></div></div></section>
+<section class="shot" id="j-profile" data-g="j" data-t="Профиль">
+<h2>Профиль и настройки</h2><p class="why">Язык, тема, устройство, аренда; выход только при пустой очереди.</p>
+<div class="phones"><div class="phone"><div class="pbar"><b>Профиль</b></div>
+<div class="pbody"><div class="prow" style="flex-direction:column;align-items:flex-start"><b>Нұргүл Ахметова</b><small>Судья · Пута М · мишени 9–16</small></div>
+<div class="prow"><span>Язык</span><b>Русский ▾</b></div><div class="prow"><span>Тема</span><b>Как в системе ▾</b></div><div class="prow"><span>Устройство</span><b>Pixel 7 · «Линия 2»</b></div><div class="prow"><span>Аренда</span><b>до 22:00</b></div><div class="prow"><span>Версия</span><b>1.3.0</b></div><div class="grow"></div>
+<div class="pbtn" style="background:var(--surface-alt);color:var(--bad)">Выйти</div><small style="color:var(--text-2)">Выйти можно, когда очередь пуста — иначе события сначала досылаются.</small></div></div></div></section>
+</div>
+<script>
+(function(){
+  var items=['Обзор','Программы и этапы','Заявки','Судьи и назначения','Устройства','Карантин','Протесты','Итоги и протоколы','Настройки'];
+  document.querySelectorAll('.side').forEach(function(s){
+    var on=s.getAttribute('data-on'); var h='<b>NysanaLive</b><small>ALTYN ORDA 2027</small>';
+    items.forEach(function(it){ var extra = it==='Карантин'?' · 3':(it==='Протесты'?' · 1':''); h+='<div'+(it===on?' class="on"':'')+'>'+it+extra+'</div>'; });
+    s.innerHTML=h;
+  });
+  var na=0,nj=0;
+  document.querySelectorAll('section.shot').forEach(function(s){ var j=s.getAttribute('data-g')==='j'; var n=j?++nj:++na; var a=document.createElement('a'); a.href='#'+s.id; a.innerHTML='<span>'+n+'</span>'+s.getAttribute('data-t'); document.getElementById(j?'idx-j':'idx-a').appendChild(a); var h=s.querySelector('h2'); if(h) h.textContent=n+'. '+h.textContent; });
+  document.querySelectorAll('.kpad').forEach(function(k){ k.getAttribute('data-keys').split(',').forEach(function(x){ var s=document.createElement('span'); s.textContent=x; if(x==='Готово') s.className='go'; if(x==='') s.className='blank'; k.appendChild(s); }); });
+  var f=document.getElementById('field');
+  var taken={3:['Асқар С.','Ерлан Д.','Мирас Ә.','Алия Қ.'],7:['Ильяс Б.','Тимур О.','x','Руслан Т.'],12:['Дәурен Қ.','Нұрсұлтан Ж.','','']};
+  for(var t=1;t<=16;t++){ var d=document.createElement('div'); d.className='tg'; var h='<b>'+t+'</b>'; ['A','B','C','D'].forEach(function(p,i){ var who=(taken[t]||['М '+(t*3-2),'М '+(t*3-1),'М '+(t*3),'Ж '+t])[i]; var cls=p==='D'?'slot w':'slot'; if(who==='x'){cls='slot x'; who='2 заявки';} if(who===''){cls='slot e'; who='свободно';} h+='<div class="'+cls+'"><span>'+p+'</span><span>'+who+'</span></div>'; }); d.innerHTML=h; f.appendChild(d); }
+  var root=document.documentElement, b={sys:document.getElementById('t-sys'),light:document.getElementById('t-light'),dark:document.getElementById('t-dark')};
+  function set(m){ if(m==='sys') root.removeAttribute('data-theme'); else root.setAttribute('data-theme',m); Object.keys(b).forEach(function(k){ b[k].setAttribute('aria-pressed', String(k===m)); }); try{localStorage.setItem('theme',m);}catch(e){} }
+  Object.keys(b).forEach(function(k){ b[k].addEventListener('click',function(){ set(k); }); });
+  try{ var saved=localStorage.getItem('theme'); if(saved) set(saved); }catch(e){}
+})();
+</script>
