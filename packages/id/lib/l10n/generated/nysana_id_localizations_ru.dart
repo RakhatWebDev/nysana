@@ -39,4 +39,58 @@ class NysanaIdLocalizationsRu extends NysanaIdLocalizations {
 
   @override
   String get errorUnknown => 'Что-то пошло не так. Попробуйте снова.';
+
+  @override
+  String get registryErrorNamesRequired =>
+      'Укажите фамилию и имя хотя бы на одном языке.';
+
+  @override
+  String get registryErrorNamesInvalid =>
+      'Имя записано с ошибкой. Проверьте его и попробуйте снова.';
+
+  @override
+  String get registryErrorBirthDateRequired => 'Укажите дату рождения.';
+
+  @override
+  String get registryErrorAlreadyRegistered =>
+      'У вас уже есть профиль Nysana ID.';
+
+  @override
+  String get registryErrorMinorRequiresGuardian =>
+      'Профиль ребёнка создаёт родитель или представитель; позже ребёнок сможет забрать его через «Это я»';
+
+  @override
+  String get registryErrorProfileOwned =>
+      'Профиль уже привязан к другому аккаунту';
+
+  @override
+  String get registryErrorRequestPending =>
+      'Заявка на этот профиль уже отправлена.';
+
+  @override
+  String get registryErrorUnknownPerson =>
+      'Этой записи больше нет в реестре. Поищите себя снова.';
+
+  @override
+  String get registryErrorGuardianConsentRequired =>
+      'Для профиля ребёнка нужна отметка согласия родителя или представителя.';
+
+  @override
+  String get registryErrorRelationInvalid =>
+      'Укажите, кем вы приходитесь этому человеку.';
+
+  @override
+  String get registryErrorMinorBirthDateLocked =>
+      'Дату рождения в детском профиле может изменить только администратор платформы.';
+
+  @override
+  String get registryErrorNotAuthorized =>
+      'Нет прав на это действие. Войдите снова и повторите.';
+
+  @override
+  String get registryErrorNetwork =>
+      'Нет связи. Проверьте интернет и попробуйте снова.';
+
+  @override
+  String get registryErrorUnknown => 'Что-то пошло не так. Попробуйте снова.';
 }

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'google/google_auth_adapter.dart';
 import 'id_backend.dart';
 import 'session.dart';
+import 'supabase_retry.dart';
 
 /// [IdBackend] over a [SupabaseClient]: Supabase Auth and the Nysana ID
 /// reads of `20261117000100_nysana_id.sql` (authenticated, under RLS).
@@ -152,7 +153,7 @@ final class SupabaseIdBackend implements IdBackend {
 
   @override
   Future<String?> ownPersonId(String userId) async {
-    final row = await _retried(
+    final row = await retried(
       () => _client
           .from('app_user')
           .select('person_id')
@@ -166,14 +167,14 @@ final class SupabaseIdBackend implements IdBackend {
   Future<List<PersonRecord>> people(List<String> ids) async {
     final peopleRead = Future.wait([
       for (final id in ids)
-        _retried(
+        retried(
           () => _client.rpc<Map<String, dynamic>>(
             'person_full',
             params: {'p_id': id},
           ),
         ),
     ]);
-    final namesRead = _retried(
+    final namesRead = retried(
       () => _client
           .from('person_name')
           .select('person_id, locale, family_name, given_name, patronymic')
@@ -192,7 +193,7 @@ final class SupabaseIdBackend implements IdBackend {
 
   @override
   Future<List<ManagedPerson>> managedPeople(String userId) async {
-    final rows = await _retried(
+    final rows = await retried(
       () => _client
           .from('person_manager')
           .select('person_id, relation')
@@ -212,7 +213,7 @@ final class SupabaseIdBackend implements IdBackend {
 
   @override
   Future<bool> isOperator(String userId) async {
-    final row = await _retried(
+    final row = await retried(
       () => _client
           .from('platform_staff')
           .select('role')
@@ -225,7 +226,7 @@ final class SupabaseIdBackend implements IdBackend {
 
   @override
   Future<PendingClaim?> pendingClaim(String userId) async {
-    final row = await _retried(
+    final row = await retried(
       () => _client
           .from('profile_request')
           .select('id, person_id, created_at')
@@ -256,25 +257,6 @@ final class SupabaseIdBackend implements IdBackend {
 /// Per auth client, the last stream error a backend forwarded (see
 /// `_onAuthError`). It lives and goes with the client.
 final _forwardedAuthError = Expando<Object>('forwarded auth error');
-
-/// PostgREST can reject a token GoTrue has just issued as "JWT issued at
-/// future" (PGRST303). On the local stack, one of three parallel reads with
-/// the same fresh token failed so, and the same request a moment later
-/// passed. Such a read is retried once.
-Future<T> _retried<T>(Future<T> Function() read) async {
-  try {
-    return await read();
-  } on PostgrestException catch (e) {
-    if (!_issuedAtFuture(e)) rethrow;
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    return read();
-  }
-}
-
-/// `maybeSingle()` reports a PostgREST error as code 401 with the raw JSON
-/// body as the message.
-bool _issuedAtFuture(PostgrestException e) =>
-    e.code == 'PGRST303' || e.message.contains('"PGRST303"');
 
 PersonRecord _personRecord(
   Map<String, dynamic> p,

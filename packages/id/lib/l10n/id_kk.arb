@@ -8,5 +8,19 @@
   "errorCancelled": "Кіру тоқтатылды.",
   "errorGoogleUnavailable": "Google арқылы кіру қазір қолжетімсіз. Пошта арқылы кіріңіз.",
   "errorSessionExpired": "Сеанс аяқталды. Қайта кіріңіз.",
-  "errorUnknown": "Бірдеңе дұрыс болмады. Қайта көріңіз."
+  "errorUnknown": "Бірдеңе дұрыс болмады. Қайта көріңіз.",
+  "registryErrorNamesRequired": "Тегі мен атын кемінде бір тілде көрсетіңіз.",
+  "registryErrorNamesInvalid": "Аты қате жазылған. Тексеріп, қайта көріңіз.",
+  "registryErrorBirthDateRequired": "Туған күнді көрсетіңіз.",
+  "registryErrorAlreadyRegistered": "Сізде Nysana ID профилі бұрыннан бар.",
+  "registryErrorMinorRequiresGuardian": "Баланың профилін ата-анасы немесе өкілі ашады; кейін бала оны «Бұл мен» арқылы өзіне ала алады",
+  "registryErrorProfileOwned": "Профиль басқа аккаунтқа байланған",
+  "registryErrorRequestPending": "Бұл профильге өтінім бұрын жіберілген.",
+  "registryErrorUnknownPerson": "Бұл жазба тізілімде енді жоқ. Өзіңізді қайта іздеңіз.",
+  "registryErrorGuardianConsentRequired": "Бала профиліне ата-анасының немесе өкілінің келісім белгісі қажет.",
+  "registryErrorRelationInvalid": "Бұл адамға кім болып келетініңізді көрсетіңіз.",
+  "registryErrorMinorBirthDateLocked": "Бала профиліндегі туған күнді тек платформа әкімшісі өзгерте алады.",
+  "registryErrorNotAuthorized": "Бұл әрекетке құқығыңыз жоқ. Қайта кіріп, қайталаңыз.",
+  "registryErrorNetwork": "Байланыс жоқ. Интернетті тексеріп, қайта көріңіз.",
+  "registryErrorUnknown": "Бірдеңе дұрыс болмады. Қайта көріңіз."
 }

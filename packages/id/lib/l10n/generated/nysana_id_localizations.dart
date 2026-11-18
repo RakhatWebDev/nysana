@@ -156,6 +156,90 @@ abstract class NysanaIdLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again.'**
   String get errorUnknown;
+
+  /// RegistryError.namesRequired: no name form has both a family and a given name (server: names_required).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a family name and a given name in at least one language.'**
+  String get registryErrorNamesRequired;
+
+  /// RegistryError.namesInvalid: a name is malformed (server: names_invalid).
+  ///
+  /// In en, this message translates to:
+  /// **'The name is written incorrectly. Check it and try again.'**
+  String get registryErrorNamesInvalid;
+
+  /// RegistryError.birthDateRequired: the date of birth is missing (server: birth_date_required).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the date of birth.'**
+  String get registryErrorBirthDateRequired;
+
+  /// RegistryError.alreadyRegistered: the signed-in account already has its own profile (server: already_registered).
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a Nysana ID profile.'**
+  String get registryErrorAlreadyRegistered;
+
+  /// RegistryError.minorRequiresGuardian: a person under 18 cannot register themselves; a parent or guardian creates the profile and the child claims it later with the «This is me» button (server: minor_requires_guardian).
+  ///
+  /// In en, this message translates to:
+  /// **'A child\'s profile is created by a parent or guardian; later the child can take it over with “This is me”'**
+  String get registryErrorMinorRequiresGuardian;
+
+  /// RegistryError.profileOwned: the record already belongs to another account (server: profile_owned).
+  ///
+  /// In en, this message translates to:
+  /// **'The profile is already linked to another account'**
+  String get registryErrorProfileOwned;
+
+  /// RegistryError.requestPending: a request for this profile is already waiting for review (server: request_pending).
+  ///
+  /// In en, this message translates to:
+  /// **'A request for this profile has already been sent.'**
+  String get registryErrorRequestPending;
+
+  /// RegistryError.unknownPerson: the record is no longer in the registry, e.g. merged (server: unknown_person).
+  ///
+  /// In en, this message translates to:
+  /// **'This record is no longer in the registry. Search for yourself again.'**
+  String get registryErrorUnknownPerson;
+
+  /// RegistryError.guardianConsentRequired: a child's profile needs the parent's or guardian's consent mark (server: guardian_consent_required).
+  ///
+  /// In en, this message translates to:
+  /// **'A child\'s profile needs the consent of a parent or guardian.'**
+  String get registryErrorGuardianConsentRequired;
+
+  /// RegistryError.relationInvalid: the relation to the managed person is missing or not one of the allowed values (server: relation_invalid).
+  ///
+  /// In en, this message translates to:
+  /// **'Say how you are related to this person.'**
+  String get registryErrorRelationInvalid;
+
+  /// RegistryError.minorBirthDateLocked: only a platform administrator may change the birth date in a child's profile (server: minor_birth_date_locked).
+  ///
+  /// In en, this message translates to:
+  /// **'Only a platform administrator can change the date of birth in a child\'s profile.'**
+  String get registryErrorMinorBirthDateLocked;
+
+  /// RegistryError.notAuthorized: not signed in or not allowed (server: not_authorized, SQLSTATE 42501).
+  ///
+  /// In en, this message translates to:
+  /// **'You are not allowed to do this. Sign in again and retry.'**
+  String get registryErrorNotAuthorized;
+
+  /// RegistryError.network: the server could not be reached during a registry call.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Check the internet and try again.'**
+  String get registryErrorNetwork;
+
+  /// RegistryError.unknown: any other failure of a registry call, including an unexpected response.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get registryErrorUnknown;
 }
 
 class _NysanaIdLocalizationsDelegate

@@ -35,5 +35,61 @@
   "errorUnknown": "Something went wrong. Try again.",
   "@errorUnknown": {
     "description": "IdError.unknown: any other failure."
+  },
+  "registryErrorNamesRequired": "Enter a family name and a given name in at least one language.",
+  "@registryErrorNamesRequired": {
+    "description": "RegistryError.namesRequired: no name form has both a family and a given name (server: names_required)."
+  },
+  "registryErrorNamesInvalid": "The name is written incorrectly. Check it and try again.",
+  "@registryErrorNamesInvalid": {
+    "description": "RegistryError.namesInvalid: a name is malformed (server: names_invalid)."
+  },
+  "registryErrorBirthDateRequired": "Enter the date of birth.",
+  "@registryErrorBirthDateRequired": {
+    "description": "RegistryError.birthDateRequired: the date of birth is missing (server: birth_date_required)."
+  },
+  "registryErrorAlreadyRegistered": "You already have a Nysana ID profile.",
+  "@registryErrorAlreadyRegistered": {
+    "description": "RegistryError.alreadyRegistered: the signed-in account already has its own profile (server: already_registered)."
+  },
+  "registryErrorMinorRequiresGuardian": "A child's profile is created by a parent or guardian; later the child can take it over with “This is me”",
+  "@registryErrorMinorRequiresGuardian": {
+    "description": "RegistryError.minorRequiresGuardian: a person under 18 cannot register themselves; a parent or guardian creates the profile and the child claims it later with the «This is me» button (server: minor_requires_guardian)."
+  },
+  "registryErrorProfileOwned": "The profile is already linked to another account",
+  "@registryErrorProfileOwned": {
+    "description": "RegistryError.profileOwned: the record already belongs to another account (server: profile_owned)."
+  },
+  "registryErrorRequestPending": "A request for this profile has already been sent.",
+  "@registryErrorRequestPending": {
+    "description": "RegistryError.requestPending: a request for this profile is already waiting for review (server: request_pending)."
+  },
+  "registryErrorUnknownPerson": "This record is no longer in the registry. Search for yourself again.",
+  "@registryErrorUnknownPerson": {
+    "description": "RegistryError.unknownPerson: the record is no longer in the registry, e.g. merged (server: unknown_person)."
+  },
+  "registryErrorGuardianConsentRequired": "A child's profile needs the consent of a parent or guardian.",
+  "@registryErrorGuardianConsentRequired": {
+    "description": "RegistryError.guardianConsentRequired: a child's profile needs the parent's or guardian's consent mark (server: guardian_consent_required)."
+  },
+  "registryErrorRelationInvalid": "Say how you are related to this person.",
+  "@registryErrorRelationInvalid": {
+    "description": "RegistryError.relationInvalid: the relation to the managed person is missing or not one of the allowed values (server: relation_invalid)."
+  },
+  "registryErrorMinorBirthDateLocked": "Only a platform administrator can change the date of birth in a child's profile.",
+  "@registryErrorMinorBirthDateLocked": {
+    "description": "RegistryError.minorBirthDateLocked: only a platform administrator may change the birth date in a child's profile (server: minor_birth_date_locked)."
+  },
+  "registryErrorNotAuthorized": "You are not allowed to do this. Sign in again and retry.",
+  "@registryErrorNotAuthorized": {
+    "description": "RegistryError.notAuthorized: not signed in or not allowed (server: not_authorized, SQLSTATE 42501)."
+  },
+  "registryErrorNetwork": "No connection. Check the internet and try again.",
+  "@registryErrorNetwork": {
+    "description": "RegistryError.network: the server could not be reached during a registry call."
+  },
+  "registryErrorUnknown": "Something went wrong. Try again.",
+  "@registryErrorUnknown": {
+    "description": "RegistryError.unknown: any other failure of a registry call, including an unexpected response."
   }
 }

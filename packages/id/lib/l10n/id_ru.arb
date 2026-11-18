@@ -8,5 +8,19 @@
   "errorCancelled": "Вход отменён.",
   "errorGoogleUnavailable": "Вход через Google сейчас недоступен. Войдите по почте.",
   "errorSessionExpired": "Сеанс завершён. Войдите снова.",
-  "errorUnknown": "Что-то пошло не так. Попробуйте снова."
+  "errorUnknown": "Что-то пошло не так. Попробуйте снова.",
+  "registryErrorNamesRequired": "Укажите фамилию и имя хотя бы на одном языке.",
+  "registryErrorNamesInvalid": "Имя записано с ошибкой. Проверьте его и попробуйте снова.",
+  "registryErrorBirthDateRequired": "Укажите дату рождения.",
+  "registryErrorAlreadyRegistered": "У вас уже есть профиль Nysana ID.",
+  "registryErrorMinorRequiresGuardian": "Профиль ребёнка создаёт родитель или представитель; позже ребёнок сможет забрать его через «Это я»",
+  "registryErrorProfileOwned": "Профиль уже привязан к другому аккаунту",
+  "registryErrorRequestPending": "Заявка на этот профиль уже отправлена.",
+  "registryErrorUnknownPerson": "Этой записи больше нет в реестре. Поищите себя снова.",
+  "registryErrorGuardianConsentRequired": "Для профиля ребёнка нужна отметка согласия родителя или представителя.",
+  "registryErrorRelationInvalid": "Укажите, кем вы приходитесь этому человеку.",
+  "registryErrorMinorBirthDateLocked": "Дату рождения в детском профиле может изменить только администратор платформы.",
+  "registryErrorNotAuthorized": "Нет прав на это действие. Войдите снова и повторите.",
+  "registryErrorNetwork": "Нет связи. Проверьте интернет и попробуйте снова.",
+  "registryErrorUnknown": "Что-то пошло не так. Попробуйте снова."
 }

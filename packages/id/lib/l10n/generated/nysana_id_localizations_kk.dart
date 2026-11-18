@@ -38,4 +38,57 @@ class NysanaIdLocalizationsKk extends NysanaIdLocalizations {
 
   @override
   String get errorUnknown => 'Бірдеңе дұрыс болмады. Қайта көріңіз.';
+
+  @override
+  String get registryErrorNamesRequired =>
+      'Тегі мен атын кемінде бір тілде көрсетіңіз.';
+
+  @override
+  String get registryErrorNamesInvalid =>
+      'Аты қате жазылған. Тексеріп, қайта көріңіз.';
+
+  @override
+  String get registryErrorBirthDateRequired => 'Туған күнді көрсетіңіз.';
+
+  @override
+  String get registryErrorAlreadyRegistered =>
+      'Сізде Nysana ID профилі бұрыннан бар.';
+
+  @override
+  String get registryErrorMinorRequiresGuardian =>
+      'Баланың профилін ата-анасы немесе өкілі ашады; кейін бала оны «Бұл мен» арқылы өзіне ала алады';
+
+  @override
+  String get registryErrorProfileOwned => 'Профиль басқа аккаунтқа байланған';
+
+  @override
+  String get registryErrorRequestPending =>
+      'Бұл профильге өтінім бұрын жіберілген.';
+
+  @override
+  String get registryErrorUnknownPerson =>
+      'Бұл жазба тізілімде енді жоқ. Өзіңізді қайта іздеңіз.';
+
+  @override
+  String get registryErrorGuardianConsentRequired =>
+      'Бала профиліне ата-анасының немесе өкілінің келісім белгісі қажет.';
+
+  @override
+  String get registryErrorRelationInvalid =>
+      'Бұл адамға кім болып келетініңізді көрсетіңіз.';
+
+  @override
+  String get registryErrorMinorBirthDateLocked =>
+      'Бала профиліндегі туған күнді тек платформа әкімшісі өзгерте алады.';
+
+  @override
+  String get registryErrorNotAuthorized =>
+      'Бұл әрекетке құқығыңыз жоқ. Қайта кіріп, қайталаңыз.';
+
+  @override
+  String get registryErrorNetwork =>
+      'Байланыс жоқ. Интернетті тексеріп, қайта көріңіз.';
+
+  @override
+  String get registryErrorUnknown => 'Бірдеңе дұрыс болмады. Қайта көріңіз.';
 }
