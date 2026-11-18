@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nysana/app/unconfigured_id_repository.dart';
 import 'package:nysana_id/nysana_id.dart';
 
 void main() {

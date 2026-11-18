@@ -1,4 +1,6 @@
-import 'package:nysana_id/nysana_id.dart';
+import 'id_error.dart';
+import 'id_repository.dart';
+import 'session.dart';
 
 /// Nysana ID for a build without server settings (`AppConfig.isConfigured`
 /// is false: CI, a build without defines). Always a guest; sign-in is not

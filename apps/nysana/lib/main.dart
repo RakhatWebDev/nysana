@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
-import 'app/unconfigured_id_repository.dart';
 import 'shared/config.dart';
 import 'shared/preferences.dart';
 

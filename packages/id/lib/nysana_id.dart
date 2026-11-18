@@ -20,3 +20,4 @@ export 'src/registry/registry_types.dart';
 export 'src/registry/supabase_registry_repository.dart';
 export 'src/session.dart';
 export 'src/supabase_id_backend.dart';
+export 'src/unconfigured_id_repository.dart';

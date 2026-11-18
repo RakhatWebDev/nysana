@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nysana/app/not_found_screen.dart';
-import 'package:nysana/app/unconfigured_id_repository.dart';
 import 'package:nysana/shared/config.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
