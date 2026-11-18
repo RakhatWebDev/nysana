@@ -28,24 +28,34 @@ final class SessionRestoring extends Session {
 
 /// Nobody is signed in. A guest sees public content (spec §3.1).
 final class GuestSession extends Session {
-  const GuestSession({this.reason});
+  const GuestSession({this.reason, this.notice = 0});
 
   /// Why the person became a guest when it was not their own doing:
   /// [IdError.sessionExpired] right after the session could not be renewed
-  /// or was ended elsewhere, or the error of a sign-in that no call started
-  /// (the Google-rendered button on the web). Null otherwise. It is set
-  /// once: the next session change replaces it.
+  /// or was ended elsewhere, or the error of a sign-in that no call started:
+  /// the Google-rendered button on the web, or the return from the web
+  /// OAuth redirect (an error in the URL, a failed code exchange). Null
+  /// otherwise. It is set once: the next session change replaces it.
+  ///
+  /// Show it through a listener (one notice per new value), never from a
+  /// watch: only `IdNoticeListener` (packages/id_ui) renders it.
   final IdError? reason;
+
+  /// 0, or one more than the previous GuestSession's notice when the same
+  /// non-null reason is reported again while the person is still a guest.
+  final int notice;
 
   @override
   bool operator ==(Object other) =>
-      other is GuestSession && other.reason == reason;
+      other is GuestSession && other.reason == reason && other.notice == notice;
 
   @override
-  int get hashCode => Object.hash(GuestSession, reason);
+  int get hashCode => Object.hash(GuestSession, reason, notice);
 
   @override
-  String toString() => 'GuestSession(reason: $reason)';
+  String toString() => notice == 0
+      ? 'GuestSession(reason: $reason)'
+      : 'GuestSession(reason: $reason, notice: $notice)';
 }
 
 /// Someone is signed in.

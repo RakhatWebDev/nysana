@@ -236,4 +236,16 @@ void main() {
       expect(adapter().button(locale: 'kk'), isA<Widget>());
     });
   });
+
+  test(
+    'the web adapter is a GoogleRenderedButton; the Android adapter is not',
+    () {
+      final GoogleAuthAdapter web = WebGoogleAuthAdapter(clientId: 'web-id');
+      final GoogleAuthAdapter android = AndroidGoogleAuthAdapter(
+        serverClientId: 'web-id',
+      );
+      expect(web, isA<GoogleRenderedButton>());
+      expect(android, isNot(isA<GoogleRenderedButton>()));
+    },
+  );
 }

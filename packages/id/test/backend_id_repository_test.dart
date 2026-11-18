@@ -324,6 +324,22 @@ void main() {
       },
     );
 
+    test('a repeated identical background failure is emitted again', () async {
+      final seen = <Session>[];
+      final sub = repo.sessions.listen(seen.add);
+      addTearDown(sub.cancel);
+      const failure = AuthApiException('Bad ID token', statusCode: '400');
+      backend.backgroundSignInFails(failure);
+      await settle();
+      backend.backgroundSignInFails(failure);
+      await settle();
+      expect(seen, [
+        const GuestSession(),
+        const GuestSession(reason: IdError.unknown),
+        const GuestSession(reason: IdError.unknown, notice: 1),
+      ]);
+    });
+
     test('closing the Google button popup is not an error', () async {
       backend.backgroundSignInFails(
         const GoogleSignInException(code: GoogleSignInExceptionCode.canceled),

@@ -217,7 +217,16 @@ final class BackendIdRepository implements IdRepository {
     // settle the session first.
     if (_current is SessionRestoring) _onAuthChange();
     if (mapped == IdError.cancelled) return;
-    if (_current is GuestSession) _emit(GuestSession(reason: mapped));
+    // The same failure again is a new value (notice + 1), so a listener
+    // shows it again.
+    if (_current case final GuestSession current) {
+      _emit(
+        GuestSession(
+          reason: mapped,
+          notice: current.reason == mapped ? current.notice + 1 : 0,
+        ),
+      );
+    }
   }
 
   Future<IdResult> _startRead(String userId) =>

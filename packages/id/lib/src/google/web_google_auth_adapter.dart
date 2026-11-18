@@ -7,6 +7,7 @@ import 'gis_button_stub.dart'
     if (dart.library.js_interop) 'gis_button_web.dart'
     as gis;
 import 'google_auth_adapter.dart';
+import 'google_rendered_button.dart';
 
 /// Google sign-in on the web (task 3, R3.4): Google Identity Services, «the
 /// popup», with Supabase's OAuth redirect as «the fallback».
@@ -23,7 +24,8 @@ import 'google_auth_adapter.dart';
 /// feeds One Tap dismissals into `authenticationEvents`, which this adapter
 /// turns into [GoogleRedirect], so a dismissed card would navigate to
 /// Google without a click (`test/one_tap_guard_test.dart` checks `lib/`).
-final class WebGoogleAuthAdapter implements GoogleAuthAdapter {
+final class WebGoogleAuthAdapter
+    implements GoogleAuthAdapter, GoogleRenderedButton {
   /// [clientId] is the web OAuth client id (Google Cloud). [loadTimeout]
   /// bounds the wait for the GIS script.
   WebGoogleAuthAdapter({
@@ -50,6 +52,7 @@ final class WebGoogleAuthAdapter implements GoogleAuthAdapter {
   /// no error handler or time limit of its own, so a blocked script would
   /// leave it pending forever. A later call waits for the same load again,
   /// so a slow load that finishes after all turns this true.
+  @override
   Future<bool> get available async {
     try {
       await _start().timeout(_loadTimeout);
@@ -61,6 +64,7 @@ final class WebGoogleAuthAdapter implements GoogleAuthAdapter {
 
   /// Google's sign-in button (web only; an empty box elsewhere). Show it only
   /// after [available] is true. [locale] is kk, ru or en.
+  @override
   Widget button({String? locale}) => gis.renderButton(locale: locale);
 
   /// GIS cannot be opened from the app's own button: the redirect.

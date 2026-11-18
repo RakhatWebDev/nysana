@@ -19,3 +19,15 @@ bool isMinorOn({
   final born = DateTime.utc(birthDate.year, birthDate.month, birthDate.day);
   return born.isAfter(cutoff);
 }
+
+/// Whether a person born on [birthDate] is under 18 today: the find flow's
+/// device check before `register_self`, which raises
+/// `minor_requires_guardian` by the same rule (today as a UTC date,
+/// 29 February clamped like Postgres). Only [birthDate]'s year, month and
+/// day count. [clock] is for tests.
+bool isMinorToday(DateTime birthDate, {DateTime Function()? clock}) =>
+    isMinorOn(
+      birthDate: birthDate,
+      isMinorProfile: false,
+      today: (clock ?? DateTime.now)(),
+    );

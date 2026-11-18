@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
@@ -14,6 +15,25 @@ void main() {
         predicate(
           (Object e) =>
               e.toString().contains('idRepositoryProvider is not set'),
+        ),
+      ),
+    );
+  });
+
+  test('googleAuthAdapterProvider is null until the app overrides it', () {
+    final container = ProviderContainer.test();
+    expect(container.read(googleAuthAdapterProvider), isNull);
+  });
+
+  test('registryRepositoryProvider throws until the app overrides it', () {
+    final container = ProviderContainer.test();
+    expect(
+      () => container.read(registryRepositoryProvider),
+      throwsA(
+        isA<ProviderException>().having(
+          (e) => e.exception,
+          'exception',
+          isA<UnimplementedError>(),
         ),
       ),
     );

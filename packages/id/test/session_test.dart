@@ -87,6 +87,45 @@ void main() {
     });
   });
 
+  test('GuestSession compares reason and notice', () {
+    const first = GuestSession(reason: IdError.unknown);
+    const again = GuestSession(reason: IdError.unknown, notice: 1);
+    expect(first, const GuestSession(reason: IdError.unknown, notice: 0));
+    expect(first, isNot(again));
+    expect(again, const GuestSession(reason: IdError.unknown, notice: 1));
+    expect(
+      again.hashCode,
+      const GuestSession(reason: IdError.unknown, notice: 1).hashCode,
+    );
+    expect(
+      again,
+      isNot(const GuestSession(reason: IdError.network, notice: 1)),
+    );
+    // Test names built from '$session' stay as they were for notice 0.
+    expect('$first', 'GuestSession(reason: IdError.unknown)');
+    expect('$again', 'GuestSession(reason: IdError.unknown, notice: 1)');
+  });
+
+  test('isMinorToday turns at the 18th birthday as a UTC date, like the '
+      'server', () {
+    final born = DateTime(2008, 11, 18);
+    // 03:00 at +05:00 is still the 17th in UTC.
+    expect(
+      isMinorToday(
+        born,
+        clock: () => DateTime.parse('2026-11-18T03:00:00+05:00'),
+      ),
+      isTrue,
+    );
+    expect(
+      isMinorToday(
+        born,
+        clock: () => DateTime.parse('2026-11-18T05:00:00+05:00'),
+      ),
+      isFalse,
+    );
+  });
+
   test('value equality', () {
     expect(const GuestSession(), const GuestSession());
     expect(

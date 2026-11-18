@@ -99,6 +99,52 @@ await tester.pumpWidget(ProviderScope(
 expect(id.calls, ['verifyEmailCode(a@b.kz, 123456)']);
 ```
 
+## Registry
+
+`RegistryRepository` is the signed-in person's registry (spec §3.2), over
+the Nysana ID RPCs:
+
+- `findCandidates(names, birthYear:, languageCode:)`:
+  `find_person_candidates`, at most 10 `PersonCandidate`s by number.
+- `registerSelf(names:, birthDate:, sex:, country:, confirmNew:,
+  languageCode:)`: `register_self`, `Registered` (with the Nysana ID
+  number) or, when `confirmNew` is false and similar records exist,
+  `CandidatesFound`. Only the birth date's year, month and day are sent.
+  `isMinorToday(birthDate)` is the server's under-18 rule on the device.
+- `requestProfile(personId, note:)`: `request_profile` («Это я»), the
+  request's id. A platform administrator reviews it.
+- `setLocale(languageCode)`: writes `app_user.locale`.
+
+`PersonNamesInput` holds the kk, ru and latin forms (`toJson()` is the
+RPCs' `p_names`). Commands never throw: they return `RegistryResult`,
+`RegistryOk(value)` or `RegistryFailed(RegistryError)`, and the person sees
+`NysanaIdLocalizations.of(context).registryMessage(error)`.
+
+The locale: `find_person_candidates` names the candidates in the caller's
+`app_user.locale`, so `findCandidates` and `registerSelf` first write the
+UI language (kk, ru, en) there, but only when it differs from the last
+value written for the signed-in user. A failed write is that call's
+failure, and the RPC is not sent. `requestProfile` writes none;
+`setLocale` always writes.
+
+`SupabaseRegistryRepository(client, onError:)` is the real one, over the
+same client as `SupabaseIdBackend`; `registryRepositoryProvider` throws
+until the app overrides it. Widget tests use `FakeRegistryRepository`
+(`package:nysana_id/testing.dart`): `on…` handlers, set each in its own
+statement, and `calls` such as `setLocale(ru)`,
+`findCandidates({"latin":{…}}, 1990)`, `registerSelf(confirmNew: false)`
+and `requestProfile(p1)`.
+
+A build without server settings (CI, no defines) uses
+`UnconfiguredIdRepository` (always a guest) and
+`UnconfiguredRegistryRepository` (every call fails with `unknown`).
+
+Google in the UI: `googleAuthAdapterProvider` is null (no Google UI) until
+the app overrides it with the one adapter it gives `SupabaseIdBackend`.
+A `GoogleRenderedButton` (`WebGoogleAuthAdapter`) shows Google's own
+`button()` while `available` is true; otherwise the app's own button calls
+`signInWithGoogle()`.
+
 ## Commands
 
 From `packages/id`:
