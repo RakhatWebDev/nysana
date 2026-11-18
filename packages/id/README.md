@@ -170,12 +170,14 @@ Without it, sending the code fails with HTTP 500 (`unexpected_failure`,
 `supabase/templates/magic_link.html` puts the 6-digit code into the email.
 
 ```sh
-# from the repository root
+# from the repository root; start the stack WITH Mailpit (it is not in -x).
+# A stack started earlier with `-x …,mailpit,…` must be stopped first:
+#   npx supabase stop
 npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,postgres-meta
 npx supabase db reset
 
 cd packages/id
-flutter test -t it --run-skipped
+flutter test -t it --run-skipped   # both files: email_sign_in_test.dart, registry_test.dart
 ```
 
 The address and keys come from `npx supabase status -o env`, or from
