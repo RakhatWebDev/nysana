@@ -4,10 +4,14 @@ import 'package:nysana_id/nysana_id.dart';
 
 import '../features/home/home_screen.dart';
 import '../features/league/league_screen.dart';
+import '../features/profile/add_ward_screen.dart';
+import '../features/profile/edit_person_screen.dart';
 import '../features/profile/me_screen.dart';
 import '../features/profile/nysana_no.dart';
 import '../features/profile/public_person_screen.dart';
 import '../features/profile/sign_in_screen.dart';
+import '../features/profile/ward_screen.dart';
+import '../features/profile/wards_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
 import '../features/training/training_screen.dart';
 import 'not_found_screen.dart';
@@ -62,8 +66,33 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
             GoRoute(
               path: '/me',
               builder: (_, _) => const MeScreen(),
-              // Profile's own screens are added here by later tasks.
-              routes: [],
+              // Profile's own screens: a ward and its form, one's own form
+              // (`/me/person/<own id>/edit`), the wards and a new one.
+              routes: [
+                GoRoute(
+                  path: 'wards',
+                  builder: (_, _) => const WardsScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'new',
+                      builder: (_, _) => const AddWardScreen(),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'person/:id',
+                  builder: (_, state) =>
+                      WardScreen(personId: state.pathParameters['id']!),
+                  routes: [
+                    GoRoute(
+                      path: 'edit',
+                      builder: (_, state) => EditPersonScreen(
+                        personId: state.pathParameters['id']!,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),

@@ -7,6 +7,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import 'own_profile_view.dart';
 import 'preferences_section.dart';
 
 /// Profile (`/me`): the person's Nysana ID, or an invitation to sign in,
@@ -41,22 +42,26 @@ class MeScreen extends ConsumerWidget {
           ),
         ),
       AsyncData(
-        value: SignedInSession(profile: ProfileNone() || ProfileLoaded()),
-      ) =>
-        Column(
-          children: [
-            EmptyState(
-              icon: Icons.badge_outlined,
-              title: l10n.profilePlaceholder,
-            ),
-            NysanaButton(
-              label: l10n.profileSignOut,
-              variant: NysanaButtonVariant.text,
-              onPressed: () =>
-                  unawaited(ref.read(idRepositoryProvider).signOut()),
-            ),
-          ],
+        value: SignedInSession(
+          profile: ProfileLoaded(:final profile),
+          :final wards,
         ),
+      ) =>
+        OwnProfileView(profile: profile, wards: wards),
+      AsyncData(value: SignedInSession(profile: ProfileNone())) => Column(
+        children: [
+          EmptyState(
+            icon: Icons.badge_outlined,
+            title: l10n.profilePlaceholder,
+          ),
+          NysanaButton(
+            label: l10n.profileSignOut,
+            variant: NysanaButtonVariant.text,
+            onPressed: () =>
+                unawaited(ref.read(idRepositoryProvider).signOut()),
+          ),
+        ],
+      ),
       // Loading, SessionRestoring and ProfileLoading: a spinner, so the
       // invitation never flashes while the stored session is read.
       _ => const Padding(

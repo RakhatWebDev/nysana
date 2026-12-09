@@ -7,6 +7,7 @@ import 'package:nysana/app/router.dart';
 import 'package:nysana/shared/config.dart';
 import 'package:nysana/shared/preferences.dart';
 import 'package:nysana_id/nysana_id.dart';
+import 'package:nysana_id/testing.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const testConfig = AppConfig(
   apiUrl: 'http://127.0.0.1:54321',
   anonKey: 'test-anon-key',
+  publicUrl: 'https://nysana.test',
 );
 
 /// The running app of a widget test.
@@ -28,7 +30,8 @@ final class AppHarness {
   String get location => router.state.uri.toString();
 }
 
-/// Pumps [NysanaApp] on [location] with [id] as the repository.
+/// Pumps [NysanaApp] on [location] with [id] as the repository and
+/// [profile] (an empty `FakeProfileRepository` by default) for profiles.
 ///
 /// A first launch starts from the preferences in [saved]. With [relaunch],
 /// the previous app is torn down and the preferences store it wrote is
@@ -42,6 +45,7 @@ final class AppHarness {
 Future<AppHarness> pumpApp(
   WidgetTester tester, {
   required IdRepository id,
+  ProfileRepository? profile,
   String location = '/',
   AppConfig config = testConfig,
   Map<String, Object> saved = const {},
@@ -64,6 +68,9 @@ Future<AppHarness> pumpApp(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         idRepositoryProvider.overrideWithValue(id),
+        profileRepositoryProvider.overrideWithValue(
+          profile ?? FakeProfileRepository(),
+        ),
         appConfigProvider.overrideWithValue(config),
         routerProvider.overrideWith((ref) {
           router = createRouter(initialLocation: location);
@@ -85,3 +92,24 @@ Finder tab(String label) => find.descendant(
 
 /// The ru tab labels, in bar order.
 const ruTabs = ['Главная', 'Турниры', 'Лига', 'Тренировки', 'Профиль'];
+
+/// A public page for [number] (`person_public`), with a ru name.
+PublicPerson publicPerson(
+  int number, {
+  String ru = 'Тестов Айдар',
+  String? country = 'KZ',
+  bool isMinor = false,
+}) => PublicPerson(
+  nysanaNo: number,
+  nysanaNoText: formatNysanaNo(number),
+  displayNameKk: ru,
+  displayNameRu: ru,
+  displayNameEn: 'Testov Aidar',
+  country: country,
+  isMinor: isMinor,
+);
+
+/// Profiles with public pages for KZ-10001 and KZ-0042.
+FakeProfileRepository publicProfiles() => FakeProfileRepository()
+  ..publicPeople[10001] = publicPerson(10001)
+  ..publicPeople[42] = publicPerson(42);

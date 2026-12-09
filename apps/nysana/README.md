@@ -44,6 +44,7 @@ yet).
 | `NYSANA_ANON_KEY` | the anon (publishable) key | not configured |
 | `NYSANA_GOOGLE_WEB_CLIENT_ID` | web OAuth client id (also the Android server client id) | no Google sign-in |
 | `NYSANA_OAUTH_REDIRECT_URL` | where Google's page returns to on the web | the app's own origin |
+| `NYSANA_PUBLIC_URL` | the web address profile links and QR codes point to (`…/p/KZ-10001`) | the web app's own origin; no link on Android |
 
 `config/example.json` lists them. Put real values in `config/<name>.json`
 (gitignored; only `example.json` is committed) and pass
@@ -65,7 +66,8 @@ only):
   "NYSANA_API_URL": "http://127.0.0.1:54321",
   "NYSANA_ANON_KEY": "<local anon key>",
   "NYSANA_GOOGLE_WEB_CLIENT_ID": "",
-  "NYSANA_OAUTH_REDIRECT_URL": ""
+  "NYSANA_OAUTH_REDIRECT_URL": "",
+  "NYSANA_PUBLIC_URL": ""
 }
 ```
 
