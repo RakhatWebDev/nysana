@@ -24,6 +24,8 @@ class NysanaApp extends ConsumerWidget {
       darkTheme: NysanaTheme.dark(),
       themeMode: ref.watch(appThemeModeProvider),
       locale: ref.watch(appLocaleProvider),
+      // A session ended elsewhere, a failed Google return: one SnackBar.
+      builder: (context, child) => IdNoticeListener(child: child!),
       supportedLocales: NysanaAppLocalizations.supportedLocales,
       localizationsDelegates: const [
         NysanaAppLocalizations.delegate,

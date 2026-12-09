@@ -7,6 +7,7 @@ import 'package:nysana/app/router.dart';
 import 'package:nysana/shared/config.dart';
 import 'package:nysana/shared/preferences.dart';
 import 'package:nysana_id/nysana_id.dart';
+import 'package:nysana_id/testing.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,7 +29,8 @@ final class AppHarness {
   String get location => router.state.uri.toString();
 }
 
-/// Pumps [NysanaApp] on [location] with [id] as the repository.
+/// Pumps [NysanaApp] on [location] with [id] as the repository, [registry]
+/// (a [FakeRegistryRepository] by default) and [google] (none by default).
 ///
 /// A first launch starts from the preferences in [saved]. With [relaunch],
 /// the previous app is torn down and the preferences store it wrote is
@@ -42,6 +44,8 @@ final class AppHarness {
 Future<AppHarness> pumpApp(
   WidgetTester tester, {
   required IdRepository id,
+  RegistryRepository? registry,
+  GoogleAuthAdapter? google,
   String location = '/',
   AppConfig config = testConfig,
   Map<String, Object> saved = const {},
@@ -64,6 +68,10 @@ Future<AppHarness> pumpApp(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         idRepositoryProvider.overrideWithValue(id),
+        registryRepositoryProvider.overrideWithValue(
+          registry ?? FakeRegistryRepository(),
+        ),
+        googleAuthAdapterProvider.overrideWithValue(google),
         appConfigProvider.overrideWithValue(config),
         routerProvider.overrideWith((ref) {
           router = createRouter(initialLocation: location);

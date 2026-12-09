@@ -66,6 +66,23 @@ Future<void> main() async {
           idRepositoryProvider.overrideWithValue(
             const UnconfiguredIdRepository(),
           ),
+        registryRepositoryProvider.overrideWithValue(
+          config.isConfigured
+              ? SupabaseRegistryRepository(
+                  Supabase.instance.client,
+                  onError: (e, st) => developer.log(
+                    'nysana_id registry error',
+                    name: 'nysana_id',
+                    error: e,
+                    stackTrace: st,
+                  ),
+                )
+              : const UnconfiguredRegistryRepository(),
+        ),
+        // Google's UI only when the build has a Google client id; the same
+        // adapter the backend uses.
+        if (config.isConfigured && config.googleWebClientId.isNotEmpty)
+          googleAuthAdapterProvider.overrideWithValue(google),
       ],
       child: const NysanaApp(),
     ),

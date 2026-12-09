@@ -6,6 +6,7 @@ import '../features/home/home_screen.dart';
 import '../features/league/league_screen.dart';
 import '../features/profile/me_screen.dart';
 import '../features/profile/nysana_no.dart';
+import '../features/profile/onboarding/find_self_screen.dart';
 import '../features/profile/public_person_screen.dart';
 import '../features/profile/sign_in_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
@@ -62,8 +63,14 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
             GoRoute(
               path: '/me',
               builder: (_, _) => const MeScreen(),
-              // Profile's own screens are added here by later tasks.
-              routes: [],
+              // Profile's own screens; later tasks add theirs here.
+              routes: [
+                // Find oneself in the registry or register (task 5).
+                GoRoute(
+                  path: 'find',
+                  builder: (_, _) => const FindSelfScreen(),
+                ),
+              ],
             ),
           ],
         ),

@@ -65,10 +65,6 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get profileSignInTitle => 'Кіру';
 
   @override
-  String get profileSignInPlaceholder =>
-      'Мұнда пошта және Google арқылы кіру болады';
-
-  @override
   String get profileSignInUnavailable =>
       'Бұл нұсқа серверге қосылмаған — кіру мүмкін емес';
 
@@ -102,4 +98,155 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get settingsThemeDark => 'Қараңғы';
+
+  @override
+  String get onboardingTitle => 'Өзіңізді тізілімнен табыңыз';
+
+  @override
+  String get onboardingIntro =>
+      'Сіз тізілімде бар болуыңыз мүмкін: жарыс нәтижелері бойынша немесе профильді жаттықтырушы не ата-ана ашқан. Аты-жөніңізді және туған жылыңызды енгізіңіз.';
+
+  @override
+  String get onboardingFamilyName => 'Тегі';
+
+  @override
+  String get onboardingGivenName => 'Аты';
+
+  @override
+  String get onboardingPatronymic => 'Әкесінің аты (міндетті емес)';
+
+  @override
+  String get onboardingLatinHint => 'Төлқұжаттағыдай, латын әрпімен';
+
+  @override
+  String get onboardingBirthYear => 'Туған жылы';
+
+  @override
+  String get onboardingSearch => 'Іздеу';
+
+  @override
+  String get onboardingRequired => 'Толтырыңыз';
+
+  @override
+  String get onboardingYearInvalid => 'Жылды төрт цифрмен енгізіңіз';
+
+  @override
+  String get onboardingResultsTitle => 'Олардың бірі сізсіз бе?';
+
+  @override
+  String get onboardingResultsRecheck =>
+      'Ұқсас жазбалар табылды. Жаңа профиль ашпас бұрын оларды тексеріңіз.';
+
+  @override
+  String get onboardingNoResults => 'Ұқсас жазба жоқ. Өз профиліңізді ашыңыз.';
+
+  @override
+  String get onboardingThisIsMe => 'Бұл менмін';
+
+  @override
+  String get onboardingNotHere => 'Мен мұнда жоқпын';
+
+  @override
+  String get onboardingCreateProfile => 'Профиль ашу';
+
+  @override
+  String get onboardingOwned => 'Аккаунтқа байланған';
+
+  @override
+  String get onboardingNoName => 'Аты көрсетілмеген';
+
+  @override
+  String get onboardingClaimTitle => 'Бұл профильді сұрау керек пе?';
+
+  @override
+  String get onboardingClaimMessage =>
+      'Платформа әкімшісі бұл сіз екеніңізді тексеріп, профильді аккаунтыңызға байлайды. Оған дейін профиль өзгеріссіз қалады.';
+
+  @override
+  String get onboardingClaimConfirm => 'Өтінім жіберу';
+
+  @override
+  String get onboardingRequestedTitle => 'Өтінім жіберілді';
+
+  @override
+  String get onboardingRequestedMessage =>
+      'Оны платформа әкімшісі қарайды. Өтінім мақұлданғанда профиль аккаунтыңызда пайда болады.';
+
+  @override
+  String get onboardingRegisterTitle => 'Сіздің профиліңіз';
+
+  @override
+  String get onboardingBirthDate => 'Туған күні';
+
+  @override
+  String get onboardingBirthDateHint => 'КК.АА.ЖЖЖЖ';
+
+  @override
+  String get onboardingBirthDateInvalid => 'Күнді КК.АА.ЖЖЖЖ түрінде енгізіңіз';
+
+  @override
+  String get onboardingBirthDatePrivate => 'Туған күніңізді тек сіз көресіз.';
+
+  @override
+  String get onboardingSex => 'Жынысы';
+
+  @override
+  String get onboardingSexMale => 'Ер';
+
+  @override
+  String get onboardingSexFemale => 'Әйел';
+
+  @override
+  String get onboardingSexRequired => 'Жынысын таңдаңыз';
+
+  @override
+  String get onboardingCountry => 'Ел';
+
+  @override
+  String get onboardingCountryKZ => 'Қазақстан';
+
+  @override
+  String get onboardingCountryKG => 'Қырғызстан';
+
+  @override
+  String get onboardingCountryUZ => 'Өзбекстан';
+
+  @override
+  String get onboardingCountryRU => 'Ресей';
+
+  @override
+  String get onboardingCountryMN => 'Моңғолия';
+
+  @override
+  String get onboardingCountryCN => 'Қытай';
+
+  @override
+  String get onboardingCountryTR => 'Түркия';
+
+  @override
+  String get onboardingRegister => 'Nysana ID алу';
+
+  @override
+  String get onboardingRegisteredTitle => 'Сіздің Nysana ID нөміріңіз';
+
+  @override
+  String get onboardingRegisteredMessage =>
+      'Ол сіздікі мәңгі: барлық жарыстарда, лигада және жаттығуларда бірдей.';
+
+  @override
+  String get onboardingToProfile => 'Профильге өту';
+
+  @override
+  String get onboardingHasProfile => 'Сізде Nysana ID профилі бар';
+
+  @override
+  String get profileFindSelf => 'Өзімді табу';
+
+  @override
+  String get profileNoneInvite =>
+      'Nysana ID тізілімінен өзіңізді табыңыз немесе профиль ашыңыз';
+
+  @override
+  String get profileClaimPending =>
+      'Профильге өтініміңіз платформа әкімшісін күтуде';
 }
