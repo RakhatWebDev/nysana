@@ -8,6 +8,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../../l10n/generated/nysana_app_localizations.dart';
+import '../pending_claim_refresher.dart';
 import 'onboarding_input.dart';
 
 /// `/me/find`, the first meeting after sign-in (plan task 5): «Найдём вас в
@@ -536,14 +537,21 @@ class _FindSelfScreenState extends ConsumerState<FindSelfScreen> {
     ];
   }
 
-  Widget _requested(BuildContext context, NysanaAppLocalizations l10n) =>
-      EmptyState(
-        icon: Icons.hourglass_top,
-        title: l10n.onboardingRequestedTitle,
-        message: l10n.onboardingRequestedMessage,
-        actionLabel: l10n.onboardingToProfile,
-        onAction: () => context.go('/me'),
-      );
+  Widget _requested(BuildContext context, NysanaAppLocalizations l10n) {
+    final state = EmptyState(
+      icon: Icons.hourglass_top,
+      title: l10n.onboardingRequestedTitle,
+      message: l10n.onboardingRequestedMessage,
+      actionLabel: l10n.onboardingToProfile,
+      onAction: () => context.go('/me'),
+    );
+    // Read the profile again until the administrator decides.
+    final waiting = switch (ref.watch(sessionProvider)) {
+      AsyncData(value: SignedInSession(profile: ProfileNone())) => true,
+      _ => false,
+    };
+    return waiting ? PendingClaimRefresher(child: state) : state;
+  }
 
   Widget _number(BuildContext context, NysanaAppLocalizations l10n) {
     final theme = Theme.of(context);
