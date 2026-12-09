@@ -1,0 +1,236 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'nysana_competitions_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Kazakh (`kk`).
+class NysanaCompetitionsLocalizationsKk
+    extends NysanaCompetitionsLocalizations {
+  NysanaCompetitionsLocalizationsKk([String locale = 'kk']) : super(locale);
+
+  @override
+  String get competitionsLiveNow => 'Қазір өтуде';
+
+  @override
+  String get competitionsUpcoming => 'Жақында';
+
+  @override
+  String get competitionsPast => 'Өткен';
+
+  @override
+  String get competitionsMine => 'Менің турнирлерім';
+
+  @override
+  String get competitionsNotFound => 'Турнир табылмады';
+
+  @override
+  String get competitionsStatusLive => 'Өтуде';
+
+  @override
+  String get competitionsStatusUpcoming => 'Жақында';
+
+  @override
+  String get competitionsStatusFinished => 'Аяқталды';
+
+  @override
+  String competitionsUpdatedAt(String time) {
+    return '$time жаңартылды';
+  }
+
+  @override
+  String get competitionsAutoRefresh =>
+      'Нәтижелер әр 30 секунд сайын өздігінен жаңарады';
+
+  @override
+  String competitionsDistance(String distance) {
+    return 'Қашықтық: $distance';
+  }
+
+  @override
+  String competitionsParticipants(int count) {
+    return '$count қатысушы';
+  }
+
+  @override
+  String get competitionsTabQualification => 'Іріктеу';
+
+  @override
+  String get competitionsTabBracket => 'Тор';
+
+  @override
+  String get competitionsTabResults => 'Қорытынды';
+
+  @override
+  String get competitionsQualificationEmpty => 'Іріктеу әлі басталған жоқ';
+
+  @override
+  String get competitionsBracketEmpty => 'Тор әлі құрылған жоқ';
+
+  @override
+  String get competitionsResultsEmpty =>
+      'Қорытынды орындар тор аяқталғанда шығады';
+
+  @override
+  String get competitionsColumnPlace => 'Орын';
+
+  @override
+  String get competitionsColumnAthlete => 'Спортшы';
+
+  @override
+  String get competitionsColumnTotal => 'Ұпай';
+
+  @override
+  String get competitionsQualified => 'Торға өтті';
+
+  @override
+  String get competitionsTie => 'Орын бөлісу';
+
+  @override
+  String competitionsSeed(int seed) {
+    return 'Себу $seed';
+  }
+
+  @override
+  String get competitionsRoundFinal => 'Финал';
+
+  @override
+  String get competitionsRoundSemifinal => 'Жартылай финал';
+
+  @override
+  String get competitionsRoundBronze => '3-орын үшін сайыс';
+
+  @override
+  String competitionsRoundFraction(int denominator) {
+    return '1/$denominator финал';
+  }
+
+  @override
+  String competitionsAthleteHidden(String bib) {
+    return '№ $bib қатысушы';
+  }
+
+  @override
+  String get competitionsAthleteUnknown => 'Қатысушы';
+
+  @override
+  String get competitionsTbd => 'Кейін анықталады';
+
+  @override
+  String get competitionsBye => 'Қарсыласы жоқ';
+
+  @override
+  String competitionsMatchLive(int round) {
+    return 'Қазір $round-раунд';
+  }
+
+  @override
+  String get competitionsMeTitle => 'Мен турнирде';
+
+  @override
+  String get competitionsMeBanner => 'Сіз осы турнирге қатысасыз';
+
+  @override
+  String get competitionsMeOpen => 'Менің нәтижелерім';
+
+  @override
+  String get competitionsMeNotEntered =>
+      'Сіз бұл турнирдің қатысушылары арасында жоқсыз';
+
+  @override
+  String get competitionsMeSignIn =>
+      'Орныңызды, қарсыластарыңызды және статистиканы көру үшін кіріңіз';
+
+  @override
+  String competitionsMePlace(int place) {
+    return '$place-орын';
+  }
+
+  @override
+  String competitionsMeNext(String round) {
+    return 'Келесі: $round';
+  }
+
+  @override
+  String competitionsMeShootingNow(String round) {
+    return 'Қазір атып жатырсыз: $round';
+  }
+
+  @override
+  String competitionsMeOut(String round) {
+    return 'Шықтыңыз: $round';
+  }
+
+  @override
+  String competitionsMeQualification(int rank, int count) {
+    return 'Іріктеу: $count ішінен $rank-орын';
+  }
+
+  @override
+  String get competitionsMeQualificationNoRank => 'Іріктеу жүріп жатыр';
+
+  @override
+  String get competitionsMeNotStarted => 'Әлі басталған жоқ';
+
+  @override
+  String competitionsMeOpponent(String name) {
+    return 'қарсылас: $name';
+  }
+
+  @override
+  String get competitionsMePath => 'Менің сайыстарым';
+
+  @override
+  String get competitionsOutcomeWon => 'Жеңіс';
+
+  @override
+  String get competitionsOutcomeLost => 'Жеңіліс';
+
+  @override
+  String get competitionsOutcomeLive => 'Жүріп жатыр';
+
+  @override
+  String get competitionsOutcomeUpcoming => 'Алда';
+
+  @override
+  String get competitionsOutcomeVoided => 'Өтпеді';
+
+  @override
+  String get competitionsMethodScore => 'ұпай бойынша';
+
+  @override
+  String get competitionsMethodShootoff => 'қосымша атуда';
+
+  @override
+  String get competitionsMethodMeasured => 'ең жақын жебе бойынша';
+
+  @override
+  String get competitionsMethodJudged => 'төрешілер шешімімен';
+
+  @override
+  String get competitionsMethodBye => 'қарсылассыз';
+
+  @override
+  String get competitionsMethodWalkover => 'қарсылас шықпады';
+
+  @override
+  String get competitionsMethodLegacy => 'хаттама бойынша';
+
+  @override
+  String get competitionsMeStats => 'Менің статистикам';
+
+  @override
+  String get competitionsStatQualificationTotal => 'Іріктеудегі қосынды';
+
+  @override
+  String get competitionsStatMatches => 'Сайыстар: жеңіс / жеңіліс';
+
+  @override
+  String get competitionsStatAverageRound => 'Раундтағы орташа';
+
+  @override
+  String get competitionsStatBestRound => 'Үздік раунд';
+
+  @override
+  String get competitionsStatRoundsWon => 'Жеңген раундтар';
+}

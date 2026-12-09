@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
@@ -30,6 +31,7 @@ class NysanaApp extends ConsumerWidget {
       localizationsDelegates: const [
         NysanaAppLocalizations.delegate,
         NysanaIdLocalizations.delegate,
+        NysanaCompetitionsLocalizations.delegate,
         ...NysanaUiLocalizations.localizationsDelegates,
       ],
     );

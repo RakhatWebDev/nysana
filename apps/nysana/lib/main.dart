@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,6 +79,20 @@ Future<void> main() async {
                   ),
                 )
               : const UnconfiguredRegistryRepository(),
+        ),
+        // Public tournaments and the athlete's own entries (Competitions).
+        competitionsRepositoryProvider.overrideWithValue(
+          config.isConfigured
+              ? SupabaseCompetitionsRepository(
+                  Supabase.instance.client,
+                  onError: (e, st) => developer.log(
+                    'competitions error',
+                    name: 'nysana_competitions',
+                    error: e,
+                    stackTrace: st,
+                  ),
+                )
+              : const UnconfiguredCompetitionsRepository(),
         ),
         // Google's UI only when the build has a Google client id; the same
         // adapter the backend uses.

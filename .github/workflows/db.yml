@@ -52,6 +52,10 @@ jobs:
       - name: id_it
         working-directory: packages/id
         run: flutter pub get && flutter test -t it --run-skipped
+      # Seeds a synthetic public tournament with psql (on the runner image).
+      - name: competitions_it
+        working-directory: packages/competitions
+        run: flutter pub get && flutter test -t it --run-skipped
       - name: Save Docker images for the cache
         if: steps.images.outputs.cache-hit != 'true'
         run: |

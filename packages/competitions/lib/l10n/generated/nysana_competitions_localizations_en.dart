@@ -1,0 +1,243 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'nysana_competitions_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class NysanaCompetitionsLocalizationsEn
+    extends NysanaCompetitionsLocalizations {
+  NysanaCompetitionsLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get competitionsLiveNow => 'Live now';
+
+  @override
+  String get competitionsUpcoming => 'Coming up';
+
+  @override
+  String get competitionsPast => 'Past';
+
+  @override
+  String get competitionsMine => 'My tournaments';
+
+  @override
+  String get competitionsNotFound => 'Tournament not found';
+
+  @override
+  String get competitionsStatusLive => 'Live';
+
+  @override
+  String get competitionsStatusUpcoming => 'Upcoming';
+
+  @override
+  String get competitionsStatusFinished => 'Finished';
+
+  @override
+  String competitionsUpdatedAt(String time) {
+    return 'Updated at $time';
+  }
+
+  @override
+  String get competitionsAutoRefresh =>
+      'Results update by themselves every 30 seconds';
+
+  @override
+  String competitionsDistance(String distance) {
+    return 'Distance: $distance';
+  }
+
+  @override
+  String competitionsParticipants(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count athletes',
+      one: '1 athlete',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get competitionsTabQualification => 'Qualification';
+
+  @override
+  String get competitionsTabBracket => 'Bracket';
+
+  @override
+  String get competitionsTabResults => 'Results';
+
+  @override
+  String get competitionsQualificationEmpty =>
+      'Qualification has not started yet';
+
+  @override
+  String get competitionsBracketEmpty => 'The bracket is not drawn yet';
+
+  @override
+  String get competitionsResultsEmpty =>
+      'Final places appear when the bracket is finished';
+
+  @override
+  String get competitionsColumnPlace => 'Place';
+
+  @override
+  String get competitionsColumnAthlete => 'Athlete';
+
+  @override
+  String get competitionsColumnTotal => 'Points';
+
+  @override
+  String get competitionsQualified => 'Qualified for the bracket';
+
+  @override
+  String get competitionsTie => 'Shared place';
+
+  @override
+  String competitionsSeed(int seed) {
+    return 'Seed $seed';
+  }
+
+  @override
+  String get competitionsRoundFinal => 'Final';
+
+  @override
+  String get competitionsRoundSemifinal => 'Semifinal';
+
+  @override
+  String get competitionsRoundBronze => 'Bronze match';
+
+  @override
+  String competitionsRoundFraction(int denominator) {
+    return '1/$denominator final';
+  }
+
+  @override
+  String competitionsAthleteHidden(String bib) {
+    return 'Athlete No. $bib';
+  }
+
+  @override
+  String get competitionsAthleteUnknown => 'Athlete';
+
+  @override
+  String get competitionsTbd => 'To be decided';
+
+  @override
+  String get competitionsBye => 'Bye';
+
+  @override
+  String competitionsMatchLive(int round) {
+    return 'Round $round now';
+  }
+
+  @override
+  String get competitionsMeTitle => 'Me in the tournament';
+
+  @override
+  String get competitionsMeBanner => 'You are entered in this tournament';
+
+  @override
+  String get competitionsMeOpen => 'My results';
+
+  @override
+  String get competitionsMeNotEntered =>
+      'You are not entered in this tournament';
+
+  @override
+  String get competitionsMeSignIn =>
+      'Sign in to see your place, opponents and numbers';
+
+  @override
+  String competitionsMePlace(int place) {
+    return 'Place $place';
+  }
+
+  @override
+  String competitionsMeNext(String round) {
+    return 'Next: $round';
+  }
+
+  @override
+  String competitionsMeShootingNow(String round) {
+    return 'Shooting now: $round';
+  }
+
+  @override
+  String competitionsMeOut(String round) {
+    return 'Out in the $round';
+  }
+
+  @override
+  String competitionsMeQualification(int rank, int count) {
+    return 'Qualification: place $rank of $count';
+  }
+
+  @override
+  String get competitionsMeQualificationNoRank => 'Qualification is under way';
+
+  @override
+  String get competitionsMeNotStarted => 'Not started yet';
+
+  @override
+  String competitionsMeOpponent(String name) {
+    return 'vs $name';
+  }
+
+  @override
+  String get competitionsMePath => 'My matches';
+
+  @override
+  String get competitionsOutcomeWon => 'Won';
+
+  @override
+  String get competitionsOutcomeLost => 'Lost';
+
+  @override
+  String get competitionsOutcomeLive => 'Live';
+
+  @override
+  String get competitionsOutcomeUpcoming => 'Upcoming';
+
+  @override
+  String get competitionsOutcomeVoided => 'Not shot';
+
+  @override
+  String get competitionsMethodScore => 'on points';
+
+  @override
+  String get competitionsMethodShootoff => 'in a shoot-off';
+
+  @override
+  String get competitionsMethodMeasured => 'by the closest arrow';
+
+  @override
+  String get competitionsMethodJudged => 'by the judges';
+
+  @override
+  String get competitionsMethodBye => 'without an opponent';
+
+  @override
+  String get competitionsMethodWalkover => 'opponent did not show';
+
+  @override
+  String get competitionsMethodLegacy => 'from the protocol';
+
+  @override
+  String get competitionsMeStats => 'My numbers';
+
+  @override
+  String get competitionsStatQualificationTotal => 'Qualification total';
+
+  @override
+  String get competitionsStatMatches => 'Matches won / lost';
+
+  @override
+  String get competitionsStatAverageRound => 'Average per round';
+
+  @override
+  String get competitionsStatBestRound => 'Best round';
+
+  @override
+  String get competitionsStatRoundsWon => 'Rounds won';
+}

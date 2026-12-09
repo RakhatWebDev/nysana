@@ -9,6 +9,8 @@ import '../features/profile/nysana_no.dart';
 import '../features/profile/onboarding/find_self_screen.dart';
 import '../features/profile/public_person_screen.dart';
 import '../features/profile/sign_in_screen.dart';
+import '../features/tournaments/my_tournament_screen.dart';
+import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
 import '../features/training/training_screen.dart';
 import 'not_found_screen.dart';
@@ -19,6 +21,8 @@ import 'shell_scaffold.dart';
 /// * The shell: five tabs, `/`, `/tournaments`, `/league`, `/training` and
 ///   `/me`, each its own branch (a tab keeps its place while another is
 ///   shown).
+/// * Inside the Tournaments tab: `/tournaments/:slug` (a tournament) and
+///   `/tournaments/:slug/me` (the athlete in it).
 /// * Outside the shell, without the bottom bar: `/sign-in` and `/p/:no`
 ///   (a person's public page by Nysana ID number).
 ///
@@ -42,6 +46,23 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
             GoRoute(
               path: '/tournaments',
               builder: (_, _) => const TournamentsScreen(),
+              routes: [
+                // A tournament by its slug, and the signed-in athlete's own
+                // view of it («я в турнире»).
+                GoRoute(
+                  path: ':slug',
+                  builder: (_, state) =>
+                      TournamentScreen(slug: state.pathParameters['slug']!),
+                  routes: [
+                    GoRoute(
+                      path: 'me',
+                      builder: (_, state) => MyTournamentScreen(
+                        slug: state.pathParameters['slug']!,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),
