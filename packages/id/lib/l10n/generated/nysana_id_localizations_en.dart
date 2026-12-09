@@ -91,4 +91,36 @@ class NysanaIdLocalizationsEn extends NysanaIdLocalizations {
 
   @override
   String get registryErrorUnknown => 'Something went wrong. Try again.';
+
+  @override
+  String get signInGoogle => 'Sign in with Google';
+
+  @override
+  String get signInOr => 'or by email';
+
+  @override
+  String get signInEmailLabel => 'Email';
+
+  @override
+  String get signInEmailSend => 'Get a code';
+
+  @override
+  String signInCodeSent(String email) {
+    return 'We sent a 6-digit code to $email. It may take a minute; check your spam folder too.';
+  }
+
+  @override
+  String get signInCodeLabel => 'Code from the email';
+
+  @override
+  String get signInVerify => 'Sign in';
+
+  @override
+  String get signInResend => 'Send the code again';
+
+  @override
+  String get signInResent => 'We sent a new code.';
+
+  @override
+  String get signInChangeEmail => 'Use another email';
 }

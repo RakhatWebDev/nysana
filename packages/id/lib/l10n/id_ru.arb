@@ -22,5 +22,15 @@
   "registryErrorMinorBirthDateLocked": "Дату рождения в детском профиле может изменить только администратор платформы.",
   "registryErrorNotAuthorized": "Нет прав на это действие. Войдите снова и повторите.",
   "registryErrorNetwork": "Нет связи. Проверьте интернет и попробуйте снова.",
-  "registryErrorUnknown": "Что-то пошло не так. Попробуйте снова."
+  "registryErrorUnknown": "Что-то пошло не так. Попробуйте снова.",
+  "signInGoogle": "Войти через Google",
+  "signInOr": "или по почте",
+  "signInEmailLabel": "Почта",
+  "signInEmailSend": "Получить код",
+  "signInCodeSent": "Мы отправили 6-значный код на {email}. Письмо может идти минуту; проверьте и папку «Спам».",
+  "signInCodeLabel": "Код из письма",
+  "signInVerify": "Войти",
+  "signInResend": "Отправить код ещё раз",
+  "signInResent": "Новый код отправлен.",
+  "signInChangeEmail": "Другая почта"
 }

@@ -40,23 +40,36 @@ class MeScreen extends ConsumerWidget {
             onRetry: () => unawaited(ref.read(idRepositoryProvider).refresh()),
           ),
         ),
+      // Signed in without a profile: find oneself in the registry, or wait
+      // for the administrator to review the request.
       AsyncData(
-        value: SignedInSession(profile: ProfileNone() || ProfileLoaded()),
+        value: SignedInSession(profile: ProfileNone(:final pendingClaim)),
       ) =>
         Column(
           children: [
-            EmptyState(
-              icon: Icons.badge_outlined,
-              title: l10n.profilePlaceholder,
-            ),
-            NysanaButton(
-              label: l10n.profileSignOut,
-              variant: NysanaButtonVariant.text,
-              onPressed: () =>
-                  unawaited(ref.read(idRepositoryProvider).signOut()),
-            ),
+            pendingClaim == null
+                ? EmptyState(
+                    icon: Icons.person_search_outlined,
+                    title: l10n.profileNoneInvite,
+                    actionLabel: l10n.profileFindSelf,
+                    onAction: () => context.push('/me/find'),
+                  )
+                : EmptyState(
+                    icon: Icons.hourglass_top,
+                    title: l10n.profileClaimPending,
+                  ),
+            _SignOutButton(label: l10n.profileSignOut),
           ],
         ),
+      AsyncData(value: SignedInSession(profile: ProfileLoaded())) => Column(
+        children: [
+          EmptyState(
+            icon: Icons.badge_outlined,
+            title: l10n.profilePlaceholder,
+          ),
+          _SignOutButton(label: l10n.profileSignOut),
+        ],
+      ),
       // Loading, SessionRestoring and ProfileLoading: a spinner, so the
       // invitation never flashes while the stored session is read.
       _ => const Padding(
@@ -75,6 +88,19 @@ class MeScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _SignOutButton extends ConsumerWidget {
+  const _SignOutButton({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => NysanaButton(
+    label: label,
+    variant: NysanaButtonVariant.text,
+    onPressed: () => unawaited(ref.read(idRepositoryProvider).signOut()),
+  );
 }
 
 class _Padded extends StatelessWidget {

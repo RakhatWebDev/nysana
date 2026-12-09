@@ -91,4 +91,36 @@ class NysanaIdLocalizationsKk extends NysanaIdLocalizations {
 
   @override
   String get registryErrorUnknown => 'Бірдеңе дұрыс болмады. Қайта көріңіз.';
+
+  @override
+  String get signInGoogle => 'Google арқылы кіру';
+
+  @override
+  String get signInOr => 'немесе пошта арқылы';
+
+  @override
+  String get signInEmailLabel => 'Пошта';
+
+  @override
+  String get signInEmailSend => 'Код алу';
+
+  @override
+  String signInCodeSent(String email) {
+    return '$email поштасына 6 таңбалы код жібердік. Хат бір минуттай жүруі мүмкін; «Спам» қалтасын да тексеріңіз.';
+  }
+
+  @override
+  String get signInCodeLabel => 'Хаттағы код';
+
+  @override
+  String get signInVerify => 'Кіру';
+
+  @override
+  String get signInResend => 'Кодты қайта жіберу';
+
+  @override
+  String get signInResent => 'Жаңа код жіберілді.';
+
+  @override
+  String get signInChangeEmail => 'Басқа пошта';
 }

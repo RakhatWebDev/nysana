@@ -91,5 +91,22 @@
   "registryErrorUnknown": "Something went wrong. Try again.",
   "@registryErrorUnknown": {
     "description": "RegistryError.unknown: any other failure of a registry call, including an unexpected response."
-  }
+  },
+  "signInGoogle": "Sign in with Google",
+  "signInOr": "or by email",
+  "signInEmailLabel": "Email",
+  "signInEmailSend": "Get a code",
+  "signInCodeSent": "We sent a 6-digit code to {email}. It may take a minute; check your spam folder too.",
+  "@signInCodeSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "signInCodeLabel": "Code from the email",
+  "signInVerify": "Sign in",
+  "signInResend": "Send the code again",
+  "signInResent": "We sent a new code.",
+  "signInChangeEmail": "Use another email"
 }

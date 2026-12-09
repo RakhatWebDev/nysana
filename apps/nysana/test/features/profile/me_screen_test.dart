@@ -65,7 +65,7 @@ void main() {
       expect(find.text(guestInvite), findsNothing);
     });
 
-    testWidgets('ProfileNone shows the placeholder and «Выйти»', (
+    testWidgets('ProfileNone invites to find oneself, and «Выйти»', (
       tester,
     ) async {
       final id = FakeIdRepository(
@@ -73,7 +73,7 @@ void main() {
       );
       await pumpApp(tester, id: id, location: '/me');
       await tester.pumpAndSettle();
-      expect(find.text(profilePlaceholder), findsOneWidget);
+      expect(find.text(profileNoneInvite), findsOneWidget);
       expect(find.text(signOutButton), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text(guestInvite), findsNothing);

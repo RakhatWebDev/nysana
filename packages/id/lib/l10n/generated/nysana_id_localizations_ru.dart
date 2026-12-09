@@ -93,4 +93,36 @@ class NysanaIdLocalizationsRu extends NysanaIdLocalizations {
 
   @override
   String get registryErrorUnknown => 'Что-то пошло не так. Попробуйте снова.';
+
+  @override
+  String get signInGoogle => 'Войти через Google';
+
+  @override
+  String get signInOr => 'или по почте';
+
+  @override
+  String get signInEmailLabel => 'Почта';
+
+  @override
+  String get signInEmailSend => 'Получить код';
+
+  @override
+  String signInCodeSent(String email) {
+    return 'Мы отправили 6-значный код на $email. Письмо может идти минуту; проверьте и папку «Спам».';
+  }
+
+  @override
+  String get signInCodeLabel => 'Код из письма';
+
+  @override
+  String get signInVerify => 'Войти';
+
+  @override
+  String get signInResend => 'Отправить код ещё раз';
+
+  @override
+  String get signInResent => 'Новый код отправлен.';
+
+  @override
+  String get signInChangeEmail => 'Другая почта';
 }

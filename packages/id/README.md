@@ -145,6 +145,19 @@ A `GoogleRenderedButton` (`WebGoogleAuthAdapter`) shows Google's own
 `button()` while `available` is true; otherwise the app's own button calls
 `signInWithGoogle()`.
 
+## UI
+
+Shared by apps/nysana and apps/admin (texts in `id_*.arb`, widgets from
+`nysana_ui`):
+
+- `IdSignInPanel`: Google (by `googleAuthAdapterProvider`, as above), then
+  a 6-digit code by email (send, verify, resend, another address). A wrong
+  address or code shows under its field; any other failure in an
+  `ErrorBanner` whose «Повторить» repeats the step; a closed Google sheet
+  shows nothing. It never navigates: the app follows `sessionProvider`.
+- `IdNoticeListener`: shows `GuestSession.reason` once per new value as a
+  SnackBar. Put it in `MaterialApp.builder`.
+
 ## Commands
 
 From `packages/id`:
