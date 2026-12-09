@@ -1,0 +1,8 @@
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n/generated
+output-localization-file: admin_localizations.dart
+output-class: AdminLocalizations
+preferred-supported-locales: [ru, kk, en]
+nullable-getter: false
+format: true

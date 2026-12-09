@@ -1,0 +1,88 @@
+// The operator console's server API: the operator_* functions,
+// resolve_profile_request, merge_person and unmerge_person. Every method
+// returns an [OpResult]; a failure carries an [OpError], never a raw SDK
+// message.
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'operator_types.dart';
+
+/// Why an operator call failed. Each value has a translated text
+/// (`opError*` in the ARB files).
+enum OpError {
+  network,
+  notAuthorized,
+  unknownPerson,
+  unknownRequest,
+  requestNotPending,
+  profileConflict,
+  mergeInvalid,
+  mergeSourceMerged,
+  mergeTargetMerged,
+  mergeAnonymized,
+  notMerged,
+  unknown,
+}
+
+@immutable
+sealed class OpResult<T> {
+  const OpResult();
+}
+
+final class OpOk<T> extends OpResult<T> {
+  const OpOk(this.value);
+
+  final T value;
+}
+
+final class OpFailed<T> extends OpResult<T> {
+  const OpFailed(this.error);
+
+  final OpError error;
+}
+
+abstract interface class OperatorRepository {
+  /// Requests with [status]: pending oldest first, resolved newest first.
+  /// Names in [languageCode] (kk, ru, en).
+  Future<OpResult<List<ProfileRequest>>> requests(
+    RequestStatus status, {
+    required String languageCode,
+  });
+
+  Future<OpResult<int>> pendingCount();
+
+  /// Approves a request. For a profile hand-over the requester's account is
+  /// linked to the person; [endManagers] closes the current managers.
+  Future<OpResult<void>> approve(String requestId, {bool endManagers = true});
+
+  /// Rejects a request with an optional [reason] the requester can read.
+  Future<OpResult<void>> reject(String requestId, {String? reason});
+
+  /// By number (`KZ-10001`, `10001`) or by every word of a name.
+  Future<OpResult<List<PersonBrief>>> findPeople(
+    String query, {
+    required String languageCode,
+  });
+
+  Future<OpResult<PersonCard>> person(
+    String personId, {
+    required String languageCode,
+  });
+
+  /// Merges the duplicate [fromId] into the survivor [intoId]. The survivor
+  /// keeps its Nysana ID.
+  Future<OpResult<void>> merge({
+    required String fromId,
+    required String intoId,
+  });
+
+  Future<OpResult<void>> unmerge(String personId);
+}
+
+final operatorRepositoryProvider = Provider<OperatorRepository>(
+  (ref) => throw UnimplementedError(
+    'operatorRepositoryProvider is not set: override it in the ProviderScope.',
+  ),
+  name: 'operatorRepositoryProvider',
+);
