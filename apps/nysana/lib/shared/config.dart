@@ -13,6 +13,7 @@ class AppConfig {
     this.anonKey = '',
     this.googleWebClientId = '',
     this.oauthRedirectUrl = '',
+    this.publicUrl = '',
   });
 
   /// The compile-time defines; each is empty when not given.
@@ -20,7 +21,8 @@ class AppConfig {
     : apiUrl = _apiUrl,
       anonKey = _anonKey,
       googleWebClientId = _googleWebClientId,
-      oauthRedirectUrl = _oauthRedirectUrl;
+      oauthRedirectUrl = _oauthRedirectUrl,
+      publicUrl = _publicUrl;
 
   static const String _apiUrl = String.fromEnvironment(
     'NYSANA_API_URL',
@@ -39,6 +41,11 @@ class AppConfig {
     defaultValue: '',
   );
 
+  static const String _publicUrl = String.fromEnvironment(
+    'NYSANA_PUBLIC_URL',
+    defaultValue: '',
+  );
+
   /// `NYSANA_API_URL`: the Supabase project URL.
   final String apiUrl;
 
@@ -52,6 +59,33 @@ class AppConfig {
   /// `NYSANA_OAUTH_REDIRECT_URL`: where Google's page returns to on the web;
   /// empty means the app's own origin.
   final String oauthRedirectUrl;
+
+  /// `NYSANA_PUBLIC_URL`: the web app's address that profile links and QR
+  /// codes point to (`<publicUrl>/p/KZ-10001`); empty means the web app's
+  /// own origin, and no link at all on Android.
+  final String publicUrl;
+
+  /// The public page of Nysana ID [number] as a full address, or null when
+  /// this build knows no web address to point to. [webOrigin] is the
+  /// running web app's origin (null off the web).
+  Uri? publicProfileUri(String numberText, {String? webOrigin}) {
+    final base = Uri.tryParse(
+      publicUrl.isNotEmpty ? publicUrl : webOrigin ?? '',
+    );
+    if (base == null ||
+        !(base.scheme == 'http' || base.scheme == 'https') ||
+        base.host.isEmpty) {
+      return null;
+    }
+    final path = base.path.endsWith('/')
+        ? base.path.substring(0, base.path.length - 1)
+        : base.path;
+    return base.replace(
+      path: '$path/p/$numberText',
+      query: null,
+      fragment: null,
+    );
+  }
 
   /// Whether the build can reach a server: an absolute `http`/`https`
   /// [apiUrl] with a host, and an [anonKey]. Unconfigured builds (CI, a

@@ -45,6 +45,8 @@ Profile profileOf(PersonRecord r) => Profile(
   sex: r.sex,
   country: r.country,
   birthDate: r.birthDate,
+  isMinorProfile: r.isMinorProfile,
+  isPublic: r.isPublic,
 );
 
 void main() {

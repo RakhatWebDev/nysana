@@ -7,6 +7,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import 'own_profile_view.dart';
 import 'pending_claim_refresher.dart';
 import 'preferences_section.dart';
 
@@ -65,15 +66,14 @@ class MeScreen extends ConsumerWidget {
             _SignOutButton(label: l10n.profileSignOut),
           ],
         ),
-      AsyncData(value: SignedInSession(profile: ProfileLoaded())) => Column(
-        children: [
-          EmptyState(
-            icon: Icons.badge_outlined,
-            title: l10n.profilePlaceholder,
-          ),
-          _SignOutButton(label: l10n.profileSignOut),
-        ],
-      ),
+      // With a profile: number, QR code, public page, names, wards (task 6).
+      AsyncData(
+        value: SignedInSession(
+          profile: ProfileLoaded(:final profile),
+          :final wards,
+        ),
+      ) =>
+        OwnProfileView(profile: profile, wards: wards),
       // Loading, SessionRestoring and ProfileLoading: a spinner, so the
       // invitation never flashes while the stored session is read.
       _ => const Padding(

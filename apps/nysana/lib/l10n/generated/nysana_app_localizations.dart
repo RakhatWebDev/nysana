@@ -187,12 +187,6 @@ abstract class NysanaAppLocalizations {
   /// **'Sign in'**
   String get profileSignIn;
 
-  /// Profile tab for a signed-in person, until the profile screens exist.
-  ///
-  /// In en, this message translates to:
-  /// **'Your Nysana ID profile will be here'**
-  String get profilePlaceholder;
-
   /// Button on the Profile tab that signs the person out.
   ///
   /// In en, this message translates to:
@@ -211,13 +205,7 @@ abstract class NysanaAppLocalizations {
   /// **'This build is not connected to a server, so sign-in is unavailable'**
   String get profileSignInUnavailable;
 
-  /// The public page of a person (by Nysana ID number), until it exists.
-  ///
-  /// In en, this message translates to:
-  /// **'The athlete\'s public page will appear here'**
-  String get profilePublicPlaceholder;
-
-  /// The public page address holds no valid Nysana ID number.
+  /// The public page address holds no valid Nysana ID number, or the person has no public page (hidden or never published).
   ///
   /// In en, this message translates to:
   /// **'Athlete page not found'**
@@ -558,6 +546,378 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Your request for a profile is waiting for a platform administrator'**
   String get profileClaimPending;
+
+  /// Label above the person's Nysana ID number.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana ID number'**
+  String get profileNumberLabel;
+
+  /// Under the QR code of a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this QR code: it opens the public page'**
+  String get profileQrHint;
+
+  /// Button: copies the public page address.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get profileCopyLink;
+
+  /// Snackbar after copying the public page address.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get profileLinkCopied;
+
+  /// Button: opens /p/KZ-… in the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the public page'**
+  String get profileOpenPublic;
+
+  /// Switch: the public page /p/KZ-… is on or off.
+  ///
+  /// In en, this message translates to:
+  /// **'Public page'**
+  String get profilePublicSwitch;
+
+  /// Explains the public page switch when it is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the link or QR code sees the name, number and results. Nobody sees the birth date.'**
+  String get profilePublicOn;
+
+  /// Explains the public page switch when it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'The page is hidden: the link and QR code open nothing.'**
+  String get profilePublicOff;
+
+  /// Extra line under the switch for a child's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'A child\'s page shows only the name and results.'**
+  String get profilePublicChild;
+
+  /// Section heading: the name forms.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get profileNamesTitle;
+
+  /// Label of the kk name form.
+  ///
+  /// In en, this message translates to:
+  /// **'In Kazakh'**
+  String get profileNameKk;
+
+  /// Label of the ru name form.
+  ///
+  /// In en, this message translates to:
+  /// **'In Russian'**
+  String get profileNameRu;
+
+  /// Label of the latin name form (used abroad).
+  ///
+  /// In en, this message translates to:
+  /// **'In Latin letters'**
+  String get profileNameLatin;
+
+  /// A name form or a field that is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Not given'**
+  String get profileNameMissing;
+
+  /// Section heading: country, sex, birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get profileDetailsTitle;
+
+  /// Label: country (ISO code).
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get profileCountry;
+
+  /// Label: sex.
+  ///
+  /// In en, this message translates to:
+  /// **'Sex'**
+  String get profileSex;
+
+  /// Sex: male.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get profileSexMale;
+
+  /// Sex: female.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get profileSexFemale;
+
+  /// Label: birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Birth date'**
+  String get profileBirthDate;
+
+  /// Note next to the birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Not shown on the public page'**
+  String get profileBirthDatePrivate;
+
+  /// Button: edit the profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get profileEdit;
+
+  /// Empty history block: tournaments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your tournaments and places will appear here'**
+  String get profileTournamentsEmpty;
+
+  /// Empty history block: league.
+  ///
+  /// In en, this message translates to:
+  /// **'Your league rounds and standing will appear here'**
+  String get profileLeagueEmpty;
+
+  /// Empty history block: training.
+  ///
+  /// In en, this message translates to:
+  /// **'Your training sessions will appear here'**
+  String get profileTrainingEmpty;
+
+  /// Entry and title: profiles this person manages for others.
+  ///
+  /// In en, this message translates to:
+  /// **'My wards'**
+  String get profileWards;
+
+  /// Subtitle of the wards entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles of children and athletes you are responsible for'**
+  String get profileWardsHint;
+
+  /// Title of the edit screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editTitle;
+
+  /// Field: family name.
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get editFamilyName;
+
+  /// Field: given name.
+  ///
+  /// In en, this message translates to:
+  /// **'Given name'**
+  String get editGivenName;
+
+  /// Field: patronymic (optional).
+  ///
+  /// In en, this message translates to:
+  /// **'Patronymic'**
+  String get editPatronymic;
+
+  /// Help above the name forms.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in the family and given name in at least one language. A form left empty is removed.'**
+  String get editNamesHint;
+
+  /// Error: half-filled name form.
+  ///
+  /// In en, this message translates to:
+  /// **'Give both the family and the given name'**
+  String get editNameIncomplete;
+
+  /// Error: no complete name form.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in at least one name form'**
+  String get editNoNames;
+
+  /// Hint of the country field.
+  ///
+  /// In en, this message translates to:
+  /// **'Two Latin letters, e.g. KZ'**
+  String get editCountryHint;
+
+  /// Error: bad country code.
+  ///
+  /// In en, this message translates to:
+  /// **'A country code is two Latin letters'**
+  String get editCountryInvalid;
+
+  /// Hint of the birth date field.
+  ///
+  /// In en, this message translates to:
+  /// **'DD.MM.YYYY'**
+  String get editBirthDateHint;
+
+  /// Error: bad birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the date as DD.MM.YYYY'**
+  String get editBirthDateInvalid;
+
+  /// Note: the birth date field of a child's profile is read-only.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a platform administrator changes a child\'s birth date'**
+  String get editBirthDateLocked;
+
+  /// Button: save changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get editSave;
+
+  /// Snackbar after saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get editSaved;
+
+  /// Empty wards list.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles you keep for others will be here: children, older athletes, your students'**
+  String get wardsEmpty;
+
+  /// Button: create a managed profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a person'**
+  String get wardsAdd;
+
+  /// Chip on a child's managed profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Child'**
+  String get wardsChild;
+
+  /// Relation: parent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get wardRelationParent;
+
+  /// Relation: coach.
+  ///
+  /// In en, this message translates to:
+  /// **'Coach'**
+  String get wardRelationCoach;
+
+  /// Relation: organizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Organizer'**
+  String get wardRelationOrganizer;
+
+  /// Relation: other (the creator).
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get wardRelationCreator;
+
+  /// Heading of the hand-over hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over the profile'**
+  String get wardTransferTitle;
+
+  /// How a managed profile is handed over.
+  ///
+  /// In en, this message translates to:
+  /// **'When the person can keep the profile themselves, they sign in to Nysana Live, find themselves by name and tap «That\'s me». A platform administrator checks the request and hands the profile over; then it leaves your list.'**
+  String get wardTransferHelp;
+
+  /// Title of the add-a-person screen.
+  ///
+  /// In en, this message translates to:
+  /// **'New profile'**
+  String get addWardTitle;
+
+  /// Heading of the relation choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Who you are to this person'**
+  String get addWardRelation;
+
+  /// Checkbox: a child's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a child\'s profile (under 18)'**
+  String get addWardIsChild;
+
+  /// Checkbox: guardian consent.
+  ///
+  /// In en, this message translates to:
+  /// **'I am the parent or legal guardian and agree to keep this profile'**
+  String get addWardConsent;
+
+  /// What the guardian consent means.
+  ///
+  /// In en, this message translates to:
+  /// **'This mark means you may decide for the child, and the child\'s data is kept in Nysana. A child\'s public page shows only the name and results; nobody sees the birth date or country.'**
+  String get addWardConsentHelp;
+
+  /// Error: consent not ticked.
+  ///
+  /// In en, this message translates to:
+  /// **'A child\'s profile is not created without the consent mark'**
+  String get addWardConsentRequired;
+
+  /// Button: create.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the profile'**
+  String get addWardCreate;
+
+  /// Heading of the similar records list.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar profiles already exist'**
+  String get addWardCandidatesTitle;
+
+  /// Help under the similar records.
+  ///
+  /// In en, this message translates to:
+  /// **'If this is the same person, do not create a duplicate: they can take their profile with «That\'s me», or ask a platform administrator.'**
+  String get addWardCandidatesHelp;
+
+  /// Button: create despite similar records.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s someone else: create'**
+  String get addWardCreateAnyway;
+
+  /// Snackbar after creating a managed profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile created: {number}'**
+  String addWardCreated(String number);
+
+  /// Public page: empty results block.
+  ///
+  /// In en, this message translates to:
+  /// **'The athlete\'s results will appear here'**
+  String get publicResultsEmpty;
 }
 
 class _NysanaAppLocalizationsDelegate

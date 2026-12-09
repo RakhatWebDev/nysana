@@ -6,6 +6,7 @@ import 'registry_error.dart';
 import 'registry_error_mapping.dart';
 import 'registry_repository.dart';
 import 'registry_types.dart';
+import 'registry_json.dart';
 
 /// [RegistryRepository] over a [SupabaseClient]: the registry RPCs of
 /// `20261117000100_nysana_id.sql` as the signed-in user, and the user's
@@ -40,7 +41,7 @@ final class SupabaseRegistryRepository implements RegistryRepository {
         params: {'p_names': names.toJson(), 'p_birth_year': birthYear},
       ),
     );
-    return RegistryOk(_candidates(rows));
+    return RegistryOk(candidatesOf(rows));
   });
 
   @override
@@ -57,7 +58,7 @@ final class SupabaseRegistryRepository implements RegistryRepository {
         'register_self',
         params: {
           'p_names': names.toJson(),
-          'p_birth_date': _date(birthDate),
+          'p_birth_date': isoDate(birthDate),
           'p_sex': switch (sex) {
             PersonSex.male => 'm',
             PersonSex.female => 'f',
@@ -67,24 +68,7 @@ final class SupabaseRegistryRepository implements RegistryRepository {
         },
       ),
     );
-    return switch (body) {
-      {
-        'status': 'created',
-        'person_id': final String personId,
-        'nysana_no': final num nysanaNo,
-        'nysana_no_text': final String nysanaNoText,
-      } =>
-        RegistryOk(
-          Registered(
-            personId: personId,
-            nysanaNo: nysanaNo.toInt(),
-            nysanaNoText: nysanaNoText,
-          ),
-        ),
-      {'status': 'candidates', 'candidates': final List<dynamic> rows} =>
-        RegistryOk(CandidatesFound(_candidates(rows))),
-      _ => throw const FormatException('register_self: unexpected response'),
-    };
+    return RegistryOk(registerOutcomeOf(body, 'register_self'));
   });
 
   @override
@@ -176,23 +160,3 @@ final class SupabaseRegistryRepository implements RegistryRepository {
     return RegistryFailed<T>(registryErrorOf(error));
   }
 }
-
-/// `find_person_candidates` rows, in the server's order (by number).
-List<PersonCandidate> _candidates(List<dynamic> rows) => [
-  for (final row in rows) _candidate(row as Map<String, dynamic>),
-];
-
-PersonCandidate _candidate(Map<String, dynamic> row) => PersonCandidate(
-  personId: row['person_id'] as String,
-  nysanaNoText: row['nysana_no_text'] as String,
-  displayName: row['display_name'] as String? ?? '',
-  birthYear: (row['birth_year'] as num?)?.toInt(),
-  country: row['country'] as String?,
-  hasOwner: row['has_owner'] as bool,
-);
-
-/// `YYYY-MM-DD` from the date's own fields: never shifted to UTC.
-String _date(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';

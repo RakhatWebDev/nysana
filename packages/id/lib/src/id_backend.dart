@@ -96,6 +96,7 @@ final class PersonRecord {
     this.country,
     this.birthDate,
     this.isMinorProfile = false,
+    this.isPublic = false,
   });
 
   final String personId;
@@ -108,6 +109,9 @@ final class PersonRecord {
   /// `person.is_minor_profile`.
   final bool isMinorProfile;
 
+  /// Consent granted with `results_publication`: the public page is on.
+  final bool isPublic;
+
   @override
   bool operator ==(Object other) =>
       other is PersonRecord &&
@@ -117,7 +121,8 @@ final class PersonRecord {
       other.sex == sex &&
       other.country == country &&
       other.birthDate == birthDate &&
-      other.isMinorProfile == isMinorProfile;
+      other.isMinorProfile == isMinorProfile &&
+      other.isPublic == isPublic;
 
   @override
   int get hashCode => Object.hash(
@@ -128,6 +133,7 @@ final class PersonRecord {
     country,
     birthDate,
     isMinorProfile,
+    isPublic,
   );
 }
 
