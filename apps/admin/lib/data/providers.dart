@@ -1,0 +1,52 @@
+// Riverpod reads of the operator API. Each returns the [OpResult] itself, so
+// a failure is a value the screen shows with its own text (and Riverpod
+// does not retry it on its own).
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../shared/preferences.dart';
+import 'operator_repository.dart';
+import 'operator_types.dart';
+
+String _language(Ref ref) => ref.watch(appLocaleProvider).languageCode;
+
+final requestsProvider = FutureProvider.autoDispose
+    .family<OpResult<List<ProfileRequest>>, RequestStatus>(
+      (ref, status) => ref
+          .watch(operatorRepositoryProvider)
+          .requests(status, languageCode: _language(ref)),
+      name: 'requestsProvider',
+    );
+
+final pendingCountProvider = FutureProvider.autoDispose<int?>((ref) async {
+  final result = await ref.watch(operatorRepositoryProvider).pendingCount();
+  return switch (result) {
+    OpOk(:final value) => value,
+    OpFailed() => null,
+  };
+}, name: 'pendingCountProvider');
+
+final peopleSearchProvider = FutureProvider.autoDispose
+    .family<OpResult<List<PersonBrief>>, String>(
+      (ref, query) => ref
+          .watch(operatorRepositoryProvider)
+          .findPeople(query, languageCode: _language(ref)),
+      name: 'peopleSearchProvider',
+    );
+
+final personCardProvider = FutureProvider.autoDispose
+    .family<OpResult<PersonCard>, String>(
+      (ref, id) => ref
+          .watch(operatorRepositoryProvider)
+          .person(id, languageCode: _language(ref)),
+      name: 'personCardProvider',
+    );
+
+/// After a change: every list and card is read again.
+void invalidateOperatorData(WidgetRef ref) {
+  ref
+    ..invalidate(requestsProvider)
+    ..invalidate(pendingCountProvider)
+    ..invalidate(peopleSearchProvider)
+    ..invalidate(personCardProvider);
+}

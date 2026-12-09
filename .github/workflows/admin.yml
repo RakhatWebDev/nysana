@@ -1,0 +1,35 @@
+name: admin
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+
+concurrency:
+  group: admin-${{ github.ref }}
+  cancel-in-progress: true
+
+# apps/admin, the operator's web console. No secrets and no --dart-define:
+# the build runs unconfigured (sign-in says the build is not connected). The
+# apps/ hex guard and the repo-wide ARB gate run in ui.yml; the operator_*
+# functions are tested by pgTAP in db.yml.
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.6
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: git diff --exit-code -- lib/l10n/generated pubspec.lock && test -z "$(git status --porcelain --untracked-files=all -- lib/l10n/generated pubspec.lock)"
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+      - run: flutter build web --release

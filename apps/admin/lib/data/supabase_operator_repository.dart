@@ -1,0 +1,140 @@
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgrestException, SupabaseClient;
+
+import 'operator_repository.dart';
+import 'operator_types.dart';
+
+/// [OperatorRepository] over Supabase RPC.
+final class SupabaseOperatorRepository implements OperatorRepository {
+  SupabaseOperatorRepository(
+    SupabaseClient client, {
+    void Function(Object error, StackTrace stackTrace)? onError,
+  }) : _client = client,
+       _onError = onError;
+
+  final SupabaseClient _client;
+  final void Function(Object error, StackTrace stackTrace)? _onError;
+
+  @override
+  Future<OpResult<List<ProfileRequest>>> requests(
+    RequestStatus status, {
+    required String languageCode,
+  }) => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>(
+      'operator_profile_requests',
+      params: {'p_status': status.wire, 'p_locale': languageCode},
+    );
+    return [
+      for (final r in rows) ProfileRequest.fromJson(r as Map<String, dynamic>),
+    ];
+  });
+
+  @override
+  Future<OpResult<int>> pendingCount() => _guard(
+    () async => (await _client.rpc<num>('operator_pending_count')).toInt(),
+  );
+
+  @override
+  Future<OpResult<void>> approve(String requestId, {bool endManagers = true}) =>
+      _guard(
+        () => _client.rpc<void>(
+          'resolve_profile_request',
+          params: {
+            'p_request': requestId,
+            'p_action': 'approve',
+            'p_end_managers': endManagers,
+          },
+        ),
+      );
+
+  @override
+  Future<OpResult<void>> reject(String requestId, {String? reason}) {
+    final trimmed = reason?.trim();
+    return _guard(
+      () => _client.rpc<void>(
+        'resolve_profile_request',
+        params: {
+          'p_request': requestId,
+          'p_action': 'reject',
+          'p_note': trimmed == null || trimmed.isEmpty ? null : trimmed,
+        },
+      ),
+    );
+  }
+
+  @override
+  Future<OpResult<List<PersonBrief>>> findPeople(
+    String query, {
+    required String languageCode,
+  }) => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>(
+      'operator_find_people',
+      params: {'p_query': query, 'p_locale': languageCode},
+    );
+    return [
+      for (final r in rows) PersonBrief.fromJson(r as Map<String, dynamic>),
+    ];
+  });
+
+  @override
+  Future<OpResult<PersonCard>> person(
+    String personId, {
+    required String languageCode,
+  }) => _guard(() async {
+    final body = await _client.rpc<Map<String, dynamic>>(
+      'operator_person',
+      params: {'p_person': personId, 'p_locale': languageCode},
+    );
+    return PersonCard.fromJson(body);
+  });
+
+  @override
+  Future<OpResult<void>> merge({
+    required String fromId,
+    required String intoId,
+  }) => _guard(
+    () => _client.rpc<void>(
+      'merge_person',
+      params: {'p_from': fromId, 'p_into': intoId},
+    ),
+  );
+
+  @override
+  Future<OpResult<void>> unmerge(String personId) => _guard(
+    () => _client.rpc<void>('unmerge_person', params: {'p_id': personId}),
+  );
+
+  Future<OpResult<T>> _guard<T>(Future<T> Function() call) async {
+    try {
+      return OpOk(await call());
+    } on Object catch (e, st) {
+      _onError?.call(e, st);
+      return OpFailed(opErrorOf(e));
+    }
+  }
+}
+
+/// The [OpError] of a failed call: the server's raised code, else a network
+/// failure, else [OpError.unknown].
+OpError opErrorOf(Object error) => switch (error) {
+  PostgrestException(:final message, :final code) =>
+    _raised[message] ??
+        (code == '42501' ? OpError.notAuthorized : OpError.unknown),
+  FormatException() || TypeError() => OpError.unknown,
+  // The HTTP client's own failures (no connection, DNS, timeout): the
+  // request never got a PostgREST answer.
+  _ => OpError.network,
+};
+
+const _raised = <String, OpError>{
+  'not_authorized': OpError.notAuthorized,
+  'unknown_person': OpError.unknownPerson,
+  'unknown_request': OpError.unknownRequest,
+  'request_not_pending': OpError.requestNotPending,
+  'profile_conflict': OpError.profileConflict,
+  'merge_invalid': OpError.mergeInvalid,
+  'merge_source_merged': OpError.mergeSourceMerged,
+  'merge_target_merged': OpError.mergeTargetMerged,
+  'merge_anonymized': OpError.mergeAnonymized,
+  'not_merged': OpError.notMerged,
+};

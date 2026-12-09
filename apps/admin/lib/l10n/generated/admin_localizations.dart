@@ -1,0 +1,734 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'admin_localizations_en.dart';
+import 'admin_localizations_kk.dart';
+import 'admin_localizations_ru.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AdminLocalizations
+/// returned by `AdminLocalizations.of(context)`.
+///
+/// Applications need to include `AdminLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/admin_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AdminLocalizations.localizationsDelegates,
+///   supportedLocales: AdminLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AdminLocalizations.supportedLocales
+/// property.
+abstract class AdminLocalizations {
+  AdminLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AdminLocalizations of(BuildContext context) {
+    return Localizations.of<AdminLocalizations>(context, AdminLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AdminLocalizations> delegate =
+      _AdminLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ru'),
+    Locale('kk'),
+    Locale('en'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana Admin'**
+  String get appTitle;
+
+  /// No description provided for @navRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get navRequests;
+
+  /// No description provided for @navPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get navPeople;
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @languageKk.
+  ///
+  /// In en, this message translates to:
+  /// **'Қазақша'**
+  String get languageKk;
+
+  /// No description provided for @languageRu.
+  ///
+  /// In en, this message translates to:
+  /// **'Русский'**
+  String get languageRu;
+
+  /// No description provided for @languageEn.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get languageEn;
+
+  /// No description provided for @signOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @signedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {email}'**
+  String signedInAs(String email);
+
+  /// No description provided for @signInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator sign-in'**
+  String get signInTitle;
+
+  /// No description provided for @signInSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Only platform operators can use this console.'**
+  String get signInSubtitle;
+
+  /// No description provided for @signInUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This build is not connected to a server.'**
+  String get signInUnavailable;
+
+  /// No description provided for @deniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is not a platform operator'**
+  String get deniedTitle;
+
+  /// No description provided for @deniedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with the operator account. Operators are assigned on the server.'**
+  String get deniedMessage;
+
+  /// No description provided for @statusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get statusPending;
+
+  /// No description provided for @statusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get statusApproved;
+
+  /// No description provided for @statusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get statusRejected;
+
+  /// No description provided for @requestsEmptyPending.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests are waiting'**
+  String get requestsEmptyPending;
+
+  /// No description provided for @requestsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get requestsEmpty;
+
+  /// No description provided for @requestKindClaim.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile hand-over'**
+  String get requestKindClaim;
+
+  /// No description provided for @requestKindMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge duplicates'**
+  String get requestKindMerge;
+
+  /// No description provided for @requestKindNumberDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed number'**
+  String get requestKindNumberDispute;
+
+  /// No description provided for @requestFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {email}'**
+  String requestFrom(String email);
+
+  /// No description provided for @requestFromUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'an account without email'**
+  String get requestFromUnknown;
+
+  /// No description provided for @requestSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted {date}'**
+  String requestSubmitted(String date);
+
+  /// No description provided for @requestNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: {note}'**
+  String requestNote(String note);
+
+  /// No description provided for @requestManagersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who created and manages the profile'**
+  String get requestManagersTitle;
+
+  /// No description provided for @requestNoManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'No one manages this profile'**
+  String get requestNoManagers;
+
+  /// No description provided for @relationCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'created it'**
+  String get relationCreator;
+
+  /// No description provided for @relationParent.
+  ///
+  /// In en, this message translates to:
+  /// **'parent'**
+  String get relationParent;
+
+  /// No description provided for @relationCoach.
+  ///
+  /// In en, this message translates to:
+  /// **'coach'**
+  String get relationCoach;
+
+  /// No description provided for @relationOrganizer.
+  ///
+  /// In en, this message translates to:
+  /// **'organizer'**
+  String get relationOrganizer;
+
+  /// No description provided for @managerSince.
+  ///
+  /// In en, this message translates to:
+  /// **'since {date}'**
+  String managerSince(String date);
+
+  /// No description provided for @managerEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'until {date}'**
+  String managerEnded(String date);
+
+  /// No description provided for @requestResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved by {email}, {date}'**
+  String requestResolved(String email, String date);
+
+  /// No description provided for @requestReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String requestReason(String reason);
+
+  /// No description provided for @requestApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get requestApprove;
+
+  /// No description provided for @requestReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get requestReject;
+
+  /// No description provided for @requestOwnedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile already belongs to an account: approval will fail.'**
+  String get requestOwnedWarning;
+
+  /// No description provided for @requestRequesterHasProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'The requester already has their own profile: approval will fail.'**
+  String get requestRequesterHasProfile;
+
+  /// No description provided for @approveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand {name} ({number}) over to {email}?'**
+  String approveTitle(String name, String number, String email);
+
+  /// No description provided for @approveMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The account becomes this person\'s own profile. It shows up in their app without a restart.'**
+  String get approveMessage;
+
+  /// No description provided for @approveEndManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'End the current managers\' access'**
+  String get approveEndManagers;
+
+  /// No description provided for @approveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get approveConfirm;
+
+  /// No description provided for @rejectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the request from {email}?'**
+  String rejectTitle(String email);
+
+  /// No description provided for @rejectReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (the requester sees it)'**
+  String get rejectReasonLabel;
+
+  /// No description provided for @rejectConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get rejectConfirm;
+
+  /// No description provided for @approvedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Request approved'**
+  String get approvedToast;
+
+  /// No description provided for @rejectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected'**
+  String get rejectedToast;
+
+  /// No description provided for @peopleSearchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or Nysana ID'**
+  String get peopleSearchLabel;
+
+  /// No description provided for @peopleSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Testov Alpha or KZ-10001'**
+  String get peopleSearchHint;
+
+  /// No description provided for @peopleStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Type at least two letters of a name, or a number'**
+  String get peopleStart;
+
+  /// No description provided for @peopleNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No one found'**
+  String get peopleNotFound;
+
+  /// No description provided for @chipMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged'**
+  String get chipMerged;
+
+  /// No description provided for @chipOwned.
+  ///
+  /// In en, this message translates to:
+  /// **'Has an account'**
+  String get chipOwned;
+
+  /// No description provided for @chipMinor.
+  ///
+  /// In en, this message translates to:
+  /// **'Child'**
+  String get chipMinor;
+
+  /// No description provided for @chipAnonymized.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymized'**
+  String get chipAnonymized;
+
+  /// No description provided for @bornIn.
+  ///
+  /// In en, this message translates to:
+  /// **'born {year}'**
+  String bornIn(String year);
+
+  /// No description provided for @personTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get personTitle;
+
+  /// No description provided for @personNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Names'**
+  String get personNames;
+
+  /// No description provided for @personBaseName.
+  ///
+  /// In en, this message translates to:
+  /// **'Registry name'**
+  String get personBaseName;
+
+  /// No description provided for @personLatin.
+  ///
+  /// In en, this message translates to:
+  /// **'Latin'**
+  String get personLatin;
+
+  /// No description provided for @personBirthDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of birth'**
+  String get personBirthDate;
+
+  /// No description provided for @personSex.
+  ///
+  /// In en, this message translates to:
+  /// **'Sex'**
+  String get personSex;
+
+  /// No description provided for @sexMale.
+  ///
+  /// In en, this message translates to:
+  /// **'male'**
+  String get sexMale;
+
+  /// No description provided for @sexFemale.
+  ///
+  /// In en, this message translates to:
+  /// **'female'**
+  String get sexFemale;
+
+  /// No description provided for @personCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get personCountry;
+
+  /// No description provided for @personOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get personOwner;
+
+  /// No description provided for @personNoOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'No account linked'**
+  String get personNoOwner;
+
+  /// No description provided for @personCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'In the registry since'**
+  String get personCreated;
+
+  /// No description provided for @personManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Managers'**
+  String get personManagers;
+
+  /// No description provided for @personMergedInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged into'**
+  String get personMergedInto;
+
+  /// No description provided for @personMergedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates merged into this record'**
+  String get personMergedFrom;
+
+  /// No description provided for @personRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get personRequests;
+
+  /// No description provided for @personMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into another record…'**
+  String get personMerge;
+
+  /// No description provided for @personUnmerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the merge'**
+  String get personUnmerge;
+
+  /// No description provided for @mergePickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which record stays?'**
+  String get mergePickTitle;
+
+  /// No description provided for @mergePickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{number} will be merged into the record you choose; that record keeps its number.'**
+  String mergePickHint(String number);
+
+  /// No description provided for @mergeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge {from} into {into}?'**
+  String mergeConfirmTitle(String from, String into);
+
+  /// No description provided for @mergeConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} disappears from search and public pages; {into} keeps its number and results. You can undo this.'**
+  String mergeConfirmMessage(String from, String into);
+
+  /// No description provided for @mergeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get mergeConfirm;
+
+  /// No description provided for @mergedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Records merged'**
+  String get mergedToast;
+
+  /// No description provided for @unmergeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the merge of {number}?'**
+  String unmergeConfirmTitle(String number);
+
+  /// No description provided for @unmergeConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The record becomes separate again and returns to search.'**
+  String get unmergeConfirmMessage;
+
+  /// No description provided for @unmergedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge undone'**
+  String get unmergedToast;
+
+  /// No description provided for @opErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server. Try again.'**
+  String get opErrorNetwork;
+
+  /// No description provided for @opErrorNotAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a platform operator can do this.'**
+  String get opErrorNotAuthorized;
+
+  /// No description provided for @opErrorUnknownPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'This person is not in the registry.'**
+  String get opErrorUnknownPerson;
+
+  /// No description provided for @opErrorUnknownRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'This request no longer exists.'**
+  String get opErrorUnknownRequest;
+
+  /// No description provided for @opErrorRequestNotPending.
+  ///
+  /// In en, this message translates to:
+  /// **'This request has already been resolved.'**
+  String get opErrorRequestNotPending;
+
+  /// No description provided for @opErrorProfileConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The profile already has an owner, or the requester already has a profile.'**
+  String get opErrorProfileConflict;
+
+  /// No description provided for @opErrorMergeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a different record.'**
+  String get opErrorMergeInvalid;
+
+  /// No description provided for @opErrorMergeSourceMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'This record is already merged. Undo that merge first.'**
+  String get opErrorMergeSourceMerged;
+
+  /// No description provided for @opErrorMergeTargetMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen record is itself merged. Choose the record it was merged into.'**
+  String get opErrorMergeTargetMerged;
+
+  /// No description provided for @opErrorMergeAnonymized.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymized records cannot be merged.'**
+  String get opErrorMergeAnonymized;
+
+  /// No description provided for @opErrorNotMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'This record is not merged.'**
+  String get opErrorNotMerged;
+
+  /// No description provided for @opErrorUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get opErrorUnknown;
+}
+
+class _AdminLocalizationsDelegate
+    extends LocalizationsDelegate<AdminLocalizations> {
+  const _AdminLocalizationsDelegate();
+
+  @override
+  Future<AdminLocalizations> load(Locale locale) {
+    return SynchronousFuture<AdminLocalizations>(
+      lookupAdminLocalizations(locale),
+    );
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'kk', 'ru'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AdminLocalizationsDelegate old) => false;
+}
+
+AdminLocalizations lookupAdminLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AdminLocalizationsEn();
+    case 'kk':
+      return AdminLocalizationsKk();
+    case 'ru':
+      return AdminLocalizationsRu();
+  }
+
+  throw FlutterError(
+    'AdminLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

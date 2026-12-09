@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nysana_admin/data/operator_types.dart';
+import 'package:nysana_id/testing.dart';
+import 'package:nysana_ui/nysana_ui.dart';
+
+import '../support/fake_operator_repository.dart';
+import '../support/harness.dart';
+
+const _dup = PersonBrief(
+  id: 'dup',
+  nysanaNo: 'KZ-13500',
+  displayName: 'Тестова Айгерим',
+  birthYear: 1995,
+);
+const _merged = PersonBrief(
+  id: 'old',
+  nysanaNo: 'KZ-13501',
+  displayName: 'Тестова Айгерим',
+  mergedInto: 'x',
+);
+
+void main() {
+  late FakeOperatorRepository ops;
+  late PersonCard card;
+
+  setUp(() {
+    card = fixtureCard();
+    ops = FakeOperatorRepository(
+      people: [card.brief, _dup, _merged],
+      cards: {card.brief.id: card},
+    );
+  });
+
+  testWidgets('search puts the query in the address and lists people', (
+    tester,
+  ) async {
+    final router = await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people',
+    );
+    expect(
+      find.text('Введите хотя бы две буквы имени или номер'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField), 'тестова');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(
+      router.state.uri.toString(),
+      '/people?q=%D1%82%D0%B5%D1%81%D1%82%D0%BE%D0%B2%D0%B0',
+    );
+    expect(ops.calls, contains('findPeople(тестова)'));
+    expect(find.text('KZ-13458 · Тестова Айгерим'), findsOneWidget);
+    expect(find.text('Слит'), findsOneWidget);
+  });
+
+  testWidgets('the card shows the operator-only fields', (tester) async {
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/${card.brief.id}',
+    );
+    expect(find.text('Дата рождения: 04.03.1995'), findsOneWidget);
+    expect(find.text('Аккаунт: Аккаунт не привязан'), findsOneWidget);
+    expect(find.text('kk: Тестова Әйгерім'), findsOneWidget);
+  });
+
+  testWidgets('merge: pick the survivor, confirm, merge', (tester) async {
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/${card.brief.id}',
+    );
+    await tester.tap(find.text('Слить с другой записью…'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextField)),
+      'тестова',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    // The record itself is not offered; a merged one is shown but inert.
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.text('KZ-13458 · Тестова Айгерим'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(
+      find.descendant(
+        of: dialog,
+        matching: find.text('KZ-13501 · Тестова Айгерим'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget, reason: 'still picking');
+    await tester.tap(
+      find.descendant(
+        of: dialog,
+        matching: find.text('KZ-13500 · Тестова Айгерим'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ConfirmSheet), findsOneWidget);
+    await tester.tap(find.text('Слить'));
+    await tester.pumpAndSettle();
+    expect(ops.calls, contains('merge(${card.brief.id} -> dup)'));
+    expect(find.text('Записи слиты'), findsOneWidget);
+  });
+
+  testWidgets('a merged record offers Undo the merge', (tester) async {
+    final merged = PersonCard(
+      brief: const PersonBrief(
+        id: 'old',
+        nysanaNo: 'KZ-13501',
+        displayName: 'Тестова Айгерим',
+        mergedInto: 'x',
+      ),
+      familyName: 'Тестова',
+      givenName: 'Айгерим',
+      createdAt: DateTime(2026),
+      mergedIntoPerson: _dup,
+    );
+    ops.cards['old'] = merged;
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/old',
+    );
+    expect(find.text('Слить с другой записью…'), findsNothing);
+    await tester.tap(find.text('Разъединить'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ConfirmSheet),
+        matching: find.text('Разъединить'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(ops.calls, contains('unmerge(old)'));
+  });
+}

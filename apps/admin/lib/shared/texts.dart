@@ -1,0 +1,54 @@
+// Translated texts for values of the operator API.
+
+import 'package:intl/intl.dart';
+
+import '../data/operator_repository.dart';
+import '../data/operator_types.dart';
+import '../l10n/generated/admin_localizations.dart';
+
+extension AdminTexts on AdminLocalizations {
+  String opError(OpError error) => switch (error) {
+    OpError.network => opErrorNetwork,
+    OpError.notAuthorized => opErrorNotAuthorized,
+    OpError.unknownPerson => opErrorUnknownPerson,
+    OpError.unknownRequest => opErrorUnknownRequest,
+    OpError.requestNotPending => opErrorRequestNotPending,
+    OpError.profileConflict => opErrorProfileConflict,
+    OpError.mergeInvalid => opErrorMergeInvalid,
+    OpError.mergeSourceMerged => opErrorMergeSourceMerged,
+    OpError.mergeTargetMerged => opErrorMergeTargetMerged,
+    OpError.mergeAnonymized => opErrorMergeAnonymized,
+    OpError.notMerged => opErrorNotMerged,
+    OpError.unknown => opErrorUnknown,
+  };
+
+  String status(RequestStatus status) => switch (status) {
+    RequestStatus.pending => statusPending,
+    RequestStatus.approved => statusApproved,
+    RequestStatus.rejected => statusRejected,
+  };
+
+  String kind(RequestKind kind) => switch (kind) {
+    RequestKind.claimProfile => requestKindClaim,
+    RequestKind.merge => requestKindMerge,
+    RequestKind.numberDispute => requestKindNumberDispute,
+  };
+
+  String relation(ManagerRelation relation) => switch (relation) {
+    ManagerRelation.creator => relationCreator,
+    ManagerRelation.parent => relationParent,
+    ManagerRelation.coach => relationCoach,
+    ManagerRelation.organizer => relationOrganizer,
+  };
+
+  String email(String? email) =>
+      email == null || email.isEmpty ? requestFromUnknown : email;
+
+  /// `09.12.2026 14:05` in local time.
+  String dateTime(DateTime value) =>
+      DateFormat('dd.MM.yyyy HH:mm', localeName).format(value.toLocal());
+
+  /// `09.12.2026`.
+  String date(DateTime value) =>
+      DateFormat('dd.MM.yyyy', localeName).format(value.toLocal());
+}
