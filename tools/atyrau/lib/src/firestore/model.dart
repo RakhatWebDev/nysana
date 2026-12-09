@@ -661,8 +661,8 @@ class MatchTimer {
     this.durationSeconds,
     this.phase,
     this.athleteTurn,
-    this.shots1 = const [],
-    this.shots2 = const [],
+    this.shots1,
+    this.shots2,
     this.maxShots,
     this.roundComplete,
     this.roundNum,
@@ -674,8 +674,11 @@ class MatchTimer {
   final int? durationSeconds;
   final String? phase;
   final int? athleteTurn;
-  final List<int> shots1;
-  final List<int> shots2;
+
+  /// Shots taken so far in the window: the old app's shot timer writes a
+  /// counter (`int shots1 = 0`), not a list as `liveRound` does.
+  final int? shots1;
+  final int? shots2;
   final int? maxShots;
   final bool? roundComplete;
   final int? roundNum;
@@ -688,8 +691,8 @@ class MatchTimer {
       durationSeconds: r.intOrNull('durationSeconds'),
       phase: r.stringOrNull('phase'),
       athleteTurn: r.intOrNull('athleteTurn'),
-      shots1: r.intList('shots1'),
-      shots2: r.intList('shots2'),
+      shots1: r.intOrNull('shots1'),
+      shots2: r.intOrNull('shots2'),
       maxShots: r.intOrNull('maxShots'),
       roundComplete: r.boolOrNull('roundComplete'),
       roundNum: r.intOrNull('roundNum'),
