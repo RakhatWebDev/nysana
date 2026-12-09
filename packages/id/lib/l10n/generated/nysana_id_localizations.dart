@@ -240,6 +240,66 @@ abstract class NysanaIdLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again.'**
   String get registryErrorUnknown;
+
+  /// No description provided for @signInGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Google'**
+  String get signInGoogle;
+
+  /// No description provided for @signInOr.
+  ///
+  /// In en, this message translates to:
+  /// **'or by email'**
+  String get signInOr;
+
+  /// No description provided for @signInEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get signInEmailLabel;
+
+  /// No description provided for @signInEmailSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a code'**
+  String get signInEmailSend;
+
+  /// No description provided for @signInCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit code to {email}. It may take a minute; check your spam folder too.'**
+  String signInCodeSent(String email);
+
+  /// No description provided for @signInCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the email'**
+  String get signInCodeLabel;
+
+  /// No description provided for @signInVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signInVerify;
+
+  /// No description provided for @signInResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the code again'**
+  String get signInResend;
+
+  /// No description provided for @signInResent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a new code.'**
+  String get signInResent;
+
+  /// No description provided for @signInChangeEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another email'**
+  String get signInChangeEmail;
 }
 
 class _NysanaIdLocalizationsDelegate

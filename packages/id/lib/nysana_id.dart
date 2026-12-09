@@ -23,4 +23,6 @@ export 'src/registry/supabase_registry_repository.dart';
 export 'src/registry/unconfigured_registry_repository.dart';
 export 'src/session.dart';
 export 'src/supabase_id_backend.dart';
+export 'src/ui/id_notice_listener.dart';
+export 'src/ui/sign_in_panel.dart';
 export 'src/unconfigured_id_repository.dart';
