@@ -22,5 +22,15 @@
   "registryErrorMinorBirthDateLocked": "Бала профиліндегі туған күнді тек платформа әкімшісі өзгерте алады.",
   "registryErrorNotAuthorized": "Бұл әрекетке құқығыңыз жоқ. Қайта кіріп, қайталаңыз.",
   "registryErrorNetwork": "Байланыс жоқ. Интернетті тексеріп, қайта көріңіз.",
-  "registryErrorUnknown": "Бірдеңе дұрыс болмады. Қайта көріңіз."
+  "registryErrorUnknown": "Бірдеңе дұрыс болмады. Қайта көріңіз.",
+  "signInGoogle": "Google арқылы кіру",
+  "signInOr": "немесе пошта арқылы",
+  "signInEmailLabel": "Пошта",
+  "signInEmailSend": "Код алу",
+  "signInCodeSent": "{email} поштасына 6 таңбалы код жібердік. Хат бір минуттай жүруі мүмкін; «Спам» қалтасын да тексеріңіз.",
+  "signInCodeLabel": "Хаттағы код",
+  "signInVerify": "Кіру",
+  "signInResend": "Кодты қайта жіберу",
+  "signInResent": "Жаңа код жіберілді.",
+  "signInChangeEmail": "Басқа пошта"
 }

@@ -8,6 +8,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import 'own_profile_view.dart';
+import 'pending_claim_refresher.dart';
 import 'preferences_section.dart';
 
 /// Profile (`/me`): the person's Nysana ID, or an invitation to sign in,
@@ -41,6 +42,31 @@ class MeScreen extends ConsumerWidget {
             onRetry: () => unawaited(ref.read(idRepositoryProvider).refresh()),
           ),
         ),
+      // Signed in without a profile: find oneself in the registry, or wait
+      // for the administrator to review the request.
+      AsyncData(
+        value: SignedInSession(profile: ProfileNone(:final pendingClaim)),
+      ) =>
+        Column(
+          children: [
+            pendingClaim == null
+                ? EmptyState(
+                    icon: Icons.person_search_outlined,
+                    title: l10n.profileNoneInvite,
+                    actionLabel: l10n.profileFindSelf,
+                    onAction: () => context.push('/me/find'),
+                  )
+                // The approval shows here without a restart.
+                : PendingClaimRefresher(
+                    child: EmptyState(
+                      icon: Icons.hourglass_top,
+                      title: l10n.profileClaimPending,
+                    ),
+                  ),
+            _SignOutButton(label: l10n.profileSignOut),
+          ],
+        ),
+      // With a profile: number, QR code, public page, names, wards (task 6).
       AsyncData(
         value: SignedInSession(
           profile: ProfileLoaded(:final profile),
@@ -48,20 +74,6 @@ class MeScreen extends ConsumerWidget {
         ),
       ) =>
         OwnProfileView(profile: profile, wards: wards),
-      AsyncData(value: SignedInSession(profile: ProfileNone())) => Column(
-        children: [
-          EmptyState(
-            icon: Icons.badge_outlined,
-            title: l10n.profilePlaceholder,
-          ),
-          NysanaButton(
-            label: l10n.profileSignOut,
-            variant: NysanaButtonVariant.text,
-            onPressed: () =>
-                unawaited(ref.read(idRepositoryProvider).signOut()),
-          ),
-        ],
-      ),
       // Loading, SessionRestoring and ProfileLoading: a spinner, so the
       // invitation never flashes while the stored session is read.
       _ => const Padding(
@@ -80,6 +92,19 @@ class MeScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _SignOutButton extends ConsumerWidget {
+  const _SignOutButton({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => NysanaButton(
+    label: label,
+    variant: NysanaButtonVariant.text,
+    onPressed: () => unawaited(ref.read(idRepositoryProvider).signOut()),
+  );
 }
 
 class _Padded extends StatelessWidget {

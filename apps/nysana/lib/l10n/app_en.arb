@@ -56,10 +56,6 @@
   "@profileSignIn": {
     "description": "Button under the guest invitation that opens sign-in."
   },
-  "profilePlaceholder": "Your Nysana ID profile will be here",
-  "@profilePlaceholder": {
-    "description": "Profile tab for a signed-in person, until the profile screens exist."
-  },
   "profileSignOut": "Sign out",
   "@profileSignOut": {
     "description": "Button on the Profile tab that signs the person out."
@@ -67,10 +63,6 @@
   "profileSignInTitle": "Sign in",
   "@profileSignInTitle": {
     "description": "Title of the sign-in screen."
-  },
-  "profileSignInPlaceholder": "Sign-in by email and with Google will be here",
-  "@profileSignInPlaceholder": {
-    "description": "The sign-in screen, until sign-in exists."
   },
   "profileSignInUnavailable": "This build is not connected to a server, so sign-in is unavailable",
   "@profileSignInUnavailable": {
@@ -111,6 +103,198 @@
   "settingsThemeDark": "Dark",
   "@settingsThemeDark": {
     "description": "Theme choice: always dark."
+  },
+  "onboardingTitle": "Find yourself in the registry",
+  "@onboardingTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingIntro": "You may already be in the registry: tournament results, a profile made by a coach or a parent. Enter your name and year of birth.",
+  "@onboardingIntro": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingFamilyName": "Family name",
+  "@onboardingFamilyName": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingGivenName": "Given name",
+  "@onboardingGivenName": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingPatronymic": "Patronymic (optional)",
+  "@onboardingPatronymic": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingLatinHint": "In Latin letters, as in your passport",
+  "@onboardingLatinHint": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthYear": "Year of birth",
+  "@onboardingBirthYear": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSearch": "Search",
+  "@onboardingSearch": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRequired": "Fill this in",
+  "@onboardingRequired": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingYearInvalid": "Enter a four-digit year",
+  "@onboardingYearInvalid": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingResultsTitle": "Is one of these you?",
+  "@onboardingResultsTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingResultsRecheck": "We found similar records. Check them before creating a new profile.",
+  "@onboardingResultsRecheck": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingNoResults": "No similar records. Create your profile.",
+  "@onboardingNoResults": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingThisIsMe": "This is me",
+  "@onboardingThisIsMe": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingNotHere": "I'm not here",
+  "@onboardingNotHere": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCreateProfile": "Create a profile",
+  "@onboardingCreateProfile": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingOwned": "Already linked to an account",
+  "@onboardingOwned": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingNoName": "Name not given",
+  "@onboardingNoName": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingClaimTitle": "Ask for this profile?",
+  "@onboardingClaimTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingClaimMessage": "A platform administrator checks that it is you and links the profile to your account. Until then the profile stays as it is.",
+  "@onboardingClaimMessage": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingClaimConfirm": "Send the request",
+  "@onboardingClaimConfirm": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRequestedTitle": "Request sent",
+  "@onboardingRequestedTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRequestedMessage": "A platform administrator will review it. The profile will appear in your account once it is approved.",
+  "@onboardingRequestedMessage": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegisterTitle": "Your profile",
+  "@onboardingRegisterTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDate": "Date of birth",
+  "@onboardingBirthDate": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDateHint": "DD.MM.YYYY",
+  "@onboardingBirthDateHint": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDateInvalid": "Enter the date as DD.MM.YYYY",
+  "@onboardingBirthDateInvalid": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDatePrivate": "Only you see your date of birth.",
+  "@onboardingBirthDatePrivate": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSex": "Sex",
+  "@onboardingSex": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSexMale": "Male",
+  "@onboardingSexMale": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSexFemale": "Female",
+  "@onboardingSexFemale": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSexRequired": "Choose one",
+  "@onboardingSexRequired": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountry": "Country",
+  "@onboardingCountry": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryKZ": "Kazakhstan",
+  "@onboardingCountryKZ": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryKG": "Kyrgyzstan",
+  "@onboardingCountryKG": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryUZ": "Uzbekistan",
+  "@onboardingCountryUZ": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryRU": "Russia",
+  "@onboardingCountryRU": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryMN": "Mongolia",
+  "@onboardingCountryMN": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryCN": "China",
+  "@onboardingCountryCN": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryTR": "Türkiye",
+  "@onboardingCountryTR": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegister": "Get my Nysana ID",
+  "@onboardingRegister": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegisteredTitle": "Your Nysana ID number",
+  "@onboardingRegisteredTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegisteredMessage": "It is yours for good: it stays the same in every tournament, the league and training.",
+  "@onboardingRegisteredMessage": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingToProfile": "Go to my profile",
+  "@onboardingToProfile": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingHasProfile": "You already have a Nysana ID profile",
+  "@onboardingHasProfile": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "profileFindSelf": "Find myself",
+  "@profileFindSelf": {
+    "description": "Profile, signed in without a profile."
+  },
+  "profileNoneInvite": "Find yourself in the Nysana ID registry or create a profile",
+  "@profileNoneInvite": {
+    "description": "Profile, signed in without a profile."
+  },
+  "profileClaimPending": "Your request for a profile is waiting for a platform administrator",
+  "@profileClaimPending": {
+    "description": "Profile, signed in without a profile."
   },
   "profileNumberLabel": "Nysana ID number",
   "@profileNumberLabel": {

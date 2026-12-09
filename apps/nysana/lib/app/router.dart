@@ -8,6 +8,7 @@ import '../features/profile/add_ward_screen.dart';
 import '../features/profile/edit_person_screen.dart';
 import '../features/profile/me_screen.dart';
 import '../features/profile/nysana_no.dart';
+import '../features/profile/onboarding/find_self_screen.dart';
 import '../features/profile/public_person_screen.dart';
 import '../features/profile/sign_in_screen.dart';
 import '../features/profile/ward_screen.dart';
@@ -66,9 +67,15 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
             GoRoute(
               path: '/me',
               builder: (_, _) => const MeScreen(),
-              // Profile's own screens: a ward and its form, one's own form
-              // (`/me/person/<own id>/edit`), the wards and a new one.
+              // Profile's own screens: finding oneself (task 5); a ward and
+              // its form, one's own form (`/me/person/<own id>/edit`), the
+              // wards and a new one (tasks 6–7).
               routes: [
+                // Find oneself in the registry or register (task 5).
+                GoRoute(
+                  path: 'find',
+                  builder: (_, _) => const FindSelfScreen(),
+                ),
                 GoRoute(
                   path: 'wards',
                   builder: (_, _) => const WardsScreen(),

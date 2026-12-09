@@ -39,7 +39,7 @@ final class GuestSession extends Session {
   /// otherwise. It is set once: the next session change replaces it.
   ///
   /// Show it through a listener (one notice per new value), never from a
-  /// watch: only `IdNoticeListener` (packages/id_ui) renders it.
+  /// watch: only `IdNoticeListener` renders it.
   final IdError? reason;
 
   /// 0, or one more than the previous GuestSession's notice when the same

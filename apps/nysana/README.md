@@ -54,7 +54,17 @@ service-role key, secret key or JWT secret, and never the output of
 
 Without `NYSANA_API_URL` and `NYSANA_ANON_KEY` the app runs unconfigured: a
 guest-only shell that never contacts a server, and `/sign-in` says the build
-is not connected. CI builds this way.
+is not connected. CI builds this way. Google sign-in shows only when
+`NYSANA_GOOGLE_WEB_CLIENT_ID` is set.
+
+### Sign-in and the registry
+
+`/sign-in` is Google and an email code (`IdSignInPanel`, packages/id). A
+person signed in without a profile goes on to `/me/find`: name and year of
+birth → similar records; «Это я» on a record without an owner sends a
+request to the platform administrator; «Меня здесь нет» → a short form →
+`register_self` → the new Nysana ID number. Profile offers the same step
+(«Найти себя») and shows a pending request.
 
 ### The local stack
 

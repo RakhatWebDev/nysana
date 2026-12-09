@@ -91,8 +91,7 @@ final class FakeIdRepository implements IdRepository {
   @override
   Future<void> dispose() => _changes.close();
 
-  /// A new completed future per call: one shared static future would be
-  /// created in the first test's zone, and awaiting it from a later
-  /// `testWidgets` (another fake-async zone) never completes.
+  /// A new future per call: a shared one would belong to the first
+  /// widget test's fake-async zone and never complete in the next test.
   static Future<IdResult> get _ok => Future.value(const IdResult.ok());
 }

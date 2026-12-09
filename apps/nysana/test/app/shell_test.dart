@@ -79,7 +79,7 @@ void main() {
         await tester.pump();
         expect(app.location, location);
         expect(find.text(guestInvite), findsNothing);
-        expect(find.text(signInPlaceholder), findsNothing);
+        expect(find.text(signInEmailSend), findsNothing);
         if (location == '/me') {
           expect(find.byType(CircularProgressIndicator), findsOneWidget);
         }
@@ -88,7 +88,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(app.location, location);
         expect(find.text(phrase), findsOneWidget);
-        expect(find.text(signInPlaceholder), findsNothing);
+        expect(find.text(signInEmailSend), findsNothing);
         expect(find.byType(CircularProgressIndicator), findsNothing);
       });
     }
@@ -132,7 +132,7 @@ void main() {
       expect(app.location, '/p/abc');
       expect(find.text(publicNotFound), findsOneWidget);
       expect(find.byType(NotFoundScreen), findsNothing);
-      expect(find.text(signInPlaceholder), findsNothing);
+      expect(find.text(signInEmailSend), findsNothing);
     });
 
     testWidgets('the page has no bottom bar; back goes Home on a cold start', (
@@ -182,7 +182,7 @@ void main() {
       await tester.tap(find.text(signInButton));
       await tester.pumpAndSettle();
       expect(app.location, '/sign-in');
-      expect(find.text(signInPlaceholder), findsOneWidget);
+      expect(find.text(signInEmailSend), findsOneWidget);
       expect(find.byType(NysanaBottomBar), findsNothing);
 
       await tester.binding.handlePopRoute();
@@ -214,7 +214,7 @@ void main() {
         location: '/sign-in',
       );
       await tester.pumpAndSettle();
-      expect(find.text(signInPlaceholder), findsOneWidget);
+      expect(find.text(signInEmailSend), findsOneWidget);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(app.location, '/');
@@ -251,7 +251,7 @@ void main() {
     await tester.tap(tab('Профиль'));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text(profilePlaceholder), findsOneWidget);
+    expect(find.text(profileNoneInvite), findsOneWidget);
   });
 
   testWidgets('12. an unconfigured build walks the tabs; sign-in is off', (
@@ -272,6 +272,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.location, '/sign-in');
     expect(find.text(signInUnavailable), findsOneWidget);
-    expect(find.text(signInPlaceholder), findsNothing);
+    expect(find.text(signInEmailSend), findsNothing);
   });
 }

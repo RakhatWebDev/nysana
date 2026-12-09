@@ -13,7 +13,13 @@ const guestInvite =
 const signInButton = 'Войти';
 const profilePlaceholder = 'Здесь будет ваш профиль Nysana ID';
 const signOutButton = 'Выйти';
-const signInPlaceholder = 'Здесь будет вход по почте и через Google';
+
+/// The sign-in panel's email button (packages/id).
+const signInEmailSend = 'Получить код';
+const profileNoneInvite =
+    'Найдите себя в реестре Nysana ID или создайте профиль';
+const profileClaimPending =
+    'Ваша заявка на профиль ждёт администратора платформы';
 const signInUnavailable =
     'Эта сборка не подключена к серверу — вход недоступен';
 const publicResults = 'Здесь появятся результаты спортсмена';

@@ -187,12 +187,6 @@ abstract class NysanaAppLocalizations {
   /// **'Sign in'**
   String get profileSignIn;
 
-  /// Profile tab for a signed-in person, until the profile screens exist.
-  ///
-  /// In en, this message translates to:
-  /// **'Your Nysana ID profile will be here'**
-  String get profilePlaceholder;
-
   /// Button on the Profile tab that signs the person out.
   ///
   /// In en, this message translates to:
@@ -205,19 +199,13 @@ abstract class NysanaAppLocalizations {
   /// **'Sign in'**
   String get profileSignInTitle;
 
-  /// The sign-in screen, until sign-in exists.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign-in by email and with Google will be here'**
-  String get profileSignInPlaceholder;
-
   /// The sign-in screen of a build made without server settings.
   ///
   /// In en, this message translates to:
   /// **'This build is not connected to a server, so sign-in is unavailable'**
   String get profileSignInUnavailable;
 
-  /// The public page address holds no valid Nysana ID number.
+  /// The public page address holds no valid Nysana ID number, or the person has no public page (hidden or never published).
   ///
   /// In en, this message translates to:
   /// **'Athlete page not found'**
@@ -270,6 +258,294 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get settingsThemeDark;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Find yourself in the registry'**
+  String get onboardingTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'You may already be in the registry: tournament results, a profile made by a coach or a parent. Enter your name and year of birth.'**
+  String get onboardingIntro;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get onboardingFamilyName;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Given name'**
+  String get onboardingGivenName;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Patronymic (optional)'**
+  String get onboardingPatronymic;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'In Latin letters, as in your passport'**
+  String get onboardingLatinHint;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Year of birth'**
+  String get onboardingBirthYear;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get onboardingSearch;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill this in'**
+  String get onboardingRequired;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a four-digit year'**
+  String get onboardingYearInvalid;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Is one of these you?'**
+  String get onboardingResultsTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'We found similar records. Check them before creating a new profile.'**
+  String get onboardingResultsRecheck;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'No similar records. Create your profile.'**
+  String get onboardingNoResults;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'This is me'**
+  String get onboardingThisIsMe;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m not here'**
+  String get onboardingNotHere;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a profile'**
+  String get onboardingCreateProfile;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Already linked to an account'**
+  String get onboardingOwned;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Name not given'**
+  String get onboardingNoName;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for this profile?'**
+  String get onboardingClaimTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'A platform administrator checks that it is you and links the profile to your account. Until then the profile stays as it is.'**
+  String get onboardingClaimMessage;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the request'**
+  String get onboardingClaimConfirm;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get onboardingRequestedTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'A platform administrator will review it. The profile will appear in your account once it is approved.'**
+  String get onboardingRequestedMessage;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile'**
+  String get onboardingRegisterTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of birth'**
+  String get onboardingBirthDate;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'DD.MM.YYYY'**
+  String get onboardingBirthDateHint;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the date as DD.MM.YYYY'**
+  String get onboardingBirthDateInvalid;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you see your date of birth.'**
+  String get onboardingBirthDatePrivate;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Sex'**
+  String get onboardingSex;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get onboardingSexMale;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get onboardingSexFemale;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one'**
+  String get onboardingSexRequired;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get onboardingCountry;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Kazakhstan'**
+  String get onboardingCountryKZ;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Kyrgyzstan'**
+  String get onboardingCountryKG;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Uzbekistan'**
+  String get onboardingCountryUZ;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Russia'**
+  String get onboardingCountryRU;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Mongolia'**
+  String get onboardingCountryMN;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'China'**
+  String get onboardingCountryCN;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Türkiye'**
+  String get onboardingCountryTR;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Get my Nysana ID'**
+  String get onboardingRegister;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Nysana ID number'**
+  String get onboardingRegisteredTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'It is yours for good: it stays the same in every tournament, the league and training.'**
+  String get onboardingRegisteredMessage;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to my profile'**
+  String get onboardingToProfile;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a Nysana ID profile'**
+  String get onboardingHasProfile;
+
+  /// Profile, signed in without a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Find myself'**
+  String get profileFindSelf;
+
+  /// Profile, signed in without a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Find yourself in the Nysana ID registry or create a profile'**
+  String get profileNoneInvite;
+
+  /// Profile, signed in without a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request for a profile is waiting for a platform administrator'**
+  String get profileClaimPending;
 
   /// Label above the person's Nysana ID number.
   ///

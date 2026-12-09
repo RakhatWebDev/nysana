@@ -30,8 +30,9 @@ final class AppHarness {
   String get location => router.state.uri.toString();
 }
 
-/// Pumps [NysanaApp] on [location] with [id] as the repository and
-/// [profile] (an empty `FakeProfileRepository` by default) for profiles.
+/// Pumps [NysanaApp] on [location] with [id] as the repository, [registry]
+/// (a [FakeRegistryRepository] by default), [profile] (an empty
+/// [FakeProfileRepository] by default) and [google] (none by default).
 ///
 /// A first launch starts from the preferences in [saved]. With [relaunch],
 /// the previous app is torn down and the preferences store it wrote is
@@ -46,6 +47,8 @@ Future<AppHarness> pumpApp(
   WidgetTester tester, {
   required IdRepository id,
   ProfileRepository? profile,
+  RegistryRepository? registry,
+  GoogleAuthAdapter? google,
   String location = '/',
   AppConfig config = testConfig,
   Map<String, Object> saved = const {},
@@ -71,6 +74,10 @@ Future<AppHarness> pumpApp(
         profileRepositoryProvider.overrideWithValue(
           profile ?? FakeProfileRepository(),
         ),
+        registryRepositoryProvider.overrideWithValue(
+          registry ?? FakeRegistryRepository(),
+        ),
+        googleAuthAdapterProvider.overrideWithValue(google),
         appConfigProvider.overrideWithValue(config),
         routerProvider.overrideWith((ref) {
           router = createRouter(initialLocation: location);
