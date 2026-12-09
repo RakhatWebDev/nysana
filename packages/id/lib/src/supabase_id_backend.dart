@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'google/google_auth_adapter.dart';
 import 'id_backend.dart';
+import 'person_row.dart';
 import 'session.dart';
 import 'supabase_retry.dart';
 
@@ -184,7 +185,7 @@ final class SupabaseIdBackend implements IdBackend {
     final names = await namesRead;
     return [
       for (final row in rows)
-        _personRecord(row, [
+        personRecordOf(row, [
           for (final n in names)
             if (n['person_id'] == row['id']) n,
         ]),
@@ -257,53 +258,3 @@ final class SupabaseIdBackend implements IdBackend {
 /// Per auth client, the last stream error a backend forwarded (see
 /// `_onAuthError`). It lives and goes with the client.
 final _forwardedAuthError = Expando<Object>('forwarded auth error');
-
-PersonRecord _personRecord(
-  Map<String, dynamic> p,
-  List<Map<String, dynamic>> names,
-) {
-  NameForm? form(String locale) {
-    for (final n in names) {
-      if (n['locale'] == locale) {
-        return NameForm(
-          familyName: n['family_name'] as String,
-          givenName: n['given_name'] as String,
-          patronymic: n['patronymic'] as String?,
-        );
-      }
-    }
-    return null;
-  }
-
-  final birthDate = p['birth_date'] as String?;
-  return PersonRecord(
-    personId: p['id'] as String,
-    nysanaNo: (p['nysana_no'] as num).toInt(),
-    names: PersonNames(
-      base: NameForm(
-        familyName: p['family_name'] as String,
-        givenName: p['given_name'] as String,
-        patronymic: p['patronymic'] as String?,
-      ),
-      kk: form('kk'),
-      ru: form('ru'),
-      latin: p['latin_name'] as String?,
-      order: p['name_order'] == 'given_family'
-          ? NameOrder.givenFamily
-          : NameOrder.familyGiven,
-    ),
-    sex: switch (p['sex']) {
-      'm' => PersonSex.male,
-      'f' => PersonSex.female,
-      _ => null,
-    },
-    country: p['country'] as String?,
-    birthDate: birthDate == null ? null : _date(birthDate),
-    isMinorProfile: p['is_minor_profile'] as bool? ?? false,
-  );
-}
-
-DateTime _date(String iso) {
-  final d = DateTime.parse(iso);
-  return DateTime.utc(d.year, d.month, d.day);
-}

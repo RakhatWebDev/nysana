@@ -4,7 +4,7 @@
 library;
 
 export 'l10n/generated/nysana_id_localizations.dart';
-export 'src/backend_id_repository.dart';
+export 'src/backend_id_repository.dart' hide profileOf;
 export 'src/google/android_google_auth_adapter.dart';
 export 'src/google/google_auth_adapter.dart';
 export 'src/google/google_rendered_button.dart';
@@ -15,6 +15,10 @@ export 'src/id_error_messages.dart';
 export 'src/id_repository.dart';
 export 'src/minor.dart' show isMinorToday;
 export 'src/providers.dart';
+export 'src/profile/profile_repository.dart';
+export 'src/profile/profile_types.dart';
+export 'src/profile/supabase_profile_repository.dart';
+export 'src/profile/unconfigured_profile_repository.dart';
 export 'src/registry/registry_error.dart';
 export 'src/registry/registry_error_messages.dart';
 export 'src/registry/registry_repository.dart';

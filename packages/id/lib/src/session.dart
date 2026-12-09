@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'id_error.dart';
+import 'minor.dart' as minor;
 
 /// Who is using the app right now (platform spec §3).
 ///
@@ -201,6 +202,8 @@ final class Profile {
     this.sex,
     this.country,
     this.birthDate,
+    this.isMinorProfile = false,
+    this.isPublic = false,
   });
 
   final String personId;
@@ -214,6 +217,21 @@ final class Profile {
   /// A date without time (UTC midnight).
   final DateTime? birthDate;
 
+  /// `person.is_minor_profile`: marked a child's profile by a guardian.
+  final bool isMinorProfile;
+
+  /// The public page `/p/KZ-…` is on: consent granted with
+  /// `results_publication` (`set_publication_consent`).
+  final bool isPublic;
+
+  /// A child's profile by the server's rule (`nysana_private.is_minor`) on
+  /// [today].
+  bool isMinorOn(DateTime today) => minor.isMinorOn(
+    birthDate: birthDate,
+    isMinorProfile: isMinorProfile,
+    today: today,
+  );
+
   /// `KZ-NNNN`, as the server's `nysana_no_text`.
   String get nysanaNoText => formatNysanaNo(nysanaNo);
 
@@ -225,11 +243,21 @@ final class Profile {
       other.names == names &&
       other.sex == sex &&
       other.country == country &&
-      other.birthDate == birthDate;
+      other.birthDate == birthDate &&
+      other.isMinorProfile == isMinorProfile &&
+      other.isPublic == isPublic;
 
   @override
-  int get hashCode =>
-      Object.hash(personId, nysanaNo, names, sex, country, birthDate);
+  int get hashCode => Object.hash(
+    personId,
+    nysanaNo,
+    names,
+    sex,
+    country,
+    birthDate,
+    isMinorProfile,
+    isPublic,
+  );
 
   @override
   String toString() => 'Profile($personId, $nysanaNoText, $names)';
