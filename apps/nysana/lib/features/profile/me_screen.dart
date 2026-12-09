@@ -7,6 +7,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import 'pending_claim_refresher.dart';
 import 'preferences_section.dart';
 
 /// Profile (`/me`): the person's Nysana ID, or an invitation to sign in,
@@ -54,9 +55,12 @@ class MeScreen extends ConsumerWidget {
                     actionLabel: l10n.profileFindSelf,
                     onAction: () => context.push('/me/find'),
                   )
-                : EmptyState(
-                    icon: Icons.hourglass_top,
-                    title: l10n.profileClaimPending,
+                // The approval shows here without a restart.
+                : PendingClaimRefresher(
+                    child: EmptyState(
+                      icon: Icons.hourglass_top,
+                      title: l10n.profileClaimPending,
+                    ),
                   ),
             _SignOutButton(label: l10n.profileSignOut),
           ],
