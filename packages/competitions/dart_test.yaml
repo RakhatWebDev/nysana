@@ -1,0 +1,3 @@
+tags:
+  it:
+    skip: "Integration test: needs the local Supabase stack (npx supabase start); run with `flutter test -t it --run-skipped`."

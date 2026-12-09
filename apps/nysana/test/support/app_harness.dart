@@ -6,6 +6,8 @@ import 'package:nysana/app/app.dart';
 import 'package:nysana/app/router.dart';
 import 'package:nysana/shared/config.dart';
 import 'package:nysana/shared/preferences.dart';
+import 'package:nysana_competitions/nysana_competitions.dart';
+import 'package:nysana_competitions/testing.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
 import 'package:nysana_ui/nysana_ui.dart';
@@ -32,7 +34,8 @@ final class AppHarness {
 
 /// Pumps [NysanaApp] on [location] with [id] as the repository, [registry]
 /// (a [FakeRegistryRepository] by default), [profile] (an empty
-/// [FakeProfileRepository] by default) and [google] (none by default).
+/// [FakeProfileRepository] by default), [competitions] (an empty
+/// [FakeCompetitionsRepository] by default) and [google] (none by default).
 ///
 /// A first launch starts from the preferences in [saved]. With [relaunch],
 /// the previous app is torn down and the preferences store it wrote is
@@ -48,6 +51,7 @@ Future<AppHarness> pumpApp(
   required IdRepository id,
   ProfileRepository? profile,
   RegistryRepository? registry,
+  CompetitionsRepository? competitions,
   GoogleAuthAdapter? google,
   String location = '/',
   AppConfig config = testConfig,
@@ -76,6 +80,9 @@ Future<AppHarness> pumpApp(
         ),
         registryRepositoryProvider.overrideWithValue(
           registry ?? FakeRegistryRepository(),
+        ),
+        competitionsRepositoryProvider.overrideWithValue(
+          competitions ?? FakeCompetitionsRepository(),
         ),
         googleAuthAdapterProvider.overrideWithValue(google),
         appConfigProvider.overrideWithValue(config),

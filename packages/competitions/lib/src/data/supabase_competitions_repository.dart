@@ -1,0 +1,157 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show
+        PostgrestException,
+        PostgrestList,
+        PostgrestTransformBuilder,
+        SupabaseClient;
+
+import 'competitions_repository.dart';
+import 'models.dart';
+
+/// [CompetitionsRepository] over a [SupabaseClient]: the public views of
+/// `20260924002100_public_realtime.sql` and the functions of
+/// `20261210000100_competitions_public.sql`.
+///
+/// Takes a ready client and leaves it to its owner. [onError] sees every
+/// raw error (for logs).
+final class SupabaseCompetitionsRepository implements CompetitionsRepository {
+  SupabaseCompetitionsRepository(
+    SupabaseClient client, {
+    void Function(Object error, StackTrace stackTrace)? onError,
+    DateTime Function()? clock,
+    this.pageSize = 1000,
+  }) : _client = client,
+       _onError = onError,
+       _clock = clock ?? DateTime.now;
+
+  final SupabaseClient _client;
+  final void Function(Object error, StackTrace stackTrace)? _onError;
+  final DateTime Function() _clock;
+
+  /// Rows per request; PostgREST caps a response at 1000 by default.
+  final int pageSize;
+
+  @override
+  Future<List<TournamentSummary>> tournaments() => _guard(() async {
+    final rows = await _client
+        .from('public_tournament')
+        .select('id, slug, name, starts_on, ends_on, venue, status')
+        .order('starts_on', ascending: false)
+        .order('id');
+    return [for (final r in rows) TournamentSummary.fromJson(r)];
+  });
+
+  @override
+  Future<TournamentData?> tournament(String slug) => _guard(() async {
+    final row = await _client
+        .from('public_tournament')
+        .select('id, slug, name, starts_on, ends_on, venue, status')
+        .eq('slug', slug)
+        .maybeSingle();
+    if (row == null) return null;
+    final t = TournamentSummary.fromJson(row);
+    final results = await Future.wait<List<Map<String, Object?>>>([
+      _rpcRows('tournament_programs', {'p_tournament': t.id}),
+      _all(
+        'public_stage',
+        'id, competition_id, kind, seq, lifecycle, started_at',
+        t.id,
+        order: 'id',
+      ),
+      _all(
+        'public_entry',
+        'entry_id, competition_id, bib, status, delegation_name, country, '
+            'display',
+        t.id,
+        order: 'entry_id',
+      ),
+      _all(
+        'public_standing',
+        'stage_id, entry_id, rank, total, tie_group, qualified, seed',
+        t.id,
+        order: 'stage_id,entry_id',
+      ),
+      _all(
+        'public_bracket_match',
+        'match_id, stage_id, kind, round, position, entry1, entry2, state, '
+            'status, winner_entry, live',
+        t.id,
+        order: 'match_id',
+      ),
+      _all(
+        'public_final_ranking',
+        'competition_id, entry_id, place',
+        t.id,
+        order: 'competition_id,entry_id',
+      ),
+    ]);
+    return TournamentData(
+      tournament: t,
+      programs: [for (final r in results[0]) Program.fromJson(r)],
+      stages: [for (final r in results[1]) StageInfo.fromJson(r)],
+      entries: [for (final r in results[2]) EntryInfo.fromJson(r)],
+      standings: [for (final r in results[3]) StandingRow.fromJson(r)],
+      matches: [for (final r in results[4]) BracketMatch.fromJson(r)],
+      finalPlaces: [for (final r in results[5]) FinalPlace.fromJson(r)],
+      loadedAt: _clock(),
+    );
+  });
+
+  @override
+  Future<List<OwnEntry>> ownEntries({String? personId}) => _guard(() async {
+    if (_client.auth.currentSession == null) return const <OwnEntry>[];
+    final rows = await _rpcRows('person_competition_entries', {
+      'p_person': personId,
+    });
+    return [for (final r in rows) OwnEntry.fromJson(r)];
+  });
+
+  Future<List<Map<String, Object?>>> _rpcRows(
+    String fn,
+    Map<String, Object?> params,
+  ) async {
+    final raw = await _client.rpc<List<dynamic>>(fn, params: params);
+    return [for (final r in raw) (r as Map).cast<String, Object?>()];
+  }
+
+  /// Every row of [view] for [tournamentId], page by page in a stable
+  /// [order] (comma-separated columns).
+  Future<List<Map<String, Object?>>> _all(
+    String view,
+    String columns,
+    String tournamentId, {
+    required String order,
+  }) async {
+    final out = <Map<String, Object?>>[];
+    for (var from = 0; ; from += pageSize) {
+      PostgrestTransformBuilder<PostgrestList> query = _client
+          .from(view)
+          .select(columns)
+          .eq('tournament_id', tournamentId);
+      for (final column in order.split(',')) {
+        query = query.order(column, ascending: true);
+      }
+      final page = await query.range(from, from + pageSize - 1);
+      out.addAll(page);
+      if (page.length < pageSize) return out;
+    }
+  }
+
+  Future<T> _guard<T>(Future<T> Function() body) async {
+    try {
+      return await body();
+    } on CompetitionsException {
+      rethrow;
+    } catch (e, st) {
+      _onError?.call(e, st);
+      throw CompetitionsException(
+        e is PostgrestException
+            ? CompetitionsError.unknown
+            : CompetitionsError.network,
+        e,
+      );
+    }
+  }
+}
