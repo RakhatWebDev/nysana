@@ -79,15 +79,14 @@ void main() {
       expect(find.text(guestInvite), findsNothing);
     });
 
-    testWidgets('ProfileLoaded shows the placeholder and «Выйти»', (
-      tester,
-    ) async {
+    testWidgets('ProfileLoaded shows the number and «Выйти»', (tester) async {
       final id = FakeIdRepository(
         const SignedInSession(userId: 'u1', profile: ProfileLoaded(_profile)),
       );
       await pumpApp(tester, id: id, location: '/me');
       await tester.pumpAndSettle();
-      expect(find.text(profilePlaceholder), findsOneWidget);
+      expect(find.text(profilePlaceholder), findsNothing);
+      expect(find.text('KZ-10001'), findsOneWidget);
       expect(find.text(signOutButton), findsOneWidget);
     });
 

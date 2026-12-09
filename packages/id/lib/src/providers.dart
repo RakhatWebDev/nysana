@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'google/google_auth_adapter.dart';
 import 'id_repository.dart';
+import 'profile/profile_repository.dart';
 import 'registry/registry_repository.dart';
 import 'session.dart';
 
@@ -58,4 +59,15 @@ final registryRepositoryProvider = Provider<RegistryRepository>(
     'registryRepositoryProvider is not set: override it in the ProviderScope.',
   ),
   name: 'registryRepositoryProvider',
+);
+
+/// The app's [ProfileRepository] (`SupabaseProfileRepository` over the same
+/// client, or `UnconfiguredProfileRepository` in a build without server
+/// settings). Throws until the app overrides it. Widget tests override it
+/// with `FakeProfileRepository` (`package:nysana_id/testing.dart`).
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => throw UnimplementedError(
+    'profileRepositoryProvider is not set: override it in the ProviderScope.',
+  ),
+  name: 'profileRepositoryProvider',
 );
