@@ -263,7 +263,7 @@ final class BackendIdRepository implements IdRepository {
           isOperator: await operatorRead,
           profile: personId == null
               ? ProfileNone(pendingClaim: await claimRead)
-              : ProfileLoaded(_profileOf(byId[personId]!)),
+              : ProfileLoaded(profileOf(byId[personId]!)),
           wards: [
             for (final m in managed)
               _wardOf(byId[m.personId]!, m.relation, today),
@@ -304,13 +304,16 @@ final class BackendIdRepository implements IdRepository {
   }
 }
 
-Profile _profileOf(PersonRecord r) => Profile(
+/// The session's [Profile] of a registry record.
+Profile profileOf(PersonRecord r) => Profile(
   personId: r.personId,
   nysanaNo: r.nysanaNo,
   names: r.names,
   sex: r.sex,
   country: r.country,
   birthDate: r.birthDate,
+  isMinorProfile: r.isMinorProfile,
+  isPublic: r.isPublic,
 );
 
 Ward _wardOf(PersonRecord r, WardRelation relation, DateTime today) => Ward(

@@ -22,7 +22,7 @@ const profileClaimPending =
     'Ваша заявка на профиль ждёт администратора платформы';
 const signInUnavailable =
     'Эта сборка не подключена к серверу — вход недоступен';
-const publicPlaceholder = 'Здесь появится публичная страница спортсмена';
+const publicResults = 'Здесь появятся результаты спортсмена';
 const publicNotFound = 'Страница спортсмена не найдена';
 const notFound = 'Такой страницы нет';
 const notFoundAction = 'На главную';

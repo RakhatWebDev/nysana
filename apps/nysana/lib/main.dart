@@ -66,6 +66,24 @@ Future<void> main() async {
           idRepositoryProvider.overrideWithValue(
             const UnconfiguredIdRepository(),
           ),
+        // Profiles, publication and wards: the same client, or nothing to
+        // reach in an unconfigured build.
+        if (config.isConfigured)
+          profileRepositoryProvider.overrideWith(
+            (ref) => SupabaseProfileRepository(
+              Supabase.instance.client,
+              onError: (e, st) => developer.log(
+                'nysana_id error',
+                name: 'nysana_id',
+                error: e,
+                stackTrace: st,
+              ),
+            ),
+          )
+        else
+          profileRepositoryProvider.overrideWithValue(
+            const UnconfiguredProfileRepository(),
+          ),
         registryRepositoryProvider.overrideWithValue(
           config.isConfigured
               ? SupabaseRegistryRepository(

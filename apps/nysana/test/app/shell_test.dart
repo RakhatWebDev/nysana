@@ -65,12 +65,17 @@ void main() {
   group('3. a cold start while the session restores', () {
     for (final (location, phrase) in [
       ('/me', guestInvite),
-      ('/p/KZ-10001', publicPlaceholder),
+      ('/p/KZ-10001', publicResults),
       ('/tournaments', tournamentsPhrase),
     ]) {
       testWidgets('on $location: no invitation, no /sign-in', (tester) async {
         final id = FakeIdRepository(const SessionRestoring());
-        final app = await pumpApp(tester, id: id, location: location);
+        final app = await pumpApp(
+          tester,
+          id: id,
+          profile: publicProfiles(),
+          location: location,
+        );
         await tester.pump();
         expect(app.location, location);
         expect(find.text(guestInvite), findsNothing);
@@ -80,7 +85,7 @@ void main() {
         }
 
         id.session = const GuestSession();
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(app.location, location);
         expect(find.text(phrase), findsOneWidget);
         expect(find.text(signInEmailSend), findsNothing);
@@ -95,12 +100,13 @@ void main() {
         final app = await pumpApp(
           tester,
           id: FakeIdRepository(),
+          profile: publicProfiles(),
           location: '/p/$raw',
         );
         await tester.pumpAndSettle();
         expect(app.location, '/p/KZ-10001');
         expect(find.text('KZ-10001'), findsOneWidget);
-        expect(find.text(publicPlaceholder), findsOneWidget);
+        expect(find.text(publicResults), findsOneWidget);
       });
     }
 
@@ -108,6 +114,7 @@ void main() {
       final app = await pumpApp(
         tester,
         id: FakeIdRepository(),
+        profile: publicProfiles(),
         location: '/p/KZ-0042',
       );
       await tester.pumpAndSettle();
