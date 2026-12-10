@@ -71,6 +71,8 @@ final class FakeGoogleSignInPlatform extends GoogleSignInPlatform {
   Stream<AuthenticationEvent>? get authenticationEvents => events.stream;
 }
 
+final nonce = GoogleNonce('raw-nonce');
+
 void main() {
   late FakeGoogleSignInPlatform platform;
 
@@ -83,14 +85,19 @@ void main() {
 
   group('AndroidGoogleAuthAdapter', () {
     AndroidGoogleAuthAdapter adapter() =>
-        AndroidGoogleAuthAdapter(serverClientId: 'web-client-id');
+        AndroidGoogleAuthAdapter(serverClientId: 'web-client-id', nonce: nonce);
 
     test('authenticate() gives the ID token; initialised once', () async {
       final a = adapter();
-      expect(await a.authenticate(), const GoogleIdToken('google-id-token'));
+      expect(
+        await a.authenticate(),
+        const GoogleIdToken('google-id-token', nonce: 'raw-nonce'),
+      );
       await a.authenticate();
       expect(platform.inits, hasLength(1));
       expect(platform.inits.single.serverClientId, 'web-client-id');
+      // Google gets the hash, Supabase the raw value.
+      expect(platform.inits.single.nonce, nonce.hashed);
     });
 
     test('the person closing the sheet is cancelled', () async {
@@ -155,11 +162,13 @@ void main() {
     WebGoogleAuthAdapter adapter() => WebGoogleAuthAdapter(
       clientId: 'web-client-id',
       loadTimeout: loadTimeout,
+      nonce: nonce,
     );
 
     test('GIS available after initialising with the client id', () async {
       expect(await adapter().available, isTrue);
       expect(platform.inits.single.clientId, 'web-client-id');
+      expect(platform.inits.single.nonce, nonce.hashed);
     });
 
     test('GIS that never loads: unavailable within the timeout, and '
@@ -227,7 +236,7 @@ void main() {
       await pumpEventQueue();
 
       expect(seen, hasLength(3));
-      expect(seen[0], const GoogleIdToken('tok'));
+      expect(seen[0], const GoogleIdToken('tok', nonce: 'raw-nonce'));
       expect(idErrorOf(seen[1]), IdError.cancelled);
       expect(seen[2], const GoogleRedirect());
     });
@@ -248,4 +257,23 @@ void main() {
       expect(android, isNot(isA<GoogleRenderedButton>()));
     },
   );
+
+  group('GoogleNonce', () {
+    test('hashed is the lowercase hex sha256 of raw', () {
+      // sha256("abc"), FIPS 180-2 test vector.
+      expect(
+        GoogleNonce('abc').hashed,
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      );
+    });
+
+    test('generate: 32 random bytes, base64url without padding, '
+        'a new value each time', () {
+      final a = GoogleNonce.generate();
+      final b = GoogleNonce.generate();
+      expect(a.raw, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
+      expect(a.raw, isNot(b.raw));
+      expect(a.toString(), isNot(contains(a.raw)));
+    });
+  });
 }

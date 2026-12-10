@@ -7,6 +7,7 @@ export 'l10n/generated/nysana_id_localizations.dart';
 export 'src/backend_id_repository.dart' hide profileOf;
 export 'src/google/android_google_auth_adapter.dart';
 export 'src/google/google_auth_adapter.dart';
+export 'src/google/google_nonce.dart';
 export 'src/google/google_rendered_button.dart';
 export 'src/google/web_google_auth_adapter.dart';
 export 'src/id_backend.dart';

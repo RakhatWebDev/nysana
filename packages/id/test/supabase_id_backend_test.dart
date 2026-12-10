@@ -30,7 +30,8 @@ final class FakeGoogle implements GoogleAuthAdapter {
   bool signOutHangs = false;
 
   @override
-  Future<GoogleCredential> authenticate() async => const GoogleIdToken('t');
+  Future<GoogleCredential> authenticate() async =>
+      const GoogleIdToken('t', nonce: 'raw-nonce');
 
   @override
   Stream<GoogleCredential> get credentials => background.stream;
@@ -93,6 +94,28 @@ void main() {
     expect(repo.current, const SessionRestoring());
     await pumpEventQueue();
     expect(repo.current, const GuestSession());
+  });
+
+  test('the Google ID token goes to Supabase with the raw nonce', () async {
+    Map<String, dynamic>? body;
+    final mock = MockClient((request) async {
+      if (request.url.path.endsWith('/token')) {
+        body = jsonDecode(request.body) as Map<String, dynamic>;
+      }
+      return http.Response('{"error":"stop"}', 400);
+    });
+    final c = SupabaseClient(
+      'http://127.0.0.1:9',
+      'anon-key',
+      httpClient: mock,
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(c.dispose);
+    final b = SupabaseIdBackend(c, google);
+    addTearDown(b.dispose);
+    await expectLater(b.signInWithGoogle(), throwsA(anything));
+    expect(body?['id_token'], 't');
+    expect(body?['nonce'], 'raw-nonce');
   });
 
   test('a Google sign-out that never ends cannot block sign-out', () async {

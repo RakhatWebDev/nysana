@@ -114,11 +114,12 @@ final class SupabaseIdBackend implements IdBackend {
 
   Future<GoogleSignInStart> _signInWith(GoogleCredential credential) async {
     switch (credential) {
-      case GoogleIdToken(:final idToken, :final accessToken):
+      case GoogleIdToken(:final idToken, :final accessToken, :final nonce):
         await _auth.signInWithIdToken(
           provider: OAuthProvider.google,
           idToken: idToken,
           accessToken: accessToken,
+          nonce: nonce,
         );
         return GoogleSignInStart.signedIn;
       case GoogleRedirect():

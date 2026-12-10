@@ -7,6 +7,7 @@ import 'gis_button_stub.dart'
     if (dart.library.js_interop) 'gis_button_web.dart'
     as gis;
 import 'google_auth_adapter.dart';
+import 'google_nonce.dart';
 import 'google_rendered_button.dart';
 
 /// Google sign-in on the web (task 3, R3.4): Google Identity Services, «the
@@ -27,24 +28,28 @@ import 'google_rendered_button.dart';
 final class WebGoogleAuthAdapter
     implements GoogleAuthAdapter, GoogleRenderedButton {
   /// [clientId] is the web OAuth client id (Google Cloud). [loadTimeout]
-  /// bounds the wait for the GIS script.
+  /// bounds the wait for the GIS script. [nonce] defaults to a fresh
+  /// [GoogleNonce.generate].
   WebGoogleAuthAdapter({
     required this.clientId,
     GoogleSignIn? signIn,
     Duration loadTimeout = const Duration(seconds: 8),
+    GoogleNonce? nonce,
   }) : _signIn = signIn ?? GoogleSignIn.instance,
-       _loadTimeout = loadTimeout;
+       _loadTimeout = loadTimeout,
+       _nonce = nonce ?? GoogleNonce.generate();
 
   final String clientId;
   final GoogleSignIn _signIn;
   final Duration _loadTimeout;
+  final GoogleNonce _nonce;
   Future<void>? _load;
   bool _loaded = false;
 
   /// GIS is initialised once: google_sign_in_web throws on a second
   /// `initialize`, even after a failed one.
   Future<void> _start() => _load ??= _signIn
-      .initialize(clientId: clientId)
+      .initialize(clientId: clientId, nonce: _nonce.hashed)
       .then((_) => _loaded = true);
 
   /// Whether GIS has loaded and [button] can be shown. False when the load
@@ -84,7 +89,7 @@ final class WebGoogleAuthAdapter
               sink.add(
                 idToken == null
                     ? const GoogleRedirect()
-                    : GoogleIdToken(idToken),
+                    : GoogleIdToken(idToken, nonce: _nonce.raw),
               );
             }
           },

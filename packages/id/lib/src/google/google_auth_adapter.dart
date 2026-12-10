@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'google_nonce.dart';
+
 /// Google's side of Google sign-in. [SupabaseIdBackend] turns its
 /// credentials into a Supabase session.
 ///
@@ -28,19 +30,24 @@ sealed class GoogleCredential {
 
 /// An ID token for `signInWithIdToken(provider: google)`.
 final class GoogleIdToken extends GoogleCredential {
-  const GoogleIdToken(this.idToken, {this.accessToken});
+  const GoogleIdToken(this.idToken, {this.accessToken, this.nonce});
 
   final String idToken;
   final String? accessToken;
+
+  /// The raw nonce ([GoogleNonce.raw]) whose hash Google put into
+  /// [idToken]; Supabase checks it.
+  final String? nonce;
 
   @override
   bool operator ==(Object other) =>
       other is GoogleIdToken &&
       other.idToken == idToken &&
-      other.accessToken == accessToken;
+      other.accessToken == accessToken &&
+      other.nonce == nonce;
 
   @override
-  int get hashCode => Object.hash(idToken, accessToken);
+  int get hashCode => Object.hash(idToken, accessToken, nonce);
 
   @override
   String toString() => 'GoogleIdToken(…)';
