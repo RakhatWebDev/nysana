@@ -118,6 +118,24 @@ keytool -list -v -keystore "$USERPROFILE/.android/debug.keystore" \
 (`~/.android/debug.keystore` outside Windows.) CI makes a fresh debug key per
 run, so Android Google sign-in is checked on a locally built APK.
 
+The machine's debug key may already be registered for `kz.nysana.live` in
+another Google Cloud project (Google refuses the same package and SHA-1
+twice). The app then signs with its own development key: create
+`android/key.properties` (never committed; `.gitignore` covers it and every
+keystore) with
+
+```properties
+devStoreFile=C:/Users/<you>/.android/nysana-dev.keystore
+devStorePassword=…
+devKeyAlias=nysana-dev
+devKeyPassword=…
+```
+
+and a keystore made by `keytool -genkeypair -v -keystore <path> -alias
+nysana-dev -keyalg RSA -keysize 2048 -validity 10000`. Debug and release
+builds use it when the file exists; register its SHA-1 as the Android OAuth
+client. Without the file the builds fall back to the debug key.
+
 ## CI
 
 `.github/workflows/app.yml`: generated strings and `pubspec.lock` up to date,

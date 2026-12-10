@@ -1,8 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The app's own development key (key.properties, never committed): its
+// SHA-1 is registered for Google sign-in, so a locally built APK can sign in
+// with Google. Without the file (CI, another machine) the build falls back
+// to the machine's debug key, and Google sign-in on Android is unavailable.
+val devSigning = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -29,11 +40,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        val storeFile = devSigning.getProperty("devStoreFile")
+        if (storeFile != null) {
+            create("nysanaDev") {
+                this.storeFile = file(storeFile)
+                storePassword = devSigning.getProperty("devStorePassword")
+                keyAlias = devSigning.getProperty("devKeyAlias")
+                keyPassword = devSigning.getProperty("devKeyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("nysanaDev")?.let { signingConfig = it }
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Until the Google Play upload key: the development key, so
+            // `flutter build apk --release` can sign in with Google too.
+            signingConfig = signingConfigs.findByName("nysanaDev")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }
