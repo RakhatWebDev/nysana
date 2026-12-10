@@ -6,6 +6,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../l10n/generated/nysana_app_localizations.dart';
 import '../shared/preferences.dart';
+import '../features/profile/claim_screen.dart';
 import 'router.dart';
 
 /// Nysana Live: the router, the brand themes and the kk/ru/en strings.
@@ -18,15 +19,19 @@ class NysanaApp extends ConsumerWidget {
     // launch rather than on the first visit to Profile. Listening does not
     // rebuild the app, and the router never watches the session.
     ref.listen(sessionProvider, (_, _) {});
+    final router = ref.watch(routerProvider);
     return MaterialApp.router(
-      routerConfig: ref.watch(routerProvider),
+      routerConfig: router,
       onGenerateTitle: (context) => NysanaAppLocalizations.of(context).appTitle,
       theme: NysanaTheme.light(),
       darkTheme: NysanaTheme.dark(),
       themeMode: ref.watch(appThemeModeProvider),
       locale: ref.watch(appLocaleProvider),
       // A session ended elsewhere, a failed Google return: one SnackBar.
-      builder: (context, child) => IdNoticeListener(child: child!),
+      // A claim code waiting through a sign-in that left the page.
+      builder: (context, child) => IdNoticeListener(
+        child: PendingClaimCodeRedirect(router: router, child: child!),
+      ),
       supportedLocales: NysanaAppLocalizations.supportedLocales,
       localizationsDelegates: const [
         NysanaAppLocalizations.delegate,

@@ -108,5 +108,8 @@
   "signInVerify": "Sign in",
   "signInResend": "Send the code again",
   "signInResent": "We sent a new code.",
-  "signInChangeEmail": "Use another email"
+  "signInChangeEmail": "Use another email",
+  "registryErrorClaimCodeInvalid": "This code does not work. Check it on the card, or ask the accreditation desk for a new one.",
+  "registryErrorClaimCodeUsed": "This code has already been used. If it was not you, ask the accreditation desk for a new one.",
+  "registryErrorAdultClaimsSelf": "An adult's profile is taken only by the person themselves, from their own account."
 }

@@ -5,6 +5,7 @@ import 'package:nysana_id/nysana_id.dart';
 import '../features/home/home_screen.dart';
 import '../features/league/league_screen.dart';
 import '../features/profile/add_ward_screen.dart';
+import '../features/profile/claim_screen.dart';
 import '../features/profile/edit_person_screen.dart';
 import '../features/profile/me_screen.dart';
 import '../features/profile/nysana_no.dart';
@@ -27,8 +28,9 @@ import 'shell_scaffold.dart';
 ///   shown).
 /// * Inside the Tournaments tab: `/tournaments/:slug` (a tournament) and
 ///   `/tournaments/:slug/me` (the athlete in it).
-/// * Outside the shell, without the bottom bar: `/sign-in` and `/p/:no`
-///   (a person's public page by Nysana ID number).
+/// * Outside the shell, without the bottom bar: `/sign-in`, `/p/:no`
+///   (a person's public page by Nysana ID number) and `/c/:code` (taking a
+///   profile with the claim code of an accreditation card).
 ///
 /// Every route is open to a guest; nothing routes on the session. Reserved,
 /// not used yet: `/t`, `/a`, `/judge`, and the `/me` children of later
@@ -127,6 +129,11 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       ],
     ),
     GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+    // The QR of an accreditation card: take the profile with its code.
+    GoRoute(
+      path: '/c/:code',
+      builder: (_, state) => ClaimScreen(code: state.pathParameters['code']!),
+    ),
     GoRoute(
       path: '/p/:no',
       // The only redirect in the app, and not keyed on the session: a valid

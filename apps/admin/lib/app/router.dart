@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/lists/import_screen.dart';
+import '../features/lists/list_screen.dart';
+import '../features/lists/lists_screen.dart';
 import '../features/people/people_screen.dart';
 import '../features/people/person_screen.dart';
 import '../features/requests/requests_screen.dart';
@@ -38,6 +41,18 @@ GoRouter createRouter({String initialLocation = '/requests'}) => GoRouter(
               path: ':id',
               builder: (_, state) =>
                   PersonScreen(personId: state.pathParameters['id']!),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/lists',
+          builder: (_, _) => const ListsScreen(),
+          routes: [
+            GoRoute(path: 'new', builder: (_, _) => const ImportScreen()),
+            GoRoute(
+              path: ':id',
+              builder: (_, state) =>
+                  ListScreen(listId: state.pathParameters['id']!),
             ),
           ],
         ),

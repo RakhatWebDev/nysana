@@ -233,10 +233,10 @@ class AdminLocalizationsEn extends AdminLocalizations {
   String get personSex => 'Sex';
 
   @override
-  String get sexMale => 'male';
+  String get sexMale => 'm';
 
   @override
-  String get sexFemale => 'female';
+  String get sexFemale => 'f';
 
   @override
   String get personCountry => 'Country';
@@ -343,4 +343,243 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get opErrorUnknown => 'Something went wrong. Try again.';
+
+  @override
+  String get navLists => 'Lists';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get listsTitle => 'Participant lists';
+
+  @override
+  String get listsIntro =>
+      'An organizer\'s participant list (Excel) becomes Nysana IDs: everyone gets a profile, and a QR card for accreditation with which the archer takes the profile by signing in with Google.';
+
+  @override
+  String get listsUpload => 'Upload a list';
+
+  @override
+  String get listsTemplate => 'Excel template';
+
+  @override
+  String get listsTemplateFile => 'Nysana participants template.xlsx';
+
+  @override
+  String get listsEmpty => 'No lists yet';
+
+  @override
+  String listsCounts(int rows, int claimed) {
+    return '$rows people · $claimed signed in';
+  }
+
+  @override
+  String get importTitle => 'Upload a list';
+
+  @override
+  String get importHowTo =>
+      'A sheet with columns: family name, given name, patronymic (or one «Full name» column), date or year of birth, sex, region, team, consent to publish the name (yes/no, may be empty: it can be recorded at accreditation). Headers in Kazakh, Russian or English, in any order. .xlsx or .csv.';
+
+  @override
+  String get importPick => 'Choose a file';
+
+  @override
+  String get importPickAnother => 'Another file';
+
+  @override
+  String get importNoBirthColumn =>
+      'No birth date column: without it children cannot be told from adults, so every row is held back.';
+
+  @override
+  String importSummary(int total, int valid, int invalid) {
+    return 'Rows: $total · ready: $valid · with errors: $invalid';
+  }
+
+  @override
+  String get importInvalidHint =>
+      'Rows with errors are not uploaded. Fix them in the file and upload them later as a separate list.';
+
+  @override
+  String rowNo(int row) {
+    return 'row $row';
+  }
+
+  @override
+  String get importListTitle => 'List name';
+
+  @override
+  String get importListTitleHint =>
+      'e.g. Championship of Kazakhstan, January 2027';
+
+  @override
+  String importMatch(int count) {
+    return 'Compare $count rows with the registry';
+  }
+
+  @override
+  String importMatched(int similar, int fresh) {
+    return 'Look-alikes in the registry: $similar rows. New people: $fresh.';
+  }
+
+  @override
+  String get importNew => 'new profile';
+
+  @override
+  String get importSame => 'Same person:';
+
+  @override
+  String get importYearMatch => 'same birth year';
+
+  @override
+  String get importNewAnyway => 'A different person: new profile';
+
+  @override
+  String importUnresolved(int count) {
+    return 'Choose for $count rows: same person or new profile.';
+  }
+
+  @override
+  String importCreate(int count) {
+    return 'Create IDs and codes ($count)';
+  }
+
+  @override
+  String get sheetFileUnsupported =>
+      'Only .xlsx and .csv files. Save an old .xls as .xlsx in Excel.';
+
+  @override
+  String get sheetFileUnreadable =>
+      'The file could not be read. Open it in Excel and save it again.';
+
+  @override
+  String get sheetFileNoHeader =>
+      'No header row with names found. Check the column titles or use the template.';
+
+  @override
+  String get issueMissingName => 'no family and given name';
+
+  @override
+  String get issueMissingBirth => 'no date of birth';
+
+  @override
+  String get issueBadBirth => 'date of birth not understood';
+
+  @override
+  String get issueBadSex => 'sex not understood';
+
+  @override
+  String get issueBadConsent => 'consent: write yes or no';
+
+  @override
+  String get issueDuplicateInFile => 'twice in the file';
+
+  @override
+  String listStats(int rows, int claimed, int consented) {
+    return '$rows people · signed in $claimed · consent $consented';
+  }
+
+  @override
+  String listQrSheet(int count) {
+    return 'QR sheet, PDF ($count cards)';
+  }
+
+  @override
+  String get listCsv => 'CSV with Nysana IDs';
+
+  @override
+  String get listNoPublicUrl =>
+      'The QR sheet needs the archers\' app address: build the console with NYSANA_PUBLIC_URL.';
+
+  @override
+  String get listRowNew => 'New ID';
+
+  @override
+  String get listRowLinked => 'From the registry';
+
+  @override
+  String get listRowClaimed => 'Profile taken';
+
+  @override
+  String get listRowManaged => 'Taken by a parent or coach';
+
+  @override
+  String listRowCode(String code) {
+    return 'Code $code';
+  }
+
+  @override
+  String get listConsentGranted => 'Name: published';
+
+  @override
+  String get listConsentRefused => 'Name: hidden (refused)';
+
+  @override
+  String get listConsentUnknown => 'Consent not collected';
+
+  @override
+  String get listRowActions => 'Actions';
+
+  @override
+  String get listConsentYes => 'Paper consent: yes';
+
+  @override
+  String get listConsentNo => 'Paper consent: no';
+
+  @override
+  String get listReissue => 'New code (old one stops working)';
+
+  @override
+  String get listOpenPerson => 'Open the person';
+
+  @override
+  String get csvRow => 'Row';
+
+  @override
+  String get csvName => 'Name';
+
+  @override
+  String get csvLatin => 'Latin';
+
+  @override
+  String get csvBirthYear => 'Birth year';
+
+  @override
+  String get csvRegion => 'Region';
+
+  @override
+  String get csvTeam => 'Team';
+
+  @override
+  String get csvConsent => 'Consent';
+
+  @override
+  String get opErrorListExists =>
+      'This list has already been saved. Open it in «Lists».';
+
+  @override
+  String get opErrorListInvalid => 'Give the list a name.';
+
+  @override
+  String get opErrorRowsInvalid => 'A list holds 1 to 2000 people.';
+
+  @override
+  String get opErrorRowInvalid => 'The row has invalid data.';
+
+  @override
+  String get opErrorRowNamesInvalid => 'The row\'s name is incomplete.';
+
+  @override
+  String get opErrorRowPersonInvalid =>
+      'The chosen registry record no longer exists or was merged. Compare again.';
+
+  @override
+  String get opErrorRowDuplicate => 'The same person is chosen for two rows.';
+
+  @override
+  String get opErrorUnknownList => 'This list does not exist.';
+
+  @override
+  String get opErrorProfileOwned =>
+      'The profile is already taken: no code is needed.';
 }

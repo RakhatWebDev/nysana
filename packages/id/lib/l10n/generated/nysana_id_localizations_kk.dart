@@ -123,4 +123,16 @@ class NysanaIdLocalizationsKk extends NysanaIdLocalizations {
 
   @override
   String get signInChangeEmail => 'Басқа пошта';
+
+  @override
+  String get registryErrorClaimCodeInvalid =>
+      'Бұл код жарамсыз. Карточкамен салыстырыңыз немесе аккредитациядан жаңасын сұраңыз.';
+
+  @override
+  String get registryErrorClaimCodeUsed =>
+      'Бұл код қолданылған. Егер сіз болмасаңыз, аккредитациядан жаңасын сұраңыз.';
+
+  @override
+  String get registryErrorAdultClaimsSelf =>
+      'Ересек адамның профилін тек өзі, өз аккаунтынан алады.';
 }

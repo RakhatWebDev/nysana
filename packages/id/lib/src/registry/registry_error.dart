@@ -45,6 +45,17 @@ enum RegistryError {
   /// (`minor_birth_date_locked`).
   minorBirthDateLocked,
 
+  /// The claim code from the accreditation sheet is not known or was
+  /// replaced by a new one (`claim_code_invalid`).
+  claimCodeInvalid,
+
+  /// The claim code was already used (`claim_code_used`).
+  claimCodeUsed,
+
+  /// An adult's profile is taken only by the person themselves
+  /// (`adult_claims_self`).
+  adultClaimsSelf,
+
   /// Not signed in, or not allowed (`not_authorized`, SQLSTATE 42501).
   notAuthorized,
 

@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'data/operator_repository.dart';
+import 'data/participant_lists_repository.dart';
 import 'data/supabase_operator_repository.dart';
 import 'data/unconfigured_operator_repository.dart';
 import 'shared/config.dart';
@@ -63,12 +64,21 @@ Future<void> main() async {
           operatorRepositoryProvider.overrideWithValue(
             SupabaseOperatorRepository(Supabase.instance.client, onError: log),
           ),
+          participantListsRepositoryProvider.overrideWithValue(
+            SupabaseParticipantListsRepository(
+              Supabase.instance.client,
+              onError: log,
+            ),
+          ),
         ] else ...[
           idRepositoryProvider.overrideWithValue(
             const UnconfiguredIdRepository(),
           ),
           operatorRepositoryProvider.overrideWithValue(
             const UnconfiguredOperatorRepository(),
+          ),
+          participantListsRepositoryProvider.overrideWithValue(
+            const UnconfiguredParticipantListsRepository(),
           ),
         ],
       ],

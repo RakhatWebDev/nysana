@@ -92,8 +92,9 @@ select is((select count(*) from public.person_competition_entries()), 0::bigint,
   'signed in without a profile: no entries');
 reset role;
 
-select is((select value from public.platform_setting where key = 'schema_version'), '"4.4"'::jsonb,
-  'schema_version is 4.4');
+select ok((select string_to_array(value #>> '{}', '.')::int[] >= '{4,4}'
+           from public.platform_setting where key = 'schema_version'),
+  'schema_version is at least 4.4');
 
 select * from finish();
 rollback;

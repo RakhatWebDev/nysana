@@ -16,6 +16,7 @@ export 'src/id_error_messages.dart';
 export 'src/id_repository.dart';
 export 'src/minor.dart' show isMinorToday;
 export 'src/providers.dart';
+export 'src/profile/claim_types.dart';
 export 'src/profile/profile_repository.dart';
 export 'src/profile/profile_types.dart';
 export 'src/profile/supabase_profile_repository.dart';

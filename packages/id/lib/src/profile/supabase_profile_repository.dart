@@ -8,6 +8,7 @@ import '../registry/registry_json.dart';
 import '../registry/registry_types.dart';
 import '../session.dart';
 import '../supabase_retry.dart';
+import 'claim_types.dart';
 import 'profile_repository.dart';
 import 'profile_types.dart';
 
@@ -126,6 +127,44 @@ final class SupabaseProfileRepository implements ProfileRepository {
     );
     return RegistryOk(registerOutcomeOf(body, 'create_managed_person'));
   });
+
+  @override
+  Future<RegistryResult<ClaimPreview>> claimPreview(
+    String code, {
+    required String locale,
+  }) => _signedIn(() async {
+    final body = await retried(
+      () => _client.rpc<Map<String, dynamic>>(
+        'claim_code_preview',
+        params: {'p_code': normalizeClaimCode(code), 'p_locale': locale},
+      ),
+    );
+    return RegistryOk(
+      ClaimPreview(
+        personId: body['person_id'] as String,
+        nysanaNoText: body['nysana_no_text'] as String,
+        displayName: body['display_name'] as String? ?? '',
+        isMinor: body['is_minor'] as bool? ?? false,
+        status: switch (body['status']) {
+          'mine' => ClaimCodeStatus.mine,
+          'used' => ClaimCodeStatus.used,
+          'owned' => ClaimCodeStatus.owned,
+          _ => ClaimCodeStatus.available,
+        },
+      ),
+    );
+  });
+
+  @override
+  Future<RegistryResult<String>> claimWithCode(String code, ClaimAs as) =>
+      _signedIn(() async {
+        // Not retried: a lost answer after a write would read as "used".
+        final body = await _client.rpc<Map<String, dynamic>>(
+          'claim_profile_with_code',
+          params: {'p_code': normalizeClaimCode(code), 'p_as': as.wire},
+        );
+        return RegistryOk(body['person_id'] as String);
+      });
 
   /// [command] only with a signed-in user; otherwise
   /// [RegistryError.notAuthorized] and nothing is sent.

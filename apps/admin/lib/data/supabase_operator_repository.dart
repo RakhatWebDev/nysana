@@ -137,4 +137,19 @@ const _raised = <String, OpError>{
   'merge_target_merged': OpError.mergeTargetMerged,
   'merge_anonymized': OpError.mergeAnonymized,
   'not_merged': OpError.notMerged,
+  'list_exists': OpError.listExists,
+  'list_invalid': OpError.listInvalid,
+  'rows_invalid': OpError.rowsInvalid,
+  'row_invalid': OpError.rowInvalid,
+  'row_names_invalid': OpError.rowNamesInvalid,
+  'row_person_invalid': OpError.rowPersonInvalid,
+  'row_duplicate': OpError.rowDuplicate,
+  'unknown_list': OpError.unknownList,
+  'profile_owned': OpError.profileOwned,
+};
+
+/// The file row a list import failed on: the server puts it in `detail`.
+int? opErrorRow(Object error) => switch (error) {
+  PostgrestException(:final details) => int.tryParse('${details ?? ''}'),
+  _ => null,
 };

@@ -4,6 +4,9 @@ import 'package:intl/intl.dart';
 
 import '../data/operator_repository.dart';
 import '../data/operator_types.dart';
+import '../data/participant_list_types.dart';
+import '../features/lists/sheet_files.dart';
+import '../features/lists/sheet_parser.dart';
 import '../l10n/generated/admin_localizations.dart';
 
 extension AdminTexts on AdminLocalizations {
@@ -19,6 +22,15 @@ extension AdminTexts on AdminLocalizations {
     OpError.mergeTargetMerged => opErrorMergeTargetMerged,
     OpError.mergeAnonymized => opErrorMergeAnonymized,
     OpError.notMerged => opErrorNotMerged,
+    OpError.listExists => opErrorListExists,
+    OpError.listInvalid => opErrorListInvalid,
+    OpError.rowsInvalid => opErrorRowsInvalid,
+    OpError.rowInvalid => opErrorRowInvalid,
+    OpError.rowNamesInvalid => opErrorRowNamesInvalid,
+    OpError.rowPersonInvalid => opErrorRowPersonInvalid,
+    OpError.rowDuplicate => opErrorRowDuplicate,
+    OpError.unknownList => opErrorUnknownList,
+    OpError.profileOwned => opErrorProfileOwned,
     OpError.unknown => opErrorUnknown,
   };
 
@@ -51,4 +63,28 @@ extension AdminTexts on AdminLocalizations {
   /// `09.12.2026`.
   String date(DateTime value) =>
       DateFormat('dd.MM.yyyy', localeName).format(value.toLocal());
+
+  String sheetFileError(SheetFileError error) => switch (error) {
+    SheetFileError.unsupported => sheetFileUnsupported,
+    SheetFileError.unreadable => sheetFileUnreadable,
+    SheetFileError.noHeader => sheetFileNoHeader,
+  };
+
+  String rowIssue(RowIssue issue) => switch (issue) {
+    RowIssue.missingName => issueMissingName,
+    RowIssue.missingBirth => issueMissingBirth,
+    RowIssue.badBirth => issueBadBirth,
+    RowIssue.badSex => issueBadSex,
+    RowIssue.badConsent => issueBadConsent,
+    RowIssue.duplicateInFile => issueDuplicateInFile,
+  };
+
+  /// `m` | `f` → «м» | «ж».
+  String sexShort(String sex) => sex == 'f' ? sexFemale : sexMale;
+
+  String listConsent(ListConsent consent) => switch (consent) {
+    ListConsent.granted => listConsentGranted,
+    ListConsent.refused => listConsentRefused,
+    ListConsent.unknown => listConsentUnknown,
+  };
 }

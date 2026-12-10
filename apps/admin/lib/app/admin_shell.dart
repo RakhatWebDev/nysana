@@ -78,7 +78,11 @@ class _Console extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AdminLocalizations.of(context);
-    final selected = location.startsWith('/people') ? 1 : 0;
+    final selected = location.startsWith('/lists')
+        ? 2
+        : location.startsWith('/people')
+        ? 1
+        : 0;
     final pending = ref.watch(pendingCountProvider).value;
     return Scaffold(
       appBar: AppBar(
@@ -114,7 +118,7 @@ class _Console extends ConsumerWidget {
             selectedIndex: selected,
             labelType: NavigationRailLabelType.all,
             onDestinationSelected: (i) =>
-                context.go(i == 0 ? '/requests' : '/people'),
+                context.go(const ['/requests', '/people', '/lists'][i]),
             destinations: [
               NavigationRailDestination(
                 icon: _PendingBadge(
@@ -131,6 +135,11 @@ class _Console extends ConsumerWidget {
                 icon: const Icon(Icons.people_outline),
                 selectedIcon: const Icon(Icons.people),
                 label: Text(l10n.navPeople),
+              ),
+              NavigationRailDestination(
+                icon: const Icon(Icons.list_alt_outlined),
+                selectedIcon: const Icon(Icons.list_alt),
+                label: Text(l10n.navLists),
               ),
             ],
           ),

@@ -1,0 +1,20 @@
+[
+  {
+    "row_no": 2,
+    "candidates": [
+      {
+        "id": "01a260f3-85b4-7869-bb21-a848ad0fc8f6",
+        "owned": false,
+        "country": null,
+        "is_minor": false,
+        "nysana_no": "KZ-11825",
+        "anonymized": false,
+        "birth_year": 1990,
+        "latin_name": "Testov Arman",
+        "year_match": true,
+        "merged_into": null,
+        "display_name": "Тестов Арман"
+      }
+    ]
+  }
+]

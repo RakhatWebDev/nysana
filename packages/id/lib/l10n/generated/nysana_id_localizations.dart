@@ -300,6 +300,24 @@ abstract class NysanaIdLocalizations {
   /// In en, this message translates to:
   /// **'Use another email'**
   String get signInChangeEmail;
+
+  /// No description provided for @registryErrorClaimCodeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This code does not work. Check it on the card, or ask the accreditation desk for a new one.'**
+  String get registryErrorClaimCodeInvalid;
+
+  /// No description provided for @registryErrorClaimCodeUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has already been used. If it was not you, ask the accreditation desk for a new one.'**
+  String get registryErrorClaimCodeUsed;
+
+  /// No description provided for @registryErrorAdultClaimsSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'An adult\'s profile is taken only by the person themselves, from their own account.'**
+  String get registryErrorAdultClaimsSelf;
 }
 
 class _NysanaIdLocalizationsDelegate

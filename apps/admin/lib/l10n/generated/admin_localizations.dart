@@ -499,13 +499,13 @@ abstract class AdminLocalizations {
   /// No description provided for @sexMale.
   ///
   /// In en, this message translates to:
-  /// **'male'**
+  /// **'m'**
   String get sexMale;
 
   /// No description provided for @sexFemale.
   ///
   /// In en, this message translates to:
-  /// **'female'**
+  /// **'f'**
   String get sexFemale;
 
   /// No description provided for @personCountry.
@@ -693,6 +693,420 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again.'**
   String get opErrorUnknown;
+
+  /// No description provided for @navLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists'**
+  String get navLists;
+
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// No description provided for @listsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Participant lists'**
+  String get listsTitle;
+
+  /// No description provided for @listsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'An organizer\'s participant list (Excel) becomes Nysana IDs: everyone gets a profile, and a QR card for accreditation with which the archer takes the profile by signing in with Google.'**
+  String get listsIntro;
+
+  /// No description provided for @listsUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload a list'**
+  String get listsUpload;
+
+  /// No description provided for @listsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Excel template'**
+  String get listsTemplate;
+
+  /// No description provided for @listsTemplateFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana participants template.xlsx'**
+  String get listsTemplateFile;
+
+  /// No description provided for @listsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lists yet'**
+  String get listsEmpty;
+
+  /// No description provided for @listsCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{rows} people · {claimed} signed in'**
+  String listsCounts(int rows, int claimed);
+
+  /// No description provided for @importTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload a list'**
+  String get importTitle;
+
+  /// No description provided for @importHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'A sheet with columns: family name, given name, patronymic (or one «Full name» column), date or year of birth, sex, region, team, consent to publish the name (yes/no, may be empty: it can be recorded at accreditation). Headers in Kazakh, Russian or English, in any order. .xlsx or .csv.'**
+  String get importHowTo;
+
+  /// No description provided for @importPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get importPick;
+
+  /// No description provided for @importPickAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Another file'**
+  String get importPickAnother;
+
+  /// No description provided for @importNoBirthColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'No birth date column: without it children cannot be told from adults, so every row is held back.'**
+  String get importNoBirthColumn;
+
+  /// No description provided for @importSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows: {total} · ready: {valid} · with errors: {invalid}'**
+  String importSummary(int total, int valid, int invalid);
+
+  /// No description provided for @importInvalidHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows with errors are not uploaded. Fix them in the file and upload them later as a separate list.'**
+  String get importInvalidHint;
+
+  /// No description provided for @rowNo.
+  ///
+  /// In en, this message translates to:
+  /// **'row {row}'**
+  String rowNo(int row);
+
+  /// No description provided for @importListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'List name'**
+  String get importListTitle;
+
+  /// No description provided for @importListTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Championship of Kazakhstan, January 2027'**
+  String get importListTitleHint;
+
+  /// No description provided for @importMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare {count} rows with the registry'**
+  String importMatch(int count);
+
+  /// No description provided for @importMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Look-alikes in the registry: {similar} rows. New people: {fresh}.'**
+  String importMatched(int similar, int fresh);
+
+  /// No description provided for @importNew.
+  ///
+  /// In en, this message translates to:
+  /// **'new profile'**
+  String get importNew;
+
+  /// No description provided for @importSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Same person:'**
+  String get importSame;
+
+  /// No description provided for @importYearMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'same birth year'**
+  String get importYearMatch;
+
+  /// No description provided for @importNewAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'A different person: new profile'**
+  String get importNewAnyway;
+
+  /// No description provided for @importUnresolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose for {count} rows: same person or new profile.'**
+  String importUnresolved(int count);
+
+  /// No description provided for @importCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create IDs and codes ({count})'**
+  String importCreate(int count);
+
+  /// No description provided for @sheetFileUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only .xlsx and .csv files. Save an old .xls as .xlsx in Excel.'**
+  String get sheetFileUnsupported;
+
+  /// No description provided for @sheetFileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be read. Open it in Excel and save it again.'**
+  String get sheetFileUnreadable;
+
+  /// No description provided for @sheetFileNoHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'No header row with names found. Check the column titles or use the template.'**
+  String get sheetFileNoHeader;
+
+  /// No description provided for @issueMissingName.
+  ///
+  /// In en, this message translates to:
+  /// **'no family and given name'**
+  String get issueMissingName;
+
+  /// No description provided for @issueMissingBirth.
+  ///
+  /// In en, this message translates to:
+  /// **'no date of birth'**
+  String get issueMissingBirth;
+
+  /// No description provided for @issueBadBirth.
+  ///
+  /// In en, this message translates to:
+  /// **'date of birth not understood'**
+  String get issueBadBirth;
+
+  /// No description provided for @issueBadSex.
+  ///
+  /// In en, this message translates to:
+  /// **'sex not understood'**
+  String get issueBadSex;
+
+  /// No description provided for @issueBadConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'consent: write yes or no'**
+  String get issueBadConsent;
+
+  /// No description provided for @issueDuplicateInFile.
+  ///
+  /// In en, this message translates to:
+  /// **'twice in the file'**
+  String get issueDuplicateInFile;
+
+  /// No description provided for @listStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{rows} people · signed in {claimed} · consent {consented}'**
+  String listStats(int rows, int claimed, int consented);
+
+  /// No description provided for @listQrSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'QR sheet, PDF ({count} cards)'**
+  String listQrSheet(int count);
+
+  /// No description provided for @listCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV with Nysana IDs'**
+  String get listCsv;
+
+  /// No description provided for @listNoPublicUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'The QR sheet needs the archers\' app address: build the console with NYSANA_PUBLIC_URL.'**
+  String get listNoPublicUrl;
+
+  /// No description provided for @listRowNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New ID'**
+  String get listRowNew;
+
+  /// No description provided for @listRowLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'From the registry'**
+  String get listRowLinked;
+
+  /// No description provided for @listRowClaimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile taken'**
+  String get listRowClaimed;
+
+  /// No description provided for @listRowManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken by a parent or coach'**
+  String get listRowManaged;
+
+  /// No description provided for @listRowCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code {code}'**
+  String listRowCode(String code);
+
+  /// No description provided for @listConsentGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Name: published'**
+  String get listConsentGranted;
+
+  /// No description provided for @listConsentRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Name: hidden (refused)'**
+  String get listConsentRefused;
+
+  /// No description provided for @listConsentUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Consent not collected'**
+  String get listConsentUnknown;
+
+  /// No description provided for @listRowActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get listRowActions;
+
+  /// No description provided for @listConsentYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper consent: yes'**
+  String get listConsentYes;
+
+  /// No description provided for @listConsentNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper consent: no'**
+  String get listConsentNo;
+
+  /// No description provided for @listReissue.
+  ///
+  /// In en, this message translates to:
+  /// **'New code (old one stops working)'**
+  String get listReissue;
+
+  /// No description provided for @listOpenPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the person'**
+  String get listOpenPerson;
+
+  /// No description provided for @csvRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Row'**
+  String get csvRow;
+
+  /// No description provided for @csvName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get csvName;
+
+  /// No description provided for @csvLatin.
+  ///
+  /// In en, this message translates to:
+  /// **'Latin'**
+  String get csvLatin;
+
+  /// No description provided for @csvBirthYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Birth year'**
+  String get csvBirthYear;
+
+  /// No description provided for @csvRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Region'**
+  String get csvRegion;
+
+  /// No description provided for @csvTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Team'**
+  String get csvTeam;
+
+  /// No description provided for @csvConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Consent'**
+  String get csvConsent;
+
+  /// No description provided for @opErrorListExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This list has already been saved. Open it in «Lists».'**
+  String get opErrorListExists;
+
+  /// No description provided for @opErrorListInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the list a name.'**
+  String get opErrorListInvalid;
+
+  /// No description provided for @opErrorRowsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'A list holds 1 to 2000 people.'**
+  String get opErrorRowsInvalid;
+
+  /// No description provided for @opErrorRowInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The row has invalid data.'**
+  String get opErrorRowInvalid;
+
+  /// No description provided for @opErrorRowNamesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The row\'s name is incomplete.'**
+  String get opErrorRowNamesInvalid;
+
+  /// No description provided for @opErrorRowPersonInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen registry record no longer exists or was merged. Compare again.'**
+  String get opErrorRowPersonInvalid;
+
+  /// No description provided for @opErrorRowDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'The same person is chosen for two rows.'**
+  String get opErrorRowDuplicate;
+
+  /// No description provided for @opErrorUnknownList.
+  ///
+  /// In en, this message translates to:
+  /// **'This list does not exist.'**
+  String get opErrorUnknownList;
+
+  /// No description provided for @opErrorProfileOwned.
+  ///
+  /// In en, this message translates to:
+  /// **'The profile is already taken: no code is needed.'**
+  String get opErrorProfileOwned;
 }
 
 class _AdminLocalizationsDelegate

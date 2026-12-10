@@ -123,4 +123,16 @@ class NysanaIdLocalizationsEn extends NysanaIdLocalizations {
 
   @override
   String get signInChangeEmail => 'Use another email';
+
+  @override
+  String get registryErrorClaimCodeInvalid =>
+      'This code does not work. Check it on the card, or ask the accreditation desk for a new one.';
+
+  @override
+  String get registryErrorClaimCodeUsed =>
+      'This code has already been used. If it was not you, ask the accreditation desk for a new one.';
+
+  @override
+  String get registryErrorAdultClaimsSelf =>
+      'An adult\'s profile is taken only by the person themselves, from their own account.';
 }

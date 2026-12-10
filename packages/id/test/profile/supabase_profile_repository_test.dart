@@ -152,6 +152,47 @@ void main() {
       ]);
     });
 
+    test('claimPreview and claimWithCode send the normalized code', () async {
+      await signIn();
+      answer = (r) => r.url.path.endsWith('claim_code_preview')
+          ? _json(r, {
+              'person_id': 'p9',
+              'nysana_no': 10009,
+              'nysana_no_text': 'KZ-10009',
+              'display_name': 'Тестова Дана',
+              'is_minor': true,
+              'status': 'available',
+            })
+          : _json(r, {
+              'person_id': 'p9',
+              'nysana_no_text': 'KZ-10009',
+              'role': 'manager',
+            });
+      final preview = await repo.claimPreview('abcde-fghjk', locale: 'ru');
+      expect(
+        preview,
+        const RegistryOk(
+          ClaimPreview(
+            personId: 'p9',
+            nysanaNoText: 'KZ-10009',
+            displayName: 'Тестова Дана',
+            isMinor: true,
+            status: ClaimCodeStatus.available,
+          ),
+        ),
+      );
+      expect(
+        await repo.claimWithCode('ABCDE FGHJK', ClaimAs.parent),
+        const RegistryOk('p9'),
+      );
+      expect(sent.map(_describe), [
+        'POST /rest/v1/rpc/claim_code_preview '
+            '{"p_code":"ABCDEFGHJK","p_locale":"ru"}',
+        'POST /rest/v1/rpc/claim_profile_with_code '
+            '{"p_code":"ABCDEFGHJK","p_as":"parent"}',
+      ]);
+    });
+
     test(
       'updatePerson sends only the fields given and the forms named',
       () async {
@@ -182,6 +223,18 @@ void main() {
       expect(
         await repo.updatePerson('p1', birthDate: DateTime(2015)),
         const RegistryFailed<void>(RegistryError.minorBirthDateLocked),
+      );
+    });
+
+    test('a used claim code maps to its error', () async {
+      await signIn();
+      answer = (r) => _json(r, {
+        'code': 'P0001',
+        'message': 'claim_code_used',
+      }, status: 400);
+      expect(
+        await repo.claimWithCode('ABCDEFGHJK', ClaimAs.self),
+        const RegistryFailed<String>(RegistryError.claimCodeUsed),
       );
     });
 
