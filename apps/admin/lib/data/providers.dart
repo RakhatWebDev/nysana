@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../shared/preferences.dart';
 import 'operator_repository.dart';
 import 'operator_types.dart';
+import 'participant_list_types.dart';
+import 'participant_lists_repository.dart';
 
 String _language(Ref ref) => ref.watch(appLocaleProvider).languageCode;
 
@@ -48,5 +50,20 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(requestsProvider)
     ..invalidate(pendingCountProvider)
     ..invalidate(peopleSearchProvider)
-    ..invalidate(personCardProvider);
+    ..invalidate(personCardProvider)
+    ..invalidate(participantListsProvider)
+    ..invalidate(participantListProvider);
 }
+
+final participantListsProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(participantListsRepositoryProvider).lists(),
+  name: 'participantListsProvider',
+);
+
+final participantListProvider = FutureProvider.autoDispose
+    .family<OpResult<ParticipantList>, String>(
+      (ref, id) => ref
+          .watch(participantListsRepositoryProvider)
+          .list(id, languageCode: _language(ref)),
+      name: 'participantListProvider',
+    );

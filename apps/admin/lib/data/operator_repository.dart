@@ -22,6 +22,15 @@ enum OpError {
   mergeTargetMerged,
   mergeAnonymized,
   notMerged,
+  listExists,
+  listInvalid,
+  rowsInvalid,
+  rowInvalid,
+  rowNamesInvalid,
+  rowPersonInvalid,
+  rowDuplicate,
+  unknownList,
+  profileOwned,
   unknown,
 }
 
@@ -37,9 +46,12 @@ final class OpOk<T> extends OpResult<T> {
 }
 
 final class OpFailed<T> extends OpResult<T> {
-  const OpFailed(this.error);
+  const OpFailed(this.error, {this.row});
 
   final OpError error;
+
+  /// The row of the organizer's file a list import failed on, if any.
+  final int? row;
 }
 
 abstract interface class OperatorRepository {

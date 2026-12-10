@@ -234,10 +234,10 @@ class AdminLocalizationsRu extends AdminLocalizations {
   String get personSex => 'Пол';
 
   @override
-  String get sexMale => 'мужской';
+  String get sexMale => 'м';
 
   @override
-  String get sexFemale => 'женский';
+  String get sexFemale => 'ж';
 
   @override
   String get personCountry => 'Страна';
@@ -344,4 +344,241 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get opErrorUnknown => 'Что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String get navLists => 'Списки';
+
+  @override
+  String get back => 'Назад';
+
+  @override
+  String get listsTitle => 'Списки участников';
+
+  @override
+  String get listsIntro =>
+      'Список участников от организатора (Excel) превращается в Nysana ID: каждому — профиль и QR-карточка на аккредитацию, по которой спортсмен забирает профиль, войдя через Google.';
+
+  @override
+  String get listsUpload => 'Загрузить список';
+
+  @override
+  String get listsTemplate => 'Шаблон Excel';
+
+  @override
+  String get listsTemplateFile => 'Шаблон участников Nysana.xlsx';
+
+  @override
+  String get listsEmpty => 'Списков пока нет';
+
+  @override
+  String listsCounts(int rows, int claimed) {
+    return '$rows чел. · вошли $claimed';
+  }
+
+  @override
+  String get importTitle => 'Загрузка списка';
+
+  @override
+  String get importHowTo =>
+      'Таблица со столбцами: фамилия, имя, отчество (или один столбец «ФИО»), дата или год рождения, пол, регион, команда, согласие на публикацию имени (да/нет, можно пусто — отметите на аккредитации). Заголовки на казахском, русском или английском, в любом порядке. Формат .xlsx или .csv.';
+
+  @override
+  String get importPick => 'Выбрать файл';
+
+  @override
+  String get importPickAnother => 'Другой файл';
+
+  @override
+  String get importNoBirthColumn =>
+      'Нет столбца с датой рождения: без неё детей не отличить от взрослых, поэтому все строки отложены.';
+
+  @override
+  String importSummary(int total, int valid, int invalid) {
+    return 'Строк: $total · готово: $valid · с ошибками: $invalid';
+  }
+
+  @override
+  String get importInvalidHint =>
+      'Строки с ошибками не загружаются. Исправьте их в файле и загрузите позже отдельным списком.';
+
+  @override
+  String rowNo(int row) {
+    return 'стр. $row';
+  }
+
+  @override
+  String get importListTitle => 'Название списка';
+
+  @override
+  String get importListTitleHint => 'например, Чемпионат РК, январь 2027';
+
+  @override
+  String importMatch(int count) {
+    return 'Сверить $count строк с реестром';
+  }
+
+  @override
+  String importMatched(int similar, int fresh) {
+    return 'Похожие в реестре: $similar строк. Новых людей: $fresh.';
+  }
+
+  @override
+  String get importNew => 'новый профиль';
+
+  @override
+  String get importSame => 'Это он(а):';
+
+  @override
+  String get importYearMatch => 'год рождения совпадает';
+
+  @override
+  String get importNewAnyway => 'Другой человек — новый профиль';
+
+  @override
+  String importUnresolved(int count) {
+    return 'Выберите для $count строк: тот же человек или новый профиль.';
+  }
+
+  @override
+  String importCreate(int count) {
+    return 'Создать ID и коды ($count)';
+  }
+
+  @override
+  String get sheetFileUnsupported =>
+      'Только файлы .xlsx и .csv. Старый .xls сохраните в Excel как .xlsx.';
+
+  @override
+  String get sheetFileUnreadable =>
+      'Файл не читается. Откройте его в Excel и сохраните заново.';
+
+  @override
+  String get sheetFileNoHeader =>
+      'Не найдена строка заголовков с именами. Проверьте названия столбцов или возьмите шаблон.';
+
+  @override
+  String get issueMissingName => 'нет фамилии и имени';
+
+  @override
+  String get issueMissingBirth => 'нет даты рождения';
+
+  @override
+  String get issueBadBirth => 'дата рождения не распознана';
+
+  @override
+  String get issueBadSex => 'пол не распознан';
+
+  @override
+  String get issueBadConsent => 'согласие: пишите да или нет';
+
+  @override
+  String get issueDuplicateInFile => 'дважды в файле';
+
+  @override
+  String listStats(int rows, int claimed, int consented) {
+    return '$rows чел. · вошли $claimed · согласие $consented';
+  }
+
+  @override
+  String listQrSheet(int count) {
+    return 'Лист QR, PDF ($count карточек)';
+  }
+
+  @override
+  String get listCsv => 'CSV с Nysana ID';
+
+  @override
+  String get listNoPublicUrl =>
+      'Для листа QR нужен адрес приложения спортсменов: соберите админку с NYSANA_PUBLIC_URL.';
+
+  @override
+  String get listRowNew => 'Новый ID';
+
+  @override
+  String get listRowLinked => 'Из реестра';
+
+  @override
+  String get listRowClaimed => 'Профиль забран';
+
+  @override
+  String get listRowManaged => 'Забрал родитель или тренер';
+
+  @override
+  String listRowCode(String code) {
+    return 'Код $code';
+  }
+
+  @override
+  String get listConsentGranted => 'Имя: публикуется';
+
+  @override
+  String get listConsentRefused => 'Имя: скрыто (отказ)';
+
+  @override
+  String get listConsentUnknown => 'Согласие не собрано';
+
+  @override
+  String get listRowActions => 'Действия';
+
+  @override
+  String get listConsentYes => 'Согласие на бумаге: да';
+
+  @override
+  String get listConsentNo => 'Согласие на бумаге: нет';
+
+  @override
+  String get listReissue => 'Новый код (старый перестанет работать)';
+
+  @override
+  String get listOpenPerson => 'Открыть карточку';
+
+  @override
+  String get csvRow => 'Строка';
+
+  @override
+  String get csvName => 'ФИО';
+
+  @override
+  String get csvLatin => 'Латиница';
+
+  @override
+  String get csvBirthYear => 'Год рождения';
+
+  @override
+  String get csvRegion => 'Регион';
+
+  @override
+  String get csvTeam => 'Команда';
+
+  @override
+  String get csvConsent => 'Согласие';
+
+  @override
+  String get opErrorListExists =>
+      'Этот список уже сохранён. Откройте его в «Списках».';
+
+  @override
+  String get opErrorListInvalid => 'Дайте списку название.';
+
+  @override
+  String get opErrorRowsInvalid => 'В списке от 1 до 2000 человек.';
+
+  @override
+  String get opErrorRowInvalid => 'В строке неверные данные.';
+
+  @override
+  String get opErrorRowNamesInvalid => 'В строке неполное имя.';
+
+  @override
+  String get opErrorRowPersonInvalid =>
+      'Выбранной записи реестра больше нет или она слита. Сверьте заново.';
+
+  @override
+  String get opErrorRowDuplicate => 'Один человек выбран для двух строк.';
+
+  @override
+  String get opErrorUnknownList => 'Такого списка нет.';
+
+  @override
+  String get opErrorProfileOwned => 'Профиль уже забран — код не нужен.';
 }

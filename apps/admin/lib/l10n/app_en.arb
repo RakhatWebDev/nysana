@@ -152,8 +152,8 @@
   "personLatin": "Latin",
   "personBirthDate": "Date of birth",
   "personSex": "Sex",
-  "sexMale": "male",
-  "sexFemale": "female",
+  "sexMale": "m",
+  "sexFemale": "f",
   "personCountry": "Country",
   "personOwner": "Account",
   "personNoOwner": "No account linked",
@@ -218,5 +218,162 @@
   "opErrorMergeTargetMerged": "The chosen record is itself merged. Choose the record it was merged into.",
   "opErrorMergeAnonymized": "Anonymized records cannot be merged.",
   "opErrorNotMerged": "This record is not merged.",
-  "opErrorUnknown": "Something went wrong. Try again."
+  "opErrorUnknown": "Something went wrong. Try again.",
+  "navLists": "Lists",
+  "back": "Back",
+  "listsTitle": "Participant lists",
+  "listsIntro": "An organizer's participant list (Excel) becomes Nysana IDs: everyone gets a profile, and a QR card for accreditation with which the archer takes the profile by signing in with Google.",
+  "listsUpload": "Upload a list",
+  "listsTemplate": "Excel template",
+  "listsTemplateFile": "Nysana participants template.xlsx",
+  "listsEmpty": "No lists yet",
+  "listsCounts": "{rows} people · {claimed} signed in",
+  "@listsCounts": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "claimed": {
+        "type": "int"
+      }
+    }
+  },
+  "importTitle": "Upload a list",
+  "importHowTo": "A sheet with columns: family name, given name, patronymic (or one «Full name» column), date or year of birth, sex, region, team, consent to publish the name (yes/no, may be empty: it can be recorded at accreditation). Headers in Kazakh, Russian or English, in any order. .xlsx or .csv.",
+  "importPick": "Choose a file",
+  "importPickAnother": "Another file",
+  "importNoBirthColumn": "No birth date column: without it children cannot be told from adults, so every row is held back.",
+  "importSummary": "Rows: {total} · ready: {valid} · with errors: {invalid}",
+  "@importSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "valid": {
+        "type": "int"
+      },
+      "invalid": {
+        "type": "int"
+      }
+    }
+  },
+  "importInvalidHint": "Rows with errors are not uploaded. Fix them in the file and upload them later as a separate list.",
+  "rowNo": "row {row}",
+  "@rowNo": {
+    "placeholders": {
+      "row": {
+        "type": "int"
+      }
+    }
+  },
+  "importListTitle": "List name",
+  "importListTitleHint": "e.g. Championship of Kazakhstan, January 2027",
+  "importMatch": "Compare {count} rows with the registry",
+  "@importMatch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importMatched": "Look-alikes in the registry: {similar} rows. New people: {fresh}.",
+  "@importMatched": {
+    "placeholders": {
+      "similar": {
+        "type": "int"
+      },
+      "fresh": {
+        "type": "int"
+      }
+    }
+  },
+  "importNew": "new profile",
+  "importSame": "Same person:",
+  "importYearMatch": "same birth year",
+  "importNewAnyway": "A different person: new profile",
+  "importUnresolved": "Choose for {count} rows: same person or new profile.",
+  "@importUnresolved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importCreate": "Create IDs and codes ({count})",
+  "@importCreate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sheetFileUnsupported": "Only .xlsx and .csv files. Save an old .xls as .xlsx in Excel.",
+  "sheetFileUnreadable": "The file could not be read. Open it in Excel and save it again.",
+  "sheetFileNoHeader": "No header row with names found. Check the column titles or use the template.",
+  "issueMissingName": "no family and given name",
+  "issueMissingBirth": "no date of birth",
+  "issueBadBirth": "date of birth not understood",
+  "issueBadSex": "sex not understood",
+  "issueBadConsent": "consent: write yes or no",
+  "issueDuplicateInFile": "twice in the file",
+  "listStats": "{rows} people · signed in {claimed} · consent {consented}",
+  "@listStats": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "claimed": {
+        "type": "int"
+      },
+      "consented": {
+        "type": "int"
+      }
+    }
+  },
+  "listQrSheet": "QR sheet, PDF ({count} cards)",
+  "@listQrSheet": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listCsv": "CSV with Nysana IDs",
+  "listNoPublicUrl": "The QR sheet needs the archers' app address: build the console with NYSANA_PUBLIC_URL.",
+  "listRowNew": "New ID",
+  "listRowLinked": "From the registry",
+  "listRowClaimed": "Profile taken",
+  "listRowManaged": "Taken by a parent or coach",
+  "listRowCode": "Code {code}",
+  "@listRowCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "listConsentGranted": "Name: published",
+  "listConsentRefused": "Name: hidden (refused)",
+  "listConsentUnknown": "Consent not collected",
+  "listRowActions": "Actions",
+  "listConsentYes": "Paper consent: yes",
+  "listConsentNo": "Paper consent: no",
+  "listReissue": "New code (old one stops working)",
+  "listOpenPerson": "Open the person",
+  "csvRow": "Row",
+  "csvName": "Name",
+  "csvLatin": "Latin",
+  "csvBirthYear": "Birth year",
+  "csvRegion": "Region",
+  "csvTeam": "Team",
+  "csvConsent": "Consent",
+  "opErrorListExists": "This list has already been saved. Open it in «Lists».",
+  "opErrorListInvalid": "Give the list a name.",
+  "opErrorRowsInvalid": "A list holds 1 to 2000 people.",
+  "opErrorRowInvalid": "The row has invalid data.",
+  "opErrorRowNamesInvalid": "The row's name is incomplete.",
+  "opErrorRowPersonInvalid": "The chosen registry record no longer exists or was merged. Compare again.",
+  "opErrorRowDuplicate": "The same person is chosen for two rows.",
+  "opErrorUnknownList": "This list does not exist.",
+  "opErrorProfileOwned": "The profile is already taken: no code is needed."
 }

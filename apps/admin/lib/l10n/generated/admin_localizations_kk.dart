@@ -345,4 +345,241 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get opErrorUnknown => 'Бірдеңе дұрыс болмады. Қайталап көріңіз.';
+
+  @override
+  String get navLists => 'Тізімдер';
+
+  @override
+  String get back => 'Артқа';
+
+  @override
+  String get listsTitle => 'Қатысушылар тізімдері';
+
+  @override
+  String get listsIntro =>
+      'Ұйымдастырушының қатысушылар тізімі (Excel) Nysana ID-ге айналады: әркімге профиль және аккредитацияға QR-карточка беріледі, спортшы Google арқылы кіріп, профилін алады.';
+
+  @override
+  String get listsUpload => 'Тізімді жүктеу';
+
+  @override
+  String get listsTemplate => 'Excel үлгісі';
+
+  @override
+  String get listsTemplateFile => 'Nysana қатысушылар үлгісі.xlsx';
+
+  @override
+  String get listsEmpty => 'Әзірге тізім жоқ';
+
+  @override
+  String listsCounts(int rows, int claimed) {
+    return '$rows адам · кірді $claimed';
+  }
+
+  @override
+  String get importTitle => 'Тізімді жүктеу';
+
+  @override
+  String get importHowTo =>
+      'Бағандары бар кесте: тегі, аты, әкесінің аты (немесе бір «Аты-жөні» бағаны), туған күні не жылы, жынысы, аймақ, команда, атын жариялауға келісім (иә/жоқ, бос болуы мүмкін — аккредитацияда белгілейсіз). Тақырыптар қазақша, орысша не ағылшынша, кез келген ретпен. .xlsx не .csv.';
+
+  @override
+  String get importPick => 'Файлды таңдау';
+
+  @override
+  String get importPickAnother => 'Басқа файл';
+
+  @override
+  String get importNoBirthColumn =>
+      'Туған күні бағаны жоқ: онсыз балаларды ересектерден ажырату мүмкін емес, сондықтан барлық жол шегерілді.';
+
+  @override
+  String importSummary(int total, int valid, int invalid) {
+    return 'Жолдар: $total · дайын: $valid · қатесі бар: $invalid';
+  }
+
+  @override
+  String get importInvalidHint =>
+      'Қатесі бар жолдар жүктелмейді. Файлда түзетіп, кейін бөлек тізім ретінде жүктеңіз.';
+
+  @override
+  String rowNo(int row) {
+    return '$row-жол';
+  }
+
+  @override
+  String get importListTitle => 'Тізім атауы';
+
+  @override
+  String get importListTitleHint => 'мысалы, ҚР чемпионаты, 2027 қаңтар';
+
+  @override
+  String importMatch(int count) {
+    return '$count жолды тізіліммен салыстыру';
+  }
+
+  @override
+  String importMatched(int similar, int fresh) {
+    return 'Тізілімде ұқсастар: $similar жол. Жаңа адамдар: $fresh.';
+  }
+
+  @override
+  String get importNew => 'жаңа профиль';
+
+  @override
+  String get importSame => 'Сол адам:';
+
+  @override
+  String get importYearMatch => 'туған жылы сәйкес';
+
+  @override
+  String get importNewAnyway => 'Басқа адам — жаңа профиль';
+
+  @override
+  String importUnresolved(int count) {
+    return '$count жол үшін таңдаңыз: сол адам ба, жаңа профиль ме.';
+  }
+
+  @override
+  String importCreate(int count) {
+    return 'ID мен кодтарды жасау ($count)';
+  }
+
+  @override
+  String get sheetFileUnsupported =>
+      'Тек .xlsx және .csv файлдары. Ескі .xls файлын Excel-де .xlsx етіп сақтаңыз.';
+
+  @override
+  String get sheetFileUnreadable =>
+      'Файл оқылмады. Excel-де ашып, қайта сақтаңыз.';
+
+  @override
+  String get sheetFileNoHeader =>
+      'Аты-жөні бар тақырып жолы табылмады. Баған атауларын тексеріңіз не үлгіні алыңыз.';
+
+  @override
+  String get issueMissingName => 'тегі мен аты жоқ';
+
+  @override
+  String get issueMissingBirth => 'туған күні жоқ';
+
+  @override
+  String get issueBadBirth => 'туған күні танылмады';
+
+  @override
+  String get issueBadSex => 'жынысы танылмады';
+
+  @override
+  String get issueBadConsent => 'келісім: иә не жоқ деп жазыңыз';
+
+  @override
+  String get issueDuplicateInFile => 'файлда екі рет';
+
+  @override
+  String listStats(int rows, int claimed, int consented) {
+    return '$rows адам · кірді $claimed · келісім $consented';
+  }
+
+  @override
+  String listQrSheet(int count) {
+    return 'QR парағы, PDF ($count карточка)';
+  }
+
+  @override
+  String get listCsv => 'Nysana ID бар CSV';
+
+  @override
+  String get listNoPublicUrl =>
+      'QR парағы үшін спортшылар қосымшасының мекенжайы керек: әкімшілікті NYSANA_PUBLIC_URL-мен жинаңыз.';
+
+  @override
+  String get listRowNew => 'Жаңа ID';
+
+  @override
+  String get listRowLinked => 'Тізілімнен';
+
+  @override
+  String get listRowClaimed => 'Профиль алынды';
+
+  @override
+  String get listRowManaged => 'Ата-анасы не жаттықтырушы алды';
+
+  @override
+  String listRowCode(String code) {
+    return 'Код $code';
+  }
+
+  @override
+  String get listConsentGranted => 'Аты: жарияланады';
+
+  @override
+  String get listConsentRefused => 'Аты: жасырын (бас тартты)';
+
+  @override
+  String get listConsentUnknown => 'Келісім алынбаған';
+
+  @override
+  String get listRowActions => 'Әрекеттер';
+
+  @override
+  String get listConsentYes => 'Қағаздағы келісім: иә';
+
+  @override
+  String get listConsentNo => 'Қағаздағы келісім: жоқ';
+
+  @override
+  String get listReissue => 'Жаңа код (ескісі жұмыс істемейді)';
+
+  @override
+  String get listOpenPerson => 'Карточканы ашу';
+
+  @override
+  String get csvRow => 'Жол';
+
+  @override
+  String get csvName => 'Аты-жөні';
+
+  @override
+  String get csvLatin => 'Латынша';
+
+  @override
+  String get csvBirthYear => 'Туған жылы';
+
+  @override
+  String get csvRegion => 'Аймақ';
+
+  @override
+  String get csvTeam => 'Команда';
+
+  @override
+  String get csvConsent => 'Келісім';
+
+  @override
+  String get opErrorListExists =>
+      'Бұл тізім сақталған. Оны «Тізімдерде» ашыңыз.';
+
+  @override
+  String get opErrorListInvalid => 'Тізімге атау беріңіз.';
+
+  @override
+  String get opErrorRowsInvalid => 'Тізімде 1-ден 2000-ға дейін адам болады.';
+
+  @override
+  String get opErrorRowInvalid => 'Жолда қате дерек бар.';
+
+  @override
+  String get opErrorRowNamesInvalid => 'Жолда аты-жөні толық емес.';
+
+  @override
+  String get opErrorRowPersonInvalid =>
+      'Таңдалған жазба жоқ немесе біріктірілген. Қайта салыстырыңыз.';
+
+  @override
+  String get opErrorRowDuplicate => 'Бір адам екі жолға таңдалған.';
+
+  @override
+  String get opErrorUnknownList => 'Мұндай тізім жоқ.';
+
+  @override
+  String get opErrorProfileOwned => 'Профиль алынған — код керек емес.';
 }

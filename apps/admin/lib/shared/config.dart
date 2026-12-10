@@ -13,6 +13,7 @@ class AppConfig {
     this.anonKey = '',
     this.googleWebClientId = '',
     this.oauthRedirectUrl = '',
+    this.publicUrl = '',
   });
 
   /// The compile-time defines; each is empty when not given.
@@ -20,7 +21,8 @@ class AppConfig {
     : apiUrl = _apiUrl,
       anonKey = _anonKey,
       googleWebClientId = _googleWebClientId,
-      oauthRedirectUrl = _oauthRedirectUrl;
+      oauthRedirectUrl = _oauthRedirectUrl,
+      publicUrl = _publicUrl;
 
   static const String _apiUrl = String.fromEnvironment(
     'NYSANA_API_URL',
@@ -39,6 +41,11 @@ class AppConfig {
     defaultValue: '',
   );
 
+  static const String _publicUrl = String.fromEnvironment(
+    'NYSANA_PUBLIC_URL',
+    defaultValue: '',
+  );
+
   /// `NYSANA_API_URL`: the Supabase project URL.
   final String apiUrl;
 
@@ -52,6 +59,29 @@ class AppConfig {
   /// `NYSANA_OAUTH_REDIRECT_URL`: where Google's page returns to on the web;
   /// empty means the app's own origin.
   final String oauthRedirectUrl;
+
+  /// `NYSANA_PUBLIC_URL`: the archers' web app address. QR codes of the
+  /// accreditation sheet open `<publicUrl>/c/<code>` there; without it the
+  /// console cannot print the sheet.
+  final String publicUrl;
+
+  /// The address a claim code's QR opens, or null without [publicUrl].
+  Uri? claimUri(String code) {
+    final base = Uri.tryParse(publicUrl);
+    if (base == null ||
+        !(base.scheme == 'http' || base.scheme == 'https') ||
+        base.host.isEmpty) {
+      return null;
+    }
+    final path = base.path.endsWith('/')
+        ? base.path.substring(0, base.path.length - 1)
+        : base.path;
+    return base.replace(
+      path: '$path/c/${code.replaceAll('-', '')}',
+      query: null,
+      fragment: null,
+    );
+  }
 
   /// Whether the build can reach a server: an absolute `http`/`https`
   /// [apiUrl] with a host, and an [anonKey]. Unconfigured builds (CI, a
