@@ -918,6 +918,78 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'The athlete\'s results will appear here'**
   String get publicResultsEmpty;
+
+  /// No description provided for @claimTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Nysana ID'**
+  String get claimTitle;
+
+  /// No description provided for @claimGuestIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the code from your accreditation card. Sign in — with Google or an email code — and the profile with your Nysana ID becomes yours.'**
+  String get claimGuestIntro;
+
+  /// No description provided for @claimChildChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Child\'s profile'**
+  String get claimChildChip;
+
+  /// No description provided for @claimSelfIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this you? The profile will be linked to the account you signed in with; your results will gather in it.'**
+  String get claimSelfIntro;
+
+  /// No description provided for @claimAsSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, it\'s me — take the profile'**
+  String get claimAsSelf;
+
+  /// No description provided for @claimChildIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A child\'s profile is taken by a parent or coach: it will appear in your account under «Profiles I keep».'**
+  String get claimChildIntro;
+
+  /// No description provided for @claimAsParent.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m a parent'**
+  String get claimAsParent;
+
+  /// No description provided for @claimAsCoach.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m the coach'**
+  String get claimAsCoach;
+
+  /// No description provided for @claimHaveOwnProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'This account already has its own Nysana ID. If this card is also you, it is a duplicate: tell the accreditation desk and the two records will be merged.'**
+  String get claimHaveOwnProfile;
+
+  /// No description provided for @claimAlreadyYours.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile is already in your account.'**
+  String get claimAlreadyYours;
+
+  /// No description provided for @claimTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This card\'s profile has already been taken. If it was not you, ask the accreditation desk for a new code.'**
+  String get claimTaken;
+
+  /// No description provided for @claimToProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'To profile'**
+  String get claimToProfile;
 }
 
 class _NysanaAppLocalizationsDelegate

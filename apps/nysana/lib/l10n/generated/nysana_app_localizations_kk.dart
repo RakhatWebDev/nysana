@@ -444,4 +444,45 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get publicResultsEmpty => 'Мұнда спортшының нәтижелері шығады';
+
+  @override
+  String get claimTitle => 'Сіздің Nysana ID';
+
+  @override
+  String get claimGuestIntro =>
+      'Бұл — аккредитация карточкаңыздағы код. Google арқылы не поштаға келген кодпен кіріңіз — Nysana ID профиліңіз сіздікі болады.';
+
+  @override
+  String get claimChildChip => 'Бала профилі';
+
+  @override
+  String get claimSelfIntro =>
+      'Бұл сізсіз бе? Профиль кірген аккаунтыңызға байланады — нәтижелеріңіз сонда жиналады.';
+
+  @override
+  String get claimAsSelf => 'Иә, бұл мен — профильді алу';
+
+  @override
+  String get claimChildIntro =>
+      'Бала профилін ата-анасы не жаттықтырушысы алады: ол аккаунтыңызда сіз жүргізетін профильдер арасында пайда болады.';
+
+  @override
+  String get claimAsParent => 'Мен ата-анамын';
+
+  @override
+  String get claimAsCoach => 'Мен жаттықтырушымын';
+
+  @override
+  String get claimHaveOwnProfile =>
+      'Бұл аккаунттың өз Nysana ID-і бар. Карточка да сіздікі болса — бұл қайталану: аккредитацияда айтыңыз, жазбалар біріктіріледі.';
+
+  @override
+  String get claimAlreadyYours => 'Бұл профиль аккаунтыңызда бар.';
+
+  @override
+  String get claimTaken =>
+      'Бұл карточканың профилі алынған. Егер сіз болмасаңыз, аккредитациядан жаңа код сұраңыз.';
+
+  @override
+  String get claimToProfile => 'Профильге';
 }

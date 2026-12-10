@@ -549,5 +549,17 @@
   "publicResultsEmpty": "The athlete's results will appear here",
   "@publicResultsEmpty": {
     "description": "Public page: empty results block."
-  }
+  },
+  "claimTitle": "Your Nysana ID",
+  "claimGuestIntro": "This is the code from your accreditation card. Sign in — with Google or an email code — and the profile with your Nysana ID becomes yours.",
+  "claimChildChip": "Child's profile",
+  "claimSelfIntro": "Is this you? The profile will be linked to the account you signed in with; your results will gather in it.",
+  "claimAsSelf": "Yes, it's me — take the profile",
+  "claimChildIntro": "A child's profile is taken by a parent or coach: it will appear in your account under «Profiles I keep».",
+  "claimAsParent": "I'm a parent",
+  "claimAsCoach": "I'm the coach",
+  "claimHaveOwnProfile": "This account already has its own Nysana ID. If this card is also you, it is a duplicate: tell the accreditation desk and the two records will be merged.",
+  "claimAlreadyYours": "This profile is already in your account.",
+  "claimTaken": "This card's profile has already been taken. If it was not you, ask the accreditation desk for a new code.",
+  "claimToProfile": "To profile"
 }

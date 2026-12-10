@@ -1,6 +1,7 @@
 import '../registry/registry_error.dart';
 import '../registry/registry_types.dart';
 import '../session.dart';
+import 'claim_types.dart';
 import 'profile_types.dart';
 
 /// Profiles after sign-in (plan of stage 1, tasks 6–7): edit one's own
@@ -54,4 +55,16 @@ abstract interface class ProfileRepository {
     bool guardianConsent = false,
     required bool confirmNew,
   });
+
+  /// The profile a claim code from the accreditation sheet leads to
+  /// (`claim_code_preview`), with its name in [locale]. Signed in only.
+  Future<RegistryResult<ClaimPreview>> claimPreview(
+    String code, {
+    required String locale,
+  });
+
+  /// Takes the profile of a claim code (`claim_profile_with_code`):
+  /// [ClaimAs.self] makes it the account's own, a parent or coach manages a
+  /// child's. Returns the person id.
+  Future<RegistryResult<String>> claimWithCode(String code, ClaimAs as);
 }

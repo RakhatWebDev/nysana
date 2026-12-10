@@ -1,6 +1,7 @@
 import '../registry/registry_error.dart';
 import '../registry/registry_types.dart';
 import '../session.dart';
+import 'claim_types.dart';
 import 'profile_repository.dart';
 import 'profile_types.dart';
 
@@ -45,4 +46,14 @@ final class UnconfiguredProfileRepository implements ProfileRepository {
     bool guardianConsent = false,
     required bool confirmNew,
   }) async => const RegistryFailed(RegistryError.unknown);
+
+  @override
+  Future<RegistryResult<ClaimPreview>> claimPreview(
+    String code, {
+    required String locale,
+  }) async => const RegistryFailed(RegistryError.unknown);
+
+  @override
+  Future<RegistryResult<String>> claimWithCode(String code, ClaimAs as) async =>
+      const RegistryFailed(RegistryError.unknown);
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../profile/claim_types.dart';
 import '../profile/profile_repository.dart';
 import '../profile/profile_types.dart';
 import '../registry/registry_error.dart';
@@ -39,6 +40,37 @@ final class FakeProfileRepository implements ProfileRepository {
   /// Unset: `Registered` `w1` / `KZ-10050`.
   Future<RegistryResult<RegisterOutcome>> Function(bool confirmNew)?
   onCreateManagedPerson;
+
+  /// Claim codes (normalized) → what they lead to. A code not here is
+  /// [RegistryError.claimCodeInvalid].
+  final Map<String, ClaimPreview> claimCodes = {};
+
+  /// Unset: success, the code's person id.
+  Future<RegistryResult<String>> Function(String code, ClaimAs as)?
+  onClaimWithCode;
+
+  @override
+  Future<RegistryResult<ClaimPreview>> claimPreview(
+    String code, {
+    required String locale,
+  }) async {
+    calls.add('claimPreview(${normalizeClaimCode(code)})');
+    final preview = claimCodes[normalizeClaimCode(code)];
+    return preview == null
+        ? const RegistryFailed(RegistryError.claimCodeInvalid)
+        : RegistryOk(preview);
+  }
+
+  @override
+  Future<RegistryResult<String>> claimWithCode(String code, ClaimAs as) async {
+    final key = normalizeClaimCode(code);
+    calls.add('claimWithCode($key, ${as.name})');
+    if (onClaimWithCode case final handler?) return handler(key, as);
+    final preview = claimCodes[key];
+    return preview == null
+        ? const RegistryFailed(RegistryError.claimCodeInvalid)
+        : RegistryOk(preview.personId);
+  }
 
   @override
   Future<RegistryResult<PublicPerson?>> publicPerson(int nysanaNo) async {

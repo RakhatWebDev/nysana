@@ -125,4 +125,16 @@ class NysanaIdLocalizationsRu extends NysanaIdLocalizations {
 
   @override
   String get signInChangeEmail => 'Другая почта';
+
+  @override
+  String get registryErrorClaimCodeInvalid =>
+      'Этот код не подходит. Сверьте его с карточкой или попросите новый на аккредитации.';
+
+  @override
+  String get registryErrorClaimCodeUsed =>
+      'Этот код уже использован. Если это были не вы — попросите новый на аккредитации.';
+
+  @override
+  String get registryErrorAdultClaimsSelf =>
+      'Профиль взрослого забирает только сам человек со своего аккаунта.';
 }

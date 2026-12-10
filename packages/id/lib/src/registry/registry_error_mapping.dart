@@ -34,4 +34,7 @@ const _raised = <String, RegistryError>{
   'relation_invalid': RegistryError.relationInvalid,
   'minor_birth_date_locked': RegistryError.minorBirthDateLocked,
   'not_authorized': RegistryError.notAuthorized,
+  'claim_code_invalid': RegistryError.claimCodeInvalid,
+  'claim_code_used': RegistryError.claimCodeUsed,
+  'adult_claims_self': RegistryError.adultClaimsSelf,
 };

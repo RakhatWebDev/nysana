@@ -32,5 +32,8 @@
   "signInVerify": "Кіру",
   "signInResend": "Кодты қайта жіберу",
   "signInResent": "Жаңа код жіберілді.",
-  "signInChangeEmail": "Басқа пошта"
+  "signInChangeEmail": "Басқа пошта",
+  "registryErrorClaimCodeInvalid": "Бұл код жарамсыз. Карточкамен салыстырыңыз немесе аккредитациядан жаңасын сұраңыз.",
+  "registryErrorClaimCodeUsed": "Бұл код қолданылған. Егер сіз болмасаңыз, аккредитациядан жаңасын сұраңыз.",
+  "registryErrorAdultClaimsSelf": "Ересек адамның профилін тек өзі, өз аккаунтынан алады."
 }

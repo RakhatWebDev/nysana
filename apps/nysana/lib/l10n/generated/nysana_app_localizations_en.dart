@@ -444,4 +444,45 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get publicResultsEmpty => 'The athlete\'s results will appear here';
+
+  @override
+  String get claimTitle => 'Your Nysana ID';
+
+  @override
+  String get claimGuestIntro =>
+      'This is the code from your accreditation card. Sign in — with Google or an email code — and the profile with your Nysana ID becomes yours.';
+
+  @override
+  String get claimChildChip => 'Child\'s profile';
+
+  @override
+  String get claimSelfIntro =>
+      'Is this you? The profile will be linked to the account you signed in with; your results will gather in it.';
+
+  @override
+  String get claimAsSelf => 'Yes, it\'s me — take the profile';
+
+  @override
+  String get claimChildIntro =>
+      'A child\'s profile is taken by a parent or coach: it will appear in your account under «Profiles I keep».';
+
+  @override
+  String get claimAsParent => 'I\'m a parent';
+
+  @override
+  String get claimAsCoach => 'I\'m the coach';
+
+  @override
+  String get claimHaveOwnProfile =>
+      'This account already has its own Nysana ID. If this card is also you, it is a duplicate: tell the accreditation desk and the two records will be merged.';
+
+  @override
+  String get claimAlreadyYours => 'This profile is already in your account.';
+
+  @override
+  String get claimTaken =>
+      'This card\'s profile has already been taken. If it was not you, ask the accreditation desk for a new code.';
+
+  @override
+  String get claimToProfile => 'To profile';
 }

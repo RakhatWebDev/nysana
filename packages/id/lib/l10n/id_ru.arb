@@ -32,5 +32,8 @@
   "signInVerify": "Войти",
   "signInResend": "Отправить код ещё раз",
   "signInResent": "Новый код отправлен.",
-  "signInChangeEmail": "Другая почта"
+  "signInChangeEmail": "Другая почта",
+  "registryErrorClaimCodeInvalid": "Этот код не подходит. Сверьте его с карточкой или попросите новый на аккредитации.",
+  "registryErrorClaimCodeUsed": "Этот код уже использован. Если это были не вы — попросите новый на аккредитации.",
+  "registryErrorAdultClaimsSelf": "Профиль взрослого забирает только сам человек со своего аккаунта."
 }
