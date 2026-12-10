@@ -1,0 +1,28 @@
+name: nysana_competitions
+description: The Competitions section of Nysana Live — public tournaments, qualification, brackets, final places and the athlete's own «me in the tournament» view, read from the public snapshots.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.3.2
+  intl: ^0.20.2
+  nysana_ui:
+    path: ../ui
+  supabase_flutter: ^2.18.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  generate: true
+  uses-material-design: true

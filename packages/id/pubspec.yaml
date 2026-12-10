@@ -1,0 +1,33 @@
+name: nysana_id
+description: Nysana ID — sign-in (email code, Google) over Supabase Auth, the signed-in session and its profile, Riverpod providers.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.3.2
+  google_sign_in: ^7.2.0
+  google_sign_in_web: ^1.1.3
+  http: ^1.6.0
+  crypto: ^3.0.8
+  intl: ^0.20.2
+  nysana_ui:
+    path: ../ui
+  supabase_flutter: ^2.18.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  google_sign_in_platform_interface: ^3.1.0
+
+flutter:
+  generate: true
+  uses-material-design: true

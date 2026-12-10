@@ -1,0 +1,26 @@
+name: ui
+on: [push, pull_request]
+
+jobs:
+  ui:
+    # Goldens are generated on Windows; font rasterisation differs between
+    # operating systems, so they are compared on Windows too.
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: packages/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.6
+          channel: stable
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos
+      # Includes the repo-wide translation gate and the apps/ hex guard.
+      - run: flutter test
+      - run: flutter test
+        working-directory: packages/ui/example
+      - run: flutter build web
+        working-directory: packages/ui/example

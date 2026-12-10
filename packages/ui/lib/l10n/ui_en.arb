@@ -1,0 +1,27 @@
+{
+  "@@locale": "en",
+  "retry": "Retry",
+  "@retry": {
+    "description": "ErrorBanner button that repeats the failed action."
+  },
+  "errorGeneric": "Something went wrong",
+  "@errorGeneric": {
+    "description": "ErrorBanner message when the caller gives none."
+  },
+  "offline": "No connection",
+  "@offline": {
+    "description": "OfflineBanner text: the device is offline."
+  },
+  "confirm": "Confirm",
+  "@confirm": {
+    "description": "Default confirm button of the confirmation sheet."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Default cancel button of the confirmation sheet."
+  },
+  "loading": "Loading",
+  "@loading": {
+    "description": "Screen-reader label of the spinner in a loading button."
+  }
+}

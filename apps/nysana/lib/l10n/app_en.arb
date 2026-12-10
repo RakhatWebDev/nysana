@@ -1,0 +1,553 @@
+{
+  "@@locale": "en",
+  "appTitle": "Nysana Live",
+  "@appTitle": {
+    "description": "The app name: window and task-switcher title. The same in every language."
+  },
+  "shellTabHome": "Home",
+  "@shellTabHome": {
+    "description": "Bottom bar tab: the home screen."
+  },
+  "shellTabTournaments": "Tournaments",
+  "@shellTabTournaments": {
+    "description": "Bottom bar tab: official tournaments."
+  },
+  "shellTabLeague": "League",
+  "@shellTabLeague": {
+    "description": "Bottom bar tab: the league (regular round-robin tournaments)."
+  },
+  "shellTabTraining": "Training",
+  "@shellTabTraining": {
+    "description": "Bottom bar tab: the training diary."
+  },
+  "shellTabProfile": "Profile",
+  "@shellTabProfile": {
+    "description": "Bottom bar tab: the person's own Nysana ID profile."
+  },
+  "shellNotFound": "There is no such page",
+  "@shellNotFound": {
+    "description": "Shown for an address the app does not know."
+  },
+  "shellNotFoundAction": "Go to Home",
+  "@shellNotFoundAction": {
+    "description": "Button on the unknown-address screen that opens the home screen."
+  },
+  "homeTagline": "Archery tournaments, league and training in one app",
+  "@homeTagline": {
+    "description": "The home screen's empty state: what the app is."
+  },
+  "tournamentsEmpty": "Official events will appear here: entries, brackets, judging, results and protocols",
+  "@tournamentsEmpty": {
+    "description": "Empty Tournaments section: what will be here."
+  },
+  "leagueEmpty": "Regular round-robin league tournaments will appear here: rounds and tables",
+  "@leagueEmpty": {
+    "description": "Empty League section: what will be here."
+  },
+  "trainingEmpty": "Your training diary will appear here, with analytics and a link to your coach",
+  "@trainingEmpty": {
+    "description": "Empty Training section: what will be here."
+  },
+  "profileGuestInvite": "Sign in to keep your profile and get a Nysana ID number",
+  "@profileGuestInvite": {
+    "description": "Profile tab for a guest: the invitation to sign in."
+  },
+  "profileSignIn": "Sign in",
+  "@profileSignIn": {
+    "description": "Button under the guest invitation that opens sign-in."
+  },
+  "profileSignOut": "Sign out",
+  "@profileSignOut": {
+    "description": "Button on the Profile tab that signs the person out."
+  },
+  "profileSignInTitle": "Sign in",
+  "@profileSignInTitle": {
+    "description": "Title of the sign-in screen."
+  },
+  "profileSignInUnavailable": "This build is not connected to a server, so sign-in is unavailable",
+  "@profileSignInUnavailable": {
+    "description": "The sign-in screen of a build made without server settings."
+  },
+  "profilePublicNotFound": "Athlete page not found",
+  "@profilePublicNotFound": {
+    "description": "The public page address holds no valid Nysana ID number, or the person has no public page (hidden or never published)."
+  },
+  "settingsLanguage": "Language",
+  "@settingsLanguage": {
+    "description": "Heading of the language choice."
+  },
+  "settingsLanguageKk": "Қазақша",
+  "@settingsLanguageKk": {
+    "description": "Kazakh, written in Kazakh (endonym). The same in every language."
+  },
+  "settingsLanguageRu": "Русский",
+  "@settingsLanguageRu": {
+    "description": "Russian, written in Russian (endonym). The same in every language."
+  },
+  "settingsLanguageEn": "English",
+  "@settingsLanguageEn": {
+    "description": "English, written in English (endonym). The same in every language."
+  },
+  "settingsTheme": "Theme",
+  "@settingsTheme": {
+    "description": "Heading of the light/dark theme choice."
+  },
+  "settingsThemeSystem": "System default",
+  "@settingsThemeSystem": {
+    "description": "Theme choice: follow the device's light or dark setting."
+  },
+  "settingsThemeLight": "Light",
+  "@settingsThemeLight": {
+    "description": "Theme choice: always light."
+  },
+  "settingsThemeDark": "Dark",
+  "@settingsThemeDark": {
+    "description": "Theme choice: always dark."
+  },
+  "onboardingTitle": "Find yourself in the registry",
+  "@onboardingTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingIntro": "You may already be in the registry: tournament results, a profile made by a coach or a parent. Enter your name and year of birth.",
+  "@onboardingIntro": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingFamilyName": "Family name",
+  "@onboardingFamilyName": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingGivenName": "Given name",
+  "@onboardingGivenName": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingPatronymic": "Patronymic (optional)",
+  "@onboardingPatronymic": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingLatinHint": "In Latin letters, as in your passport",
+  "@onboardingLatinHint": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthYear": "Year of birth",
+  "@onboardingBirthYear": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSearch": "Search",
+  "@onboardingSearch": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRequired": "Fill this in",
+  "@onboardingRequired": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingYearInvalid": "Enter a four-digit year",
+  "@onboardingYearInvalid": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingResultsTitle": "Is one of these you?",
+  "@onboardingResultsTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingResultsRecheck": "We found similar records. Check them before creating a new profile.",
+  "@onboardingResultsRecheck": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingNoResults": "No similar records. Create your profile.",
+  "@onboardingNoResults": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingThisIsMe": "This is me",
+  "@onboardingThisIsMe": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingNotHere": "I'm not here",
+  "@onboardingNotHere": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCreateProfile": "Create a profile",
+  "@onboardingCreateProfile": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingOwned": "Already linked to an account",
+  "@onboardingOwned": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingNoName": "Name not given",
+  "@onboardingNoName": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingClaimTitle": "Ask for this profile?",
+  "@onboardingClaimTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingClaimMessage": "A platform administrator checks that it is you and links the profile to your account. Until then the profile stays as it is.",
+  "@onboardingClaimMessage": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingClaimConfirm": "Send the request",
+  "@onboardingClaimConfirm": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRequestedTitle": "Request sent",
+  "@onboardingRequestedTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRequestedMessage": "A platform administrator will review it. The profile will appear in your account once it is approved.",
+  "@onboardingRequestedMessage": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegisterTitle": "Your profile",
+  "@onboardingRegisterTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDate": "Date of birth",
+  "@onboardingBirthDate": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDateHint": "DD.MM.YYYY",
+  "@onboardingBirthDateHint": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDateInvalid": "Enter the date as DD.MM.YYYY",
+  "@onboardingBirthDateInvalid": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingBirthDatePrivate": "Only you see your date of birth.",
+  "@onboardingBirthDatePrivate": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSex": "Sex",
+  "@onboardingSex": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSexMale": "Male",
+  "@onboardingSexMale": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSexFemale": "Female",
+  "@onboardingSexFemale": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingSexRequired": "Choose one",
+  "@onboardingSexRequired": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountry": "Country",
+  "@onboardingCountry": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryKZ": "Kazakhstan",
+  "@onboardingCountryKZ": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryKG": "Kyrgyzstan",
+  "@onboardingCountryKG": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryUZ": "Uzbekistan",
+  "@onboardingCountryUZ": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryRU": "Russia",
+  "@onboardingCountryRU": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryMN": "Mongolia",
+  "@onboardingCountryMN": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryCN": "China",
+  "@onboardingCountryCN": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingCountryTR": "Türkiye",
+  "@onboardingCountryTR": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegister": "Get my Nysana ID",
+  "@onboardingRegister": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegisteredTitle": "Your Nysana ID number",
+  "@onboardingRegisteredTitle": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingRegisteredMessage": "It is yours for good: it stays the same in every tournament, the league and training.",
+  "@onboardingRegisteredMessage": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingToProfile": "Go to my profile",
+  "@onboardingToProfile": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "onboardingHasProfile": "You already have a Nysana ID profile",
+  "@onboardingHasProfile": {
+    "description": "/me/find, finding oneself in the registry and getting a Nysana ID."
+  },
+  "profileFindSelf": "Find myself",
+  "@profileFindSelf": {
+    "description": "Profile, signed in without a profile."
+  },
+  "profileNoneInvite": "Find yourself in the Nysana ID registry or create a profile",
+  "@profileNoneInvite": {
+    "description": "Profile, signed in without a profile."
+  },
+  "profileClaimPending": "Your request for a profile is waiting for a platform administrator",
+  "@profileClaimPending": {
+    "description": "Profile, signed in without a profile."
+  },
+  "profileNumberLabel": "Nysana ID number",
+  "@profileNumberLabel": {
+    "description": "Label above the person's Nysana ID number."
+  },
+  "profileQrHint": "Show this QR code: it opens the public page",
+  "@profileQrHint": {
+    "description": "Under the QR code of a profile."
+  },
+  "profileCopyLink": "Copy link",
+  "@profileCopyLink": {
+    "description": "Button: copies the public page address."
+  },
+  "profileLinkCopied": "Link copied",
+  "@profileLinkCopied": {
+    "description": "Snackbar after copying the public page address."
+  },
+  "profileOpenPublic": "Open the public page",
+  "@profileOpenPublic": {
+    "description": "Button: opens /p/KZ-… in the app."
+  },
+  "profilePublicSwitch": "Public page",
+  "@profilePublicSwitch": {
+    "description": "Switch: the public page /p/KZ-… is on or off."
+  },
+  "profilePublicOn": "Anyone with the link or QR code sees the name, number and results. Nobody sees the birth date.",
+  "@profilePublicOn": {
+    "description": "Explains the public page switch when it is on."
+  },
+  "profilePublicOff": "The page is hidden: the link and QR code open nothing.",
+  "@profilePublicOff": {
+    "description": "Explains the public page switch when it is off."
+  },
+  "profilePublicChild": "A child's page shows only the name and results.",
+  "@profilePublicChild": {
+    "description": "Extra line under the switch for a child's profile."
+  },
+  "profileNamesTitle": "Name",
+  "@profileNamesTitle": {
+    "description": "Section heading: the name forms."
+  },
+  "profileNameKk": "In Kazakh",
+  "@profileNameKk": {
+    "description": "Label of the kk name form."
+  },
+  "profileNameRu": "In Russian",
+  "@profileNameRu": {
+    "description": "Label of the ru name form."
+  },
+  "profileNameLatin": "In Latin letters",
+  "@profileNameLatin": {
+    "description": "Label of the latin name form (used abroad)."
+  },
+  "profileNameMissing": "Not given",
+  "@profileNameMissing": {
+    "description": "A name form or a field that is empty."
+  },
+  "profileDetailsTitle": "Details",
+  "@profileDetailsTitle": {
+    "description": "Section heading: country, sex, birth date."
+  },
+  "profileCountry": "Country",
+  "@profileCountry": {
+    "description": "Label: country (ISO code)."
+  },
+  "profileSex": "Sex",
+  "@profileSex": {
+    "description": "Label: sex."
+  },
+  "profileSexMale": "Male",
+  "@profileSexMale": {
+    "description": "Sex: male."
+  },
+  "profileSexFemale": "Female",
+  "@profileSexFemale": {
+    "description": "Sex: female."
+  },
+  "profileBirthDate": "Birth date",
+  "@profileBirthDate": {
+    "description": "Label: birth date."
+  },
+  "profileBirthDatePrivate": "Not shown on the public page",
+  "@profileBirthDatePrivate": {
+    "description": "Note next to the birth date."
+  },
+  "profileEdit": "Edit",
+  "@profileEdit": {
+    "description": "Button: edit the profile."
+  },
+  "profileTournamentsEmpty": "Your tournaments and places will appear here",
+  "@profileTournamentsEmpty": {
+    "description": "Empty history block: tournaments."
+  },
+  "profileLeagueEmpty": "Your league rounds and standing will appear here",
+  "@profileLeagueEmpty": {
+    "description": "Empty history block: league."
+  },
+  "profileTrainingEmpty": "Your training sessions will appear here",
+  "@profileTrainingEmpty": {
+    "description": "Empty history block: training."
+  },
+  "profileWards": "My wards",
+  "@profileWards": {
+    "description": "Entry and title: profiles this person manages for others."
+  },
+  "profileWardsHint": "Profiles of children and athletes you are responsible for",
+  "@profileWardsHint": {
+    "description": "Subtitle of the wards entry."
+  },
+  "editTitle": "Edit profile",
+  "@editTitle": {
+    "description": "Title of the edit screen."
+  },
+  "editFamilyName": "Family name",
+  "@editFamilyName": {
+    "description": "Field: family name."
+  },
+  "editGivenName": "Given name",
+  "@editGivenName": {
+    "description": "Field: given name."
+  },
+  "editPatronymic": "Patronymic",
+  "@editPatronymic": {
+    "description": "Field: patronymic (optional)."
+  },
+  "editNamesHint": "Fill in the family and given name in at least one language. A form left empty is removed.",
+  "@editNamesHint": {
+    "description": "Help above the name forms."
+  },
+  "editNameIncomplete": "Give both the family and the given name",
+  "@editNameIncomplete": {
+    "description": "Error: half-filled name form."
+  },
+  "editNoNames": "Fill in at least one name form",
+  "@editNoNames": {
+    "description": "Error: no complete name form."
+  },
+  "editCountryHint": "Two Latin letters, e.g. KZ",
+  "@editCountryHint": {
+    "description": "Hint of the country field."
+  },
+  "editCountryInvalid": "A country code is two Latin letters",
+  "@editCountryInvalid": {
+    "description": "Error: bad country code."
+  },
+  "editBirthDateHint": "DD.MM.YYYY",
+  "@editBirthDateHint": {
+    "description": "Hint of the birth date field."
+  },
+  "editBirthDateInvalid": "Enter the date as DD.MM.YYYY",
+  "@editBirthDateInvalid": {
+    "description": "Error: bad birth date."
+  },
+  "editBirthDateLocked": "Only a platform administrator changes a child's birth date",
+  "@editBirthDateLocked": {
+    "description": "Note: the birth date field of a child's profile is read-only."
+  },
+  "editSave": "Save",
+  "@editSave": {
+    "description": "Button: save changes."
+  },
+  "editSaved": "Saved",
+  "@editSaved": {
+    "description": "Snackbar after saving."
+  },
+  "wardsEmpty": "Profiles you keep for others will be here: children, older athletes, your students",
+  "@wardsEmpty": {
+    "description": "Empty wards list."
+  },
+  "wardsAdd": "Add a person",
+  "@wardsAdd": {
+    "description": "Button: create a managed profile."
+  },
+  "wardsChild": "Child",
+  "@wardsChild": {
+    "description": "Chip on a child's managed profile."
+  },
+  "wardRelationParent": "Parent",
+  "@wardRelationParent": {
+    "description": "Relation: parent."
+  },
+  "wardRelationCoach": "Coach",
+  "@wardRelationCoach": {
+    "description": "Relation: coach."
+  },
+  "wardRelationOrganizer": "Organizer",
+  "@wardRelationOrganizer": {
+    "description": "Relation: organizer."
+  },
+  "wardRelationCreator": "Other",
+  "@wardRelationCreator": {
+    "description": "Relation: other (the creator)."
+  },
+  "wardTransferTitle": "Hand over the profile",
+  "@wardTransferTitle": {
+    "description": "Heading of the hand-over hint."
+  },
+  "wardTransferHelp": "When the person can keep the profile themselves, they sign in to Nysana Live, find themselves by name and tap «That's me». A platform administrator checks the request and hands the profile over; then it leaves your list.",
+  "@wardTransferHelp": {
+    "description": "How a managed profile is handed over."
+  },
+  "addWardTitle": "New profile",
+  "@addWardTitle": {
+    "description": "Title of the add-a-person screen."
+  },
+  "addWardRelation": "Who you are to this person",
+  "@addWardRelation": {
+    "description": "Heading of the relation choice."
+  },
+  "addWardIsChild": "This is a child's profile (under 18)",
+  "@addWardIsChild": {
+    "description": "Checkbox: a child's profile."
+  },
+  "addWardConsent": "I am the parent or legal guardian and agree to keep this profile",
+  "@addWardConsent": {
+    "description": "Checkbox: guardian consent."
+  },
+  "addWardConsentHelp": "This mark means you may decide for the child, and the child's data is kept in Nysana. A child's public page shows only the name and results; nobody sees the birth date or country.",
+  "@addWardConsentHelp": {
+    "description": "What the guardian consent means."
+  },
+  "addWardConsentRequired": "A child's profile is not created without the consent mark",
+  "@addWardConsentRequired": {
+    "description": "Error: consent not ticked."
+  },
+  "addWardCreate": "Create the profile",
+  "@addWardCreate": {
+    "description": "Button: create."
+  },
+  "addWardCandidatesTitle": "Similar profiles already exist",
+  "@addWardCandidatesTitle": {
+    "description": "Heading of the similar records list."
+  },
+  "addWardCandidatesHelp": "If this is the same person, do not create a duplicate: they can take their profile with «That's me», or ask a platform administrator.",
+  "@addWardCandidatesHelp": {
+    "description": "Help under the similar records."
+  },
+  "addWardCreateAnyway": "It's someone else: create",
+  "@addWardCreateAnyway": {
+    "description": "Button: create despite similar records."
+  },
+  "addWardCreated": "Profile created: {number}",
+  "@addWardCreated": {
+    "description": "Snackbar after creating a managed profile.",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "KZ-10050"
+      }
+    }
+  },
+  "publicResultsEmpty": "The athlete's results will appear here",
+  "@publicResultsEmpty": {
+    "description": "Public page: empty results block."
+  }
+}

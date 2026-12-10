@@ -1,0 +1,82 @@
+{
+  "id": "01a25cdc-917c-7996-8320-1e8d0a7633f5",
+  "sex": "f",
+  "names": {
+    "kk": {
+      "given_name": "Әйгерім",
+      "patronymic": null,
+      "family_name": "Тестова"
+    },
+    "ru": {
+      "given_name": "Айгерим",
+      "patronymic": null,
+      "family_name": "Тестова"
+    }
+  },
+  "owned": false,
+  "owner": null,
+  "country": "KZ",
+  "is_minor": false,
+  "managers": [
+    {
+      "email": "coach@example.kz",
+      "user_id": "2ba0c4c6-1625-4be6-8188-51b773ea1082",
+      "ended_at": null,
+      "relation": "coach",
+      "created_at": "2026-12-09T22:11:28.681169+00:00"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a25cdc-917f-7b5f-8892-9fe3f27f4af9",
+      "kind": "claim_profile",
+      "note": "Это мой профиль",
+      "person": {
+        "id": "01a25cdc-917c-7996-8320-1e8d0a7633f5",
+        "owned": false,
+        "country": "KZ",
+        "is_minor": false,
+        "nysana_no": "KZ-13458",
+        "anonymized": false,
+        "birth_year": 1995,
+        "latin_name": "Testova Aigerim",
+        "merged_into": null,
+        "display_name": "Тестова Айгерим"
+      },
+      "status": "pending",
+      "managers": [
+        {
+          "email": "coach@example.kz",
+          "user_id": "2ba0c4c6-1625-4be6-8188-51b773ea1082",
+          "ended_at": null,
+          "relation": "coach",
+          "created_at": "2026-12-09T22:11:28.681169+00:00"
+        }
+      ],
+      "created_at": "2026-12-09T22:11:28.681169+00:00",
+      "resolved_at": null,
+      "other_person": null,
+      "requested_by": {
+        "email": "aigerim@example.kz",
+        "user_id": "0d9ef091-b982-4987-8636-785189369b09",
+        "has_profile": false
+      },
+      "resolution_note": null,
+      "resolved_by_email": null
+    }
+  ],
+  "nysana_no": "KZ-13458",
+  "anonymized": false,
+  "birth_date": "1995-03-04",
+  "birth_year": 1995,
+  "created_at": "2026-12-09T22:11:28.681169+00:00",
+  "given_name": "Айгерим",
+  "latin_name": "Testova Aigerim",
+  "patronymic": null,
+  "family_name": "Тестова",
+  "merged_from": [],
+  "merged_into": null,
+  "display_name": "Тестова Айгерим",
+  "consent_status": "unknown",
+  "merged_into_person": null
+}

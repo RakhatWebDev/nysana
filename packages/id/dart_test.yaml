@@ -1,0 +1,10 @@
+# Integration tests (test/it, tag `it`) need the local Supabase stack WITH
+# its mail server (Mailpit): see README.md. `flutter test` has no presets and
+# a config `exclude_tags` would also win over `-t it`, so the default run
+# skips them through the tag, and the IT run un-skips them:
+#   flutter test                          # unit tests; `it` reported skipped
+#   flutter test -t it --run-skipped      # the integration tests (db.yml)
+tags:
+  it:
+    skip: "Needs local Supabase with Mailpit: flutter test -t it --run-skipped"
+    timeout: 4x

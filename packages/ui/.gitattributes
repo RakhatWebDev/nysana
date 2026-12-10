@@ -1,0 +1,3 @@
+# Goldens and fonts are binary: no line-ending conversion, no text diffs.
+*.png binary
+*.ttf binary

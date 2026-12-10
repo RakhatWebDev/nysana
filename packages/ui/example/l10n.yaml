@@ -1,0 +1,8 @@
+arb-dir: lib/l10n
+template-arb-file: showcase_en.arb
+output-dir: lib/l10n/generated
+output-localization-file: showcase_localizations.dart
+output-class: ShowcaseLocalizations
+preferred-supported-locales: [kk, ru, en]
+nullable-getter: false
+format: true

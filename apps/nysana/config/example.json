@@ -1,0 +1,7 @@
+{
+  "NYSANA_API_URL": "https://<project-ref>.supabase.co",
+  "NYSANA_ANON_KEY": "<anon (publishable) key>",
+  "NYSANA_GOOGLE_WEB_CLIENT_ID": "<web OAuth client id>.apps.googleusercontent.com",
+  "NYSANA_OAUTH_REDIRECT_URL": "",
+  "NYSANA_PUBLIC_URL": ""
+}

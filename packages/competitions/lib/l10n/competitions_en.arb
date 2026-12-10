@@ -1,0 +1,331 @@
+{
+  "@@locale": "en",
+  "competitionsLiveNow": "Live now",
+  "@competitionsLiveNow": {
+    "description": "List section: tournaments under way."
+  },
+  "competitionsUpcoming": "Coming up",
+  "@competitionsUpcoming": {
+    "description": "List section: tournaments that have not started."
+  },
+  "competitionsPast": "Past",
+  "@competitionsPast": {
+    "description": "List section: finished tournaments."
+  },
+  "competitionsMine": "My tournaments",
+  "@competitionsMine": {
+    "description": "List section: tournaments the signed-in athlete is entered in."
+  },
+  "competitionsNotFound": "Tournament not found",
+  "@competitionsNotFound": {
+    "description": "A tournament address that matches no public tournament."
+  },
+  "competitionsStatusLive": "Live",
+  "@competitionsStatusLive": {
+    "description": "Status chip of a tournament under way."
+  },
+  "competitionsStatusUpcoming": "Upcoming",
+  "@competitionsStatusUpcoming": {
+    "description": "Status chip of a tournament not started."
+  },
+  "competitionsStatusFinished": "Finished",
+  "@competitionsStatusFinished": {
+    "description": "Status chip of a finished tournament."
+  },
+  "competitionsUpdatedAt": "Updated at {time}",
+  "@competitionsUpdatedAt": {
+    "description": "When the results on screen were read; time is HH:mm.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsAutoRefresh": "Results update by themselves every 30 seconds",
+  "@competitionsAutoRefresh": {
+    "description": "Note on a live tournament page."
+  },
+  "competitionsDistance": "Distance: {distance}",
+  "@competitionsDistance": {
+    "description": "The descriptive distance of a discipline, e.g. 30 m.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsParticipants": "{count, plural, =1{1 athlete} other{{count} athletes}}",
+  "@competitionsParticipants": {
+    "description": "Number of entries in a programme.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsTabQualification": "Qualification",
+  "@competitionsTabQualification": {
+    "description": "Tab: qualification table."
+  },
+  "competitionsTabBracket": "Bracket",
+  "@competitionsTabBracket": {
+    "description": "Tab: elimination bracket."
+  },
+  "competitionsTabResults": "Results",
+  "@competitionsTabResults": {
+    "description": "Tab: final places."
+  },
+  "competitionsQualificationEmpty": "Qualification has not started yet",
+  "@competitionsQualificationEmpty": {
+    "description": "Empty qualification table."
+  },
+  "competitionsBracketEmpty": "The bracket is not drawn yet",
+  "@competitionsBracketEmpty": {
+    "description": "Empty bracket."
+  },
+  "competitionsResultsEmpty": "Final places appear when the bracket is finished",
+  "@competitionsResultsEmpty": {
+    "description": "Empty final places."
+  },
+  "competitionsColumnPlace": "Place",
+  "@competitionsColumnPlace": {
+    "description": "Table column: place."
+  },
+  "competitionsColumnAthlete": "Athlete",
+  "@competitionsColumnAthlete": {
+    "description": "Table column: athlete and region."
+  },
+  "competitionsColumnTotal": "Points",
+  "@competitionsColumnTotal": {
+    "description": "Table column: total points."
+  },
+  "competitionsQualified": "Qualified for the bracket",
+  "@competitionsQualified": {
+    "description": "Mark of an athlete who qualified for the bracket."
+  },
+  "competitionsTie": "Shared place",
+  "@competitionsTie": {
+    "description": "Mark of a place shared by several athletes (tie not broken)."
+  },
+  "competitionsSeed": "Seed {seed}",
+  "@competitionsSeed": {
+    "description": "The athlete's seed in the bracket draw.",
+    "placeholders": {
+      "seed": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsRoundFinal": "Final",
+  "@competitionsRoundFinal": {
+    "description": "Bracket round: final."
+  },
+  "competitionsRoundSemifinal": "Semifinal",
+  "@competitionsRoundSemifinal": {
+    "description": "Bracket round: semifinal."
+  },
+  "competitionsRoundBronze": "Bronze match",
+  "@competitionsRoundBronze": {
+    "description": "Bracket: the match for third place."
+  },
+  "competitionsRoundFraction": "1/{denominator} final",
+  "@competitionsRoundFraction": {
+    "description": "Bracket round named by its fraction of the final: 1/8 final.",
+    "placeholders": {
+      "denominator": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsAthleteHidden": "Athlete No. {bib}",
+  "@competitionsAthleteHidden": {
+    "description": "An athlete whose name is not published: only the bib.",
+    "placeholders": {
+      "bib": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsAthleteUnknown": "Athlete",
+  "@competitionsAthleteUnknown": {
+    "description": "An athlete without a published name or bib."
+  },
+  "competitionsTbd": "To be decided",
+  "@competitionsTbd": {
+    "description": "Bracket slot whose athlete is not known yet."
+  },
+  "competitionsBye": "Bye",
+  "@competitionsBye": {
+    "description": "Bracket slot left empty: the other athlete goes through."
+  },
+  "competitionsMatchLive": "Round {round} now",
+  "@competitionsMatchLive": {
+    "description": "A match being shot: which round.",
+    "placeholders": {
+      "round": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMeTitle": "Me in the tournament",
+  "@competitionsMeTitle": {
+    "description": "Title of the athlete's own tournament screen."
+  },
+  "competitionsMeBanner": "You are entered in this tournament",
+  "@competitionsMeBanner": {
+    "description": "Card on the tournament page for a signed-in participant."
+  },
+  "competitionsMeOpen": "My results",
+  "@competitionsMeOpen": {
+    "description": "Button that opens the athlete's own screen."
+  },
+  "competitionsMeNotEntered": "You are not entered in this tournament",
+  "@competitionsMeNotEntered": {
+    "description": "The own screen for someone not entered."
+  },
+  "competitionsMeSignIn": "Sign in to see your place, opponents and numbers",
+  "@competitionsMeSignIn": {
+    "description": "The own screen for a guest."
+  },
+  "competitionsMePlace": "Place {place}",
+  "@competitionsMePlace": {
+    "description": "The athlete's final place in a programme.",
+    "placeholders": {
+      "place": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMeNext": "Next: {round}",
+  "@competitionsMeNext": {
+    "description": "The athlete's next match round.",
+    "placeholders": {
+      "round": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsMeShootingNow": "Shooting now: {round}",
+  "@competitionsMeShootingNow": {
+    "description": "The athlete's match being shot now.",
+    "placeholders": {
+      "round": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsMeOut": "Out in the {round}",
+  "@competitionsMeOut": {
+    "description": "The round where the athlete lost (no final place yet).",
+    "placeholders": {
+      "round": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsMeQualification": "Qualification: place {rank} of {count}",
+  "@competitionsMeQualification": {
+    "description": "The athlete's qualification place.",
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMeQualificationNoRank": "Qualification is under way",
+  "@competitionsMeQualificationNoRank": {
+    "description": "The athlete has a qualification row without a place yet."
+  },
+  "competitionsMeNotStarted": "Not started yet",
+  "@competitionsMeNotStarted": {
+    "description": "The athlete has not shot yet."
+  },
+  "competitionsMeOpponent": "vs {name}",
+  "@competitionsMeOpponent": {
+    "description": "The opponent of a match.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsMePath": "My matches",
+  "@competitionsMePath": {
+    "description": "Section: the athlete's bracket matches."
+  },
+  "competitionsOutcomeWon": "Won",
+  "@competitionsOutcomeWon": {
+    "description": "Match outcome for the athlete: won."
+  },
+  "competitionsOutcomeLost": "Lost",
+  "@competitionsOutcomeLost": {
+    "description": "Match outcome for the athlete: lost."
+  },
+  "competitionsOutcomeLive": "Live",
+  "@competitionsOutcomeLive": {
+    "description": "Match being shot now."
+  },
+  "competitionsOutcomeUpcoming": "Upcoming",
+  "@competitionsOutcomeUpcoming": {
+    "description": "Match not started."
+  },
+  "competitionsOutcomeVoided": "Not shot",
+  "@competitionsOutcomeVoided": {
+    "description": "Match where neither side won."
+  },
+  "competitionsMethodScore": "on points",
+  "@competitionsMethodScore": {
+    "description": "How a match was decided: on points."
+  },
+  "competitionsMethodShootoff": "in a shoot-off",
+  "@competitionsMethodShootoff": {
+    "description": "How a match was decided: a shoot-off."
+  },
+  "competitionsMethodMeasured": "by the closest arrow",
+  "@competitionsMethodMeasured": {
+    "description": "How a match was decided: measured closest arrow."
+  },
+  "competitionsMethodJudged": "by the judges",
+  "@competitionsMethodJudged": {
+    "description": "How a match was decided: the judges' decision."
+  },
+  "competitionsMethodBye": "without an opponent",
+  "@competitionsMethodBye": {
+    "description": "How a match was decided: a bye."
+  },
+  "competitionsMethodWalkover": "opponent did not show",
+  "@competitionsMethodWalkover": {
+    "description": "How a match was decided: the opponent did not show up."
+  },
+  "competitionsMethodLegacy": "from the protocol",
+  "@competitionsMethodLegacy": {
+    "description": "Result transferred from the paper protocol, without a scoring method."
+  },
+  "competitionsMeStats": "My numbers",
+  "@competitionsMeStats": {
+    "description": "Section: the athlete's own numbers."
+  },
+  "competitionsStatQualificationTotal": "Qualification total",
+  "@competitionsStatQualificationTotal": {
+    "description": "Stat: qualification points."
+  },
+  "competitionsStatMatches": "Matches won / lost",
+  "@competitionsStatMatches": {
+    "description": "Stat: matches won and lost."
+  },
+  "competitionsStatAverageRound": "Average per round",
+  "@competitionsStatAverageRound": {
+    "description": "Stat: mean bracket round total."
+  },
+  "competitionsStatBestRound": "Best round",
+  "@competitionsStatBestRound": {
+    "description": "Stat: best bracket round total."
+  },
+  "competitionsStatRoundsWon": "Rounds won",
+  "@competitionsStatRoundsWon": {
+    "description": "Stat: rounds where the athlete outscored the opponent."
+  }
+}

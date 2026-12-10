@@ -1,0 +1,23 @@
+name: id
+on: [push, pull_request]
+
+jobs:
+  id:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/id
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.6
+          channel: stable
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: git diff --exit-code -- lib/l10n/generated && test -z "$(git status --porcelain --untracked-files=all -- lib/l10n/generated)"
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos
+      # Unit tests; the integration tests (tag `it`) are skipped here and run
+      # in db.yml against the local Supabase stack.
+      - run: flutter test

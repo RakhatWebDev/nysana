@@ -1,0 +1,156 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nysana_id/nysana_id.dart';
+
+import '../features/home/home_screen.dart';
+import '../features/league/league_screen.dart';
+import '../features/profile/add_ward_screen.dart';
+import '../features/profile/edit_person_screen.dart';
+import '../features/profile/me_screen.dart';
+import '../features/profile/nysana_no.dart';
+import '../features/profile/onboarding/find_self_screen.dart';
+import '../features/profile/public_person_screen.dart';
+import '../features/profile/sign_in_screen.dart';
+import '../features/profile/ward_screen.dart';
+import '../features/profile/wards_screen.dart';
+import '../features/tournaments/my_tournament_screen.dart';
+import '../features/tournaments/tournament_screen.dart';
+import '../features/tournaments/tournaments_screen.dart';
+import '../features/training/training_screen.dart';
+import 'not_found_screen.dart';
+import 'shell_scaffold.dart';
+
+/// The app's routes.
+///
+/// * The shell: five tabs, `/`, `/tournaments`, `/league`, `/training` and
+///   `/me`, each its own branch (a tab keeps its place while another is
+///   shown).
+/// * Inside the Tournaments tab: `/tournaments/:slug` (a tournament) and
+///   `/tournaments/:slug/me` (the athlete in it).
+/// * Outside the shell, without the bottom bar: `/sign-in` and `/p/:no`
+///   (a person's public page by Nysana ID number).
+///
+/// Every route is open to a guest; nothing routes on the session. Reserved,
+/// not used yet: `/t`, `/a`, `/judge`, and the `/me` children of later
+/// tasks. App routes never use the auth callback's query names (`code`,
+/// `access_token`, `error`, …).
+GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
+  initialLocation: initialLocation,
+  errorBuilder: (context, state) => const NotFoundScreen(),
+  routes: [
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          ShellScaffold(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/tournaments',
+              builder: (_, _) => const TournamentsScreen(),
+              routes: [
+                // A tournament by its slug, and the signed-in athlete's own
+                // view of it («я в турнире»).
+                GoRoute(
+                  path: ':slug',
+                  builder: (_, state) =>
+                      TournamentScreen(slug: state.pathParameters['slug']!),
+                  routes: [
+                    GoRoute(
+                      path: 'me',
+                      builder: (_, state) => MyTournamentScreen(
+                        slug: state.pathParameters['slug']!,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/league', builder: (_, _) => const LeagueScreen()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/training',
+              builder: (_, _) => const TrainingScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/me',
+              builder: (_, _) => const MeScreen(),
+              // Profile's own screens: finding oneself (task 5); a ward and
+              // its form, one's own form (`/me/person/<own id>/edit`), the
+              // wards and a new one (tasks 6–7).
+              routes: [
+                // Find oneself in the registry or register (task 5).
+                GoRoute(
+                  path: 'find',
+                  builder: (_, _) => const FindSelfScreen(),
+                ),
+                GoRoute(
+                  path: 'wards',
+                  builder: (_, _) => const WardsScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'new',
+                      builder: (_, _) => const AddWardScreen(),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'person/:id',
+                  builder: (_, state) =>
+                      WardScreen(personId: state.pathParameters['id']!),
+                  routes: [
+                    GoRoute(
+                      path: 'edit',
+                      builder: (_, state) => EditPersonScreen(
+                        personId: state.pathParameters['id']!,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    ),
+    GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+    GoRoute(
+      path: '/p/:no',
+      // The only redirect in the app, and not keyed on the session: a valid
+      // number in another form goes to its canonical address
+      // (`/p/10001` → `/p/KZ-10001`). An invalid one stays and the page
+      // shows its own not-found state.
+      redirect: (context, state) {
+        final raw = state.pathParameters['no'] ?? '';
+        final number = parseNysanaNo(raw);
+        if (number == null) return null;
+        final canonical = formatNysanaNo(number);
+        return raw == canonical ? null : '/p/$canonical';
+      },
+      builder: (_, state) => PublicPersonScreen(
+        number: parseNysanaNo(state.pathParameters['no'] ?? ''),
+      ),
+    ),
+  ],
+);
+
+/// The app's one [GoRouter], created once. Tests override it to start
+/// elsewhere (`createRouter(initialLocation: …)`).
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = createRouter();
+  ref.onDispose(router.dispose);
+  return router;
+}, name: 'routerProvider');

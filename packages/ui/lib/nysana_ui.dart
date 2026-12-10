@@ -1,0 +1,24 @@
+/// Nysana Live design system: brand theme, tokens, shared widgets and
+/// their kk/ru/en strings.
+///
+/// ```dart
+/// MaterialApp(
+///   theme: NysanaTheme.light(),
+///   darkTheme: NysanaTheme.dark(),
+///   localizationsDelegates: NysanaUiLocalizations.localizationsDelegates,
+///   supportedLocales: NysanaUiLocalizations.supportedLocales,
+/// );
+/// ```
+library;
+
+export 'l10n/generated/nysana_ui_localizations.dart';
+export 'src/components/banners.dart';
+export 'src/components/confirm_sheet.dart';
+export 'src/components/empty_state.dart';
+export 'src/components/nysana_bottom_bar.dart';
+export 'src/components/nysana_button.dart';
+export 'src/components/nysana_card.dart';
+export 'src/components/nysana_text_field.dart';
+export 'src/components/status_chip.dart';
+export 'src/theme.dart';
+export 'src/tokens.dart';

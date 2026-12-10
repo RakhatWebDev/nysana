@@ -26,8 +26,10 @@ jobs:
       - name: Load cached images
         if: steps.images.outputs.cache-hit == 'true'
         run: for f in ~/docker-images/*.tar; do docker load -i "$f"; done
+      # Mailpit stays on: without it GoTrue cannot send the email sign-in
+      # code (HTTP 500), and id_it reads the code from it.
       - name: Start Supabase
-        run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta
+        run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,postgres-meta
       - name: pgTAP
         run: npx supabase test db
       - name: db_it
@@ -42,6 +44,27 @@ jobs:
       - name: atyrau_it
         working-directory: tools/atyrau
         run: dart pub get && dart test -t it
+      # After the Dart steps, so they keep setup-dart's SDK on PATH.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.6
+          channel: stable
+      - name: id_it
+        working-directory: packages/id
+        run: flutter pub get && flutter test -t it --run-skipped
+      # Seeds a synthetic public tournament with psql (on the runner image).
+      - name: competitions_it
+        working-directory: packages/competitions
+        run: flutter pub get && flutter test -t it --run-skipped
+      # Last, so its people do not leak into the tests above. Twice: a rerun
+      # must create nobody new.
+      - name: demo seed (stage 1 show)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -p 54322 -U postgres -v ON_ERROR_STOP=1 -c "insert into auth.users (id, email, aud, role) values (gen_random_uuid(), 'operator@demo.invalid', 'authenticated', 'authenticated')"
+          for i in 1 2; do psql -h 127.0.0.1 -p 54322 -U postgres -v operator_email=operator@demo.invalid -f supabase/demo/stage1_people.sql; done
+          test "$(psql -h 127.0.0.1 -p 54322 -U postgres -tAc "select count(*) from public.person where latin_name in ('Zhumabayev Yerlan','Ospanov Daulet','Ospanov Dauletjan','Seitov Bakyt','Nurlanqyzy Aiym')")" = 5
       - name: Save Docker images for the cache
         if: steps.images.outputs.cache-hit != 'true'
         run: |

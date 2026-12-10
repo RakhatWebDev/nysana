@@ -1,0 +1,959 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'nysana_app_localizations_en.dart';
+import 'nysana_app_localizations_kk.dart';
+import 'nysana_app_localizations_ru.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of NysanaAppLocalizations
+/// returned by `NysanaAppLocalizations.of(context)`.
+///
+/// Applications need to include `NysanaAppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/nysana_app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: NysanaAppLocalizations.localizationsDelegates,
+///   supportedLocales: NysanaAppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the NysanaAppLocalizations.supportedLocales
+/// property.
+abstract class NysanaAppLocalizations {
+  NysanaAppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static NysanaAppLocalizations of(BuildContext context) {
+    return Localizations.of<NysanaAppLocalizations>(
+      context,
+      NysanaAppLocalizations,
+    )!;
+  }
+
+  static const LocalizationsDelegate<NysanaAppLocalizations> delegate =
+      _NysanaAppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ru'),
+    Locale('kk'),
+    Locale('en'),
+  ];
+
+  /// The app name: window and task-switcher title. The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana Live'**
+  String get appTitle;
+
+  /// Bottom bar tab: the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get shellTabHome;
+
+  /// Bottom bar tab: official tournaments.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments'**
+  String get shellTabTournaments;
+
+  /// Bottom bar tab: the league (regular round-robin tournaments).
+  ///
+  /// In en, this message translates to:
+  /// **'League'**
+  String get shellTabLeague;
+
+  /// Bottom bar tab: the training diary.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get shellTabTraining;
+
+  /// Bottom bar tab: the person's own Nysana ID profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get shellTabProfile;
+
+  /// Shown for an address the app does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no such page'**
+  String get shellNotFound;
+
+  /// Button on the unknown-address screen that opens the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Home'**
+  String get shellNotFoundAction;
+
+  /// The home screen's empty state: what the app is.
+  ///
+  /// In en, this message translates to:
+  /// **'Archery tournaments, league and training in one app'**
+  String get homeTagline;
+
+  /// Empty Tournaments section: what will be here.
+  ///
+  /// In en, this message translates to:
+  /// **'Official events will appear here: entries, brackets, judging, results and protocols'**
+  String get tournamentsEmpty;
+
+  /// Empty League section: what will be here.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular round-robin league tournaments will appear here: rounds and tables'**
+  String get leagueEmpty;
+
+  /// Empty Training section: what will be here.
+  ///
+  /// In en, this message translates to:
+  /// **'Your training diary will appear here, with analytics and a link to your coach'**
+  String get trainingEmpty;
+
+  /// Profile tab for a guest: the invitation to sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to keep your profile and get a Nysana ID number'**
+  String get profileGuestInvite;
+
+  /// Button under the guest invitation that opens sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get profileSignIn;
+
+  /// Button on the Profile tab that signs the person out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get profileSignOut;
+
+  /// Title of the sign-in screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get profileSignInTitle;
+
+  /// The sign-in screen of a build made without server settings.
+  ///
+  /// In en, this message translates to:
+  /// **'This build is not connected to a server, so sign-in is unavailable'**
+  String get profileSignInUnavailable;
+
+  /// The public page address holds no valid Nysana ID number, or the person has no public page (hidden or never published).
+  ///
+  /// In en, this message translates to:
+  /// **'Athlete page not found'**
+  String get profilePublicNotFound;
+
+  /// Heading of the language choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguage;
+
+  /// Kazakh, written in Kazakh (endonym). The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'Қазақша'**
+  String get settingsLanguageKk;
+
+  /// Russian, written in Russian (endonym). The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'Русский'**
+  String get settingsLanguageRu;
+
+  /// English, written in English (endonym). The same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLanguageEn;
+
+  /// Heading of the light/dark theme choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// Theme choice: follow the device's light or dark setting.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsThemeSystem;
+
+  /// Theme choice: always light.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// Theme choice: always dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Find yourself in the registry'**
+  String get onboardingTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'You may already be in the registry: tournament results, a profile made by a coach or a parent. Enter your name and year of birth.'**
+  String get onboardingIntro;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get onboardingFamilyName;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Given name'**
+  String get onboardingGivenName;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Patronymic (optional)'**
+  String get onboardingPatronymic;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'In Latin letters, as in your passport'**
+  String get onboardingLatinHint;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Year of birth'**
+  String get onboardingBirthYear;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get onboardingSearch;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill this in'**
+  String get onboardingRequired;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a four-digit year'**
+  String get onboardingYearInvalid;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Is one of these you?'**
+  String get onboardingResultsTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'We found similar records. Check them before creating a new profile.'**
+  String get onboardingResultsRecheck;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'No similar records. Create your profile.'**
+  String get onboardingNoResults;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'This is me'**
+  String get onboardingThisIsMe;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m not here'**
+  String get onboardingNotHere;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a profile'**
+  String get onboardingCreateProfile;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Already linked to an account'**
+  String get onboardingOwned;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Name not given'**
+  String get onboardingNoName;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for this profile?'**
+  String get onboardingClaimTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'A platform administrator checks that it is you and links the profile to your account. Until then the profile stays as it is.'**
+  String get onboardingClaimMessage;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the request'**
+  String get onboardingClaimConfirm;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get onboardingRequestedTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'A platform administrator will review it. The profile will appear in your account once it is approved.'**
+  String get onboardingRequestedMessage;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile'**
+  String get onboardingRegisterTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of birth'**
+  String get onboardingBirthDate;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'DD.MM.YYYY'**
+  String get onboardingBirthDateHint;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the date as DD.MM.YYYY'**
+  String get onboardingBirthDateInvalid;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you see your date of birth.'**
+  String get onboardingBirthDatePrivate;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Sex'**
+  String get onboardingSex;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get onboardingSexMale;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get onboardingSexFemale;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one'**
+  String get onboardingSexRequired;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get onboardingCountry;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Kazakhstan'**
+  String get onboardingCountryKZ;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Kyrgyzstan'**
+  String get onboardingCountryKG;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Uzbekistan'**
+  String get onboardingCountryUZ;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Russia'**
+  String get onboardingCountryRU;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Mongolia'**
+  String get onboardingCountryMN;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'China'**
+  String get onboardingCountryCN;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Türkiye'**
+  String get onboardingCountryTR;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Get my Nysana ID'**
+  String get onboardingRegister;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Nysana ID number'**
+  String get onboardingRegisteredTitle;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'It is yours for good: it stays the same in every tournament, the league and training.'**
+  String get onboardingRegisteredMessage;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to my profile'**
+  String get onboardingToProfile;
+
+  /// /me/find, finding oneself in the registry and getting a Nysana ID.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a Nysana ID profile'**
+  String get onboardingHasProfile;
+
+  /// Profile, signed in without a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Find myself'**
+  String get profileFindSelf;
+
+  /// Profile, signed in without a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Find yourself in the Nysana ID registry or create a profile'**
+  String get profileNoneInvite;
+
+  /// Profile, signed in without a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request for a profile is waiting for a platform administrator'**
+  String get profileClaimPending;
+
+  /// Label above the person's Nysana ID number.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana ID number'**
+  String get profileNumberLabel;
+
+  /// Under the QR code of a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this QR code: it opens the public page'**
+  String get profileQrHint;
+
+  /// Button: copies the public page address.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get profileCopyLink;
+
+  /// Snackbar after copying the public page address.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get profileLinkCopied;
+
+  /// Button: opens /p/KZ-… in the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the public page'**
+  String get profileOpenPublic;
+
+  /// Switch: the public page /p/KZ-… is on or off.
+  ///
+  /// In en, this message translates to:
+  /// **'Public page'**
+  String get profilePublicSwitch;
+
+  /// Explains the public page switch when it is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the link or QR code sees the name, number and results. Nobody sees the birth date.'**
+  String get profilePublicOn;
+
+  /// Explains the public page switch when it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'The page is hidden: the link and QR code open nothing.'**
+  String get profilePublicOff;
+
+  /// Extra line under the switch for a child's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'A child\'s page shows only the name and results.'**
+  String get profilePublicChild;
+
+  /// Section heading: the name forms.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get profileNamesTitle;
+
+  /// Label of the kk name form.
+  ///
+  /// In en, this message translates to:
+  /// **'In Kazakh'**
+  String get profileNameKk;
+
+  /// Label of the ru name form.
+  ///
+  /// In en, this message translates to:
+  /// **'In Russian'**
+  String get profileNameRu;
+
+  /// Label of the latin name form (used abroad).
+  ///
+  /// In en, this message translates to:
+  /// **'In Latin letters'**
+  String get profileNameLatin;
+
+  /// A name form or a field that is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Not given'**
+  String get profileNameMissing;
+
+  /// Section heading: country, sex, birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get profileDetailsTitle;
+
+  /// Label: country (ISO code).
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get profileCountry;
+
+  /// Label: sex.
+  ///
+  /// In en, this message translates to:
+  /// **'Sex'**
+  String get profileSex;
+
+  /// Sex: male.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get profileSexMale;
+
+  /// Sex: female.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get profileSexFemale;
+
+  /// Label: birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Birth date'**
+  String get profileBirthDate;
+
+  /// Note next to the birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Not shown on the public page'**
+  String get profileBirthDatePrivate;
+
+  /// Button: edit the profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get profileEdit;
+
+  /// Empty history block: tournaments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your tournaments and places will appear here'**
+  String get profileTournamentsEmpty;
+
+  /// Empty history block: league.
+  ///
+  /// In en, this message translates to:
+  /// **'Your league rounds and standing will appear here'**
+  String get profileLeagueEmpty;
+
+  /// Empty history block: training.
+  ///
+  /// In en, this message translates to:
+  /// **'Your training sessions will appear here'**
+  String get profileTrainingEmpty;
+
+  /// Entry and title: profiles this person manages for others.
+  ///
+  /// In en, this message translates to:
+  /// **'My wards'**
+  String get profileWards;
+
+  /// Subtitle of the wards entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles of children and athletes you are responsible for'**
+  String get profileWardsHint;
+
+  /// Title of the edit screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editTitle;
+
+  /// Field: family name.
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get editFamilyName;
+
+  /// Field: given name.
+  ///
+  /// In en, this message translates to:
+  /// **'Given name'**
+  String get editGivenName;
+
+  /// Field: patronymic (optional).
+  ///
+  /// In en, this message translates to:
+  /// **'Patronymic'**
+  String get editPatronymic;
+
+  /// Help above the name forms.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in the family and given name in at least one language. A form left empty is removed.'**
+  String get editNamesHint;
+
+  /// Error: half-filled name form.
+  ///
+  /// In en, this message translates to:
+  /// **'Give both the family and the given name'**
+  String get editNameIncomplete;
+
+  /// Error: no complete name form.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in at least one name form'**
+  String get editNoNames;
+
+  /// Hint of the country field.
+  ///
+  /// In en, this message translates to:
+  /// **'Two Latin letters, e.g. KZ'**
+  String get editCountryHint;
+
+  /// Error: bad country code.
+  ///
+  /// In en, this message translates to:
+  /// **'A country code is two Latin letters'**
+  String get editCountryInvalid;
+
+  /// Hint of the birth date field.
+  ///
+  /// In en, this message translates to:
+  /// **'DD.MM.YYYY'**
+  String get editBirthDateHint;
+
+  /// Error: bad birth date.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the date as DD.MM.YYYY'**
+  String get editBirthDateInvalid;
+
+  /// Note: the birth date field of a child's profile is read-only.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a platform administrator changes a child\'s birth date'**
+  String get editBirthDateLocked;
+
+  /// Button: save changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get editSave;
+
+  /// Snackbar after saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get editSaved;
+
+  /// Empty wards list.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles you keep for others will be here: children, older athletes, your students'**
+  String get wardsEmpty;
+
+  /// Button: create a managed profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a person'**
+  String get wardsAdd;
+
+  /// Chip on a child's managed profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Child'**
+  String get wardsChild;
+
+  /// Relation: parent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get wardRelationParent;
+
+  /// Relation: coach.
+  ///
+  /// In en, this message translates to:
+  /// **'Coach'**
+  String get wardRelationCoach;
+
+  /// Relation: organizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Organizer'**
+  String get wardRelationOrganizer;
+
+  /// Relation: other (the creator).
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get wardRelationCreator;
+
+  /// Heading of the hand-over hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over the profile'**
+  String get wardTransferTitle;
+
+  /// How a managed profile is handed over.
+  ///
+  /// In en, this message translates to:
+  /// **'When the person can keep the profile themselves, they sign in to Nysana Live, find themselves by name and tap «That\'s me». A platform administrator checks the request and hands the profile over; then it leaves your list.'**
+  String get wardTransferHelp;
+
+  /// Title of the add-a-person screen.
+  ///
+  /// In en, this message translates to:
+  /// **'New profile'**
+  String get addWardTitle;
+
+  /// Heading of the relation choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Who you are to this person'**
+  String get addWardRelation;
+
+  /// Checkbox: a child's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a child\'s profile (under 18)'**
+  String get addWardIsChild;
+
+  /// Checkbox: guardian consent.
+  ///
+  /// In en, this message translates to:
+  /// **'I am the parent or legal guardian and agree to keep this profile'**
+  String get addWardConsent;
+
+  /// What the guardian consent means.
+  ///
+  /// In en, this message translates to:
+  /// **'This mark means you may decide for the child, and the child\'s data is kept in Nysana. A child\'s public page shows only the name and results; nobody sees the birth date or country.'**
+  String get addWardConsentHelp;
+
+  /// Error: consent not ticked.
+  ///
+  /// In en, this message translates to:
+  /// **'A child\'s profile is not created without the consent mark'**
+  String get addWardConsentRequired;
+
+  /// Button: create.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the profile'**
+  String get addWardCreate;
+
+  /// Heading of the similar records list.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar profiles already exist'**
+  String get addWardCandidatesTitle;
+
+  /// Help under the similar records.
+  ///
+  /// In en, this message translates to:
+  /// **'If this is the same person, do not create a duplicate: they can take their profile with «That\'s me», or ask a platform administrator.'**
+  String get addWardCandidatesHelp;
+
+  /// Button: create despite similar records.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s someone else: create'**
+  String get addWardCreateAnyway;
+
+  /// Snackbar after creating a managed profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile created: {number}'**
+  String addWardCreated(String number);
+
+  /// Public page: empty results block.
+  ///
+  /// In en, this message translates to:
+  /// **'The athlete\'s results will appear here'**
+  String get publicResultsEmpty;
+}
+
+class _NysanaAppLocalizationsDelegate
+    extends LocalizationsDelegate<NysanaAppLocalizations> {
+  const _NysanaAppLocalizationsDelegate();
+
+  @override
+  Future<NysanaAppLocalizations> load(Locale locale) {
+    return SynchronousFuture<NysanaAppLocalizations>(
+      lookupNysanaAppLocalizations(locale),
+    );
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'kk', 'ru'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_NysanaAppLocalizationsDelegate old) => false;
+}
+
+NysanaAppLocalizations lookupNysanaAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return NysanaAppLocalizationsEn();
+    case 'kk':
+      return NysanaAppLocalizationsKk();
+    case 'ru':
+      return NysanaAppLocalizationsRu();
+  }
+
+  throw FlutterError(
+    'NysanaAppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

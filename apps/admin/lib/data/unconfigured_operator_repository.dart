@@ -1,0 +1,50 @@
+import 'operator_repository.dart';
+import 'operator_types.dart';
+
+/// A build without server settings: nobody can sign in, so nothing here is
+/// ever reached; every call fails as [OpError.notAuthorized].
+final class UnconfiguredOperatorRepository implements OperatorRepository {
+  const UnconfiguredOperatorRepository();
+
+  static const _no = OpError.notAuthorized;
+
+  @override
+  Future<OpResult<List<ProfileRequest>>> requests(
+    RequestStatus status, {
+    required String languageCode,
+  }) async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<int>> pendingCount() async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> approve(
+    String requestId, {
+    bool endManagers = true,
+  }) async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> reject(String requestId, {String? reason}) async =>
+      const OpFailed(_no);
+
+  @override
+  Future<OpResult<List<PersonBrief>>> findPeople(
+    String query, {
+    required String languageCode,
+  }) async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<PersonCard>> person(
+    String personId, {
+    required String languageCode,
+  }) async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> merge({
+    required String fromId,
+    required String intoId,
+  }) async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> unmerge(String personId) async => const OpFailed(_no);
+}

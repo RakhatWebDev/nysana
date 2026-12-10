@@ -1,0 +1,222 @@
+{
+  "@@locale": "en",
+  "appTitle": "Nysana Admin",
+  "navRequests": "Requests",
+  "navPeople": "People",
+  "refresh": "Refresh",
+  "language": "Language",
+  "languageKk": "Қазақша",
+  "languageRu": "Русский",
+  "languageEn": "English",
+  "signOut": "Sign out",
+  "cancel": "Cancel",
+  "signedInAs": "Signed in as {email}",
+  "@signedInAs": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "signInTitle": "Operator sign-in",
+  "signInSubtitle": "Only platform operators can use this console.",
+  "signInUnavailable": "This build is not connected to a server.",
+  "deniedTitle": "This account is not a platform operator",
+  "deniedMessage": "Sign in with the operator account. Operators are assigned on the server.",
+  "statusPending": "Waiting",
+  "statusApproved": "Approved",
+  "statusRejected": "Rejected",
+  "requestsEmptyPending": "No requests are waiting",
+  "requestsEmpty": "Nothing here yet",
+  "requestKindClaim": "Profile hand-over",
+  "requestKindMerge": "Merge duplicates",
+  "requestKindNumberDispute": "Disputed number",
+  "requestFrom": "From {email}",
+  "@requestFrom": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "requestFromUnknown": "an account without email",
+  "requestSubmitted": "Submitted {date}",
+  "@requestSubmitted": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestNote": "Note: {note}",
+  "@requestNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "requestManagersTitle": "Who created and manages the profile",
+  "requestNoManagers": "No one manages this profile",
+  "relationCreator": "created it",
+  "relationParent": "parent",
+  "relationCoach": "coach",
+  "relationOrganizer": "organizer",
+  "managerSince": "since {date}",
+  "@managerSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "managerEnded": "until {date}",
+  "@managerEnded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestResolved": "Resolved by {email}, {date}",
+  "@requestResolved": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestReason": "Reason: {reason}",
+  "@requestReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "requestApprove": "Approve",
+  "requestReject": "Reject",
+  "requestOwnedWarning": "This profile already belongs to an account: approval will fail.",
+  "requestRequesterHasProfile": "The requester already has their own profile: approval will fail.",
+  "approveTitle": "Hand {name} ({number}) over to {email}?",
+  "@approveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "approveMessage": "The account becomes this person's own profile. It shows up in their app without a restart.",
+  "approveEndManagers": "End the current managers' access",
+  "approveConfirm": "Approve",
+  "rejectTitle": "Reject the request from {email}?",
+  "@rejectTitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectReasonLabel": "Reason (the requester sees it)",
+  "rejectConfirm": "Reject",
+  "approvedToast": "Request approved",
+  "rejectedToast": "Request rejected",
+  "peopleSearchLabel": "Name or Nysana ID",
+  "peopleSearchHint": "e.g. Testov Alpha or KZ-10001",
+  "peopleStart": "Type at least two letters of a name, or a number",
+  "peopleNotFound": "No one found",
+  "chipMerged": "Merged",
+  "chipOwned": "Has an account",
+  "chipMinor": "Child",
+  "chipAnonymized": "Anonymized",
+  "bornIn": "born {year}",
+  "@bornIn": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "personTitle": "Person",
+  "personNames": "Names",
+  "personBaseName": "Registry name",
+  "personLatin": "Latin",
+  "personBirthDate": "Date of birth",
+  "personSex": "Sex",
+  "sexMale": "male",
+  "sexFemale": "female",
+  "personCountry": "Country",
+  "personOwner": "Account",
+  "personNoOwner": "No account linked",
+  "personCreated": "In the registry since",
+  "personManagers": "Managers",
+  "personMergedInto": "Merged into",
+  "personMergedFrom": "Duplicates merged into this record",
+  "personRequests": "Requests",
+  "personMerge": "Merge into another record…",
+  "personUnmerge": "Undo the merge",
+  "mergePickTitle": "Which record stays?",
+  "mergePickHint": "{number} will be merged into the record you choose; that record keeps its number.",
+  "@mergePickHint": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "mergeConfirmTitle": "Merge {from} into {into}?",
+  "@mergeConfirmTitle": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "into": {
+        "type": "String"
+      }
+    }
+  },
+  "mergeConfirmMessage": "{from} disappears from search and public pages; {into} keeps its number and results. You can undo this.",
+  "@mergeConfirmMessage": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "into": {
+        "type": "String"
+      }
+    }
+  },
+  "mergeConfirm": "Merge",
+  "mergedToast": "Records merged",
+  "unmergeConfirmTitle": "Undo the merge of {number}?",
+  "@unmergeConfirmTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "unmergeConfirmMessage": "The record becomes separate again and returns to search.",
+  "unmergedToast": "Merge undone",
+  "opErrorNetwork": "No connection to the server. Try again.",
+  "opErrorNotAuthorized": "Only a platform operator can do this.",
+  "opErrorUnknownPerson": "This person is not in the registry.",
+  "opErrorUnknownRequest": "This request no longer exists.",
+  "opErrorRequestNotPending": "This request has already been resolved.",
+  "opErrorProfileConflict": "The profile already has an owner, or the requester already has a profile.",
+  "opErrorMergeInvalid": "Choose a different record.",
+  "opErrorMergeSourceMerged": "This record is already merged. Undo that merge first.",
+  "opErrorMergeTargetMerged": "The chosen record is itself merged. Choose the record it was merged into.",
+  "opErrorMergeAnonymized": "Anonymized records cannot be merged.",
+  "opErrorNotMerged": "This record is not merged.",
+  "opErrorUnknown": "Something went wrong. Try again."
+}
