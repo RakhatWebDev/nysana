@@ -441,6 +441,59 @@ rm -rf "$WORK"
 cd <repo> && git status   # nothing from the export may appear in the repository
 ```
 
+### Windows notes (from the first real run, 2026-12)
+
+The real run was done on Windows 11 with Docker Desktop and PowerShell.
+What differed from the bash steps above:
+
+- **Ports.** Windows (Hyper-V / WSL) can reserve whole port ranges, and the
+  reserved ranges can change after a Docker reset or a reboot. The stack's
+  default ports (544xx, database 54322) then fail to bind and
+  `supabase start` / `db reset` fail. See the reserved ranges with
+  `netsh int ipv4 show excludedportrange protocol=tcp` and move the local
+  ports in your local `supabase/config.toml` (`[api] port`, `[db] port`,
+  `shadow_port`, `[db.pooler] port`) outside them, without committing the
+  change. Pass the matching `--db postgres://postgres:postgres@127.0.0.1:<db
+  port>/postgres` to the tool: any 127.0.0.1 port counts as local.
+- **Docker Desktop fails at start** with `sailor-ingest.sock: … The file
+  cannot be accessed by the system`: a stale socket file in
+  `%LOCALAPPDATA%\Docker\run`. Quit Docker Desktop, stop its processes,
+  rename or remove that folder (after a reboot if Windows still holds it),
+  start Docker Desktop once. Never start a second copy while the first is
+  starting, and do not use "Reset to factory defaults": it deletes every
+  container and volume on the machine, other projects' local databases too.
+- **Export credentials in PowerShell** (instead of `read -rs`), for this
+  shell only:
+
+  ```powershell
+  $env:BACKUP_EMAIL = Read-Host 'E-mail'
+  $env:BACKUP_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
+    [Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Password' -AsSecureString)))
+  node backup_firestore.mjs --full --out "$env:USERPROFILE\atyrau-work\atyrau-export"
+  Remove-Item Env:BACKUP_EMAIL, Env:BACKUP_PASSWORD
+  ```
+
+- **7-Zip password in PowerShell.** `7z a -p` asks for the password once,
+  without a confirmation, and pasting into the console can send an extra
+  Enter (an empty password to the next prompt). Read it twice, compare, pass
+  it to 7-Zip and test the archive in the same command (or use the 7-Zip
+  window, which has two password fields):
+
+  ```powershell
+  $s1 = Read-Host 'Password' -AsSecureString; $s2 = Read-Host 'Repeat' -AsSecureString
+  $u = { param($s) [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) }
+  $p1 = & $u $s1; $p2 = & $u $s2
+  if ($p1 -ceq $p2 -and $p1) {
+    & "C:\Program Files\7-Zip\7z.exe" a "-p$p1" -mhe=on atyrau-2026.7z atyrau-work
+    & "C:\Program Files\7-Zip\7z.exe" t "-p$p1" atyrau-2026.7z   # must say Everything is Ok
+  } else { 'Passwords differ' }
+  Remove-Variable s1, s2, p1, p2
+  ```
+
+  Delete the plain folder only after the test says `Everything is Ok` with
+  the expected file count.
+- Node 24 works as well as Node 22.
+
 ### Pseudonyms and where their table lives
 
 The tool never writes a name: reports, `expected/` and `known_corrections.yaml`
