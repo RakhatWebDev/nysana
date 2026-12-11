@@ -111,6 +111,43 @@ import sends: the core makes the final void (owner answer 5c: no 1st place,
 both finalists 2nd, the bronze match 4th and 5th); their qualification is
 untouched.
 
+## Announce and live transfer (a tournament run on ALTYN ORDA)
+
+Design: `docs/superpowers/specs/2026-12-11-january-tournament-announce-and-live-transfer-design.md`
+(system map T04, T03).
+
+```
+dart run bin/atyrau.dart announce --tournament tournament.yaml \
+    --registration registration.csv --db <url> --operator <app_user id>
+```
+
+Creates the tournament ahead of time (`entries_open`: «Скоро» in the app),
+its programmes and one entry per listed person and programme, linked by
+Nysana ID. `registration.csv` is the ALTYN ORDA CSV import format plus a
+column: `FullName,Country,Category,Disciplines,NysanaId` (the same file goes
+into ALTYN ORDA). Rerun after list changes or to change visibility
+(`tournament.yaml: visibility: public`); it adds what is missing and never
+deletes. Unknown or removed Nysana IDs stop it before writing.
+
+On the tournament day:
+
+```
+dart run bin/atyrau.dart import <export> --live --registration registration.csv \
+    --slug <slug of tournament.yaml> --db <url> --operator <app_user id> [--final]
+```
+
+or `scripts/live_sync.ps1` (export → import → delete the export, every 15
+minutes or `-Once`). `--live` links ALTYN ORDA athletes to the announced
+people (a `nysanaId` field on the athlete, else exactly one registration row
+with the same FullName, Country and Category), resends known events with
+their journal time (an unchanged result is a `duplicate`; a
+`duplicate_mismatch` is a result changed in ALTYN ORDA after the transfer and
+keeps its stage uncertified), and certifies only what is over: a
+qualification when every athlete has all ends or ALTYN ORDA already built the
+bracket, a bracket when all its matches are finished. The tournament is
+`running` until `--final`, which applies the unplayed-final rule (5c) and
+closes it. Exit 2 when something needs the operator (see the report).
+
 ## Recompute
 
 ```

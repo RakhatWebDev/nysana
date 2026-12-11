@@ -158,7 +158,26 @@ class ImportPlan {
     required this.startsOn,
     required this.endsOn,
     this.bracketSizes = const {},
+    this.live = false,
   });
+
+  /// Planned for `import --live` (see [planImport]).
+  final bool live;
+
+  /// The same plan with the bracket sizes of an announced tournament.
+  ImportPlan withBracketSizes(Map<(Discipline, Category), int> sizes) =>
+      ImportPlan(
+        export: export,
+        programs: programs,
+        athletes: athletes,
+        countries: countries,
+        targets: targets,
+        notes: notes,
+        startsOn: startsOn,
+        endsOn: endsOn,
+        bracketSizes: {...bracketSizes, ...sizes},
+        live: live,
+      );
 
   /// Programmes whose bracket is not the preset's 32: the `bracket_config`
   /// size, decided `format_param` in precheck
@@ -229,7 +248,17 @@ String _localDate(FsTimestamp t) => t.utc
 /// [decisions]: a `bracket_config` size other than 32 decided `format_param`
 /// gives that programme its own bracket size (see [ImportPlan.bracketSizes]);
 /// without the decision the core seeds the preset's 32.
-ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
+///
+/// [live] (`import --live`, a tournament still running): an athlete is in a
+/// programme when registered there with a known category and a target place,
+/// whether or not it has shot yet (the qualification field is fixed when the
+/// stage starts, see the T03 design); a registered athlete without a place is
+/// a note. Results without registration are still not imported.
+ImportPlan planImport(
+  FirestoreExport ex, {
+  PrecheckDecisions? decisions,
+  bool live = false,
+}) {
   final notes = <ImportNote>[];
   final ids = ex.athletes.keys.toList()..sort();
   final byProgram = <(Discipline, Category), List<String>>{};
@@ -263,7 +292,20 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
         );
         continue;
       }
-      if (!hasEnds) {
+      final raw = rawTargetOf(a, d);
+      final t = raw == null ? null : parseTarget(raw);
+      if (live && t == null && !hasEnds) {
+        notes.add(
+          ImportNote(
+            'skipped',
+            path,
+            '${d.wire}: registered without a target place yet, not in the '
+                'field',
+          ),
+        );
+        continue;
+      }
+      if (!live && !hasEnds) {
         notes.add(
           ImportNote(
             'skipped',
@@ -275,8 +317,6 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
       }
       byProgram.putIfAbsent((d, c), () => []).add(id);
       inScope[id] = a;
-      final raw = rawTargetOf(a, d);
-      final t = raw == null ? null : parseTarget(raw);
       if (t != null) {
         targets[(d, id)] = t;
       } else {
@@ -383,7 +423,7 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
       if (a.createdAt != null) times.add(a.createdAt!);
     }
   }
-  if (times.isEmpty) {
+  if (times.isEmpty && !live) {
     throw const ImportException(
       'the export has no audit or creation time to date the tournament',
     );
@@ -397,9 +437,12 @@ ImportPlan planImport(FirestoreExport ex, {PrecheckDecisions? decisions}) {
     countries: {for (final a in inScope.values) a.country}.toList()..sort(),
     targets: targets,
     notes: notes,
-    startsOn: _localDate(times.first),
-    endsOn: _localDate(times.last),
+    // Live: the tournament is announced (its dates come from
+    // tournament.yaml); these only date a tournament the import creates.
+    startsOn: times.isEmpty ? '1970-01-01' : _localDate(times.first),
+    endsOn: times.isEmpty ? '1970-01-01' : _localDate(times.last),
     bracketSizes: bracketSizes,
+    live: live,
   );
 }
 
@@ -458,8 +501,19 @@ class StructureIds {
   String bracketStage(Discipline d, Category c) =>
       ids.of('stage/${d.wire}/${c.wire}/bracket');
   String delegation(String country) => ids.of('delegation/$country');
+
+  /// The entry of an old athlete in [d]: its announced entry when the athlete
+  /// is linked to one ([entryOverrides], `import --live`), else its own.
   String entry(Discipline d, String athleteId) =>
-      ids.of('entry/${d.wire}/$athleteId');
+      entryOverrides[(d, athleteId)] ?? ids.of('entry/${d.wire}/$athleteId');
+
+  /// (discipline, Firestore athlete id) → the announced entry the athlete
+  /// was linked to.
+  final Map<(Discipline, String), String> entryOverrides = {};
+
+  /// The entry `announce` creates for a person (by Nysana ID) in [d].
+  String announcedEntry(Discipline d, int nysanaNo) =>
+      ids.of('entry/${d.wire}/nysana/$nysanaNo');
 
   /// A bracket match (`kind` main or third) of the programme.
   String match(
@@ -476,14 +530,93 @@ const _names = {
   Category.womens: {'kk': 'Әйелдер', 'ru': 'Женщины', 'en': 'Women'},
 };
 
+/// The tournament row as the import creates it.
+class TournamentHeader {
+  const TournamentHeader({
+    required this.name,
+    required this.startsOn,
+    required this.endsOn,
+    required this.venue,
+    required this.timezone,
+    this.visibility = 'private',
+    this.status = 'draft',
+  });
+
+  /// `{kk, ru, en}`.
+  final Map<String, String> name;
+  final String startsOn;
+  final String endsOn;
+  final String? venue;
+  final String timezone;
+
+  /// `private` | `unlisted` | `public`.
+  final String visibility;
+
+  /// `draft` (Atyrau, closed at the end) or `entries_open` (announced).
+  final String status;
+}
+
+/// What [createStructureFrom] builds: the tournament, its programmes with
+/// their bracket sizes, and the delegations.
+class StructureInput {
+  const StructureInput({
+    required this.header,
+    required this.programs,
+    required this.bracketSizes,
+    required this.countries,
+  });
+
+  final TournamentHeader header;
+  final List<(Discipline, Category)> programs;
+
+  /// Programmes whose bracket is not the preset's 32.
+  final Map<(Discipline, Category), int> bracketSizes;
+  final List<String> countries;
+
+  int bracketSize(Discipline d, Category c) =>
+      bracketSizes[(d, c)] ?? presetBracketSize;
+}
+
+/// The structure of the Atyrau import: dated by the export, in Atyrau,
+/// private and `draft` until the import closes it.
+StructureInput atyrauStructure(ImportPlan plan) {
+  final year = plan.startsOn.substring(0, 4);
+  return StructureInput(
+    header: TournamentHeader(
+      name: {
+        'kk': 'ALTYN ORDA — Атырау $year',
+        'ru': 'ALTYN ORDA — Атырау $year',
+        'en': 'ALTYN ORDA — Atyrau $year',
+      },
+      startsOn: plan.startsOn,
+      endsOn: plan.endsOn,
+      venue: 'Atyrau',
+      timezone: tournamentTimezone,
+    ),
+    programs: [for (final p in plan.programs) (p.discipline, p.category)],
+    bracketSizes: plan.bracketSizes,
+    countries: plan.countries,
+  );
+}
+
 /// Creates (or finds) everything up to the delegations. Throws
 /// [ImportException] when the tournament exists but is not open for import.
 Future<StructureIds> createStructure(
   ImportSession s,
   ImportPlan plan,
   ImportIds ids,
+) => createStructureFrom(s, atyrauStructure(plan), ids);
+
+/// [createStructure] from an explicit [input] (`announce` builds it from
+/// tournament.yaml). A tournament that exists keeps its row; only what is
+/// missing is added.
+Future<StructureIds> createStructureFrom(
+  ImportSession s,
+  StructureInput input,
+  ImportIds ids,
 ) async {
   final st = StructureIds(ids);
+  final h = input.header;
   final org = ImportIds.organization;
   await s.query(
     '''
@@ -527,26 +660,25 @@ on conflict (org_id, key) do nothing''',
     disciplineIds[d] = r.first.first! as String;
   }
 
-  final year = plan.startsOn.substring(0, 4);
   await s.query(
     '''
 insert into public.tournament
   (id, org_id, slug, name, starts_on, ends_on, venue, timezone, visibility, status, settings)
-values (@id::uuid, @org::uuid, @slug, @name::jsonb, @starts::date, @ends::date, 'Atyrau',
-        @tz, 'private', 'draft', @settings::jsonb)
+values (@id::uuid, @org::uuid, @slug, @name::jsonb, @starts::date, @ends::date, @venue,
+        @tz, @visibility::public.visibility, @status::public.tournament_status,
+        @settings::jsonb)
 on conflict (id) do nothing''',
     {
       'id': st.tournament,
       'org': org,
       'slug': ids.slug,
-      'name': jsonEncode({
-        'kk': 'ALTYN ORDA — Атырау $year',
-        'ru': 'ALTYN ORDA — Атырау $year',
-        'en': 'ALTYN ORDA — Atyrau $year',
-      }),
-      'starts': plan.startsOn,
-      'ends': plan.endsOn,
-      'tz': tournamentTimezone,
+      'name': jsonEncode(h.name),
+      'starts': h.startsOn,
+      'ends': h.endsOn,
+      'venue': h.venue,
+      'tz': h.timezone,
+      'visibility': h.visibility,
+      'status': h.status,
       'settings': jsonEncode({
         'import_mode': true,
         // Owner answer 3: the protest board decides by majority.
@@ -591,14 +723,10 @@ on conflict (id) do nothing''',
   }
 
   final tds = <String, (Discipline, int)>{
-    for (final p in plan.programs)
-      st.tournamentDisciplineOf(
-        p.discipline,
-        p.category,
-        plan.bracketSize(p.discipline, p.category),
-      ): (
-        p.discipline,
-        plan.bracketSize(p.discipline, p.category),
+    for (final (d, c) in input.programs)
+      st.tournamentDisciplineOf(d, c, input.bracketSize(d, c)): (
+        d,
+        input.bracketSize(d, c),
       ),
   };
   for (final MapEntry(key: id, value: (d, size)) in tds.entries) {
@@ -616,10 +744,8 @@ on conflict (id) do nothing''',
     );
   }
 
-  for (final p in plan.programs) {
-    final d = p.discipline;
-    final c = p.category;
-    final size = plan.bracketSize(d, c);
+  for (final (d, c) in input.programs) {
+    final size = input.bracketSize(d, c);
     await s.query(
       '''
 insert into public.competition (id, tournament_id, tournament_discipline_id, category_id, kind)
@@ -659,7 +785,7 @@ on conflict (id) do nothing''',
     }
   }
 
-  for (final country in plan.countries) {
+  for (final country in input.countries) {
     await s.query(
       '''
 insert into public.delegation (id, tournament_id, name, country)

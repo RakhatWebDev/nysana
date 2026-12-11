@@ -49,7 +49,23 @@ class ImportArgs extends CommandArgs {
     this.registry = 'registry_decisions.yaml',
     this.expectedDir,
     this.slug = 'altyn-orda-atyrau-2026',
+    this.live = false,
+    this.registration,
+    this.finalRun = false,
   });
+
+  /// `--live`: the tournament is still running (T03): only finished stages
+  /// are certified, nothing is closed, athletes are linked to announced
+  /// entries.
+  final bool live;
+
+  /// `registration.csv` of `announce` (`--live`): links old athletes to
+  /// announced people by name, country and category.
+  final String? registration;
+
+  /// `--final` (with `--live`): the tournament day is over: certify what is
+  /// left, apply the unplayed-final rule, close the tournament.
+  final bool finalRun;
 
   final String exportDir;
   final String dbUrl;
@@ -71,6 +87,25 @@ class ImportArgs extends CommandArgs {
 
   /// Slug of the imported tournament (all ids derive from it).
   final String slug;
+}
+
+class AnnounceArgs extends CommandArgs {
+  const AnnounceArgs({
+    required this.tournament,
+    required this.registration,
+    required this.dbUrl,
+    required this.operator,
+    this.report = 'announce_report.md',
+  });
+
+  /// `tournament.yaml`.
+  final String tournament;
+
+  /// `registration.csv` (ALTYN ORDA CSV + NysanaId).
+  final String registration;
+  final String dbUrl;
+  final String operator;
+  final String report;
 }
 
 class RecomputeArgs extends CommandArgs {
@@ -332,16 +367,77 @@ List<CommandSpec> buildCommands() => [
         'slug',
         defaultsTo: 'altyn-orda-atyrau-2026',
         help: 'Slug of the imported tournament (ids derive from it).',
+      )
+      ..addFlag(
+        'live',
+        negatable: false,
+        help:
+            'The tournament is still running (announced with `announce`): '
+            'certify only finished stages, keep it open, link athletes to '
+            'announced entries.',
+      )
+      ..addOption(
+        'registration',
+        help:
+            'With --live: registration.csv of announce (links athletes to '
+            'Nysana IDs by name, country and category).',
+      )
+      ..addFlag(
+        'final',
+        negatable: false,
+        help:
+            'With --live: the day is over — certify what is left, apply the '
+            'unplayed-final rule, close the tournament.',
       ),
-    build: (r) => ImportArgs(
-      exportDir: r.rest[0],
+    build: (r) {
+      if (!r.flag('live') &&
+          (r.flag('final') || r.option('registration') != null)) {
+        throw UsageError('--final and --registration need --live');
+      }
+      return ImportArgs(
+        exportDir: r.rest[0],
+        dbUrl: _required(r, 'db'),
+        operator: _uuidOption(r, 'operator'),
+        report: r.option('report')!,
+        decisions: r.option('decisions')!,
+        registry: r.option('registry')!,
+        expectedDir: r.option('expected'),
+        slug: _slugOption(r),
+        live: r.flag('live'),
+        registration: r.option('registration'),
+        finalRun: r.flag('final'),
+      );
+    },
+  ),
+  CommandSpec(
+    name: 'announce',
+    summary:
+        'Create a tournament that will run on ALTYN ORDA ahead of time, with '
+        'its programmes and announced participants (by Nysana ID).',
+    parser: ArgParser()
+      ..addOption('tournament', help: 'tournament.yaml (required).')
+      ..addOption(
+        'registration',
+        help:
+            'registration.csv: FullName,Country,Category,Disciplines,NysanaId '
+            '(required).',
+      )
+      ..addOption('db', help: 'Database URL (required).')
+      ..addOption(
+        'operator',
+        help: 'app_user id of the operator (required; needs a linked person).',
+      )
+      ..addOption(
+        'report',
+        defaultsTo: 'announce_report.md',
+        help: 'Report file.',
+      ),
+    build: (r) => AnnounceArgs(
+      tournament: _required(r, 'tournament'),
+      registration: _required(r, 'registration'),
       dbUrl: _required(r, 'db'),
       operator: _uuidOption(r, 'operator'),
       report: r.option('report')!,
-      decisions: r.option('decisions')!,
-      registry: r.option('registry')!,
-      expectedDir: r.option('expected'),
-      slug: _slugOption(r),
     ),
   ),
   CommandSpec(

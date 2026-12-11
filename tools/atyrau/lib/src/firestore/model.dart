@@ -512,6 +512,7 @@ class AthleteDoc {
     this.lastEnteredAt,
     this.isTestData,
     this.rank,
+    this.nysanaId,
   });
 
   /// Contains personal data — never print.
@@ -563,6 +564,10 @@ class AthleteDoc {
   final FsTimestamp? lastEnteredAt;
   final bool? isTestData;
 
+  /// The person's Nysana ID (`KZ-10004`), when ALTYN ORDA stores it (task T02
+  /// of the system map); absent in Atyrau.
+  final String? nysanaId;
+
   /// Seed rank; only present in the athlete snapshots inside matches.
   final int? rank;
 
@@ -613,6 +618,7 @@ class AthleteDoc {
       lastEnteredAt: r.timeOrNull('lastEnteredAt'),
       isTestData: r.boolOrNull('isTestData'),
       rank: embedded ? r.intOrNull('rank') : null,
+      nysanaId: r.stringOrNull('nysanaId'),
     );
     r.finish();
     return doc;
