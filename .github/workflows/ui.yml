@@ -11,6 +11,33 @@ jobs:
         working-directory: packages/ui
     steps:
       - uses: actions/checkout@v4
+      # Newer windows-2025-vs2026 images (20261207+) have no `unzip` in Git
+      # Bash, and flutter-action unzips the Flutter SDK with it. Stand in
+      # Windows' own tar (bsdtar reads zip) for the one call it makes:
+      # `unzip -q -o <archive> -d <dir>`.
+      - name: Provide unzip
+        shell: bash
+        working-directory: .
+        run: |
+          if command -v unzip >/dev/null; then exit 0; fi
+          bin="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$bin"
+          cat > "$bin/unzip" <<'SHIM'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          archive=""; dir="."
+          while [[ $# -gt 0 ]]; do
+            case "$1" in
+              -q|-o) shift ;;
+              -d) dir="$2"; shift 2 ;;
+              *) archive="$1"; shift ;;
+            esac
+          done
+          mkdir -p "$dir"
+          /c/Windows/System32/tar.exe -xf "$archive" -C "$dir"
+          SHIM
+          chmod +x "$bin/unzip"
+          echo "$bin" >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.38.6
