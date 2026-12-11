@@ -582,4 +582,57 @@ class AdminLocalizationsEn extends AdminLocalizations {
   @override
   String get opErrorProfileOwned =>
       'The profile is already taken: no code is needed.';
+
+  @override
+  String get opErrorHideInvalid => 'The note is at most 500 characters.';
+
+  @override
+  String get personNameSection => 'Name in results';
+
+  @override
+  String get personNameShown =>
+      'Shown by the usual rules (the person\'s consent or the tournament organizer\'s basis).';
+
+  @override
+  String personNameHiddenSince(String date, String email) {
+    return 'Hidden on request since $date · $email';
+  }
+
+  @override
+  String personNameHiddenNote(String note) {
+    return 'Note: $note';
+  }
+
+  @override
+  String get personHideName => 'Hide the name';
+
+  @override
+  String get personShowName => 'Show the name';
+
+  @override
+  String hideNameTitle(String name) {
+    return 'Hide the name of $name?';
+  }
+
+  @override
+  String get hideNameMessage =>
+      'Tables and brackets of every tournament will show «Participant No. N»; place and score stay. The personal page stops opening. Hiding beats both consent and the organizer\'s basis.';
+
+  @override
+  String get hideNameNoteLabel => 'Who asked and how (optional)';
+
+  @override
+  String get hiddenToast => 'Name hidden';
+
+  @override
+  String showNameTitle(String name) {
+    return 'Show the name of $name?';
+  }
+
+  @override
+  String get showNameMessage =>
+      'The name will be visible by the usual rules again: the person\'s consent or the tournament organizer\'s basis. Do this only if the person asked.';
+
+  @override
+  String get shownToast => 'Name shown again';
 }

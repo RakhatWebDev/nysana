@@ -15,6 +15,7 @@
   },
   "owned": false,
   "owner": null,
+  "name_hide": null,
   "country": "KZ",
   "is_minor": false,
   "managers": [

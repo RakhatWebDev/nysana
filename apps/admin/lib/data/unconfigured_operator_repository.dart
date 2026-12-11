@@ -47,4 +47,11 @@ final class UnconfiguredOperatorRepository implements OperatorRepository {
 
   @override
   Future<OpResult<void>> unmerge(String personId) async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> setNameHidden(
+    String personId, {
+    required bool hidden,
+    String? note,
+  }) async => const OpFailed(_no);
 }
