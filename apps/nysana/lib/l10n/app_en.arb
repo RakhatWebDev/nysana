@@ -561,5 +561,21 @@
   "claimHaveOwnProfile": "This account already has its own Nysana ID. If this card is also you, it is a duplicate: tell the accreditation desk and the two records will be merged.",
   "claimAlreadyYours": "This profile is already in your account.",
   "claimTaken": "This card's profile has already been taken. If it was not you, ask the accreditation desk for a new code.",
-  "claimToProfile": "To profile"
+  "claimToProfile": "To profile",
+  "wardTournaments": "Tournaments",
+  "@wardTournaments": {
+    "description": "Section of a ward's profile: the tournaments they are entered in."
+  },
+  "wardTournamentsEmpty": "No tournaments yet",
+  "@wardTournamentsEmpty": {
+    "description": "The ward is not entered in any public tournament."
+  },
+  "wardTournamentsHint": "Place, matches and statistics, as the athlete sees them",
+  "@wardTournamentsHint": {
+    "description": "Subtitle of the ward's tournaments section."
+  },
+  "wardTournamentNotEntered": "Your ward is not among this tournament's athletes",
+  "@wardTournamentNotEntered": {
+    "description": "\u00abme\u00bb on behalf of a ward who is not entered."
+  }
 }

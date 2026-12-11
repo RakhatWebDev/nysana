@@ -990,6 +990,30 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'To profile'**
   String get claimToProfile;
+
+  /// Section of a ward's profile: the tournaments they are entered in.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments'**
+  String get wardTournaments;
+
+  /// The ward is not entered in any public tournament.
+  ///
+  /// In en, this message translates to:
+  /// **'No tournaments yet'**
+  String get wardTournamentsEmpty;
+
+  /// Subtitle of the ward's tournaments section.
+  ///
+  /// In en, this message translates to:
+  /// **'Place, matches and statistics, as the athlete sees them'**
+  String get wardTournamentsHint;
+
+  /// «me» on behalf of a ward who is not entered.
+  ///
+  /// In en, this message translates to:
+  /// **'Your ward is not among this tournament\'s athletes'**
+  String get wardTournamentNotEntered;
 }
 
 class _NysanaAppLocalizationsDelegate

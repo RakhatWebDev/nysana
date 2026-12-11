@@ -485,4 +485,18 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get claimToProfile => 'Профильге';
+
+  @override
+  String get wardTournaments => 'Турнирлер';
+
+  @override
+  String get wardTournamentsEmpty => 'Әзірге турнир жоқ';
+
+  @override
+  String get wardTournamentsHint =>
+      'Орны, матчтары мен статистикасы — спортшының өзі көретіндей';
+
+  @override
+  String get wardTournamentNotEntered =>
+      'Қамқорыңыздағы адам бұл турнир қатысушыларының арасында жоқ';
 }

@@ -25,3 +25,15 @@ final tournamentDataProvider = FutureProvider.family<TournamentData?, String>(
   (ref, slug) => ref.watch(competitionsRepositoryProvider).tournament(slug),
   name: 'tournamentDataProvider',
 );
+
+/// The entries in public tournaments of a profile the signed-in person
+/// manages (a ward, `person_manager`, T09): `ownEntries` with the ward's
+/// id; the server refuses anyone else's (`not_authorized`). Read afresh
+/// each time a screen that shows them opens.
+final wardEntriesProvider = FutureProvider.autoDispose
+    .family<List<OwnEntry>, String>(
+      (ref, personId) => ref
+          .watch(competitionsRepositoryProvider)
+          .ownEntries(personId: personId),
+      name: 'wardEntriesProvider',
+    );
