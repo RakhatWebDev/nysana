@@ -558,6 +558,22 @@
   "claimAlreadyYours": "This profile is already in your account.",
   "claimTaken": "This card's profile has already been taken. If it was not you, ask the accreditation desk for a new code.",
   "claimToProfile": "To profile",
+  "wardTournaments": "Tournaments",
+  "@wardTournaments": {
+    "description": "Section of a ward's profile: the tournaments they are entered in."
+  },
+  "wardTournamentsEmpty": "No tournaments yet",
+  "@wardTournamentsEmpty": {
+    "description": "The ward is not entered in any public tournament."
+  },
+  "wardTournamentsHint": "Place, matches and statistics, as the athlete sees them",
+  "@wardTournamentsHint": {
+    "description": "Subtitle of the ward's tournaments section."
+  },
+  "wardTournamentNotEntered": "Your ward is not among this tournament's athletes",
+  "@wardTournamentNotEntered": {
+    "description": "«me» on behalf of a ward who is not entered."
+  },
   "trainingGuest": "Sign in to keep your training diary. It is stored on the phone and works without the internet.",
   "@trainingGuest": {
     "description": "Training tab for a guest."

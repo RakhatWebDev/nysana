@@ -483,6 +483,20 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get claimToProfile => 'To profile';
 
   @override
+  String get wardTournaments => 'Tournaments';
+
+  @override
+  String get wardTournamentsEmpty => 'No tournaments yet';
+
+  @override
+  String get wardTournamentsHint =>
+      'Place, matches and statistics, as the athlete sees them';
+
+  @override
+  String get wardTournamentNotEntered =>
+      'Your ward is not among this tournament\'s athletes';
+
+  @override
   String get trainingGuest =>
       'Sign in to keep your training diary. It is stored on the phone and works without the internet.';
 

@@ -131,6 +131,14 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                         personId: state.pathParameters['id']!,
                       ),
                     ),
+                    // «Я в турнире» on behalf of a ward (T09).
+                    GoRoute(
+                      path: 'tournaments/:slug',
+                      builder: (_, state) => MyTournamentScreen(
+                        slug: state.pathParameters['slug']!,
+                        personId: state.pathParameters['id'],
+                      ),
+                    ),
                   ],
                 ),
               ],
