@@ -25,3 +25,14 @@ Set<String> ownEntryIdsIn(WidgetRef ref, String tournamentId) => {
   for (final e in ref.watch(ownEntriesProvider).value ?? const <OwnEntry>[])
     if (e.tournamentId == tournamentId) e.entryId,
 };
+
+/// The entry ids of the athlete shown on «me»: the signed-in person's own
+/// ([personId] null) or their ward's, in the tournament [tournamentId].
+Set<String> entryIdsIn(WidgetRef ref, String tournamentId, {String? personId}) {
+  if (personId == null) return ownEntryIdsIn(ref, tournamentId);
+  return {
+    for (final e
+        in ref.watch(wardEntriesProvider(personId)).value ?? const <OwnEntry>[])
+      if (e.tournamentId == tournamentId) e.entryId,
+  };
+}

@@ -7,6 +7,7 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   FakeCompetitionsRepository({
     List<TournamentData> tournaments = const [],
     this.own = const [],
+    this.wards = const {},
   }) : data = {for (final t in tournaments) t.tournament.slug: t};
 
   /// By slug; tests may replace an entry between reads.
@@ -14,6 +15,10 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
 
   /// What [ownEntries] returns.
   List<OwnEntry> own;
+
+  /// What [ownEntries] returns for a managed profile, by its person id
+  /// (none listed: no entries).
+  Map<String, List<OwnEntry>> wards;
   CompetitionsException? error;
   int reads = 0;
 
@@ -34,6 +39,7 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   @override
   Future<List<OwnEntry>> ownEntries({String? personId}) async {
     if (error != null) throw error!;
-    return own;
+    if (personId == null) return own;
+    return wards[personId] ?? const [];
   }
 }

@@ -11,11 +11,12 @@ import 'person_details.dart';
 import 'person_text.dart';
 import 'profile_card.dart';
 import 'profile_providers.dart';
+import 'ward_tournaments.dart';
 import 'wards_screen.dart';
 
 /// `/me/person/:id`: a ward's profile (task 7) with its number and QR code,
-/// the public page switch, the details and «Edit», and how to hand it
-/// over. The server answers `not_authorized` for anyone else's profile.
+/// the public page switch, the details and «Edit», the tournaments it is
+/// entered in (T09), and how to hand it over. The server answers `not_authorized` for anyone else's profile.
 class WardScreen extends ConsumerStatefulWidget {
   const WardScreen({super.key, required this.personId});
 
@@ -69,6 +70,8 @@ class _WardScreenState extends ConsumerState<WardScreen> {
             profile: profile,
             onEdit: () => unawaited(context.push('/me/person/$id/edit')),
           ),
+          gap,
+          WardTournaments(personId: id),
           gap,
           const TransferHint(),
         ],

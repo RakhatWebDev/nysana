@@ -485,4 +485,18 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get claimToProfile => 'В профиль';
+
+  @override
+  String get wardTournaments => 'Турниры';
+
+  @override
+  String get wardTournamentsEmpty => 'Пока ни одного турнира';
+
+  @override
+  String get wardTournamentsHint =>
+      'Место, матчи и статистика — как их видит сам спортсмен';
+
+  @override
+  String get wardTournamentNotEntered =>
+      'Подопечного нет среди участников этого турнира';
 }
