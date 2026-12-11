@@ -1,8 +1,21 @@
 name: admin
+# Runs only when its code or a dependency changes, and on push only for
+# main: a pull request already runs it for its branch (Actions minutes).
 on:
   push:
     branches: [main]
-  pull_request: {}
+    paths:
+      - .github/workflows/admin.yml
+      - apps/admin/**
+      - packages/id/**
+      - packages/ui/**
+  pull_request:
+    paths:
+      - .github/workflows/admin.yml
+      - apps/admin/**
+      - packages/id/**
+      - packages/ui/**
+  workflow_dispatch: {}
 
 concurrency:
   group: admin-${{ github.ref }}

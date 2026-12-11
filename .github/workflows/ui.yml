@@ -1,5 +1,25 @@
 name: ui
-on: [push, pull_request]
+# Runs only when its code or a dependency changes, and on push only for
+# main: a pull request already runs it for its branch (Actions minutes).
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ui.yml
+      - packages/ui/**
+      - apps/**
+      - "**/*.arb"
+  pull_request:
+    paths:
+      - .github/workflows/ui.yml
+      - packages/ui/**
+      - apps/**
+      - "**/*.arb"
+  workflow_dispatch: {}
+
+concurrency:
+  group: ui-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ui:

@@ -1,8 +1,25 @@
 name: app
+# Runs only when its code or a dependency changes, and on push only for
+# main: a pull request already runs it for its branch (Actions minutes).
 on:
   push:
     branches: [main]
-  pull_request: {}
+    paths:
+      - .github/workflows/app.yml
+      - apps/nysana/**
+      - "!apps/nysana/edge/**"
+      - packages/competitions/**
+      - packages/id/**
+      - packages/ui/**
+  pull_request:
+    paths:
+      - .github/workflows/app.yml
+      - apps/nysana/**
+      - "!apps/nysana/edge/**"
+      - packages/competitions/**
+      - packages/id/**
+      - packages/ui/**
+  workflow_dispatch: {}
 
 concurrency:
   group: app-${{ github.ref }}
@@ -36,8 +53,10 @@ jobs:
       - run: flutter test
       - run: flutter build web --release
 
+  # The release APK only for main: 40 minutes a run.
   android:
     needs: app
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:

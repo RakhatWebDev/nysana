@@ -1,5 +1,23 @@
 name: id
-on: [push, pull_request]
+# Runs only when its code or a dependency changes, and on push only for
+# main: a pull request already runs it for its branch (Actions minutes).
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/id.yml
+      - packages/id/**
+      - packages/ui/**
+  pull_request:
+    paths:
+      - .github/workflows/id.yml
+      - packages/id/**
+      - packages/ui/**
+  workflow_dispatch: {}
+
+concurrency:
+  group: id-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   id:
