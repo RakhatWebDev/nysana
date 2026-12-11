@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта системы Nysana</title>
+<meta name="claude:search" content="Карта архитектуры платформы для лучников: в центре человек и его номер, вокруг пять областей. Три вкладки: схема областей с сущностями, сквозные сценарии цепочками шагов со статусами (работает, частично, ещё нет) и список задач, которые закрываются по мере работы. Похоже на схему метро и доску задач.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a system map for one builder, read often, edited by PRs
+   IDEA a transit map: the person is the hub, areas are stations, scenarios are lines with stops coloured by status
+   PICTURE the hub diagram with progress rings per area; below, each scenario as a line of stops
+   COLOUR Nysana brand: purple #3A1B6B, gold #E7BE5A, cream #FAF5EA; status green / amber / grey
+   TYPE Inter 800 titles, Inter 400–600 text
+   LAYOUT laptop: title + tallies on top, tabs, diagram left with area details right; phone: stacked */
+:root{color-scheme:light dark;
+--bg:light-dark(#FAF5EA,#150E20);--surf:light-dark(#FFFDF8,#21162F);--band:light-dark(#F1E8D6,#1B1229);
+--ink:light-dark(#241536,#F3ECDD);--mut:light-dark(#655877,#AEA1BF);--line:light-dark(#D6CBE0,#43335C);
+--pur:light-dark(#3A1B6B,#C9B3F0);--purbg:light-dark(#3A1B6B,#2B1A45);--onpur:#FAF5EA;--gold:#E7BE5A;
+--ok:light-dark(#1F7A4A,#6FCF97);--part:light-dark(#A35B00,#F2B84B);--todo:light-dark(#8C8199,#7E7290);--out:light-dark(#B9AFC6,#5A4C6E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.top{background:var(--purbg);color:var(--onpur);padding:clamp(24px,4vw,48px) max(4vw,16px) 0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0;text-wrap:balance}
+.lede{margin:10px 0 0;max-width:64ch;color:color-mix(in srgb,var(--onpur) 82%,transparent)}
+.tally{display:flex;flex-wrap:wrap;gap:10px 28px;margin:22px 0 0}
+.tally div{display:flex;flex-direction:column}
+.tally b{font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tally span{font-size:14px;color:color-mix(in srgb,var(--onpur) 75%,transparent)}
+.tally .g b{color:#7FE0A8}.tally .a b{color:var(--gold)}
+.tabs{display:flex;gap:4px;margin-top:26px;overflow-x:auto}
+.tabs a{flex:none;padding:12px 18px;border-radius:12px 12px 0 0;color:var(--onpur);text-decoration:none;font-weight:600;min-height:44px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tabs a:focus-visible,button:focus-visible,.chip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{padding:24px max(4vw,16px) 64px}
+.view{display:none}.view.on{display:block}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.scheme{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.scheme{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:18px}
+.fig{position:relative;height:460px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:560px){.fig{height:620px}}
+svg text{font-family:Inter,system-ui,sans-serif}
+.nd{cursor:pointer}.nd:focus{outline:none}.nd:focus-visible .bx,.nd.sel .bx{stroke:var(--gold);stroke-width:3}
+.panel h3{font-size:20px;margin:0 0 4px;font-weight:800}
+.panel p{margin:0 0 12px;color:var(--mut)}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:8px 14px}
+dt{font-weight:600;font-size:14px;overflow-wrap:anywhere}dd{margin:0;font-size:15px;color:var(--mut)}
+@media(max-width:520px){dl{grid-template-columns:minmax(0,1fr)}dd{margin-bottom:6px}}
+.rules{margin:14px 0 0;padding-left:20px}.rules li{margin:4px 0}
+.mini{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--band);margin:10px 0 4px}
+.mini i{display:block;height:100%}
+.k-done{background:var(--ok)}.k-partial{background:var(--part)}.k-todo{background:var(--todo)}.k-outside{background:var(--out)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin:0 0 16px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.infra{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px;margin-top:20px}
+.infra div{background:var(--band);border-radius:12px;padding:12px 14px;font-size:14px}.infra b{display:block;font-size:15px}
+.outside{margin-top:12px;font-size:14px;color:var(--mut)}
+.scn{margin-bottom:22px}
+.scn header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline}
+.scn h3{font-size:19px;margin:0;font-weight:800}
+.who{font-size:14px;color:var(--mut)}
+.count{font-size:14px;color:var(--mut);white-space:nowrap}
+.line{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:16px 4px 6px}
+.line::before{content:"";position:absolute;left:10px;right:10px;top:9px;height:4px;background:var(--line);border-radius:2px}
+.stop{position:relative;display:flex;justify-content:center}
+.stop i{width:22px;height:22px;border-radius:50%;border:4px solid var(--surf);box-shadow:0 0 0 2px var(--line);display:block}
+ol.steps{list-style:none;margin:12px 0 0;padding:0}
+ol.steps li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:start}
+ol.steps li .d{width:14px;height:14px;border-radius:50%;margin-top:5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{font-size:13px;padding:1px 8px;border-radius:999px;background:var(--band);color:var(--mut);text-decoration:none}
+a.tid{font-weight:700;color:var(--pur);text-decoration:none;white-space:nowrap;font-size:14px;padding:2px 8px;border:1px solid var(--line);border-radius:8px}
+a.tid:hover{border-color:var(--pur)}
+.st{font-size:13px;white-space:nowrap;font-weight:600}
+.s-done{color:var(--ok)}.s-partial{color:var(--part)}.s-todo{color:var(--todo)}.s-outside{color:var(--mut)}
+.phase{margin:26px 0 10px;display:flex;align-items:baseline;gap:12px}.phase h3{margin:0;font-size:18px;font-weight:800}.phase span{color:var(--mut);font-size:14px}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22em),1fr));gap:12px}
+.task{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;scroll-margin-top:16px}
+.task.hl{border-color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 45%,transparent)}
+.task .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.task b{font-size:16px}.task p{margin:0;font-size:15px;color:var(--mut)}
+.task.done{opacity:.72}.task.done b{text-decoration:line-through;text-decoration-color:var(--ok)}
+.task .used{font-size:13px;color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px}
+button.tg{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surf);color:var(--ink);cursor:pointer}
+button.tg[aria-pressed=true]{background:var(--pur);color:var(--surf);border-color:var(--pur)}
+footer{color:var(--mut);font-size:14px;margin-top:32px}
+code{font-size:14px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.task.hl{transition:box-shadow .4s}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Карта системы Nysana</h1>
+  <p class="lede">Из чего состоит платформа, как части связаны и какие сценарии уже работают. Статусы берутся из <code>docs/architecture/map.json</code> и меняются вместе с кодом.</p>
+  <div class="tally" id="tally"></div>
+  <nav class="tabs" aria-label="Разделы карты">
+    <a href="#scheme" data-v="scheme">Схема</a>
+    <a href="#scenarios" data-v="scenarios">Сценарии</a>
+    <a href="#tasks" data-v="tasks">Задачи</a>
+  </nav>
+</div></header>
+<main><div class="wrap">
+  <section class="view" id="v-scheme">
+    <h2>Человек в центре, пять областей вокруг</h2>
+    <p class="sub">Каждая область ссылается на человека, а не друг на друга. Полоска под областью — шаги сценариев, которые её задевают. Нажми на область, чтобы увидеть её сущности.</p>
+    <div class="legend" id="legend"></div>
+    <div class="scheme">
+      <div class="card"><div class="fig"><svg id="hub" role="img" aria-label="Схема: человек с Nysana ID в центре, вокруг области Наполнение реестра, Соревнования, Тренировки, Витрина и Управление"></svg></div></div>
+      <div class="card panel" id="panel" aria-live="polite"></div>
+    </div>
+    <div class="infra" id="infra"></div>
+    <p class="outside" id="outside"></p>
+  </section>
+  <section class="view" id="v-scenarios">
+    <h2>Сквозные сценарии</h2>
+    <p class="sub">Каждый сценарий — линия с остановками. Серые и жёлтые остановки — места, где цепочка рвётся; у них есть номер задачи.</p>
+    <div class="legend" id="legend2"></div>
+    <div id="scns"></div>
+  </section>
+  <section class="view" id="v-tasks">
+    <h2>Задачи</h2>
+    <p class="sub">Собраны из разрывов в сценариях, по порядку. Когда задача сделана, PR меняет её статус в <code>map.json</code>, и шаги сценариев зеленеют.</p>
+    <div class="bar"><button class="tg" id="showDone" aria-pressed="false" type="button">Показать сделанное</button></div>
+    <div id="tasklist"></div>
+  </section>
+  <footer id="foot"></footer>
+</div></main>
+<script id="data" type="application/json">/*MAP_JSON*/</script>
+<script>
+{
+const M=JSON.parse(document.getElementById('data').textContent);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST=M.statuses, ORDER=['done','partial','todo','outside'];
+const areas=[{id:M.center.id,name:M.center.name,summary:M.center.summary,entities:M.center.entities,rules:M.center.rules,links:[]},...M.domains];
+const areaName=id=>(areas.find(a=>a.id===id)||{}).name||id;
+const steps=M.scenarios.flatMap(s=>s.steps.map(st=>({sc:s,status:st[0],text:st[1],task:st[2],areas:st[3]})));
+const count=list=>{const c={done:0,partial:0,todo:0,outside:0};list.forEach(x=>c[x.status]++);return c};
+const usedBy={};steps.forEach(s=>{if(s.task)(usedBy[s.task]=usedBy[s.task]||new Set()).add(s.sc.name)});
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
+
+// tally
+const all=count(steps),open=M.tasks.filter(t=>t.status!=='done').length;
+document.getElementById('tally').innerHTML=
+ `<div class="g"><b>${all.done}</b><span>${plural(all.done,'шаг работает','шага работают','шагов работают')}</span></div>`+
+ `<div class="a"><b>${all.partial}</b><span>частично</span></div>`+
+ `<div><b>${all.todo}</b><span>ещё нет</span></div>`+
+ `<div><b>${open}</b><span>${plural(open,'открытая задача','открытые задачи','открытых задач')}</span></div>`;
+const legend=ORDER.map(k=>`<span><i class="k-${k}"></i>${esc(ST[k])}</span>`).join('');
+document.getElementById('legend').innerHTML=legend;document.getElementById('legend2').innerHTML=legend;
+const miniBar=c=>{const t=ORDER.reduce((a,k)=>a+c[k],0)||1;return `<div class="mini">${ORDER.map(k=>c[k]?`<i class="k-${k}" style="width:${c[k]/t*100}%"></i>`:'').join('')}</div>`};
+
+// scheme
+let sel=M.center.id;
+const s=document.getElementById('hub');
+const drawHub=()=>{
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const narrow=W<520,bw=narrow?Math.min(W-24,280):Math.min(210,W*0.28),bh=58;
+  const byId={};
+  if(narrow){const order=['registry','results','person','training','showcase','admin'],gap=(H-bh-16)/(order.length-1);
+    order.forEach((id,i)=>byId[id]=[W/2,bh/2+8+gap*i])}
+  else{const cx=W/2,cy=H/2,rx=W/2-bw/2-8,ry=H/2-bh/2-16;
+    byId.person=[cx,cy];byId.registry=[cx-rx*0.6,cy-ry];byId.admin=[cx+rx*0.6,cy-ry];
+    byId.results=[cx-rx,cy+ry*0.15];byId.training=[cx+rx,cy+ry*0.15];byId.showcase=[cx,cy+ry]}
+  const c0=byId.person;
+  let out='';
+  areas.slice(1).forEach(a=>{const p=byId[a.id];
+    out+=`<line x1="${p[0]}" y1="${p[1]}" x2="${c0[0]}" y2="${c0[1]}" style="stroke:var(--line)" stroke-width="2.5"${a.id==='admin'?' stroke-dasharray="6 5"':''}/>`});
+  const kc={done:'--ok',partial:'--part',todo:'--todo',outside:'--out'};
+  areas.forEach((a,i)=>{const p=byId[a.id],center=i===0,w=center?bw+20:bw,h=center?bh+16:bh,x=p[0]-w/2,y=p[1]-h/2,
+    c=count(steps.filter(t=>t.areas.includes(a.id))),tot=ORDER.reduce((q,k)=>q+c[k],0)||1;
+    let segs='',xx=x+12;ORDER.forEach(k=>{if(!c[k])return;const ww=(w-24)*c[k]/tot;segs+=`<rect x="${xx}" y="${y+h-15}" width="${ww}" height="6" style="fill:var(${kc[k]})"/>`;xx+=ww});
+    out+=`<g class="nd${a.id===sel?' sel':''}" tabindex="0" role="button" data-id="${esc(a.id)}" aria-label="${esc(a.name)}">`+
+      `<rect class="bx" x="${x}" y="${y}" width="${w}" height="${h}" rx="14" style="fill:var(${center?'--purbg':'--surf'});stroke:${center?'var(--gold)':'var(--line)'}" stroke-width="${center?2:1.5}"/>`+
+      `<text x="${p[0]}" y="${y+(center?32:26)}" text-anchor="middle" font-size="${center?16:14.5}" font-weight="700" style="fill:${center?'#FAF5EA':'var(--ink)'}">${esc(a.name)}</text>${segs}</g>`});
+  s.innerHTML=out;
+  s.querySelectorAll('.nd').forEach(g=>{const go=()=>{sel=g.dataset.id;drawHub();panel()};g.addEventListener('click',go);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
+};
+const panel=()=>{const a=areas.find(x=>x.id===sel),c=count(steps.filter(t=>t.areas.includes(a.id)));
+  let h=`<h3>${esc(a.name)}</h3><p>${esc(a.summary)}</p>`;
+  h+=`<dl>${a.entities.map(e=>`<dt>${esc(e[0])}</dt><dd>${esc(e[1])}</dd>`).join('')}</dl>`;
+  if(a.sources)h+=`<h4 style="margin:16px 0 6px">Источники результатов</h4><dl>${a.sources.map(e=>`<dt>${esc(e[0])} · ${esc(e[1])}</dt><dd>${esc(e[2])}</dd>`).join('')}</dl>`;
+  if(a.rules)h+=`<ul class="rules">${a.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`;
+  if(a.links&&a.links.length)h+=`<div class="chips" style="margin-top:12px">${a.links.map(l=>`<span class="chip">→ ${esc(areaName(l[0]))}: ${esc(l[1])}</span>`).join('')}</div>`;
+  if(a.note)h+=`<p style="margin-top:12px">${esc(a.note)}</p>`;
+  h+=miniBar(c)+`<div class="who">В сценариях: ${c.done} работает · ${c.partial} частично · ${c.todo} ещё нет</div>`;
+  document.getElementById('panel').innerHTML=h};
+document.getElementById('infra').innerHTML=M.infra.map(i=>`<div><b>${esc(i[0])}</b>${esc(i[1])}</div>`).join('');
+document.getElementById('outside').textContent='Вне приложения: '+M.outside.join(' · ')+'.';
+
+// scenarios
+document.getElementById('scns').innerHTML=M.scenarios.map(sc=>{const c=count(sc.steps.map(x=>({status:x[0]}))),inApp=sc.steps.filter(x=>x[0]!=='outside').length;
+  return `<article class="card scn"><header><h3>${esc(sc.name)}</h3><span class="count">${c.done} из ${inApp} шагов работают</span></header><div class="who">${esc(sc.who)}</div>`+
+  `<div class="line" aria-hidden="true">${sc.steps.map(x=>`<div class="stop"><i class="k-${esc(x[0])}"></i></div>`).join('')}</div>`+
+  `<ol class="steps">${sc.steps.map(x=>`<li><span class="d k-${esc(x[0])}"></span><div>${esc(x[1])}<div class="chips">${x[3].map(a=>`<span class="chip">${esc(areaName(a))}</span>`).join('')}</div></div>`+
+  `<div style="text-align:right"><div class="st s-${esc(x[0])}">${esc(ST[x[0]])}</div>${x[2]?`<a class="tid" href="#tasks" data-t="${esc(x[2])}">${esc(x[2])}</a>`:''}</div></li>`).join('')}</ol></article>`}).join('');
+
+// tasks
+let showDone=false;
+const drawTasks=()=>{const phases=[...new Set(M.tasks.map(t=>t.phase))];
+  document.getElementById('tasklist').innerHTML=phases.map(ph=>{const ts=M.tasks.filter(t=>t.phase===ph&&(showDone||t.status!=='done'));if(!ts.length)return '';
+    return `<div class="phase"><h3>${esc(ph)}</h3><span>${ts.length}</span></div><div class="tasks">${ts.map(t=>`<div class="task ${t.status==='done'?'done':''}" id="t-${esc(t.id)}"><div class="h"><b>${esc(t.name)}</b><span class="st s-${esc(t.status)}">${esc(t.id)} · ${esc(ST[t.status])}</span></div><p>${esc(t.why)}</p>${usedBy[t.id]?`<div class="used">Сценарии: ${[...usedBy[t.id]].map(esc).join(', ')}</div>`:''}</div>`).join('')}</div>`}).join('')};
+const tg=document.getElementById('showDone');
+tg.addEventListener('click',()=>{showDone=!showDone;tg.setAttribute('aria-pressed',showDone);tg.textContent=showDone?'Скрыть сделанное':'Показать сделанное';drawTasks()});
+document.getElementById('scns').addEventListener('click',e=>{const a=e.target.closest('a.tid');if(!a)return;const id=a.dataset.t;setTimeout(()=>{const el=document.getElementById('t-'+id);if(!el)return;document.querySelectorAll('.task.hl').forEach(x=>x.classList.remove('hl'));el.classList.add('hl');el.scrollIntoView({block:'center'})},30)});
+document.getElementById('foot').textContent=`Обновлено ${M.updated} · схема базы ${M.schema} · источник: docs/architecture/map.json в репозитории nysana`;
+
+// routing
+const route=()=>{const v=['scheme','scenarios','tasks'].includes(location.hash.slice(1))?location.hash.slice(1):'scheme';
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(v==='scheme')requestAnimationFrame(drawHub)};
+window.addEventListener('hashchange',route);
+drawTasks();panel();route();
+const hubObs=new ResizeObserver(drawHub);hubObs.observe(s);
+}
+</script>
+</body>
+</html>
