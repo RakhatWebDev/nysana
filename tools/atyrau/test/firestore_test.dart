@@ -94,8 +94,8 @@ Map<String, Object?> matchJson({Map<String, Object?> extra = const {}}) => {
     'startedAt': null,
     'durationSeconds': 0,
     'phase': 'complete',
-    'shots1': [1],
-    'shots2': [0],
+    'shots1': 1,
+    'shots2': 0,
     'maxShots': 9,
     'roundComplete': true,
     'roundNum': 1,
@@ -317,6 +317,9 @@ void main() {
       expect(m.liveRound!.shots2, [0]);
       expect(m.timer!.phase, 'complete');
       expect(m.timer!.startedAt, isNull);
+      // The old shot timer stores counters, not lists (real export).
+      expect(m.timer!.shots1, 1);
+      expect(m.timer!.shots2, 0);
       expect(m.reopenedBy, 'admin@example.test');
       expect(w.items, isEmpty);
     });
