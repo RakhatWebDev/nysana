@@ -197,14 +197,16 @@ select tests.logout();
 select throws_ok($$ select public.training_push('{}') $$, 'P0001', 'not_authenticated',
   'training_push needs a signed-in user');
 
--- 7. Удаление: пометка, которая видна в pull и необратима.
+-- 7. Удаление: пометка, которая видна в pull и необратима. Время — от now():
+-- e3 записан выше с now(), и фиксированный час после него переставал бы быть
+-- «новее» с середины дня.
 select pg_temp.push('a', jsonb_build_object('ends', jsonb_build_array(
   jsonb_build_object('id', pg_temp.w('e3'), 'block_id', pg_temp.w('bh'), 'position', 2,
-    'arrows', 5, 'hits', 5, 'deleted_at', '2026-12-11T14:00:00Z',
-    'client_updated_at', '2026-12-11T14:00:00Z'))));
+    'arrows', 5, 'hits', 5, 'deleted_at', now() + interval '1 hour',
+    'client_updated_at', now() + interval '1 hour'))));
 select pg_temp.push('a', jsonb_build_object('ends', jsonb_build_array(
   jsonb_build_object('id', pg_temp.w('e3'), 'block_id', pg_temp.w('bh'), 'position', 2,
-    'arrows', 5, 'hits', 3, 'client_updated_at', '2026-12-11T15:00:00Z'))));
+    'arrows', 5, 'hits', 3, 'client_updated_at', now() + interval '2 hours'))));
 select isnt((select deleted_at from public.training_end where id = pg_temp.w('e3')), null,
   'a deleted end stays deleted even after a newer edit');
 -- цель месяца — исключение: её снимают и ставят снова

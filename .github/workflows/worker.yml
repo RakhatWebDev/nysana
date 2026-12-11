@@ -1,5 +1,23 @@
 name: worker
-on: push
+# Runs only when its code or a dependency changes, and on push only for
+# main: a pull request already runs it for its branch (Actions minutes).
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/worker.yml
+      - server/worker/**
+      - packages/core/**
+  pull_request:
+    paths:
+      - .github/workflows/worker.yml
+      - server/worker/**
+      - packages/core/**
+  workflow_dispatch: {}
+
+concurrency:
+  group: worker-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   worker:
