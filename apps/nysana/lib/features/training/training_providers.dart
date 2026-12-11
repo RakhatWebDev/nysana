@@ -1,0 +1,123 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_id/nysana_id.dart';
+import 'package:nysana_sync/nysana_sync.dart';
+
+import 'training_store_open.dart';
+
+/// The phone's training diary database, open for the whole app. Widget
+/// tests override it with a `MemoryTrainingStore`.
+final trainingStoreProvider = FutureProvider<TrainingStore>((ref) async {
+  final store = await openTrainingStore();
+  ref.onDispose(store.close);
+  return store;
+}, name: 'trainingStoreProvider');
+
+/// The server of the diary (`training_push` / `training_pull`). Null in a
+/// build without server settings and in widget tests: the diary then
+/// lives on the phone only.
+final trainingTransportProvider = Provider<TrainingTransport?>(
+  (ref) => null,
+  name: 'trainingTransportProvider',
+);
+
+/// The signed-in person's diary; null for a guest. Loading while the
+/// stored session is restored. Works offline: writes go to the phone and
+/// are sent when the server answers.
+final trainingDiaryProvider = FutureProvider<TrainingDiary?>((ref) {
+  final owner = ref.watch(
+    sessionProvider.select(
+      (s) => switch (s.value) {
+        null || SessionRestoring() => (restoring: true, userId: null),
+        SignedInSession(:final userId) => (restoring: false, userId: userId),
+        GuestSession() => (restoring: false, userId: null),
+      },
+    ),
+  );
+  if (owner.restoring) return Completer<TrainingDiary?>().future;
+  final userId = owner.userId;
+  if (userId == null) return null;
+  return _openDiary(ref, userId);
+}, name: 'trainingDiaryProvider');
+
+Future<TrainingDiary> _openDiary(Ref ref, String userId) async {
+  final store = await ref.watch(trainingStoreProvider.future);
+  final transport = ref.watch(trainingTransportProvider);
+  final diary = TrainingDiary(
+    ownerId: userId,
+    store: store,
+    channel: TrainingChannel(
+      ownerId: userId,
+      store: store,
+      transport: transport ?? const _NoServer(),
+    ),
+    autoSync: transport != null,
+  );
+  ref.onDispose(diary.close);
+  if (transport != null) unawaited(diary.sync());
+  return diary;
+}
+
+/// A diary without a server: every call is "no network". Never called
+/// while auto-sync is off.
+final class _NoServer implements TrainingTransport {
+  const _NoServer();
+
+  @override
+  Future<Map<String, Object?>> pull(String ownerId, int after, int limit) =>
+      throw const TransportUnavailable('no server');
+
+  @override
+  Future<Map<String, Object?>> push(
+    String ownerId,
+    Map<String, List<Map<String, Object?>>> changes,
+  ) => throw const TransportUnavailable('no server');
+}
+
+/// Ticks on every change of the diary (a local write or rows from the
+/// server); readers watch it to read again.
+final _trainingTickProvider = StreamProvider<int>((ref) async* {
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  yield 0;
+  if (diary == null) return;
+  var n = 0;
+  await for (final _ in diary.changes) {
+    yield ++n;
+  }
+}, name: '_trainingTickProvider');
+
+/// All trainings, newest first; empty for a guest.
+final trainingSessionsProvider = FutureProvider<List<TrainingSessionSummary>>((
+  ref,
+) async {
+  ref.watch(_trainingTickProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary == null ? const [] : diary.sessions();
+}, name: 'trainingSessionsProvider');
+
+/// One training with its blocks and ends; null when there is none.
+final trainingSessionProvider =
+    FutureProvider.family<TrainingSessionView?, String>((ref, id) async {
+      ref.watch(_trainingTickProvider);
+      final diary = await ref.watch(trainingDiaryProvider.future);
+      return diary?.session(id);
+    }, name: 'trainingSessionProvider');
+
+/// The setup of the last block, for «Как в прошлый раз».
+final trainingLastSetupProvider = FutureProvider<BlockSetup?>((ref) async {
+  ref.watch(_trainingTickProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary?.lastSetup();
+}, name: 'trainingLastSetupProvider');
+
+/// How sending to the server goes.
+final trainingSyncStateProvider = StreamProvider<TrainingSyncState>((
+  ref,
+) async* {
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  // Without a server nothing is ever sent: no state to show.
+  if (diary == null || !diary.autoSync) return;
+  yield diary.syncState;
+  yield* diary.syncStates;
+}, name: 'trainingSyncStateProvider');

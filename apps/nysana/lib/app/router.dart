@@ -17,6 +17,7 @@ import '../features/profile/wards_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
+import '../features/training/session_screen.dart';
 import '../features/training/training_screen.dart';
 import 'not_found_screen.dart';
 import 'shell_scaffold.dart';
@@ -28,6 +29,7 @@ import 'shell_scaffold.dart';
 ///   shown).
 /// * Inside the Tournaments tab: `/tournaments/:slug` (a tournament) and
 ///   `/tournaments/:slug/me` (the athlete in it).
+/// * Inside the Training tab: `/training/s/:id` (one training, T15).
 /// * Outside the shell, without the bottom bar: `/sign-in`, `/p/:no`
 ///   (a person's public page by Nysana ID number) and `/c/:code` (taking a
 ///   profile with the claim code of an accreditation card).
@@ -82,6 +84,15 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
             GoRoute(
               path: '/training',
               builder: (_, _) => const TrainingScreen(),
+              routes: [
+                // One training: its blocks and the next end (T15).
+                GoRoute(
+                  path: 's/:id',
+                  builder: (_, state) => TrainingSessionScreen(
+                    sessionId: state.pathParameters['id']!,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

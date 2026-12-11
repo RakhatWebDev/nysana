@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:nysana_id/nysana_id.dart';
+import 'package:nysana_sync/nysana_sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'features/training/training_providers.dart';
 import 'shared/config.dart';
 import 'shared/preferences.dart';
 
@@ -112,6 +114,12 @@ Future<void> main() async {
                 )
               : const UnconfiguredCompetitionsRepository(),
         ),
+        // The training diary is sent to the same server (T14, T15); a
+        // build without server settings keeps it on the phone.
+        if (config.isConfigured)
+          trainingTransportProvider.overrideWithValue(
+            SupabaseTrainingTransport(Supabase.instance.client),
+          ),
         // Google's UI only when the build has a Google client id; the same
         // adapter the backend uses.
         if (config.isConfigured && config.googleWebClientId.isNotEmpty)

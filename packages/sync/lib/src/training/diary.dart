@@ -1,0 +1,725 @@
+import 'dart:async';
+
+import 'package:uuid/uuid.dart';
+
+import '../clock.dart';
+import 'channel.dart';
+import 'model.dart';
+import 'store.dart';
+
+/// Вид блока: «только стрелы» (разминка, пристрелка, техника) или
+/// подходы с результатом.
+enum BlockKind {
+  count,
+  ends;
+
+  static BlockKind fromWire(Object? s) => s == 'count' ? count : ends;
+}
+
+/// Как отмечается подход: «попал или нет» (Жамбы, Қалқан, Пұта) — число
+/// попаданий; зоны 1–10 — очки каждой стрелы.
+enum Scoring {
+  hits,
+  zones;
+
+  static Scoring? fromWire(Object? s) => switch (s) {
+    'hits' => hits,
+    'zones' => zones,
+    _ => null,
+  };
+}
+
+/// Зачем блок (колонка `purpose`).
+enum BlockPurpose {
+  warmup,
+  sighting,
+  technique,
+  work;
+
+  static BlockPurpose? fromWire(Object? s) {
+    for (final p in values) {
+      if (p.name == s) return p;
+    }
+    return null;
+  }
+}
+
+/// «Как прошло».
+enum Mood {
+  good,
+  ok,
+  bad;
+
+  static Mood? fromWire(Object? s) {
+    for (final m in values) {
+      if (m.name == s) return m;
+    }
+    return null;
+  }
+}
+
+/// Ключи дисциплин каталога, для которых есть подписи в приложении.
+const trainingDisciplines = ['jamby', 'qalqan', 'puta'];
+
+/// Сколько стрел в подходе обычно у дисциплины (Жамбы 5, Қалқан 9).
+int defaultArrowsPerEnd(String? disciplineKey) => switch (disciplineKey) {
+  'qalqan' => 9,
+  _ => 5,
+};
+
+/// Пределы схемы `training_*` (миграция 20261211001000).
+const maxArrowsPerEnd = 36;
+const maxPlannedEnds = 100;
+const maxBlockArrowCount = 2000;
+const maxEndsPerBlock = 500;
+const maxBlocksPerSession = 200;
+const maxNoteLength = 2000;
+const maxCompetitionLabelLength = 200;
+const maxDistanceM = 150;
+
+/// Настройка нового блока: что выбирают в листе «Новый блок» и что
+/// предлагает «Как в прошлый раз».
+final class BlockSetup {
+  const BlockSetup({
+    required this.kind,
+    this.disciplineKey,
+    this.distanceM,
+    this.scoring = Scoring.hits,
+    this.arrowsPerEnd = 5,
+    this.plannedEnds,
+    this.purpose,
+  });
+
+  final BlockKind kind;
+  final String? disciplineKey;
+  final double? distanceM;
+  final Scoring scoring;
+  final int arrowsPerEnd;
+  final int? plannedEnds;
+  final BlockPurpose? purpose;
+
+  /// Ошибка настройки (по пределам схемы) или `null`.
+  String? get error {
+    final d = distanceM;
+    if (d != null && (d <= 0 || d > maxDistanceM)) return 'distance';
+    if (kind == BlockKind.ends) {
+      if (arrowsPerEnd < 1 || arrowsPerEnd > maxArrowsPerEnd) return 'arrows';
+      final p = plannedEnds;
+      if (p != null && (p < 1 || p > maxPlannedEnds)) return 'planned';
+    }
+    return null;
+  }
+
+  BlockSetup copyWith({
+    BlockKind? kind,
+    String? Function()? disciplineKey,
+    double? Function()? distanceM,
+    Scoring? scoring,
+    int? arrowsPerEnd,
+    int? Function()? plannedEnds,
+    BlockPurpose? Function()? purpose,
+  }) => BlockSetup(
+    kind: kind ?? this.kind,
+    disciplineKey: disciplineKey == null ? this.disciplineKey : disciplineKey(),
+    distanceM: distanceM == null ? this.distanceM : distanceM(),
+    scoring: scoring ?? this.scoring,
+    arrowsPerEnd: arrowsPerEnd ?? this.arrowsPerEnd,
+    plannedEnds: plannedEnds == null ? this.plannedEnds : plannedEnds(),
+    purpose: purpose == null ? this.purpose : purpose(),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is BlockSetup &&
+      other.kind == kind &&
+      other.disciplineKey == disciplineKey &&
+      other.distanceM == distanceM &&
+      other.scoring == scoring &&
+      other.arrowsPerEnd == arrowsPerEnd &&
+      other.plannedEnds == plannedEnds &&
+      other.purpose == purpose;
+
+  @override
+  int get hashCode => Object.hash(
+    kind,
+    disciplineKey,
+    distanceM,
+    scoring,
+    arrowsPerEnd,
+    plannedEnds,
+    purpose,
+  );
+
+  @override
+  String toString() =>
+      'BlockSetup($kind, $disciplineKey, $distanceM м, $scoring, '
+      '$arrowsPerEnd, plan $plannedEnds, $purpose)';
+}
+
+/// Тренировка (строка `training_session`).
+final class TrainingSessionInfo {
+  TrainingSessionInfo._(this.row);
+
+  final TrainingRow row;
+
+  String get id => row.key;
+  DateTime get startedAt => _time(row.data['started_at'])!;
+  DateTime? get endedAt => _time(row.data['ended_at']);
+  bool get active => endedAt == null;
+  Mood? get mood => Mood.fromWire(row.data['mood']);
+  String? get note => row.data['note'] as String?;
+  bool get beforeCompetition => row.data['before_competition'] == true;
+  String? get competitionLabel => row.data['competition_label'] as String?;
+
+  /// Сервер отклонил последнюю правку (сама строка или её часть).
+  String? get rejected => row.rejected;
+}
+
+/// Подход (строка `training_end`).
+final class TrainingEndInfo {
+  TrainingEndInfo._(this.row);
+
+  final TrainingRow row;
+
+  String get id => row.key;
+  int get position => _int(row.data['position']) ?? 0;
+  int get arrows => _int(row.data['arrows']) ?? 0;
+  int? get hits => _int(row.data['hits']);
+  List<int>? get scores => switch (row.data['scores']) {
+    final List<Object?> l => [for (final x in l) _int(x) ?? 0],
+    _ => null,
+  };
+
+  /// Попадания или сумма очков.
+  int get points => hits ?? scores?.fold<int>(0, (a, b) => a + b) ?? 0;
+}
+
+/// Блок с его подходами.
+final class TrainingBlockInfo {
+  TrainingBlockInfo._(this.row, this.ends);
+
+  final TrainingRow row;
+
+  /// Подходы по порядку.
+  final List<TrainingEndInfo> ends;
+
+  String get id => row.key;
+  int get position => _int(row.data['position']) ?? 0;
+  BlockKind get kind => BlockKind.fromWire(row.data['kind']);
+  Scoring? get scoring => Scoring.fromWire(row.data['scoring']);
+  BlockPurpose? get purpose => BlockPurpose.fromWire(row.data['purpose']);
+  String? get disciplineKey => row.data['discipline_key'] as String?;
+  String? get disciplineLabel => row.data['discipline_label'] as String?;
+  double? get distanceM => _double(row.data['distance_m']);
+  int get arrowsPerEnd => _int(row.data['arrows_per_end']) ?? 0;
+  int? get plannedEnds => _int(row.data['planned_ends']);
+  int get arrowCount => _int(row.data['arrow_count']) ?? 0;
+
+  /// Стрел в блоке.
+  int get arrows => kind == BlockKind.count
+      ? arrowCount
+      : ends.fold(0, (a, e) => a + e.arrows);
+
+  /// Попадания или очки за блок (у «только стрел» — 0).
+  int get points => ends.fold(0, (a, e) => a + e.points);
+
+  /// Наибольшее возможное за отстрелянные подходы: стрелы при «попал или
+  /// нет», стрелы × 10 при зонах.
+  int get maxPoints => scoring == Scoring.zones ? arrows * 10 : arrows;
+
+  /// Настройка, с которой этот блок начинали.
+  BlockSetup get setup => BlockSetup(
+    kind: kind,
+    disciplineKey: disciplineKey,
+    distanceM: distanceM,
+    scoring: scoring ?? Scoring.hits,
+    arrowsPerEnd: kind == BlockKind.ends
+        ? arrowsPerEnd
+        : defaultArrowsPerEnd(disciplineKey),
+    plannedEnds: plannedEnds,
+    purpose: purpose,
+  );
+}
+
+/// Тренировка целиком: блоки по порядку и их подходы.
+final class TrainingSessionView {
+  TrainingSessionView._(this.session, this.blocks);
+
+  final TrainingSessionInfo session;
+  final List<TrainingBlockInfo> blocks;
+
+  int get arrows => blocks.fold(0, (a, b) => a + b.arrows);
+
+  /// Блок, в который сейчас пишут, — последний.
+  TrainingBlockInfo? get current => blocks.isEmpty ? null : blocks.last;
+}
+
+/// Сводка для списка тренировок.
+final class TrainingSessionSummary {
+  TrainingSessionSummary._(this.view);
+
+  final TrainingSessionView view;
+  TrainingSessionInfo get session => view.session;
+  int get arrows => view.arrows;
+}
+
+/// Состояние отправки дневника для экрана.
+final class TrainingSyncState {
+  const TrainingSyncState({
+    this.pending = 0,
+    this.offline = false,
+    this.needsLogin = false,
+    this.rejected = 0,
+    this.syncing = false,
+  });
+
+  /// Правок, ещё не принятых сервером.
+  final int pending;
+
+  /// Последняя попытка не дошла до сервера.
+  final bool offline;
+  final bool needsLogin;
+
+  /// Правок, которые сервер отклонил.
+  final int rejected;
+  final bool syncing;
+}
+
+/// Дневник тренировок одного владельца для экранов (T15): читает строки
+/// телефона ([TrainingStore]) и пишет через [TrainingChannel], поэтому
+/// всё работает без сети, а отправка идёт сама: через [syncDelay] после
+/// правки и повторами, пока есть неотправленное.
+final class TrainingDiary {
+  TrainingDiary({
+    required this.ownerId,
+    required TrainingStore store,
+    required TrainingChannel channel,
+    this.autoSync = true,
+    this.syncDelay = const Duration(seconds: 2),
+    Clock clock = const SystemClock(),
+    String Function()? newId,
+  }) : _store = store,
+       _channel = channel,
+       _clock = clock,
+       _newId = newId ?? const Uuid().v4;
+
+  final String ownerId;
+  final TrainingStore _store;
+  final TrainingChannel _channel;
+  final Clock _clock;
+  final String Function() _newId;
+
+  /// Отправлять на сервер само (в сборке без сервера и в тестах экранов —
+  /// нет).
+  final bool autoSync;
+  final Duration syncDelay;
+
+  final _changes = StreamController<void>.broadcast();
+  final _sync = StreamController<TrainingSyncState>.broadcast();
+  Timer? _timer;
+  bool _syncing = false;
+  bool _closed = false;
+  TrainingSyncState _syncState = const TrainingSyncState();
+
+  /// Событие после каждой правки на телефоне и после получения с сервера.
+  Stream<void> get changes => _changes.stream;
+
+  Stream<TrainingSyncState> get syncStates => _sync.stream;
+  TrainingSyncState get syncState => _syncState;
+
+  // ---- чтение ----
+
+  /// Тренировки, новые сверху.
+  Future<List<TrainingSessionSummary>> sessions() async {
+    final sessions = await _store.rows(ownerId, TrainingTable.sessions);
+    final blocks = await _store.rows(ownerId, TrainingTable.blocks);
+    final ends = await _store.rows(ownerId, TrainingTable.ends);
+    final views = [for (final s in sessions) _assemble(s, blocks, ends)]
+      ..sort((a, b) => b.session.startedAt.compareTo(a.session.startedAt));
+    return [for (final v in views) TrainingSessionSummary._(v)];
+  }
+
+  /// Тренировка [id]; нет или удалена — `null`.
+  Future<TrainingSessionView?> session(String id) async {
+    final s = await _store.row(ownerId, TrainingTable.sessions, id);
+    if (s == null || s.deleted) return null;
+    final blocks = await _store.rows(ownerId, TrainingTable.blocks);
+    final ends = await _store.rows(ownerId, TrainingTable.ends);
+    return _assemble(s, blocks, ends);
+  }
+
+  /// Идущая тренировка (самая свежая без «Закончить»).
+  Future<TrainingSessionInfo?> activeSession() async {
+    for (final s in await sessions()) {
+      if (s.session.active) return s.session;
+    }
+    return null;
+  }
+
+  /// Настройка последнего блока с подходами (иначе — любого) — для
+  /// «Как в прошлый раз».
+  Future<BlockSetup?> lastSetup() async {
+    final all = await sessions();
+    for (final kind in [BlockKind.ends, BlockKind.count]) {
+      for (final s in all) {
+        for (final b in s.view.blocks.reversed) {
+          if (b.kind == kind) return b.setup.copyWith(plannedEnds: () => null);
+        }
+      }
+    }
+    return null;
+  }
+
+  TrainingSessionView _assemble(
+    TrainingRow s,
+    List<TrainingRow> blocks,
+    List<TrainingRow> ends,
+  ) {
+    final own = [
+      for (final b in blocks)
+        if (b.data['session_id'] == s.key) b,
+    ];
+    final ids = {for (final b in own) b.key};
+    final byBlock = <String, List<TrainingEndInfo>>{};
+    for (final e in ends) {
+      final blockId = e.data['block_id'];
+      if (blockId is String && ids.contains(blockId)) {
+        (byBlock[blockId] ??= []).add(TrainingEndInfo._(e));
+      }
+    }
+    final infos = [
+      for (final b in own)
+        TrainingBlockInfo._(
+          b,
+          (byBlock[b.key] ?? [])
+            ..sort(_byPosition((e) => e.position, (e) => e.id)),
+        ),
+    ]..sort(_byPosition((b) => b.position, (b) => b.id));
+    return TrainingSessionView._(TrainingSessionInfo._(s), infos);
+  }
+
+  static int Function(T, T) _byPosition<T>(
+    int Function(T) pos,
+    String Function(T) id,
+  ) => (a, b) {
+    final c = pos(a).compareTo(pos(b));
+    return c != 0 ? c : id(a).compareTo(id(b));
+  };
+
+  // ---- запись ----
+
+  /// Начинает тренировку; с [first] — сразу и первый блок. Отвечает id
+  /// тренировки.
+  Future<String> startSession({BlockSetup? first}) async {
+    final error = first?.error;
+    if (error != null) throw ArgumentError('block setup: $error');
+    final id = _newId();
+    await _channel.save(TrainingTable.sessions, {
+      'id': id,
+      'started_at': _iso(_clock.now()),
+      'before_competition': false,
+    });
+    if (first != null) await _addBlock(id, first, 1);
+    _changed();
+    return id;
+  }
+
+  /// Новый блок в конце тренировки («Сменить дистанцию»). Отвечает его id.
+  Future<String> addBlock(String sessionId, BlockSetup setup) async {
+    final view = await session(sessionId);
+    if (view == null) throw StateError('no training session $sessionId');
+    if (view.blocks.length >= maxBlocksPerSession) {
+      throw StateError('too many blocks');
+    }
+    final last = view.blocks.isEmpty ? 0 : view.blocks.last.position;
+    final id = await _addBlock(sessionId, setup, last + 1);
+    _changed();
+    return id;
+  }
+
+  Future<String> _addBlock(String sessionId, BlockSetup s, int position) async {
+    final error = s.error;
+    if (error != null) throw ArgumentError('block setup: $error');
+    final id = _newId();
+    final ends = s.kind == BlockKind.ends;
+    await _channel.save(TrainingTable.blocks, {
+      'id': id,
+      'session_id': sessionId,
+      'position': position,
+      'kind': s.kind.name,
+      'purpose': (s.purpose ?? (ends ? BlockPurpose.work : null))?.name,
+      'discipline_key': s.disciplineKey,
+      'discipline_label': null,
+      'distance_m': s.distanceM,
+      'scoring': ends ? s.scoring.name : null,
+      'arrows_per_end': ends ? s.arrowsPerEnd : null,
+      'planned_ends': ends ? s.plannedEnds : null,
+      'arrow_count': ends ? null : 0,
+    });
+    return id;
+  }
+
+  /// «+ стрелы» в блоке «только стрелы»: [delta] может быть отрицательной
+  /// (исправить лишнее); итог — от 0 до [maxBlockArrowCount].
+  Future<void> addArrows(String blockId, int delta) async {
+    final b = await _row(TrainingTable.blocks, blockId);
+    if (BlockKind.fromWire(b.data['kind']) != BlockKind.count) {
+      throw StateError('not a count block');
+    }
+    final next = ((_int(b.data['arrow_count']) ?? 0) + delta).clamp(
+      0,
+      maxBlockArrowCount,
+    );
+    await _channel.save(TrainingTable.blocks, {...b.data, 'arrow_count': next});
+    _changed();
+  }
+
+  /// Записывает подход: [hits] при «попал или нет», [scores] при зонах.
+  /// Отвечает id подхода.
+  Future<String> addEnd(String blockId, {int? hits, List<int>? scores}) async {
+    final b = await _row(TrainingTable.blocks, blockId);
+    final all = await _store.rows(ownerId, TrainingTable.ends);
+    final positions = [
+      for (final e in all)
+        if (e.data['block_id'] == blockId) _int(e.data['position']) ?? 0,
+    ];
+    if (positions.length >= maxEndsPerBlock) {
+      throw StateError('too many ends');
+    }
+    final arrows = _int(b.data['arrows_per_end']) ?? 0;
+    final id = _newId();
+    await _channel.save(TrainingTable.ends, {
+      'id': id,
+      'block_id': blockId,
+      'position': positions.isEmpty
+          ? 1
+          : positions.reduce((a, c) => a > c ? a : c) + 1,
+      ..._result(b, arrows, hits, scores),
+    });
+    _changed();
+    return id;
+  }
+
+  /// Исправляет результат подхода.
+  Future<void> updateEnd(String endId, {int? hits, List<int>? scores}) async {
+    final e = await _row(TrainingTable.ends, endId);
+    final b = await _row(TrainingTable.blocks, e.data['block_id']! as String);
+    final arrows = scores?.length ?? _int(e.data['arrows']) ?? 0;
+    await _channel.save(TrainingTable.ends, {
+      ...e.data,
+      ..._result(b, arrows, hits, scores),
+    });
+    _changed();
+  }
+
+  Map<String, Object?> _result(
+    TrainingRow block,
+    int arrows,
+    int? hits,
+    List<int>? scores,
+  ) {
+    final scoring = Scoring.fromWire(block.data['scoring']);
+    if (scoring == null) throw StateError('not an ends block');
+    switch (scoring) {
+      case Scoring.hits:
+        if (hits == null || scores != null) {
+          throw ArgumentError('hits block takes hits');
+        }
+        if (hits < 0 || hits > arrows) throw RangeError.range(hits, 0, arrows);
+        return {'arrows': arrows, 'hits': hits, 'scores': null};
+      case Scoring.zones:
+        if (scores == null || hits != null) {
+          throw ArgumentError('zones block takes scores');
+        }
+        if (scores.isEmpty || scores.length > maxArrowsPerEnd) {
+          throw ArgumentError('scores: 1..$maxArrowsPerEnd arrows');
+        }
+        if (scores.any((s) => s < 0 || s > 10)) {
+          throw ArgumentError('scores: 0..10');
+        }
+        return {'arrows': scores.length, 'hits': null, 'scores': scores};
+    }
+  }
+
+  Future<void> deleteEnd(String endId) async {
+    await _channel.delete(TrainingTable.ends, endId);
+    _changed();
+  }
+
+  /// Удаляет блок вместе с его подходами.
+  Future<void> deleteBlock(String blockId) async {
+    await _deleteBlock(blockId);
+    _changed();
+  }
+
+  Future<void> _deleteBlock(String blockId) async {
+    final ends = await _store.rows(ownerId, TrainingTable.ends);
+    for (final e in ends) {
+      if (e.data['block_id'] == blockId) {
+        await _channel.delete(TrainingTable.ends, e.key);
+      }
+    }
+    await _channel.delete(TrainingTable.blocks, blockId);
+  }
+
+  /// Удаляет тренировку целиком.
+  Future<void> deleteSession(String sessionId) async {
+    final view = await session(sessionId);
+    if (view == null) return;
+    for (final b in view.blocks) {
+      await _deleteBlock(b.id);
+    }
+    await _channel.delete(TrainingTable.sessions, sessionId);
+    _changed();
+  }
+
+  /// «Закончить»: время конца, «как прошло», заметка, «перед стартом».
+  /// Пустые блоки (ни одной стрелы) убираются: недострелянное просто не
+  /// записано. Уже законченную — правит, время конца не меняет.
+  Future<void> finish(
+    String sessionId, {
+    Mood? mood,
+    String? note,
+    bool beforeCompetition = false,
+    String? competitionLabel,
+  }) async {
+    final view = await session(sessionId);
+    if (view == null) throw StateError('no training session $sessionId');
+    for (final b in view.blocks) {
+      if (b.arrows == 0) await _deleteBlock(b.id);
+    }
+    final s = view.session.row;
+    final cleanNote = _clip(note, maxNoteLength);
+    final label = beforeCompetition
+        ? _clip(competitionLabel, maxCompetitionLabelLength)
+        : null;
+    var ended = _clock.now();
+    final started = view.session.startedAt;
+    if (ended.isBefore(started)) ended = started;
+    await _channel.save(TrainingTable.sessions, {
+      ...s.data,
+      'ended_at': s.data['ended_at'] ?? _iso(ended),
+      'mood': mood?.name,
+      'note': cleanNote,
+      'before_competition': beforeCompetition,
+      'competition_label': label,
+    });
+    _changed();
+  }
+
+  Future<TrainingRow> _row(TrainingTable t, String key) async {
+    final r = await _store.row(ownerId, t, key);
+    if (r == null || r.deleted) throw StateError('no ${t.wire} $key');
+    return r;
+  }
+
+  // ---- отправка ----
+
+  void _changed() {
+    if (_closed) return;
+    _changes.add(null);
+    if (autoSync) _schedule(syncDelay);
+    _queueRefresh();
+  }
+
+  Future<void> _refreshing = Future.value();
+
+  /// Пересчёт состояния отправки по очереди (и до [close]).
+  void _queueRefresh() {
+    _refreshing = _refreshing.then((_) => _closed ? null : _refreshState());
+  }
+
+  void _schedule(Duration delay) {
+    if (_closed) return;
+    _timer?.cancel();
+    _timer = Timer(delay, () => unawaited(sync()));
+  }
+
+  Future<void> _refreshState({bool? offline, bool? needsLogin}) async {
+    final pending = await _store.dirty(ownerId);
+    var rejected = 0;
+    for (final t in TrainingTable.values) {
+      for (final r in await _store.rows(ownerId, t, includeDeleted: true)) {
+        if (r.rejected != null) rejected++;
+      }
+    }
+    _setState(
+      TrainingSyncState(
+        pending: pending.length + rejected,
+        offline: offline ?? _syncState.offline,
+        needsLogin: needsLogin ?? _syncState.needsLogin,
+        rejected: rejected,
+        syncing: _syncing,
+      ),
+    );
+  }
+
+  void _setState(TrainingSyncState s) {
+    if (_closed) return;
+    _syncState = s;
+    _sync.add(s);
+  }
+
+  /// Отправить и получить сейчас. Не бросает.
+  Future<TrainingSyncReport?> sync() async {
+    if (_closed || _syncing) return null;
+    _syncing = true;
+    _timer?.cancel();
+    await _refreshState();
+    final TrainingSyncReport report;
+    try {
+      report = await _channel.sync();
+    } finally {
+      _syncing = false;
+    }
+    if (_closed) return report;
+    if (report.pulled > 0) _changes.add(null);
+    await _refreshState(offline: report.offline, needsLogin: report.needsLogin);
+    if (autoSync && report.offline && _syncState.pending > 0) {
+      final wait = _channel.notBefore;
+      final now = _clock.now();
+      var delay = wait == null
+          ? TrainingChannel.maxDelay
+          : wait.difference(now);
+      if (delay < TrainingChannel.minDelay) delay = TrainingChannel.minDelay;
+      // Без связи на стрельбище не долбим сервер: не чаще раза в 30 с.
+      if (delay < const Duration(seconds: 30)) {
+        delay = const Duration(seconds: 30);
+      }
+      _schedule(delay);
+    }
+    return report;
+  }
+
+  Future<void> close() async {
+    _timer?.cancel();
+    await _refreshing;
+    _closed = true;
+    _timer?.cancel();
+    await _changes.close();
+    await _sync.close();
+  }
+}
+
+String _iso(DateTime t) => t.toUtc().toIso8601String();
+
+DateTime? _time(Object? v) => v is String ? DateTime.parse(v).toUtc() : null;
+
+int? _int(Object? v) => switch (v) {
+  final int i => i,
+  final num n => n.toInt(),
+  final String s => int.tryParse(s),
+  _ => null,
+};
+
+double? _double(Object? v) => switch (v) {
+  final num n => n.toDouble(),
+  final String s => double.tryParse(s),
+  _ => null,
+};
+
+String? _clip(String? s, int max) {
+  final t = s?.trim();
+  if (t == null || t.isEmpty) return null;
+  return t.length <= max ? t : t.substring(0, max);
+}

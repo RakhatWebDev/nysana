@@ -45,10 +45,6 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
       'Мұнда лигалар бойынша тұрақты айналмалы турнирлер пайда болады: турлар мен кестелер';
 
   @override
-  String get trainingEmpty =>
-      'Мұнда талдауы бар және жаттықтырушымен байланыстыратын жаттығу күнделігіңіз пайда болады';
-
-  @override
   String get profileGuestInvite =>
       'Профиліңізді жүргізіп, Nysana ID нөмірін алу үшін кіріңіз';
 
@@ -485,4 +481,233 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get claimToProfile => 'Профильге';
+
+  @override
+  String get trainingGuest =>
+      'Жаттығу күнделігін жүргізу үшін кіріңіз. Жазбалар телефонда сақталады және интернетсіз жұмыс істейді.';
+
+  @override
+  String get trainingStart => 'Жаттығуды бастау';
+
+  @override
+  String get trainingRepeatLast => 'Өткендегідей';
+
+  @override
+  String get trainingActive => 'Жаттығу жүріп жатыр';
+
+  @override
+  String get trainingContinue => 'Жалғастыру';
+
+  @override
+  String get trainingHistory => 'Өткен жаттығулар';
+
+  @override
+  String get trainingNoHistory => 'Мұнда жаттығуларыңыз шығады';
+
+  @override
+  String trainingArrows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count жебе',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trainingArrowsPerEndShort(int count) {
+    return 'әр сериясы $count';
+  }
+
+  @override
+  String get trainingNewBlock => 'Жаңа блок';
+
+  @override
+  String get trainingChangeDistance => 'Қашықтықты ауыстыру';
+
+  @override
+  String get trainingFinish => 'Аяқтау';
+
+  @override
+  String get trainingFinishTitle => 'Жаттығу қалай өтті?';
+
+  @override
+  String get trainingMoodGood => 'Жақсы';
+
+  @override
+  String get trainingMoodOk => 'Орташа';
+
+  @override
+  String get trainingMoodBad => 'Нашар';
+
+  @override
+  String get trainingNote => 'Жазба: сезім, техника';
+
+  @override
+  String get trainingBeforeCompetition => 'Жарыс алдында';
+
+  @override
+  String get trainingBeforeCompetitionHint =>
+      'Кейін турнирдегі нәтижемен салыстырамыз';
+
+  @override
+  String get trainingCompetitionLabel => 'Қай турнирге';
+
+  @override
+  String get trainingSave => 'Сақтау';
+
+  @override
+  String get trainingEditFinish => 'Қорытындыны өзгерту';
+
+  @override
+  String get trainingDelete => 'Жаттығуды өшіру';
+
+  @override
+  String get trainingDeleteTitle => 'Жаттығуды өшіресіз бе?';
+
+  @override
+  String get trainingDeleteMessage =>
+      'Барлық блоктар мен сериялар барлық құрылғыда өшеді. Мұны қайтару мүмкін емес.';
+
+  @override
+  String get trainingKindEnds => 'Сериялар';
+
+  @override
+  String get trainingKindCount => 'Тек жебелер';
+
+  @override
+  String get trainingDiscipline => 'Пән';
+
+  @override
+  String get trainingDisciplineNone => 'Пәнсіз';
+
+  @override
+  String get trainingDisciplineJamby => 'Жамбы';
+
+  @override
+  String get trainingDisciplineQalqan => 'Қалқан';
+
+  @override
+  String get trainingDisciplinePuta => 'Пұта';
+
+  @override
+  String get trainingDistance => 'Қашықтық';
+
+  @override
+  String trainingDistanceValue(String m) {
+    return '$m м';
+  }
+
+  @override
+  String get trainingDistanceOther => 'Басқа';
+
+  @override
+  String get trainingDistanceNone => 'Көрсетілмеген';
+
+  @override
+  String get trainingDistanceHint => 'Метр, 150-ге дейін';
+
+  @override
+  String get trainingDistanceError => '1-ден 150 метрге дейін';
+
+  @override
+  String get trainingScoring => 'Нәтиже';
+
+  @override
+  String get trainingScoringHits => 'Тиді / тимеді';
+
+  @override
+  String get trainingScoringZones => 'Ұпай 1–10';
+
+  @override
+  String get trainingArrowsPerEnd => 'Сериядағы жебе';
+
+  @override
+  String get trainingLess => 'Азырақ';
+
+  @override
+  String get trainingMore => 'Көбірек';
+
+  @override
+  String get trainingPlannedEnds => 'Жоспарлы серия';
+
+  @override
+  String get trainingPlanNone => 'Жоспарсыз';
+
+  @override
+  String get trainingPurpose => 'Не үшін';
+
+  @override
+  String get trainingPurposeWarmup => 'Жаттығып алу';
+
+  @override
+  String get trainingPurposeSighting => 'Нысанаға келтіру';
+
+  @override
+  String get trainingPurposeTechnique => 'Техника';
+
+  @override
+  String get trainingPurposeWork => 'Негізгі жұмыс';
+
+  @override
+  String get trainingBlockStart => 'Блокты бастау';
+
+  @override
+  String trainingEndNumber(int n) {
+    return '$n-серия';
+  }
+
+  @override
+  String trainingEndOfPlan(int n, int plan) {
+    return '$n-серия, жоспар $plan';
+  }
+
+  @override
+  String get trainingEndDelete => 'Серияны өшіру';
+
+  @override
+  String trainingWas(String scores) {
+    return 'Болған: $scores';
+  }
+
+  @override
+  String get trainingMissShort => 'Т';
+
+  @override
+  String get trainingUndoArrow => 'Жебені өшіру';
+
+  @override
+  String get trainingAddArrows => 'Жебе қосу';
+
+  @override
+  String get trainingNoBlocks => 'Алғашқы блокты қосыңыз: пән және қашықтық';
+
+  @override
+  String get trainingFinished => 'Аяқталды';
+
+  @override
+  String get trainingFinishedEmpty =>
+      'Сезім мен жазбасыз — оларды мәзірден қосуға болады';
+
+  @override
+  String get trainingLoadError => 'Күнделікті ашу мүмкін болмады';
+
+  @override
+  String get trainingRetry => 'Қайталау';
+
+  @override
+  String get trainingNotFound => 'Жаттығу табылмады';
+
+  @override
+  String get trainingSaveError => 'Сақталмады — қайта көріңіз';
+
+  @override
+  String get trainingSyncPending =>
+      'Әлі жіберілмеді — байланыс болғанда кетеді';
+
+  @override
+  String get trainingSyncRejected => 'Сервер кейбір жазбаларды қабылдамады';
+
+  @override
+  String get trainingSyncLogin => 'Жазбаларды жіберу үшін қайта кіріңіз';
 }
