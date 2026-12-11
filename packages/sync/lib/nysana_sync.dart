@@ -20,3 +20,8 @@ export 'src/export.dart';
 export 'src/signing.dart';
 export 'src/engine.dart';
 export 'src/transport_supabase.dart';
+export 'src/training/model.dart';
+export 'src/training/store.dart';
+export 'src/training/store_drift.dart';
+export 'src/training/transport.dart';
+export 'src/training/channel.dart';
