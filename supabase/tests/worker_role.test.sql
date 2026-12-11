@@ -11,7 +11,7 @@ select ok(
 
 select is(
   (select value from public.platform_setting where key = 'schema_version'),
-  '"4.6"'::jsonb,
+  '"4.7"'::jsonb,
   'schema_version is set for this subproject');
 
 -- helpers.psql выдаёт служебным ролям USAGE на extensions (для pgTAP);
@@ -40,12 +40,15 @@ $$, 'nysana_worker can enqueue a recompute job');
 -- дальше pgTAP вызывается от имени nysana_worker — ему нужен USAGE снова
 grant usage on schema extensions to nysana_import, nysana_worker;
 
+-- Кроме личного дневника тренировок (20261211001000_training.sql): его
+-- видит только владелец, воркеру он не нужен.
 select is(
   (select count(*)::int from pg_tables t
     where t.schemaname = 'public'
+      and t.tablename not like 'training\_%'
       and not has_table_privilege('nysana_worker', t.schemaname || '.' || t.tablename, 'select')),
   0,
-  'nysana_worker can select from every table in public');
+  'nysana_worker can select from every table in public except trainings');
 
 set local role nysana_worker;
 select lives_ok(
