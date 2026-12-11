@@ -1,21 +1,291 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import 'block_sheet.dart';
+import 'training_providers.dart';
+import 'training_text.dart';
 
-/// Training (`/training`): the training diary. Empty until the section
-/// is built.
-class TrainingScreen extends StatelessWidget {
+/// Training (`/training`): the diary. A guest is asked to sign in. Signed
+/// in: «Как в прошлый раз» (one tap to the first end), «Начать
+/// тренировку», the training that is going on, and past trainings. Works
+/// without the network; what is not sent yet is said below.
+class TrainingScreen extends ConsumerWidget {
   const TrainingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final diary = ref.watch(trainingDiaryProvider);
+    final Widget body = switch (diary) {
+      AsyncData(value: null) => EmptyState(
+        icon: Icons.fitness_center_outlined,
+        title: l10n.trainingGuest,
+        actionLabel: l10n.profileSignIn,
+        onAction: () => context.push('/sign-in'),
+      ),
+      AsyncData() => const _Diary(),
+      AsyncError() => EmptyState(
+        icon: Icons.error_outline,
+        title: l10n.trainingLoadError,
+        actionLabel: l10n.trainingRetry,
+        onAction: () => ref.invalidate(trainingStoreProvider),
+      ),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.shellTabTraining)),
+      body: body,
+    );
+  }
+}
+
+class _Diary extends ConsumerWidget {
+  const _Diary();
+
+  Future<void> _start(
+    BuildContext context,
+    WidgetRef ref, {
+    BlockSetup? setup,
+  }) async {
+    final router = GoRouter.of(context);
+    final diary = ref.read(trainingDiaryProvider).value;
+    if (diary == null) return;
+    var first = setup;
+    if (first == null) {
+      final last = await diary.lastSetup();
+      if (!context.mounted) return;
+      first = await showBlockSheet(
+        context,
+        initial:
+            last ??
+            const BlockSetup(
+              kind: BlockKind.ends,
+              disciplineKey: 'jamby',
+              distanceM: 30,
+            ),
+      );
+      if (first == null) return;
+    }
+    try {
+      final id = await diary.startSession(first: first);
+      router.go('/training/s/$id');
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(NysanaAppLocalizations.of(context).trainingSaveError),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final sessions = ref.watch(trainingSessionsProvider).value;
+    final last = ref.watch(trainingLastSetupProvider).value;
+    if (sessions == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final active = [
+      for (final s in sessions)
+        if (s.session.active) s,
+    ];
+    final past = [
+      for (final s in sessions)
+        if (!s.session.active) s,
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(NysanaSpacing.lg),
+      children: [
+        const _SyncLine(),
+        for (final s in active) ...[
+          NysanaCard(
+            key: ValueKey('training-active-${s.session.id}'),
+            onTap: () => context.go('/training/s/${s.session.id}'),
+            child: Row(
+              children: [
+                const Icon(Icons.play_circle_outline),
+                const SizedBox(width: NysanaSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.trainingActive,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        '${sessionWhen(context, s.session.startedAt)} · '
+                        '${l10n.trainingArrows(s.arrows)}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Text(l10n.trainingContinue),
+              ],
+            ),
+          ),
+          const SizedBox(height: NysanaSpacing.md),
+        ],
+        // While a training goes on, «Продолжить» is the main action; a
+        // second one (morning and evening) is still a tap away.
+        if (last != null && active.isEmpty) ...[
+          NysanaButton(
+            key: const ValueKey('training-repeat-last'),
+            label: '${l10n.trainingRepeatLast}: ${setupTitle(l10n, last)}',
+            icon: Icons.replay,
+            expanded: true,
+            onPressed: () => _start(context, ref, setup: last),
+          ),
+          const SizedBox(height: NysanaSpacing.sm),
+        ],
+        NysanaButton(
+          key: const ValueKey('training-start'),
+          label: l10n.trainingStart,
+          icon: Icons.add,
+          expanded: true,
+          variant: last == null && active.isEmpty
+              ? NysanaButtonVariant.primary
+              : NysanaButtonVariant.secondary,
+          onPressed: () => _start(context, ref),
+        ),
+        const SizedBox(height: NysanaSpacing.xl),
+        Text(l10n.trainingHistory, style: theme.textTheme.titleMedium),
+        const SizedBox(height: NysanaSpacing.sm),
+        if (past.isEmpty)
+          Text(l10n.trainingNoHistory, style: theme.textTheme.bodyMedium)
+        else
+          for (final s in past) ...[
+            _PastCard(summary: s),
+            const SizedBox(height: NysanaSpacing.sm),
+          ],
+      ],
+    );
+  }
+}
+
+class _PastCard extends StatelessWidget {
+  const _PastCard({required this.summary});
+
+  final TrainingSessionSummary summary;
 
   @override
   Widget build(BuildContext context) {
     final l10n = NysanaAppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.shellTabTraining)),
-      body: EmptyState(
-        icon: Icons.fitness_center_outlined,
-        title: l10n.trainingEmpty,
+    final theme = Theme.of(context);
+    final colors = NysanaColors.of(context);
+    final s = summary.session;
+    final mood = s.mood;
+    final blocks = [
+      for (final b in summary.view.blocks)
+        if (b.kind == BlockKind.ends)
+          '${setupTitle(l10n, b.setup)}  ${blockResult(l10n, b)}',
+    ];
+    return NysanaCard(
+      key: ValueKey('training-past-${s.id}'),
+      onTap: () => context.go('/training/s/${s.id}'),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              top: NysanaSpacing.xs,
+              right: NysanaSpacing.md,
+            ),
+            child: Icon(
+              mood == null ? Icons.circle_outlined : Icons.circle,
+              size: NysanaSizes.iconSm,
+              color: switch (mood) {
+                null => theme.colorScheme.outline,
+                Mood.good => colors.success.fill,
+                Mood.ok => colors.warning.fill,
+                Mood.bad => colors.error.fill,
+              },
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sessionWhen(context, s.startedAt),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    Text(l10n.trainingArrows(summary.arrows)),
+                  ],
+                ),
+                for (final line in blocks)
+                  Text(line, style: theme.textTheme.bodySmall),
+                if (s.beforeCompetition)
+                  Text(
+                    s.competitionLabel == null
+                        ? l10n.trainingBeforeCompetition
+                        : '${l10n.trainingBeforeCompetition}: '
+                              '${s.competitionLabel}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «Не отправлено: N» while something waits for the network.
+class _SyncLine extends ConsumerWidget {
+  const _SyncLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final s = ref.watch(trainingSyncStateProvider).value;
+    if (s == null || s.pending == 0) return const SizedBox.shrink();
+    final text = s.needsLogin
+        ? l10n.trainingSyncLogin
+        : s.rejected > 0
+        ? l10n.trainingSyncRejected
+        : l10n.trainingSyncPending;
+    final colors = NysanaColors.of(context);
+    final c = s.rejected > 0 || s.needsLogin ? colors.error : colors.warning;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: DecoratedBox(
+        key: const ValueKey('training-sync'),
+        decoration: BoxDecoration(
+          color: c.container,
+          borderRadius: BorderRadius.circular(NysanaRadii.md),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(NysanaSpacing.md),
+          child: Row(
+            children: [
+              Icon(Icons.cloud_upload_outlined, color: c.onContainer),
+              const SizedBox(width: NysanaSpacing.md),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: c.onContainer),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

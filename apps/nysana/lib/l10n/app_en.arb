@@ -44,10 +44,6 @@
   "@leagueEmpty": {
     "description": "Empty League section: what will be here."
   },
-  "trainingEmpty": "Your training diary will appear here, with analytics and a link to your coach",
-  "@trainingEmpty": {
-    "description": "Empty Training section: what will be here."
-  },
   "profileGuestInvite": "Sign in to keep your profile and get a Nysana ID number",
   "@profileGuestInvite": {
     "description": "Profile tab for a guest: the invitation to sign in."
@@ -576,6 +572,322 @@
   },
   "wardTournamentNotEntered": "Your ward is not among this tournament's athletes",
   "@wardTournamentNotEntered": {
-    "description": "\u00abme\u00bb on behalf of a ward who is not entered."
+    "description": "«me» on behalf of a ward who is not entered."
+  },
+  "trainingGuest": "Sign in to keep your training diary. It is stored on the phone and works without the internet.",
+  "@trainingGuest": {
+    "description": "Training tab for a guest."
+  },
+  "trainingStart": "Start a training",
+  "@trainingStart": {
+    "description": "Button: start a new training (opens the first block setup)."
+  },
+  "trainingRepeatLast": "Same as last time",
+  "@trainingRepeatLast": {
+    "description": "Button prefix: start a training with the last block's setup in one tap; followed by the setup."
+  },
+  "trainingActive": "Training in progress",
+  "@trainingActive": {
+    "description": "Card of a training not finished yet."
+  },
+  "trainingContinue": "Continue",
+  "@trainingContinue": {
+    "description": "Action on the card of a training in progress."
+  },
+  "trainingHistory": "Past trainings",
+  "@trainingHistory": {
+    "description": "Heading of the list of finished trainings."
+  },
+  "trainingNoHistory": "Your trainings will appear here",
+  "@trainingNoHistory": {
+    "description": "No finished trainings yet."
+  },
+  "trainingArrows": "{count, plural, =1{1 arrow} other{{count} arrows}}",
+  "@trainingArrows": {
+    "description": "Number of arrows shot.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "87"
+      }
+    }
+  },
+  "trainingArrowsPerEndShort": "{count} per end",
+  "@trainingArrowsPerEndShort": {
+    "description": "A block's arrows per end, in its title.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "trainingNewBlock": "New block",
+  "@trainingNewBlock": {
+    "description": "Title/button: add a block (discipline, distance)."
+  },
+  "trainingChangeDistance": "Change distance",
+  "@trainingChangeDistance": {
+    "description": "Button: start a new block in the same training."
+  },
+  "trainingFinish": "Finish",
+  "@trainingFinish": {
+    "description": "Button: finish the training at any moment."
+  },
+  "trainingFinishTitle": "How did it go?",
+  "@trainingFinishTitle": {
+    "description": "Title of the end-of-training sheet."
+  },
+  "trainingMoodGood": "Good",
+  "@trainingMoodGood": {
+    "description": "Mood: green."
+  },
+  "trainingMoodOk": "So-so",
+  "@trainingMoodOk": {
+    "description": "Mood: yellow."
+  },
+  "trainingMoodBad": "Bad",
+  "@trainingMoodBad": {
+    "description": "Mood: red."
+  },
+  "trainingNote": "Note: feeling, technique",
+  "@trainingNote": {
+    "description": "Optional note at the end of a training."
+  },
+  "trainingBeforeCompetition": "Before a competition",
+  "@trainingBeforeCompetition": {
+    "description": "Tag: the training prepares for a tournament."
+  },
+  "trainingBeforeCompetitionHint": "Later it is compared with your result there",
+  "@trainingBeforeCompetitionHint": {
+    "description": "Hint under the «before a competition» switch."
+  },
+  "trainingCompetitionLabel": "Which tournament",
+  "@trainingCompetitionLabel": {
+    "description": "Optional tournament name for «before a competition»."
+  },
+  "trainingSave": "Save",
+  "@trainingSave": {
+    "description": "Save the end-of-training sheet of a finished training."
+  },
+  "trainingEditFinish": "Edit mood and note",
+  "@trainingEditFinish": {
+    "description": "Menu: edit mood, note, tag of a finished training."
+  },
+  "trainingDelete": "Delete training",
+  "@trainingDelete": {
+    "description": "Menu and confirm button: delete the whole training."
+  },
+  "trainingDeleteTitle": "Delete this training?",
+  "@trainingDeleteTitle": {
+    "description": "Confirm sheet title."
+  },
+  "trainingDeleteMessage": "All its blocks and ends will be deleted on every device. This cannot be undone.",
+  "@trainingDeleteMessage": {
+    "description": "Confirm sheet message."
+  },
+  "trainingKindEnds": "Ends",
+  "@trainingKindEnds": {
+    "description": "Block kind: ends with a result."
+  },
+  "trainingKindCount": "Arrows only",
+  "@trainingKindCount": {
+    "description": "Block kind: count arrows only (warm-up, sighting, technique)."
+  },
+  "trainingDiscipline": "Discipline",
+  "@trainingDiscipline": {
+    "description": "Block setup label."
+  },
+  "trainingDisciplineNone": "No discipline",
+  "@trainingDisciplineNone": {
+    "description": "Block without a discipline."
+  },
+  "trainingDisciplineJamby": "Jamby",
+  "@trainingDisciplineJamby": {
+    "description": "Discipline name."
+  },
+  "trainingDisciplineQalqan": "Qalqan",
+  "@trainingDisciplineQalqan": {
+    "description": "Discipline name."
+  },
+  "trainingDisciplinePuta": "Puta",
+  "@trainingDisciplinePuta": {
+    "description": "Discipline name."
+  },
+  "trainingDistance": "Distance",
+  "@trainingDistance": {
+    "description": "Block setup label."
+  },
+  "trainingDistanceValue": "{m} m",
+  "@trainingDistanceValue": {
+    "description": "A distance in metres.",
+    "placeholders": {
+      "m": {
+        "type": "String",
+        "example": "30"
+      }
+    }
+  },
+  "trainingDistanceOther": "Other",
+  "@trainingDistanceOther": {
+    "description": "Chip: type another distance."
+  },
+  "trainingDistanceNone": "Not set",
+  "@trainingDistanceNone": {
+    "description": "Chip: no distance."
+  },
+  "trainingDistanceHint": "Metres, up to 150",
+  "@trainingDistanceHint": {
+    "description": "Field label for another distance."
+  },
+  "trainingDistanceError": "From 1 to 150 metres",
+  "@trainingDistanceError": {
+    "description": "Error under the distance field."
+  },
+  "trainingScoring": "Result",
+  "@trainingScoring": {
+    "description": "Block setup label: how an end is scored."
+  },
+  "trainingScoringHits": "Hit or miss",
+  "@trainingScoringHits": {
+    "description": "Scoring: number of hits (Jamby, Qalqan)."
+  },
+  "trainingScoringZones": "Points 1–10",
+  "@trainingScoringZones": {
+    "description": "Scoring: points per arrow on a zoned target."
+  },
+  "trainingArrowsPerEnd": "Arrows per end",
+  "@trainingArrowsPerEnd": {
+    "description": "Block setup label."
+  },
+  "trainingLess": "Fewer",
+  "@trainingLess": {
+    "description": "Tooltip: one arrow fewer."
+  },
+  "trainingMore": "More",
+  "@trainingMore": {
+    "description": "Tooltip: one arrow more."
+  },
+  "trainingPlannedEnds": "Planned ends",
+  "@trainingPlannedEnds": {
+    "description": "Block setup label (optional plan)."
+  },
+  "trainingPlanNone": "No plan",
+  "@trainingPlanNone": {
+    "description": "Chip: no planned number of ends."
+  },
+  "trainingPurpose": "What for",
+  "@trainingPurpose": {
+    "description": "Arrows-only block setup label."
+  },
+  "trainingPurposeWarmup": "Warm-up",
+  "@trainingPurposeWarmup": {
+    "description": "Block purpose."
+  },
+  "trainingPurposeSighting": "Sighting",
+  "@trainingPurposeSighting": {
+    "description": "Block purpose."
+  },
+  "trainingPurposeTechnique": "Technique",
+  "@trainingPurposeTechnique": {
+    "description": "Block purpose."
+  },
+  "trainingPurposeWork": "Main work",
+  "@trainingPurposeWork": {
+    "description": "Block purpose."
+  },
+  "trainingBlockStart": "Start block",
+  "@trainingBlockStart": {
+    "description": "Button: add the block with this setup."
+  },
+  "trainingEndNumber": "End {n}",
+  "@trainingEndNumber": {
+    "description": "The next end, or an end being corrected.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "trainingEndOfPlan": "End {n} of {plan}",
+  "@trainingEndOfPlan": {
+    "description": "The next end when the block has a plan; may go past the plan.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "3"
+      },
+      "plan": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "trainingEndDelete": "Delete this end",
+  "@trainingEndDelete": {
+    "description": "Button in the end correction sheet."
+  },
+  "trainingWas": "Was: {scores}",
+  "@trainingWas": {
+    "description": "The old scores of an end being corrected.",
+    "placeholders": {
+      "scores": {
+        "type": "String",
+        "example": "10 9 8"
+      }
+    }
+  },
+  "trainingMissShort": "M",
+  "@trainingMissShort": {
+    "description": "Button/score: a miss (0) on a zoned target."
+  },
+  "trainingUndoArrow": "Erase the last arrow",
+  "@trainingUndoArrow": {
+    "description": "Tooltip: erase the last entered score."
+  },
+  "trainingAddArrows": "Add arrows",
+  "@trainingAddArrows": {
+    "description": "Label over the +arrows buttons of an arrows-only block."
+  },
+  "trainingNoBlocks": "Add the first block: discipline and distance",
+  "@trainingNoBlocks": {
+    "description": "A training with no block yet."
+  },
+  "trainingFinished": "Finished",
+  "@trainingFinished": {
+    "description": "Chip on a finished training."
+  },
+  "trainingFinishedEmpty": "No mood or note — you can add them from the menu",
+  "@trainingFinishedEmpty": {
+    "description": "A finished training without mood or note."
+  },
+  "trainingLoadError": "Could not open the diary",
+  "@trainingLoadError": {
+    "description": "The diary database failed to open."
+  },
+  "trainingRetry": "Try again",
+  "@trainingRetry": {
+    "description": "Retry button."
+  },
+  "trainingNotFound": "Training not found",
+  "@trainingNotFound": {
+    "description": "A training link that is not (or no longer) in the diary."
+  },
+  "trainingSaveError": "Could not save — try again",
+  "@trainingSaveError": {
+    "description": "Snackbar when a write to the phone fails."
+  },
+  "trainingSyncPending": "Not sent yet — it will go when there is a connection",
+  "@trainingSyncPending": {
+    "description": "Diary changes waiting for the network."
+  },
+  "trainingSyncRejected": "The server did not accept some entries",
+  "@trainingSyncRejected": {
+    "description": "Some diary rows were rejected by the server."
+  },
+  "trainingSyncLogin": "Sign in again to send your entries",
+  "@trainingSyncLogin": {
+    "description": "The session expired; data on the phone is safe."
   }
 }

@@ -45,10 +45,6 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
       'Regular round-robin league tournaments will appear here: rounds and tables';
 
   @override
-  String get trainingEmpty =>
-      'Your training diary will appear here, with analytics and a link to your coach';
-
-  @override
   String get profileGuestInvite =>
       'Sign in to keep your profile and get a Nysana ID number';
 
@@ -499,4 +495,234 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   @override
   String get wardTournamentNotEntered =>
       'Your ward is not among this tournament\'s athletes';
+
+  @override
+  String get trainingGuest =>
+      'Sign in to keep your training diary. It is stored on the phone and works without the internet.';
+
+  @override
+  String get trainingStart => 'Start a training';
+
+  @override
+  String get trainingRepeatLast => 'Same as last time';
+
+  @override
+  String get trainingActive => 'Training in progress';
+
+  @override
+  String get trainingContinue => 'Continue';
+
+  @override
+  String get trainingHistory => 'Past trainings';
+
+  @override
+  String get trainingNoHistory => 'Your trainings will appear here';
+
+  @override
+  String trainingArrows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arrows',
+      one: '1 arrow',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trainingArrowsPerEndShort(int count) {
+    return '$count per end';
+  }
+
+  @override
+  String get trainingNewBlock => 'New block';
+
+  @override
+  String get trainingChangeDistance => 'Change distance';
+
+  @override
+  String get trainingFinish => 'Finish';
+
+  @override
+  String get trainingFinishTitle => 'How did it go?';
+
+  @override
+  String get trainingMoodGood => 'Good';
+
+  @override
+  String get trainingMoodOk => 'So-so';
+
+  @override
+  String get trainingMoodBad => 'Bad';
+
+  @override
+  String get trainingNote => 'Note: feeling, technique';
+
+  @override
+  String get trainingBeforeCompetition => 'Before a competition';
+
+  @override
+  String get trainingBeforeCompetitionHint =>
+      'Later it is compared with your result there';
+
+  @override
+  String get trainingCompetitionLabel => 'Which tournament';
+
+  @override
+  String get trainingSave => 'Save';
+
+  @override
+  String get trainingEditFinish => 'Edit mood and note';
+
+  @override
+  String get trainingDelete => 'Delete training';
+
+  @override
+  String get trainingDeleteTitle => 'Delete this training?';
+
+  @override
+  String get trainingDeleteMessage =>
+      'All its blocks and ends will be deleted on every device. This cannot be undone.';
+
+  @override
+  String get trainingKindEnds => 'Ends';
+
+  @override
+  String get trainingKindCount => 'Arrows only';
+
+  @override
+  String get trainingDiscipline => 'Discipline';
+
+  @override
+  String get trainingDisciplineNone => 'No discipline';
+
+  @override
+  String get trainingDisciplineJamby => 'Jamby';
+
+  @override
+  String get trainingDisciplineQalqan => 'Qalqan';
+
+  @override
+  String get trainingDisciplinePuta => 'Puta';
+
+  @override
+  String get trainingDistance => 'Distance';
+
+  @override
+  String trainingDistanceValue(String m) {
+    return '$m m';
+  }
+
+  @override
+  String get trainingDistanceOther => 'Other';
+
+  @override
+  String get trainingDistanceNone => 'Not set';
+
+  @override
+  String get trainingDistanceHint => 'Metres, up to 150';
+
+  @override
+  String get trainingDistanceError => 'From 1 to 150 metres';
+
+  @override
+  String get trainingScoring => 'Result';
+
+  @override
+  String get trainingScoringHits => 'Hit or miss';
+
+  @override
+  String get trainingScoringZones => 'Points 1–10';
+
+  @override
+  String get trainingArrowsPerEnd => 'Arrows per end';
+
+  @override
+  String get trainingLess => 'Fewer';
+
+  @override
+  String get trainingMore => 'More';
+
+  @override
+  String get trainingPlannedEnds => 'Planned ends';
+
+  @override
+  String get trainingPlanNone => 'No plan';
+
+  @override
+  String get trainingPurpose => 'What for';
+
+  @override
+  String get trainingPurposeWarmup => 'Warm-up';
+
+  @override
+  String get trainingPurposeSighting => 'Sighting';
+
+  @override
+  String get trainingPurposeTechnique => 'Technique';
+
+  @override
+  String get trainingPurposeWork => 'Main work';
+
+  @override
+  String get trainingBlockStart => 'Start block';
+
+  @override
+  String trainingEndNumber(int n) {
+    return 'End $n';
+  }
+
+  @override
+  String trainingEndOfPlan(int n, int plan) {
+    return 'End $n of $plan';
+  }
+
+  @override
+  String get trainingEndDelete => 'Delete this end';
+
+  @override
+  String trainingWas(String scores) {
+    return 'Was: $scores';
+  }
+
+  @override
+  String get trainingMissShort => 'M';
+
+  @override
+  String get trainingUndoArrow => 'Erase the last arrow';
+
+  @override
+  String get trainingAddArrows => 'Add arrows';
+
+  @override
+  String get trainingNoBlocks => 'Add the first block: discipline and distance';
+
+  @override
+  String get trainingFinished => 'Finished';
+
+  @override
+  String get trainingFinishedEmpty =>
+      'No mood or note — you can add them from the menu';
+
+  @override
+  String get trainingLoadError => 'Could not open the diary';
+
+  @override
+  String get trainingRetry => 'Try again';
+
+  @override
+  String get trainingNotFound => 'Training not found';
+
+  @override
+  String get trainingSaveError => 'Could not save — try again';
+
+  @override
+  String get trainingSyncPending =>
+      'Not sent yet — it will go when there is a connection';
+
+  @override
+  String get trainingSyncRejected => 'The server did not accept some entries';
+
+  @override
+  String get trainingSyncLogin => 'Sign in again to send your entries';
 }

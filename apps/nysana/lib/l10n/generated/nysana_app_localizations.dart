@@ -169,12 +169,6 @@ abstract class NysanaAppLocalizations {
   /// **'Regular round-robin league tournaments will appear here: rounds and tables'**
   String get leagueEmpty;
 
-  /// Empty Training section: what will be here.
-  ///
-  /// In en, this message translates to:
-  /// **'Your training diary will appear here, with analytics and a link to your coach'**
-  String get trainingEmpty;
-
   /// Profile tab for a guest: the invitation to sign in.
   ///
   /// In en, this message translates to:
@@ -1014,6 +1008,420 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Your ward is not among this tournament\'s athletes'**
   String get wardTournamentNotEntered;
+
+  /// Training tab for a guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to keep your training diary. It is stored on the phone and works without the internet.'**
+  String get trainingGuest;
+
+  /// Button: start a new training (opens the first block setup).
+  ///
+  /// In en, this message translates to:
+  /// **'Start a training'**
+  String get trainingStart;
+
+  /// Button prefix: start a training with the last block's setup in one tap; followed by the setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as last time'**
+  String get trainingRepeatLast;
+
+  /// Card of a training not finished yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Training in progress'**
+  String get trainingActive;
+
+  /// Action on the card of a training in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get trainingContinue;
+
+  /// Heading of the list of finished trainings.
+  ///
+  /// In en, this message translates to:
+  /// **'Past trainings'**
+  String get trainingHistory;
+
+  /// No finished trainings yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trainings will appear here'**
+  String get trainingNoHistory;
+
+  /// Number of arrows shot.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 arrow} other{{count} arrows}}'**
+  String trainingArrows(int count);
+
+  /// A block's arrows per end, in its title.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} per end'**
+  String trainingArrowsPerEndShort(int count);
+
+  /// Title/button: add a block (discipline, distance).
+  ///
+  /// In en, this message translates to:
+  /// **'New block'**
+  String get trainingNewBlock;
+
+  /// Button: start a new block in the same training.
+  ///
+  /// In en, this message translates to:
+  /// **'Change distance'**
+  String get trainingChangeDistance;
+
+  /// Button: finish the training at any moment.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get trainingFinish;
+
+  /// Title of the end-of-training sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'How did it go?'**
+  String get trainingFinishTitle;
+
+  /// Mood: green.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get trainingMoodGood;
+
+  /// Mood: yellow.
+  ///
+  /// In en, this message translates to:
+  /// **'So-so'**
+  String get trainingMoodOk;
+
+  /// Mood: red.
+  ///
+  /// In en, this message translates to:
+  /// **'Bad'**
+  String get trainingMoodBad;
+
+  /// Optional note at the end of a training.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: feeling, technique'**
+  String get trainingNote;
+
+  /// Tag: the training prepares for a tournament.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a competition'**
+  String get trainingBeforeCompetition;
+
+  /// Hint under the «before a competition» switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Later it is compared with your result there'**
+  String get trainingBeforeCompetitionHint;
+
+  /// Optional tournament name for «before a competition».
+  ///
+  /// In en, this message translates to:
+  /// **'Which tournament'**
+  String get trainingCompetitionLabel;
+
+  /// Save the end-of-training sheet of a finished training.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get trainingSave;
+
+  /// Menu: edit mood, note, tag of a finished training.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit mood and note'**
+  String get trainingEditFinish;
+
+  /// Menu and confirm button: delete the whole training.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete training'**
+  String get trainingDelete;
+
+  /// Confirm sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this training?'**
+  String get trainingDeleteTitle;
+
+  /// Confirm sheet message.
+  ///
+  /// In en, this message translates to:
+  /// **'All its blocks and ends will be deleted on every device. This cannot be undone.'**
+  String get trainingDeleteMessage;
+
+  /// Block kind: ends with a result.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get trainingKindEnds;
+
+  /// Block kind: count arrows only (warm-up, sighting, technique).
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows only'**
+  String get trainingKindCount;
+
+  /// Block setup label.
+  ///
+  /// In en, this message translates to:
+  /// **'Discipline'**
+  String get trainingDiscipline;
+
+  /// Block without a discipline.
+  ///
+  /// In en, this message translates to:
+  /// **'No discipline'**
+  String get trainingDisciplineNone;
+
+  /// Discipline name.
+  ///
+  /// In en, this message translates to:
+  /// **'Jamby'**
+  String get trainingDisciplineJamby;
+
+  /// Discipline name.
+  ///
+  /// In en, this message translates to:
+  /// **'Qalqan'**
+  String get trainingDisciplineQalqan;
+
+  /// Discipline name.
+  ///
+  /// In en, this message translates to:
+  /// **'Puta'**
+  String get trainingDisciplinePuta;
+
+  /// Block setup label.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get trainingDistance;
+
+  /// A distance in metres.
+  ///
+  /// In en, this message translates to:
+  /// **'{m} m'**
+  String trainingDistanceValue(String m);
+
+  /// Chip: type another distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get trainingDistanceOther;
+
+  /// Chip: no distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get trainingDistanceNone;
+
+  /// Field label for another distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Metres, up to 150'**
+  String get trainingDistanceHint;
+
+  /// Error under the distance field.
+  ///
+  /// In en, this message translates to:
+  /// **'From 1 to 150 metres'**
+  String get trainingDistanceError;
+
+  /// Block setup label: how an end is scored.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get trainingScoring;
+
+  /// Scoring: number of hits (Jamby, Qalqan).
+  ///
+  /// In en, this message translates to:
+  /// **'Hit or miss'**
+  String get trainingScoringHits;
+
+  /// Scoring: points per arrow on a zoned target.
+  ///
+  /// In en, this message translates to:
+  /// **'Points 1–10'**
+  String get trainingScoringZones;
+
+  /// Block setup label.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows per end'**
+  String get trainingArrowsPerEnd;
+
+  /// Tooltip: one arrow fewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer'**
+  String get trainingLess;
+
+  /// Tooltip: one arrow more.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get trainingMore;
+
+  /// Block setup label (optional plan).
+  ///
+  /// In en, this message translates to:
+  /// **'Planned ends'**
+  String get trainingPlannedEnds;
+
+  /// Chip: no planned number of ends.
+  ///
+  /// In en, this message translates to:
+  /// **'No plan'**
+  String get trainingPlanNone;
+
+  /// Arrows-only block setup label.
+  ///
+  /// In en, this message translates to:
+  /// **'What for'**
+  String get trainingPurpose;
+
+  /// Block purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm-up'**
+  String get trainingPurposeWarmup;
+
+  /// Block purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Sighting'**
+  String get trainingPurposeSighting;
+
+  /// Block purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Technique'**
+  String get trainingPurposeTechnique;
+
+  /// Block purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Main work'**
+  String get trainingPurposeWork;
+
+  /// Button: add the block with this setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Start block'**
+  String get trainingBlockStart;
+
+  /// The next end, or an end being corrected.
+  ///
+  /// In en, this message translates to:
+  /// **'End {n}'**
+  String trainingEndNumber(int n);
+
+  /// The next end when the block has a plan; may go past the plan.
+  ///
+  /// In en, this message translates to:
+  /// **'End {n} of {plan}'**
+  String trainingEndOfPlan(int n, int plan);
+
+  /// Button in the end correction sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this end'**
+  String get trainingEndDelete;
+
+  /// The old scores of an end being corrected.
+  ///
+  /// In en, this message translates to:
+  /// **'Was: {scores}'**
+  String trainingWas(String scores);
+
+  /// Button/score: a miss (0) on a zoned target.
+  ///
+  /// In en, this message translates to:
+  /// **'M'**
+  String get trainingMissShort;
+
+  /// Tooltip: erase the last entered score.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase the last arrow'**
+  String get trainingUndoArrow;
+
+  /// Label over the +arrows buttons of an arrows-only block.
+  ///
+  /// In en, this message translates to:
+  /// **'Add arrows'**
+  String get trainingAddArrows;
+
+  /// A training with no block yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the first block: discipline and distance'**
+  String get trainingNoBlocks;
+
+  /// Chip on a finished training.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get trainingFinished;
+
+  /// A finished training without mood or note.
+  ///
+  /// In en, this message translates to:
+  /// **'No mood or note — you can add them from the menu'**
+  String get trainingFinishedEmpty;
+
+  /// The diary database failed to open.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the diary'**
+  String get trainingLoadError;
+
+  /// Retry button.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get trainingRetry;
+
+  /// A training link that is not (or no longer) in the diary.
+  ///
+  /// In en, this message translates to:
+  /// **'Training not found'**
+  String get trainingNotFound;
+
+  /// Snackbar when a write to the phone fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save — try again'**
+  String get trainingSaveError;
+
+  /// Diary changes waiting for the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent yet — it will go when there is a connection'**
+  String get trainingSyncPending;
+
+  /// Some diary rows were rejected by the server.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept some entries'**
+  String get trainingSyncRejected;
+
+  /// The session expired; data on the phone is safe.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again to send your entries'**
+  String get trainingSyncLogin;
 }
 
 class _NysanaAppLocalizationsDelegate

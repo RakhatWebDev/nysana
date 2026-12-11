@@ -1,0 +1,249 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nysana_id/nysana_id.dart';
+import 'package:nysana_id/testing.dart';
+import 'package:nysana_sync/nysana_sync.dart';
+
+import '../../support/app_harness.dart';
+import '../../support/strings.dart';
+
+FakeIdRepository _signedIn() => FakeIdRepository(
+  const SignedInSession(userId: 'u1', profile: ProfileNone()),
+);
+
+Future<void> _tapKey(WidgetTester tester, String key) async {
+  final f = find.byKey(ValueKey(key));
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapText(WidgetTester tester, String text) async {
+  final f = find.text(text);
+  await tester.ensureVisible(f.last);
+  await tester.tap(f.last);
+  await tester.pumpAndSettle();
+}
+
+String _total(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey('training-total'))).data!;
+
+void main() {
+  testWidgets('a guest is asked to sign in', (tester) async {
+    await pumpApp(tester, id: FakeIdRepository(), location: '/training');
+    await tester.pumpAndSettle();
+    expect(find.text(trainingPhrase), findsOneWidget);
+    expect(find.text(signInButton), findsOneWidget);
+  });
+
+  testWidgets('Rakhat\'s training: Jamby 30 m, Qalqan 50 m, finish', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    final app = await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Здесь появятся ваши тренировки'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-repeat-last')), findsNothing);
+
+    // «Начать тренировку» → the block sheet starts at Жамбы 30 м, 5 arrows.
+    await _tapKey(tester, 'training-start');
+    expect(find.text('Новый блок'), findsOneWidget);
+    await _tapText(tester, 'Начать блок');
+    expect(app.location, startsWith('/training/s/'));
+    expect(find.text('Жамбы · 30 м · по 5 в подходе'), findsOneWidget);
+    expect(find.text('Подход 1'), findsOneWidget);
+
+    // One tap per end.
+    for (final h in [4, 3, 5]) {
+      await _tapKey(tester, 'training-hits-$h');
+    }
+    expect(find.text('12/15'), findsOneWidget);
+    expect(find.text('Подход 4'), findsOneWidget);
+    expect(_total(tester), '15 стрел');
+
+    // Change distance: Қалқан 50 м, 9 arrows by default, plan 5.
+    await _tapKey(tester, 'training-new-block');
+    await _tapText(tester, 'Қалқан');
+    await _tapText(tester, '50 м');
+    await _tapText(tester, '5');
+    await _tapText(tester, 'Начать блок');
+    expect(find.text('Қалқан · 50 м · по 9 в подходе'), findsOneWidget);
+    expect(find.text('Подход 1 из 5'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-hits-9')), findsOneWidget);
+    await _tapKey(tester, 'training-hits-7');
+    expect(find.text('7/9'), findsOneWidget);
+    expect(_total(tester), '24 стрелы');
+
+    // Fix the first Jamby end: 4 → 2.
+    final firstEnd = find.byWidgetPredicate(
+      (w) => w is ActionChip && (w.label as Text).data == '4',
+    );
+    await tester.tap(firstEnd);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-hits-2')).last);
+    await tester.pumpAndSettle();
+    expect(find.text('10/15'), findsOneWidget);
+
+    // Finish: mood, note, before a competition.
+    await _tapKey(tester, 'training-finish');
+    await _tapKey(tester, 'training-mood-good');
+    await tester.enterText(
+      find.byKey(const ValueKey('training-note')),
+      '50 м ровнее',
+    );
+    await _tapKey(tester, 'training-before-competition');
+    await tester.enterText(
+      find.byKey(const ValueKey('training-competition')),
+      'ALTYN ORDA',
+    );
+    await _tapText(tester, 'Закончить');
+    expect(find.text('Закончена'), findsOneWidget);
+    expect(find.text('Хорошо'), findsOneWidget);
+    expect(find.text('Перед стартом: ALTYN ORDA'), findsOneWidget);
+    expect(find.text('50 м ровнее'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-finish')), findsNothing);
+
+    // The list: the past training and «Как в прошлый раз» with Қалқан.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(app.location, '/training');
+    expect(find.text('24 стрелы'), findsOneWidget);
+    expect(
+      find.textContaining('Қалқан · 50 м · по 9 в подходе  7/9'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Как в прошлый раз: Қалқан · 50 м · по 9 в подходе'),
+      findsOneWidget,
+    );
+
+    // Everything is on the phone, waiting to be sent.
+    final rows = await store.dirty('u1');
+    expect(rows.where((r) => r.table == TrainingTable.ends), hasLength(4));
+  });
+
+  testWidgets('«Как в прошлый раз» is one tap to the first end', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    final channel = TrainingChannel(
+      ownerId: 'u1',
+      store: store,
+      transport: _Offline(),
+    );
+    final seed = TrainingDiary(
+      ownerId: 'u1',
+      store: store,
+      channel: channel,
+      autoSync: false,
+    );
+    final old = await seed.startSession(
+      first: const BlockSetup(
+        kind: BlockKind.ends,
+        disciplineKey: 'jamby',
+        distanceM: 30,
+      ),
+    );
+    await seed.addEnd((await seed.session(old))!.current!.id, hits: 3);
+    await seed.finish(old);
+    await seed.close();
+
+    final app = await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-repeat-last');
+    expect(app.location, startsWith('/training/s/'));
+    await _tapKey(tester, 'training-hits-5');
+    expect(find.text('5/5'), findsOneWidget);
+  });
+
+  testWidgets('zones 1–10: a score per arrow, recorded when full', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, id: _signedIn(), location: '/training');
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapText(tester, 'Без дисциплины');
+    await _tapText(tester, '18 м');
+    await _tapText(tester, 'Очки 1–10');
+    await tester.tap(find.text('3').first);
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Начать блок');
+    await _tapKey(tester, 'training-zone-10');
+    await _tapKey(tester, 'training-zone-9');
+    expect(find.text('10  9  ·'), findsOneWidget);
+    await _tapKey(tester, 'training-zone-0');
+    expect(find.text('19/30'), findsOneWidget);
+    expect(find.text('Подход 2'), findsOneWidget);
+    expect(find.text('·  ·  ·'), findsOneWidget);
+  });
+
+  testWidgets('arrows only: warm-up volume counts', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, id: _signedIn(), location: '/training');
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapText(tester, 'Только стрелы');
+    await _tapText(tester, 'Начать блок');
+    expect(find.text('Разминка · Жамбы · 30 м'), findsOneWidget);
+    await _tapKey(tester, 'training-add-5');
+    await _tapKey(tester, 'training-add-5');
+    await _tapKey(tester, 'training-add--1');
+    expect(_total(tester), '9 стрел');
+  });
+
+  testWidgets('a training is deleted from its menu', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final app = await pumpApp(tester, id: _signedIn(), location: '/training');
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapText(tester, 'Начать блок');
+    await _tapKey(tester, 'training-hits-1');
+    await _tapKey(tester, 'training-menu');
+    await _tapText(tester, 'Удалить тренировку');
+    await _tapText(tester, 'Удалить тренировку');
+    expect(app.location, '/training');
+    expect(find.text('Здесь появятся ваши тренировки'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-repeat-last')), findsNothing);
+  });
+
+  testWidgets('an unknown training link says so', (tester) async {
+    await pumpApp(tester, id: _signedIn(), location: '/training/s/nope');
+    await tester.pumpAndSettle();
+    expect(find.text('Тренировка не найдена'), findsOneWidget);
+  });
+}
+
+final class _Offline implements TrainingTransport {
+  @override
+  Future<Map<String, Object?>> pull(String ownerId, int after, int limit) =>
+      throw const TransportUnavailable('offline');
+
+  @override
+  Future<Map<String, Object?>> push(
+    String ownerId,
+    Map<String, List<Map<String, Object?>>> changes,
+  ) => throw const TransportUnavailable('offline');
+}

@@ -45,10 +45,6 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
       'Здесь появятся регулярные круговые турниры по лигам: туры и таблицы';
 
   @override
-  String get trainingEmpty =>
-      'Здесь появится ваш дневник тренировок с аналитикой и связью с тренером';
-
-  @override
   String get profileGuestInvite =>
       'Войдите, чтобы вести свой профиль и получить номер Nysana ID';
 
@@ -499,4 +495,235 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   @override
   String get wardTournamentNotEntered =>
       'Подопечного нет среди участников этого турнира';
+
+  @override
+  String get trainingGuest =>
+      'Войдите, чтобы вести дневник тренировок. Записи хранятся на телефоне и работают без интернета.';
+
+  @override
+  String get trainingStart => 'Начать тренировку';
+
+  @override
+  String get trainingRepeatLast => 'Как в прошлый раз';
+
+  @override
+  String get trainingActive => 'Тренировка идёт';
+
+  @override
+  String get trainingContinue => 'Продолжить';
+
+  @override
+  String get trainingHistory => 'Прошлые тренировки';
+
+  @override
+  String get trainingNoHistory => 'Здесь появятся ваши тренировки';
+
+  @override
+  String trainingArrows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count стрел',
+      few: '$count стрелы',
+      one: '$count стрела',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String trainingArrowsPerEndShort(int count) {
+    return 'по $count в подходе';
+  }
+
+  @override
+  String get trainingNewBlock => 'Новый блок';
+
+  @override
+  String get trainingChangeDistance => 'Сменить дистанцию';
+
+  @override
+  String get trainingFinish => 'Закончить';
+
+  @override
+  String get trainingFinishTitle => 'Как прошла тренировка?';
+
+  @override
+  String get trainingMoodGood => 'Хорошо';
+
+  @override
+  String get trainingMoodOk => 'Средне';
+
+  @override
+  String get trainingMoodBad => 'Плохо';
+
+  @override
+  String get trainingNote => 'Заметка: ощущения, техника';
+
+  @override
+  String get trainingBeforeCompetition => 'Перед стартом';
+
+  @override
+  String get trainingBeforeCompetitionHint =>
+      'Потом сравним с результатом на турнире';
+
+  @override
+  String get trainingCompetitionLabel => 'К какому турниру';
+
+  @override
+  String get trainingSave => 'Сохранить';
+
+  @override
+  String get trainingEditFinish => 'Изменить итог';
+
+  @override
+  String get trainingDelete => 'Удалить тренировку';
+
+  @override
+  String get trainingDeleteTitle => 'Удалить тренировку?';
+
+  @override
+  String get trainingDeleteMessage =>
+      'Все блоки и подходы удалятся на всех устройствах. Это нельзя отменить.';
+
+  @override
+  String get trainingKindEnds => 'Подходы';
+
+  @override
+  String get trainingKindCount => 'Только стрелы';
+
+  @override
+  String get trainingDiscipline => 'Дисциплина';
+
+  @override
+  String get trainingDisciplineNone => 'Без дисциплины';
+
+  @override
+  String get trainingDisciplineJamby => 'Жамбы';
+
+  @override
+  String get trainingDisciplineQalqan => 'Қалқан';
+
+  @override
+  String get trainingDisciplinePuta => 'Пұта';
+
+  @override
+  String get trainingDistance => 'Дистанция';
+
+  @override
+  String trainingDistanceValue(String m) {
+    return '$m м';
+  }
+
+  @override
+  String get trainingDistanceOther => 'Другая';
+
+  @override
+  String get trainingDistanceNone => 'Не указана';
+
+  @override
+  String get trainingDistanceHint => 'Метров, до 150';
+
+  @override
+  String get trainingDistanceError => 'От 1 до 150 метров';
+
+  @override
+  String get trainingScoring => 'Результат';
+
+  @override
+  String get trainingScoringHits => 'Попал / не попал';
+
+  @override
+  String get trainingScoringZones => 'Очки 1–10';
+
+  @override
+  String get trainingArrowsPerEnd => 'Стрел в подходе';
+
+  @override
+  String get trainingLess => 'Меньше';
+
+  @override
+  String get trainingMore => 'Больше';
+
+  @override
+  String get trainingPlannedEnds => 'План подходов';
+
+  @override
+  String get trainingPlanNone => 'Без плана';
+
+  @override
+  String get trainingPurpose => 'Что это';
+
+  @override
+  String get trainingPurposeWarmup => 'Разминка';
+
+  @override
+  String get trainingPurposeSighting => 'Пристрелка';
+
+  @override
+  String get trainingPurposeTechnique => 'Техника';
+
+  @override
+  String get trainingPurposeWork => 'Работа';
+
+  @override
+  String get trainingBlockStart => 'Начать блок';
+
+  @override
+  String trainingEndNumber(int n) {
+    return 'Подход $n';
+  }
+
+  @override
+  String trainingEndOfPlan(int n, int plan) {
+    return 'Подход $n из $plan';
+  }
+
+  @override
+  String get trainingEndDelete => 'Удалить подход';
+
+  @override
+  String trainingWas(String scores) {
+    return 'Было: $scores';
+  }
+
+  @override
+  String get trainingMissShort => 'М';
+
+  @override
+  String get trainingUndoArrow => 'Стереть стрелу';
+
+  @override
+  String get trainingAddArrows => 'Добавить стрелы';
+
+  @override
+  String get trainingNoBlocks => 'Добавьте первый блок: дисциплина и дистанция';
+
+  @override
+  String get trainingFinished => 'Закончена';
+
+  @override
+  String get trainingFinishedEmpty =>
+      'Без самочувствия и заметки — их можно добавить в меню';
+
+  @override
+  String get trainingLoadError => 'Не удалось открыть дневник';
+
+  @override
+  String get trainingRetry => 'Повторить';
+
+  @override
+  String get trainingNotFound => 'Тренировка не найдена';
+
+  @override
+  String get trainingSaveError => 'Не удалось сохранить — попробуйте ещё раз';
+
+  @override
+  String get trainingSyncPending =>
+      'Ещё не отправлено — уйдёт, когда появится связь';
+
+  @override
+  String get trainingSyncRejected => 'Сервер не принял часть записей';
+
+  @override
+  String get trainingSyncLogin => 'Войдите снова, чтобы отправить записи';
 }
