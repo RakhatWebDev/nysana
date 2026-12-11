@@ -249,12 +249,14 @@ class PersonCard {
     this.mergedIntoPerson,
     this.mergedFrom = const [],
     this.requests = const [],
+    this.nameHide,
   });
 
   factory PersonCard.fromJson(Map<String, dynamic> json) {
     final owner = json['owner'];
     final into = json['merged_into_person'];
     final names = json['names'] as Map<String, dynamic>? ?? const {};
+    final hide = json['name_hide'];
     return PersonCard(
       brief: PersonBrief.fromJson(json),
       familyName: json['family_name'] as String,
@@ -288,6 +290,7 @@ class PersonCard {
         for (final r in (json['requests'] as List<dynamic>? ?? const []))
           ProfileRequest.fromJson(r as Map<String, dynamic>),
       ],
+      nameHide: hide is Map<String, dynamic> ? NameHide.fromJson(hide) : null,
     );
   }
 
@@ -309,6 +312,32 @@ class PersonCard {
   final PersonBrief? mergedIntoPerson;
   final List<PersonBrief> mergedFrom;
   final List<ProfileRequest> requests;
+
+  /// Set when the operator hid the person's name on request (for a merged
+  /// duplicate: the hide of its merge tree). Null — the usual rules apply.
+  final NameHide? nameHide;
+}
+
+/// The operator hid a person's name on request: in tables the person is
+/// «Участник № N», place and score stay; no personal page. Beats both the
+/// organizer basis and the person's own consent.
+@immutable
+class NameHide {
+  const NameHide({required this.hiddenAt, this.note, this.email});
+
+  factory NameHide.fromJson(Map<String, dynamic> json) => NameHide(
+    hiddenAt: DateTime.parse(json['hidden_at'] as String),
+    note: json['note'] as String?,
+    email: json['email'] as String?,
+  );
+
+  final DateTime hiddenAt;
+
+  /// Who asked and how, as the operator wrote it.
+  final String? note;
+
+  /// The operator who hid it.
+  final String? email;
 }
 
 String _joinName(Map<String, dynamic> form) => [

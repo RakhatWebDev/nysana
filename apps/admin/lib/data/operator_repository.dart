@@ -31,6 +31,7 @@ enum OpError {
   rowDuplicate,
   unknownList,
   profileOwned,
+  hideInvalid,
   unknown,
 }
 
@@ -90,6 +91,14 @@ abstract interface class OperatorRepository {
   });
 
   Future<OpResult<void>> unmerge(String personId);
+
+  /// Hides the person's name in results and the personal page ([hidden]),
+  /// or shows it again. [note] — who asked and how (optional, ≤ 500).
+  Future<OpResult<void>> setNameHidden(
+    String personId, {
+    required bool hidden,
+    String? note,
+  });
 }
 
 final operatorRepositoryProvider = Provider<OperatorRepository>(

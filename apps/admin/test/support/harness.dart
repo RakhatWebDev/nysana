@@ -91,5 +91,7 @@ List<ProfileRequest> fixtureRequests() => [
 ];
 
 /// A person card as the local Supabase stack returned it.
-PersonCard fixtureCard() =>
-    PersonCard.fromJson(_fixture('operator_person')! as Map<String, dynamic>);
+PersonCard fixtureCard() => PersonCard.fromJson(fixtureCardJson());
+
+Map<String, dynamic> fixtureCardJson() =>
+    _fixture('operator_person')! as Map<String, dynamic>;

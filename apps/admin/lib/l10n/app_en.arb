@@ -375,5 +375,50 @@
   "opErrorRowPersonInvalid": "The chosen registry record no longer exists or was merged. Compare again.",
   "opErrorRowDuplicate": "The same person is chosen for two rows.",
   "opErrorUnknownList": "This list does not exist.",
-  "opErrorProfileOwned": "The profile is already taken: no code is needed."
+  "opErrorProfileOwned": "The profile is already taken: no code is needed.",
+  "opErrorHideInvalid": "The note is at most 500 characters.",
+  "personNameSection": "Name in results",
+  "personNameShown": "Shown by the usual rules (the person's consent or the tournament organizer's basis).",
+  "personNameHiddenSince": "Hidden on request since {date} · {email}",
+  "@personNameHiddenSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "personNameHiddenNote": "Note: {note}",
+  "@personNameHiddenNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "personHideName": "Hide the name",
+  "personShowName": "Show the name",
+  "hideNameTitle": "Hide the name of {name}?",
+  "@hideNameTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hideNameMessage": "Tables and brackets of every tournament will show «Participant No. N»; place and score stay. The personal page stops opening. Hiding beats both consent and the organizer's basis.",
+  "hideNameNoteLabel": "Who asked and how (optional)",
+  "hiddenToast": "Name hidden",
+  "showNameTitle": "Show the name of {name}?",
+  "@showNameTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "showNameMessage": "The name will be visible by the usual rules again: the person's consent or the tournament organizer's basis. Do this only if the person asked.",
+  "shownToast": "Name shown again"
 }
