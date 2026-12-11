@@ -104,6 +104,25 @@ final class SupabaseOperatorRepository implements OperatorRepository {
     () => _client.rpc<void>('unmerge_person', params: {'p_id': personId}),
   );
 
+  @override
+  Future<OpResult<void>> setNameHidden(
+    String personId, {
+    required bool hidden,
+    String? note,
+  }) {
+    final trimmed = note?.trim();
+    return _guard(
+      () => _client.rpc<void>(
+        'operator_set_name_hidden',
+        params: {
+          'p_person': personId,
+          'p_hidden': hidden,
+          'p_note': trimmed == null || trimmed.isEmpty ? null : trimmed,
+        },
+      ),
+    );
+  }
+
   Future<OpResult<T>> _guard<T>(Future<T> Function() call) async {
     try {
       return OpOk(await call());
@@ -146,6 +165,7 @@ const _raised = <String, OpError>{
   'row_duplicate': OpError.rowDuplicate,
   'unknown_list': OpError.unknownList,
   'profile_owned': OpError.profileOwned,
+  'hide_invalid': OpError.hideInvalid,
 };
 
 /// The file row a list import failed on: the server puts it in `detail`.

@@ -1,8 +1,37 @@
 name: db
+# Runs only when its code or a dependency changes, and on push only for
+# main: a pull request already runs it for its branch (Actions minutes).
 on:
   push:
     branches: [main]
+    paths:
+      - .github/workflows/db.yml
+      - supabase/**
+      - server/**
+      - packages/core/**
+      - packages/sync/**
+      - packages/id/**
+      - packages/competitions/**
+      - tools/atyrau/**
+      - package.json
+      - package-lock.json
   pull_request:
+    paths:
+      - .github/workflows/db.yml
+      - supabase/**
+      - server/**
+      - packages/core/**
+      - packages/sync/**
+      - packages/id/**
+      - packages/competitions/**
+      - tools/atyrau/**
+      - package.json
+      - package-lock.json
+  workflow_dispatch: {}
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   db:

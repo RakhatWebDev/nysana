@@ -147,4 +147,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(ops.calls, contains('unmerge(old)'));
   });
+
+  testWidgets('hide the name: note, confirm, hide', (tester) async {
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/${card.brief.id}',
+    );
+    expect(
+      find.textContaining('Показывается по общим правилам'),
+      findsOneWidget,
+    );
+    expect(find.text('Показать имя'), findsNothing);
+    await tester.tap(find.text('Скрыть имя'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextField)),
+      ' попросила мама ',
+    );
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('Скрыть имя')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      ops.calls,
+      contains(
+        'setNameHidden(${card.brief.id}, hidden: true, note: попросила мама)',
+      ),
+    );
+    expect(find.text('Имя скрыто'), findsOneWidget);
+  });
+
+  testWidgets('a hidden name shows who and when, and offers Show the name', (
+    tester,
+  ) async {
+    final hidden = PersonCard(
+      brief: card.brief,
+      familyName: card.familyName,
+      givenName: card.givenName,
+      createdAt: card.createdAt,
+      nameHide: NameHide(
+        hiddenAt: DateTime(2026, 12, 11),
+        note: 'попросила мама',
+        email: 'op@example.kz',
+      ),
+    );
+    ops.cards[card.brief.id] = hidden;
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/${card.brief.id}',
+    );
+    expect(
+      find.text('Скрыто по просьбе с 11.12.2026 · op@example.kz'),
+      findsOneWidget,
+    );
+    expect(find.text('Заметка: попросила мама'), findsOneWidget);
+    expect(find.text('Скрыть имя'), findsNothing);
+    await tester.tap(find.text('Показать имя'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ConfirmSheet),
+        matching: find.text('Показать имя'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      ops.calls,
+      contains('setNameHidden(${card.brief.id}, hidden: false, note: null)'),
+    );
+    expect(find.text('Имя снова показывается'), findsOneWidget);
+  });
+
+  testWidgets('a merged duplicate has no hide button', (tester) async {
+    ops.cards['old'] = PersonCard(
+      brief: _merged,
+      familyName: 'Тестова',
+      givenName: 'Айгерим',
+      createdAt: DateTime(2026),
+      mergedIntoPerson: _dup,
+    );
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/old',
+    );
+    expect(find.text('Скрыть имя'), findsNothing);
+    expect(find.text('Показать имя'), findsNothing);
+  });
 }

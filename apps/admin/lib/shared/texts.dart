@@ -31,6 +31,7 @@ extension AdminTexts on AdminLocalizations {
     OpError.rowDuplicate => opErrorRowDuplicate,
     OpError.unknownList => opErrorUnknownList,
     OpError.profileOwned => opErrorProfileOwned,
+    OpError.hideInvalid => opErrorHideInvalid,
     OpError.unknown => opErrorUnknown,
   };
 
