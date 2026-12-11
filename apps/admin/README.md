@@ -12,7 +12,11 @@ again on every call.
 - **Люди** — search by name (every word, any of the kk/ru/latin forms) or by
   number (`KZ-10001`, `10001`); the operator's card with the birth date,
   account, managers, merges and requests; merge a duplicate into the record
-  that stays, and undo a merge.
+  that stays, and undo a merge; **Скрыть имя** / **Показать имя** when a
+  person asks (task T07): tables show «Участник № N» with place and score,
+  no personal page; the hide beats both the organizer's basis and the
+  person's own consent, covers the whole merge tree, and an optional note
+  records who asked.
 
 Stage 2 adds the tournament builder to this app.
 
@@ -29,7 +33,10 @@ Server side: `supabase/migrations/20261209000200_operator_console.sql`
 (`operator_profile_requests`, `operator_pending_count`,
 `operator_find_people`, `operator_person`, guarded `merge_person` /
 `unmerge_person`), tested by `supabase/tests/operator_console.test.sql`.
-Approval is the existing `resolve_profile_request`.
+Approval is the existing `resolve_profile_request`. The name hide:
+`supabase/migrations/20261211000500_name_hide.sql`
+(`operator_set_name_hidden`, `name_hide` on `operator_person`), tested by
+`supabase/tests/name_hide.test.sql`.
 
 ## Commands
 

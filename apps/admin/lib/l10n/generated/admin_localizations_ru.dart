@@ -581,4 +581,57 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get opErrorProfileOwned => 'Профиль уже забран — код не нужен.';
+
+  @override
+  String get opErrorHideInvalid => 'Заметка — не длиннее 500 знаков.';
+
+  @override
+  String get personNameSection => 'Имя в результатах';
+
+  @override
+  String get personNameShown =>
+      'Показывается по общим правилам (согласие человека или основание организатора турнира).';
+
+  @override
+  String personNameHiddenSince(String date, String email) {
+    return 'Скрыто по просьбе с $date · $email';
+  }
+
+  @override
+  String personNameHiddenNote(String note) {
+    return 'Заметка: $note';
+  }
+
+  @override
+  String get personHideName => 'Скрыть имя';
+
+  @override
+  String get personShowName => 'Показать имя';
+
+  @override
+  String hideNameTitle(String name) {
+    return 'Скрыть имя $name?';
+  }
+
+  @override
+  String get hideNameMessage =>
+      'В таблицах и сетках всех турниров будет «Участник № N», место и счёт останутся. Личная страница перестанет открываться. Скрытие сильнее согласия и основания организатора.';
+
+  @override
+  String get hideNameNoteLabel => 'Кто попросил и как (необязательно)';
+
+  @override
+  String get hiddenToast => 'Имя скрыто';
+
+  @override
+  String showNameTitle(String name) {
+    return 'Показать имя $name?';
+  }
+
+  @override
+  String get showNameMessage =>
+      'Имя снова будет видно по общим правилам: по согласию человека или по основанию организатора турнира. Делайте это, только если человек сам попросил.';
+
+  @override
+  String get shownToast => 'Имя снова показывается';
 }

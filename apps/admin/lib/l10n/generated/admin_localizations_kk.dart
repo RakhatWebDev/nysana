@@ -582,4 +582,57 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get opErrorProfileOwned => 'Профиль алынған — код керек емес.';
+
+  @override
+  String get opErrorHideInvalid => 'Жазба 500 таңбадан аспауы керек.';
+
+  @override
+  String get personNameSection => 'Нәтижелердегі есім';
+
+  @override
+  String get personNameShown =>
+      'Жалпы ережемен көрсетіледі (адамның келісімі не турнир ұйымдастырушысының негізі).';
+
+  @override
+  String personNameHiddenSince(String date, String email) {
+    return 'Өтініш бойынша $date бастап жасырылған · $email';
+  }
+
+  @override
+  String personNameHiddenNote(String note) {
+    return 'Жазба: $note';
+  }
+
+  @override
+  String get personHideName => 'Есімді жасыру';
+
+  @override
+  String get personShowName => 'Есімді көрсету';
+
+  @override
+  String hideNameTitle(String name) {
+    return '$name есімін жасыру керек пе?';
+  }
+
+  @override
+  String get hideNameMessage =>
+      'Барлық турнирдің кестелері мен торларында «Қатысушы № N» тұрады, орны мен есебі қалады. Жеке парақ ашылмайды. Жасыру келісімнен де, ұйымдастырушы негізінен де күшті.';
+
+  @override
+  String get hideNameNoteLabel => 'Кім және қалай сұрады (міндетті емес)';
+
+  @override
+  String get hiddenToast => 'Есім жасырылды';
+
+  @override
+  String showNameTitle(String name) {
+    return '$name есімін көрсету керек пе?';
+  }
+
+  @override
+  String get showNameMessage =>
+      'Есім қайтадан жалпы ережемен көрінеді: адамның келісімі не турнир ұйымдастырушысының негізі бойынша. Мұны тек адамның өзі сұраса ғана жасаңыз.';
+
+  @override
+  String get shownToast => 'Есім қайта көрсетіледі';
 }
