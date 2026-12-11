@@ -1,5 +1,16 @@
 name: edge
-on: [push, pull_request]
+# Runs only when its code changes, and on push only for main (Actions minutes).
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/edge.yml
+      - apps/nysana/edge/**
+  pull_request:
+    paths:
+      - .github/workflows/edge.yml
+      - apps/nysana/edge/**
+  workflow_dispatch: {}
 
 jobs:
   edge:
