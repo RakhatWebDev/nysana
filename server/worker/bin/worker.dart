@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:nysana_worker/src/app.dart';
 import 'package:nysana_worker/src/config.dart';
 import 'package:nysana_worker/src/log.dart';
+import 'package:nysana_worker/src/signals.dart';
 
-/// Точка входа контейнера: конфигурация из окружения, `SIGTERM`/`SIGINT` —
+/// Точка входа контейнера: конфигурация из окружения, `SIGTERM`/`SIGINT`
+/// (на Windows — только `SIGINT`, см. [stopSignals]) —
 /// штатная остановка (код 0), остальные коды — [ExitCode].
 Future<void> main() async {
   final log = Log(stdout);
@@ -22,8 +24,8 @@ Future<void> main() async {
   }
 
   final subs = [
-    ProcessSignal.sigterm.watch().listen(onSignal),
-    ProcessSignal.sigint.watch().listen(onSignal),
+    for (final signal in stopSignals(isWindows: Platform.isWindows))
+      signal.watch().listen(onSignal),
   ];
   final code = await runWorker(config, log: log, stop: stop.future);
   for (final s in subs) {
