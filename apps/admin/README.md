@@ -34,7 +34,7 @@ Server side: `supabase/migrations/20261209000200_operator_console.sql`
 `operator_find_people`, `operator_person`, guarded `merge_person` /
 `unmerge_person`), tested by `supabase/tests/operator_console.test.sql`.
 Approval is the existing `resolve_profile_request`. The name hide:
-`supabase/migrations/20261211000500_name_hide.sql`
+`supabase/migrations/20261211001100_name_hide.sql`
 (`operator_set_name_hidden`, `name_hide` on `operator_person`), tested by
 `supabase/tests/name_hide.test.sql`.
 
