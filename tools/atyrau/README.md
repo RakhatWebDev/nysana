@@ -138,7 +138,8 @@ dart run bin/atyrau.dart import <export> --live --registration registration.csv 
 
 or `scripts/live_sync.ps1` (export → import → delete the export, every 15
 minutes or `-Once`). `--live` links ALTYN ORDA athletes to the announced
-people (a `nysanaId` field on the athlete, else exactly one registration row
+people (the athlete's `nysanaId` field, which ALTYN ORDA's CSV import fills
+from the `NysanaId` column, else exactly one registration row
 with the same FullName, Country and Category), resends known events with
 their journal time (an unchanged result is a `duplicate`; a
 `duplicate_mismatch` is a result changed in ALTYN ORDA after the transfer and
