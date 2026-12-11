@@ -79,4 +79,14 @@ final class FakeOperatorRepository implements OperatorRepository {
     calls.add('unmerge($personId)');
     return commandResult;
   }
+
+  @override
+  Future<OpResult<void>> setNameHidden(
+    String personId, {
+    required bool hidden,
+    String? note,
+  }) async {
+    calls.add('setNameHidden($personId, hidden: $hidden, note: $note)');
+    return commandResult;
+  }
 }

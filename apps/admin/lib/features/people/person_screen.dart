@@ -10,9 +10,11 @@ import '../../l10n/generated/admin_localizations.dart';
 import '../../shared/person_tile.dart';
 import '../../shared/texts.dart';
 import 'merge_dialog.dart';
+import 'name_hide_dialog.dart';
 
 /// The operator's card of one person: every field, names, account,
-/// managers, merges both ways, requests; Merge… and Undo the merge.
+/// managers, merges both ways, requests, name in results; Merge…, Undo the
+/// merge, Hide / Show the name.
 class PersonScreen extends ConsumerStatefulWidget {
   const PersonScreen({super.key, required this.personId});
 
@@ -75,6 +77,37 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     await _act(
       () => ref.read(operatorRepositoryProvider).unmerge(card.brief.id),
       l10n.unmergedToast,
+    );
+  }
+
+  Future<void> _hideName(PersonCard card) async {
+    final l10n = AdminLocalizations.of(context);
+    final note = await showHideNameDialog(context, card.brief);
+    if (note == null || !mounted) return;
+    await _act(
+      () => ref
+          .read(operatorRepositoryProvider)
+          .setNameHidden(card.brief.id, hidden: true, note: note),
+      l10n.hiddenToast,
+    );
+  }
+
+  Future<void> _showName(PersonCard card) async {
+    final l10n = AdminLocalizations.of(context);
+    final ok = await showConfirmSheet(
+      context,
+      title: l10n.showNameTitle(
+        '${card.brief.nysanaNo} ${card.brief.displayName}',
+      ),
+      message: l10n.showNameMessage,
+      confirmLabel: l10n.personShowName,
+    );
+    if (!ok) return;
+    await _act(
+      () => ref
+          .read(operatorRepositoryProvider)
+          .setNameHidden(card.brief.id, hidden: false),
+      l10n.shownToast,
     );
   }
 
@@ -181,6 +214,19 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                   '${m.endedAt == null ? l10n.managerSince(l10n.date(m.createdAt)) : l10n.managerEnded(l10n.date(m.endedAt!))}',
                 ),
           ]),
+          section(l10n.personNameSection, [
+            if (card.nameHide case final hide?) ...[
+              Text(
+                l10n.personNameHiddenSince(
+                  l10n.date(hide.hiddenAt),
+                  l10n.email(hide.email),
+                ),
+              ),
+              if (hide.note case final note?)
+                Text(l10n.personNameHiddenNote(note)),
+            ] else
+              Text(l10n.personNameShown),
+          ]),
           if (card.mergedIntoPerson case final into?)
             section(l10n.personMergedInto, [
               PersonTile(
@@ -229,6 +275,24 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                   loading: _busy,
                   onPressed: _busy ? null : () => _merge(card),
                 ),
+              // Only at the root of a merge tree: a duplicate shows the
+              // tree's hide, and its survivor's card has the button.
+              if (!p.isMerged && !p.anonymized)
+                card.nameHide == null
+                    ? NysanaButton(
+                        label: l10n.personHideName,
+                        icon: Icons.visibility_off_outlined,
+                        variant: NysanaButtonVariant.secondary,
+                        loading: _busy,
+                        onPressed: _busy ? null : () => _hideName(card),
+                      )
+                    : NysanaButton(
+                        label: l10n.personShowName,
+                        icon: Icons.visibility_outlined,
+                        variant: NysanaButtonVariant.secondary,
+                        loading: _busy,
+                        onPressed: _busy ? null : () => _showName(card),
+                      ),
             ],
           ),
         ],

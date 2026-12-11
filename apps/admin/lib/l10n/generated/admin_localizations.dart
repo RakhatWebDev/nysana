@@ -1107,6 +1107,90 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'The profile is already taken: no code is needed.'**
   String get opErrorProfileOwned;
+
+  /// No description provided for @opErrorHideInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The note is at most 500 characters.'**
+  String get opErrorHideInvalid;
+
+  /// No description provided for @personNameSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Name in results'**
+  String get personNameSection;
+
+  /// No description provided for @personNameShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown by the usual rules (the person\'s consent or the tournament organizer\'s basis).'**
+  String get personNameShown;
+
+  /// No description provided for @personNameHiddenSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden on request since {date} · {email}'**
+  String personNameHiddenSince(String date, String email);
+
+  /// No description provided for @personNameHiddenNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: {note}'**
+  String personNameHiddenNote(String note);
+
+  /// No description provided for @personHideName.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the name'**
+  String get personHideName;
+
+  /// No description provided for @personShowName.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the name'**
+  String get personShowName;
+
+  /// No description provided for @hideNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the name of {name}?'**
+  String hideNameTitle(String name);
+
+  /// No description provided for @hideNameMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Tables and brackets of every tournament will show «Participant No. N»; place and score stay. The personal page stops opening. Hiding beats both consent and the organizer\'s basis.'**
+  String get hideNameMessage;
+
+  /// No description provided for @hideNameNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Who asked and how (optional)'**
+  String get hideNameNoteLabel;
+
+  /// No description provided for @hiddenToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Name hidden'**
+  String get hiddenToast;
+
+  /// No description provided for @showNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the name of {name}?'**
+  String showNameTitle(String name);
+
+  /// No description provided for @showNameMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The name will be visible by the usual rules again: the person\'s consent or the tournament organizer\'s basis. Do this only if the person asked.'**
+  String get showNameMessage;
+
+  /// No description provided for @shownToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Name shown again'**
+  String get shownToast;
 }
 
 class _AdminLocalizationsDelegate
