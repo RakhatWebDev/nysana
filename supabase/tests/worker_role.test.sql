@@ -11,7 +11,7 @@ select ok(
 
 select is(
   (select value from public.platform_setting where key = 'schema_version'),
-  '"4.5"'::jsonb,
+  '"4.6"'::jsonb,
   'schema_version is set for this subproject');
 
 -- helpers.psql выдаёт служебным ролям USAGE на extensions (для pgTAP);
