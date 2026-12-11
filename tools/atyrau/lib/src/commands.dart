@@ -1,3 +1,4 @@
+import 'announce.dart';
 import 'cli.dart';
 import 'compare.dart';
 import 'import/command.dart';
@@ -11,6 +12,7 @@ import 'synth.dart';
 final Map<String, CommandHandler> commandHandlers = {
   'precheck': precheckCommand,
   'import': importCommand,
+  'announce': announceCommand,
   'recompute': recomputeCommand,
   'compare': compareCommand,
   'run': runCommand,

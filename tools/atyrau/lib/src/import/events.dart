@@ -142,9 +142,18 @@ class _Ctx {
             sent[o.result.eventId]?['stage_id'] == stage)
           '${o.key} ${o.result.status} ${o.result.detail ?? ''}'.trim(),
     ];
+    final changed = [
+      for (final o in log.outcomes)
+        if (o.result.status == 'duplicate_mismatch' &&
+            sent[o.result.eventId]?['stage_id'] == stage)
+          o.key,
+    ];
     final reasons = [
       if (badProtests.isNotEmpty)
         'protest events not accepted: ${badProtests.join(', ')}',
+      if (changed.isNotEmpty)
+        'results changed in ALTYN ORDA after they were carried over: '
+            '${changed.join(', ')}',
       if (flags.isNotEmpty) 'core flags ${flags.join(', ')}',
     ];
     if (reasons.isEmpty) return true;
@@ -193,6 +202,8 @@ class _Ctx {
   ) => _Pending(key, type, envelope(key, type, stage, payload, at));
 
   Future<List<EventOutcome>> send(List<_Pending> events) async {
+    if (events.isEmpty) return const [];
+    if (plan.live) await _journalTimes(events);
     for (final e in events) {
       sent[e.envelope['event_id']! as String] = e.envelope;
     }
@@ -203,6 +214,31 @@ class _Ctx {
     ];
     log.outcomes.addAll(out);
     return out;
+  }
+
+  /// `import --live`: an event already in the journal is resent with the
+  /// journal's `client_recorded_at`. The time is part of the event hash and
+  /// the old app's `lastEnteredAt` moves with every end, so without this an
+  /// unchanged result would be a `duplicate_mismatch`; with it, a mismatch
+  /// means the result itself changed in ALTYN ORDA after it was carried
+  /// over. Read through the worker's (login) connection: `nysana_import`
+  /// does not read the journal.
+  Future<void> _journalTimes(List<_Pending> events) async {
+    final ids = [for (final e in events) e.envelope['event_id']! as String];
+    final r = await worker.reader.execute(
+      Sql.named(
+        'select event_id::text, client_recorded_at from public.event_log '
+        'where event_id = any(@ids::uuid[])',
+      ),
+      parameters: {'ids': ids},
+    );
+    final at = {
+      for (final row in r) row[0]! as String: (row[1]! as DateTime).toUtc(),
+    };
+    for (final e in events) {
+      final t = at[e.envelope['event_id']];
+      if (t != null) e.envelope['client_recorded_at'] = t.toIso8601String();
+    }
   }
 
   Future<List<Map<String, Object?>>> rows(
@@ -235,8 +271,10 @@ Future<EventLog> importEvents({
   required StructureIds st,
   required PrecheckDecisions decisions,
   ProtocolSet? expected,
+  bool finalRun = false,
 }) async {
   final x = _Ctx(session, worker, plan, st, decisions, expected);
+  final live = plan.live;
   for (final p in plan.programs) {
     x.log.stageLabels[st.qualificationStage(p.discipline, p.category)] =
         '${p.key} qualification';
@@ -245,18 +283,37 @@ Future<EventLog> importEvents({
   }
   final protests = _Protests(x);
 
+  // Live: a programme whose qualification has no end yet is not started.
+  final programs = [
+    for (final p in plan.programs)
+      if (!live ||
+          p.athleteIds.any(
+            (id) => endsOf(plan.athletes[id]!, p.discipline).isNotEmpty,
+          ))
+        p
+      else
+        ?_skip(x, p),
+  ];
+
   // 1. Qualification scores.
   final qualification = <_Pending>[];
   final lastEnd = <(Discipline, String), (int, DateTime)>{};
-  for (final p in plan.programs) {
+  for (final p in programs) {
     qualification.addAll(_qualificationEvents(x, p, protests, lastEnd));
   }
   await x.send(qualification);
   await worker.catchUp(x.t);
 
+  // Live: only a finished qualification goes on to ties, certification and
+  // the bracket.
+  final finished = [
+    for (final p in programs)
+      if (!live || _qualificationOver(x, p, finalRun: finalRun)) p,
+  ];
+
   // 2. Ties the core reports, then the fold again.
   final ties = <_Pending>[];
-  for (final p in plan.programs) {
+  for (final p in finished) {
     ties.addAll(await _tieEvents(x, p));
   }
   if (ties.isNotEmpty) {
@@ -266,11 +323,20 @@ Future<EventLog> importEvents({
 
   // 3. Qualification protests; the fold sees them before the flags and the
   // seeds are read; certification only of clean stages.
-  await x.send(protests.qualification(lastEnd));
+  // Live: a protest on a qualification still in play waits for its end (the
+  // old app files it on the athlete, the import on the athlete's last end).
+  final over = {for (final p in finished) (p.discipline, p.category)};
+  await x.send(
+    protests.qualification({
+      for (final MapEntry(:key, :value) in lastEnd.entries)
+        if (over.contains((key.$1, plan.athletes[key.$2]!.category)))
+          key: value,
+    }),
+  );
   await worker.catchUp(x.t);
   final certify = <_Pending>[];
   final started = <ProgramPlan>[];
-  for (final p in plan.programs) {
+  for (final p in finished) {
     final stage = st.qualificationStage(p.discipline, p.category);
     final flags = await x.flagsOf(stage);
     _reportBoundaryScores(x, p, flags);
@@ -314,7 +380,9 @@ Future<EventLog> importEvents({
     await worker.catchUp(x.t);
     final events = <_Pending>[];
     for (final b in okBrackets) {
-      events.addAll(await b.roundEvents(r, protests));
+      events.addAll(
+        await b.roundEvents(r, protests, finalNotPlayed: !live || finalRun),
+      );
     }
     await x.send(events);
   }
@@ -322,6 +390,14 @@ Future<EventLog> importEvents({
   await worker.catchUp(x.t);
   final certifyBrackets = <_Pending>[];
   for (final b in okBrackets) {
+    if (live && !finalRun && !b.over) {
+      x.log.note(
+        'in_progress',
+        '${b.p.key} bracket',
+        'not every match is finished yet: not certified',
+      );
+      continue;
+    }
     final flags = await x.flagsOf(b.stage);
     if (!x.certifiable(b.stage, '${b.p.key} bracket', flags, null)) continue;
     certifyBrackets.add(
@@ -337,12 +413,21 @@ Future<EventLog> importEvents({
   await x.send(certifyBrackets);
   protests.reportLeftovers();
 
-  // 5. Close the tournament; the flags after the last fold.
-  await session.query(
-    "update public.tournament set status = 'closed' "
-    "where id = @t::uuid and status <> 'closed'",
-    {'t': x.t},
-  );
+  // 5. Close the tournament (live: running until --final); the flags after
+  // the last fold.
+  if (!live || finalRun) {
+    await session.query(
+      "update public.tournament set status = 'closed' "
+      "where id = @t::uuid and status <> 'closed'",
+      {'t': x.t},
+    );
+  } else {
+    await session.query(
+      "update public.tournament set status = 'running' "
+      "where id = @t::uuid and status in ('draft', 'entries_open')",
+      {'t': x.t},
+    );
+  }
   await worker.catchUp(x.t);
   for (final stage in x.log.stageLabels.keys) {
     final f = await x.flagsOf(stage);
@@ -372,6 +457,61 @@ Future<EventLog> importEvents({
 
 bool _accepted(_Ctx x, String key) =>
     x.log.outcomes.any((o) => o.key == key && o.result.ok);
+
+/// Live: a programme not started yet (no end in ALTYN ORDA).
+ProgramPlan? _skip(_Ctx x, ProgramPlan p) {
+  x.log.note(
+    'in_progress',
+    '${p.key} qualification',
+    'no end entered yet: not started',
+  );
+  return null;
+}
+
+/// The number of qualification ends of [d] (the preset's).
+int qualificationEnds(Discipline d) {
+  final stage = (importedParams(d)['stages']! as List).first as Map;
+  return (stage['params']! as Map)['ends']! as int;
+}
+
+/// Live: whether the qualification of [p] is over. Over: every athlete has
+/// all ends, or ALTYN ORDA already has bracket matches of the programme (the
+/// old app builds the bracket after the qualification), or [finalRun].
+/// Still going: noted. An athlete of a finished qualification without a
+/// single end stays in the field without a result (the core ranks it below
+/// everyone; it sends no `dns`: the legacy status is for brackets only).
+bool _qualificationOver(_Ctx x, ProgramPlan p, {required bool finalRun}) {
+  final d = p.discipline;
+  final all = qualificationEnds(d);
+  final ends = {
+    for (final id in p.athleteIds) id: endsOf(x.plan.athletes[id]!, d).length,
+  };
+  final done = ends.values.where((n) => n >= all).length;
+  final bracket = x.ex.matches.keys.any((id) {
+    final m = parseMatchId(id);
+    return m != null && m.discipline == d && m.category == p.category;
+  });
+  if (done < ends.length && !bracket && !finalRun) {
+    x.log.note(
+      'in_progress',
+      '${p.key} qualification',
+      '$done of ${ends.length} athletes have all $all ends: ties, '
+          'certification and the bracket wait',
+    );
+    return false;
+  }
+  for (final MapEntry(key: id, value: n) in ends.entries) {
+    if (n >= all) continue;
+    x.log.note(
+      'not_played',
+      'athletes/$id',
+      n == 0
+          ? '${p.key}: no end in a finished qualification (did not start)'
+          : '${p.key}: $n of $all ends when the qualification ended',
+    );
+  }
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // Qualification
@@ -425,6 +565,7 @@ List<_Pending> _qualificationEvents(
     if (first == null || at.isBefore(first)) first = at;
     final ends = endsOf(x.plan.athletes[id]!, d);
     final numbers = ends.keys.toList()..sort();
+    if (numbers.isEmpty) continue; // live: in the field, not shot yet
     lastEnd[(d, id)] = (numbers.last, at);
     for (final n in numbers) {
       final subject = {'subject': 'end', 'entry_id': entry, 'end': n};
@@ -696,6 +837,18 @@ class _Bracket {
 
   String get startKey => 'stage/${p.key}/bracket/started';
 
+  /// Every match of the bracket is in the export and finished (byes count):
+  /// the main final, and the third-place match when there is one.
+  bool get over {
+    bool played(_OldMatch m) =>
+        isLegacyBye(m.doc) ||
+        (m.doc.status == MatchStatus.finished && m.doc.winnerId != null);
+    final finalMatch = old.where((m) => m.kind == 'main' && m.round == rounds);
+    if (finalMatch.isEmpty || !finalMatch.every(played)) return false;
+    if (rounds >= 2 && !old.any((m) => m.kind == 'third')) return false;
+    return old.every(played);
+  }
+
   String matchId(String kind, int round, int position) =>
       x.st.match(p.discipline, p.category, kind, round, position);
 
@@ -860,7 +1013,13 @@ class _Bracket {
   /// The events of every old match of round [round] (the final and the
   /// third-place match are the last round). The sides come from the core's
   /// `proj_match` after the previous rounds were folded.
-  Future<List<_Pending>> roundEvents(int round, _Protests protests) async {
+  /// [finalNotPlayed]: apply the unplayed-final rule (5c); live runs keep
+  /// an unplayed final open until `--final`.
+  Future<List<_Pending>> roundEvents(
+    int round,
+    _Protests protests, {
+    bool finalNotPlayed = true,
+  }) async {
     final out = <_Pending>[];
     final d = p.discipline;
     for (final m in old.where((m) => m.round == round)) {
@@ -913,14 +1072,15 @@ class _Bracket {
       final finished =
           doc.status == MatchStatus.finished && doc.winnerId != null;
       if (!finished) {
-        final finalNotPlayed =
+        final notPlayed =
+            finalNotPlayed &&
             m.kind == 'main' &&
             m.round == this.rounds &&
             doc.winnerId == null &&
             doc.roundScores.isEmpty &&
             e1 != null &&
             e2 != null;
-        if (finalNotPlayed) {
+        if (notPlayed) {
           // Owner answer 5c: both finalists dns on the bracket stage; the
           // core makes the final void (no 1st place, both 2nd, the bronze
           // match 4th and 5th). Their qualification is untouched.

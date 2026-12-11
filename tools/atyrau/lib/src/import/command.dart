@@ -11,6 +11,7 @@ library;
 
 import 'dart:io';
 
+import '../announce.dart' show RegistrationRow, parseRegistration;
 import '../cli.dart';
 import '../firestore/model.dart';
 import '../firestore/reader.dart';
@@ -18,6 +19,7 @@ import '../precheck.dart';
 import '../protocols.dart';
 import '../recompute.dart';
 import 'events.dart';
+import 'live.dart';
 import 'registry.dart';
 import 'session.dart';
 import 'structure.dart';
@@ -32,7 +34,11 @@ class ImportResult {
     required this.notes,
     required this.events,
     this.decidedIssues = const [],
+    this.finalRun = false,
   });
+
+  /// `import --live --final`.
+  final bool finalRun;
 
   /// In-scope unknown values the owner decided in precheck: (item id,
   /// decision).
@@ -54,10 +60,17 @@ class ImportResult {
   /// Every event accepted (or a duplicate of an accepted one), no stage
   /// flagged by the core and every started stage's projections folded
   /// without error by this core version up to its last admitted event.
-  bool get clean =>
-      notAccepted.isEmpty &&
-      events.flags.isEmpty &&
-      events.stageProblems.isEmpty;
+  ///
+  /// Live (a tournament still running): flags of stages still in play are
+  /// expected, so a run is clean when every event went in, the projections
+  /// are sound and no finished stage was left uncertified.
+  bool get clean => plan.live
+      ? notAccepted.isEmpty &&
+            events.stageProblems.isEmpty &&
+            !events.notes.any((n) => n.section == 'not_certified')
+      : notAccepted.isEmpty &&
+            events.flags.isEmpty &&
+            events.stageProblems.isEmpty;
 
   /// Events not in the journal as admitted ([SubmitResult.ok]): anything but
   /// `accepted` or a `duplicate` of an accepted (or admitted) event.
@@ -79,7 +92,8 @@ List<String> refusals(ImportPlan plan, PrecheckDecisions decisions) => [
         !decisions.protestOutcomes.containsKey(id))
       'resolved protest without an outcome: protests/$id '
           '(protest_outcomes.$id)',
-  for (final p in plan.programs)
+  // Live: the bracket size is the announced tournament's.
+  for (final p in plan.live ? const <ProgramPlan>[] : plan.programs)
     if (!plan.export.bracketConfigs.values.any(
           (b) => b.discipline == p.discipline && b.category == p.category,
         ) &&
@@ -103,8 +117,11 @@ Future<ImportResult> runImport({
   required RegistryDecisions registry,
   ProtocolSet? expected,
   String slug = defaultTournamentSlug,
+  bool live = false,
+  List<RegistrationRow> registration = const [],
+  bool finalRun = false,
 }) async {
-  final plan = planImport(export, decisions: decisions);
+  var plan = planImport(export, decisions: decisions, live: live);
   final refused = refusals(plan, decisions);
   if (refused.isNotEmpty) {
     throw ImportException(
@@ -114,9 +131,29 @@ Future<ImportResult> runImport({
   final ids = ImportIds(slug);
   final session = await ImportSession.open(dbUrl, operatorUserId: operator);
   try {
-    final notes = [...plan.notes];
+    final notes = <ImportNote>[];
+    LiveLinks? links;
+    if (live) {
+      final announced = await session.query(
+        'select 1 from public.tournament where id = @t::uuid',
+        {'t': ids.tournament},
+      );
+      if (announced.isEmpty) {
+        throw ImportException(
+          'import --live: tournament $slug is not in the database; create it '
+          'first with `atyrau announce`',
+        );
+      }
+      plan = plan.withBracketSizes(await announcedBracketSizes(session, ids));
+      links = await linkAthletes(plan, registration, dbUrl, registry);
+    }
+    notes.addAll(plan.notes);
     final st = await createStructure(session, plan, ids);
     final persons = await importRegistry(session, plan, st, registry);
+    if (links != null) {
+      await useAnnouncedEntries(session, plan, st, persons, links);
+      notes.addAll(links.notes);
+    }
     await createEntries(session, plan, st, persons, notes);
     final worker = await InProcessWorker.open(dbUrl, holder: 'atyrau-import');
     try {
@@ -127,6 +164,7 @@ Future<ImportResult> runImport({
         st: st,
         decisions: decisions,
         expected: expected,
+        finalRun: finalRun,
       );
       return ImportResult(
         plan: plan,
@@ -135,6 +173,7 @@ Future<ImportResult> runImport({
         decisions: registry,
         notes: notes,
         events: events,
+        finalRun: finalRun,
         decidedIssues: [
           for (final i in export.issues)
             if (plan.inScope(i.path))
@@ -157,11 +196,19 @@ String renderImportReport(ImportResult r) {
   final ex = r.plan.export;
   final st = r.structure;
   b
-    ..writeln('# Import report: ALTYN ORDA Atyrau')
+    ..writeln(
+      r.plan.live
+          ? '# Import report (live): ALTYN ORDA'
+          : '# Import report: ALTYN ORDA Atyrau',
+    )
     ..writeln()
     ..writeln(
-      '- Tournament: `${st.ids.slug}` (`${st.tournament}`), '
-      '${r.plan.startsOn} – ${r.plan.endsOn}, status closed, import mode on',
+      r.plan.live
+          ? '- Tournament: `${st.ids.slug}` (`${st.tournament}`), announced; '
+                'live run (${r.finalRun ? 'final: closed' : 'still running'})'
+          : '- Tournament: `${st.ids.slug}` (`${st.tournament}`), '
+                '${r.plan.startsOn} – ${r.plan.endsOn}, status closed, import '
+                'mode on',
     )
     ..writeln(
       '- Export: ${ex.athletes.length} athletes, ${ex.matches.length} '
@@ -247,6 +294,10 @@ String renderImportReport(ImportResult r) {
   b.writeln();
 
   const sections = {
+    'changed_after_transfer':
+        'Changed in ALTYN ORDA after the transfer (not sent again)',
+    'in_progress': 'Still in play (live)',
+    'link': 'Links to announced participants (live)',
     'legacy_no_score': 'Winners without a score (match.legacy_result)',
     'time_inferred': 'Inferred times (time_inferred)',
     'boundary_shootoff': 'Boundary shoot-off refused by the core',
@@ -349,7 +400,7 @@ Future<int> importCommand(
   final expected = a.expectedDir == null
       ? null
       : readProtocolDir(a.expectedDir!);
-  final plan = planImport(ex, decisions: decisions);
+  final plan = planImport(ex, decisions: decisions, live: a.live);
   final refused = refusals(plan, decisions);
   if (refused.isNotEmpty) {
     err.writeln('atyrau import: refused, nothing written:');
@@ -367,6 +418,11 @@ Future<int> importCommand(
     registry: registry,
     expected: expected,
     slug: a.slug,
+    live: a.live,
+    registration: a.registration == null
+        ? const []
+        : parseRegistration(File(a.registration!).readAsStringSync()),
+    finalRun: a.finalRun,
   );
   registryFile.writeAsStringSync(result.decisions.toYaml());
   File(a.report).writeAsStringSync(renderImportReport(result));
