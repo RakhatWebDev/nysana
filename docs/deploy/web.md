@@ -19,8 +19,7 @@ Workflow сам спрашивает у Cloudflare, какая ветка у п�
 
 В сборку приложения кладётся и `_worker.js/` из `apps/nysana/edge`
 (публичная страница турнира `/t/<slug>`), как в `tool/build_demo_web.sh`:
-его `config.mjs` пишется из `NYSANA_APP_CONFIG` (адрес Supabase и anon-ключ).
-Пока `apps/nysana/edge` нет в `main`, этот шаг пропускается. Если адрес проекта в Cloudflare не совпадает с таблицей,
+его `config.mjs` пишется из `NYSANA_APP_CONFIG` (адрес Supabase и anon-ключ). Если адрес проекта в Cloudflare не совпадает с таблицей,
 поправьте `project:` в матрице workflow.
 
 ## Секреты (один раз, делает владелец)
