@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Карта экранов Nysana</title>
+<meta name="claude:search" content="Карта экранов мобильного приложения для лучников: каждый экран карточкой со скриншотом и стрелками переходов, по разделам. Пунктиром показаны экраны, которых ещё нет, но они есть в планах. Похоже на app map или user flow на тёмном холсте с панелью деталей.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0e1116);--panel:light-dark(#fff,#151a22);--card:light-dark(#fff,#1b212b);--ink:light-dark(#14161a,#e8ebf0);--mute:light-dark(#5b6270,#8d96a6);--line:light-dark(#d8dce3,#2a313d);--blue:#0a5cff;--red:#e6261f;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Figtree,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:800}
+header .sub{color:var(--mute);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button:focus-visible,.card:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.zoom{margin-inline-start:auto;display:flex;gap:6px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+#view{position:relative;overflow:hidden;cursor:grab;touch-action:none}
+#view.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.lane{position:absolute;left:0;border-top:1px dashed var(--line)}
+.lane b{position:absolute;left:16px;top:10px;font-size:20px;font-weight:800;color:var(--mute);white-space:nowrap}
+.card{position:absolute;width:168px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;box-shadow:0 2px 10px #0003}
+.card img{display:block;width:154px;height:250px;object-fit:cover;object-position:top;border-radius:7px;background:#fff}
+.card .t{font-weight:600;font-size:13px;margin:6px 2px 0;line-height:1.25}
+.card .m{font-size:12px;color:var(--mute);margin:2px}
+.card.planned{background:transparent;border:2px dashed var(--mute);box-shadow:none}
+.card.planned .ph{height:250px;border-radius:7px;display:grid;place-items:center;text-align:center;padding:10px;color:var(--mute);font-size:13px;background:repeating-linear-gradient(45deg,transparent 0 10px,light-dark(#0000000a,#ffffff08) 10px 20px)}
+.card.stub{border:2px solid var(--amber)}
+.card.sheet{border-color:var(--blue)}
+.card.sel{outline:3px solid var(--blue);outline-offset:2px}
+.card.dim{opacity:.18}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px;margin-inline-end:4px}
+.tag.built{background:#00a05a26;color:var(--green)}.tag.stub{background:#ffb40033;color:light-dark(#8a5d00,var(--amber))}.tag.planned{background:#8d96a633;color:var(--mute)}.tag.sheet{background:#0a5cff26;color:light-dark(var(--blue),#7aa5ff)}
+.launch{position:absolute;background:var(--ink);color:var(--bg);font-weight:800;border-radius:999px;padding:10px 18px}
+aside{border-inline-start:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:16px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:30px;line-height:1;font-weight:800}
+.stat span{font-size:13px;color:var(--mute)}
+aside h2{font-size:22px;margin:4px 0 6px;line-height:1.15}
+aside img{display:block;width:100%;max-width:250px;margin-inline:auto;border-radius:10px;border:1px solid var(--line);margin:10px 0}
+aside .ph{border:2px dashed var(--mute);border-radius:10px;padding:30px 16px;text-align:center;color:var(--mute);margin:10px 0}
+aside dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px;margin:8px 0}
+aside dt{color:var(--mute)}aside dd{margin:0;overflow-wrap:anywhere}
+aside ul{padding:0;list-style:none;margin:6px 0}
+aside li button{border-radius:8px;width:100%;text-align:start;margin:2px 0;min-height:36px;padding:6px 10px}
+aside h3{font-size:14px;color:var(--mute);margin:14px 0 2px;font-weight:600}
+.legend{font-size:13px;color:var(--mute);display:grid;gap:6px;margin-top:14px}
+.legend i{display:inline-block;width:26px;height:0;border-top:3px solid var(--blue);vertical-align:middle;margin-inline-end:8px}
+.legend i.d{border-top:3px dashed var(--mute)}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:1fr 44%}aside{border-inline-start:0;border-top:1px solid var(--line)}.zoom{margin-inline-start:0}}
+@media(prefers-reduced-motion:no-preference){#world.anim{transition:transform .3s}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title">Карта экранов Nysana</h1><div class="sub" id="sub">Приложение лучника</div></div>
+  <div class="chips" id="filters" role="group" aria-label="Показать">
+    <button data-f="all" aria-pressed="true">Все</button>
+    <button data-f="built" aria-pressed="false">Есть</button>
+    <button data-f="stub" aria-pressed="false">Заглушки</button>
+    <button data-f="planned" aria-pressed="false">Нужно сделать</button>
+  </div>
+  <div class="zoom"><button id="fit">Вписать</button><button id="zin" aria-label="Крупнее">+</button><button id="zout" aria-label="Мельче">−</button></div>
+</header>
+<main>
+  <div id="view"><div id="world"><svg id="edges"></svg></div></div>
+  <aside id="side"></aside>
+</main>
+<script>
+{
+const D={"title":"Карта экранов Nysana","app":"Приложение лучника (apps/nysana)","updated":"2026-12-14","how":"Скриншоты сняты с веб-сборки на локальной базе с тестовыми лучниками (телефон 390×844, русский). Пунктир — экрана ещё нет, он есть в роадмапе. PR, который добавляет или меняет экран, обновляет этот файл и скриншот.","lanes":[{"id":"profile","name":"Вход и профиль"},{"id":"tourn","name":"Турниры"},{"id":"train","name":"Тренировки"},{"id":"match","name":"Матч и упражнения"},{"id":"club","name":"Клуб"},{"id":"league","name":"Лига"},{"id":"coach","name":"Тренер"},{"id":"judge","name":"Судья и движок турнира"}],"screens":[{"id":"home","lane":"profile","col":1,"title":"Главная","route":"/","status":"stub","shot":"g_home","note":"Заглушка: одна строка текста. Что здесь будет, не решено (лента: мой турнир сегодня, последняя тренировка, клуб)."},{"id":"me_guest","lane":"profile","col":2,"title":"Профиль (гость)","route":"/me","status":"built","shot":"g_me","note":"Язык и тема доступны без входа."},{"id":"signin","lane":"profile","col":3,"title":"Вход","route":"/sign-in","status":"built","shot":"g_signin","note":"Google или код на почту."},{"id":"signin_code","lane":"profile","col":4,"title":"Код из письма","route":"/sign-in","kind":"state","status":"built","shot":"g_signin_code"},{"id":"find_self","lane":"profile","col":5,"title":"Найдём вас в реестре","route":"/me/find","status":"built","shot":"e_find_self","note":"Первый вход без профиля: поиск себя по имени и году, «Это я» или новый профиль."},{"id":"me","lane":"profile","col":6,"title":"Мой профиль","route":"/me","status":"built","shot":"m_me","note":"Nysana ID, QR, публичная страница, данные, язык."},{"id":"edit","lane":"profile","col":7,"title":"Изменить профиль","route":"/me/person/:id/edit","status":"built","shot":"m_edit"},{"id":"public","lane":"profile","col":7,"row":1,"title":"Публичная страница","route":"/p/KZ-…","status":"built","shot":"g_public","note":"Открывается по QR и ссылке, без входа."},{"id":"wards","lane":"profile","col":8,"title":"Мои подопечные","route":"/me/wards","status":"built","shot":"m_wards"},{"id":"ward_new","lane":"profile","col":9,"title":"Новый профиль подопечного","route":"/me/wards/new","status":"built","shot":"m_ward_new"},{"id":"ward","lane":"profile","col":9,"row":1,"title":"Подопечный","route":"/me/person/:id","status":"built","shot":"m_ward","note":"Профиль, публичная страница, турниры подопечного."},{"id":"claim","lane":"profile","col":4,"row":1,"title":"Код с карточки аккредитации","route":"/c/:code","status":"built","shot":"g_claim","note":"QR с карточки: забрать профиль себе."},{"id":"notfound","lane":"profile","col":1,"row":1,"title":"Нет такой страницы","route":"любой неизвестный","status":"built","shot":"g_404"},{"id":"handover","lane":"profile","col":10,"row":1,"title":"Передать профиль (18 лет)","status":"planned","task":"T19","note":"QR или код для выросшего подопечного. Делается в треде «Закрыть оставшиеся задачи карты системы»."},{"id":"trophies","lane":"profile","col":10,"title":"Трофеи и значки","status":"planned","task":"T17","note":"Медали 1–3 и значок участника большого турнира в профиле."},{"id":"tournaments","lane":"tourn","col":1,"title":"Турниры","route":"/tournaments","status":"built","shot":"g_tournaments"},{"id":"tournament","lane":"tourn","col":2,"title":"Турнир: квалификация","route":"/tournaments/:slug","status":"built","shot":"g_tournament","note":"Вкладки «Квалификация · Сетка · Итоги», обновление каждые 30 с."},{"id":"tourn_grid","lane":"tourn","col":3,"title":"Турнир: сетка","route":"/tournaments/:slug","kind":"state","status":"built","shot":"g_tourn_grid"},{"id":"tourn_results","lane":"tourn","col":4,"title":"Турнир: итоги","route":"/tournaments/:slug","kind":"state","status":"built","shot":"g_tourn_results"},{"id":"mytourn","lane":"tourn","col":5,"title":"Я в турнире","route":"/tournaments/:slug/me","status":"built","shot":"m_mytourn","note":"Мои результаты; тот же экран для подопечного."},{"id":"training","lane":"train","col":1,"title":"Тренировки","route":"/training","status":"built","shot":"m_training_hist","note":"Без входа предлагает войти: дневник хранится на телефоне и работает офлайн."},{"id":"block_sheet","lane":"train","col":2,"title":"Новый блок","kind":"sheet","status":"built","shot":"s_block_sheet","note":"Подходы / только стрелы / матч; мишень, дистанция, стрел в подходе."},{"id":"session","lane":"train","col":3,"title":"Тренировка идёт","route":"/training/s/:id","status":"built","shot":"s_session_ends","note":"Самочувствие до, ввод подходов по зонам."},{"id":"timer","lane":"train","col":4,"title":"Таймер подхода","kind":"state","status":"built","shot":"s_timer","note":"На весь экран, 100/180 с, ритуал перед выстрелом."},{"id":"end_edit","lane":"train","col":4,"row":1,"title":"Исправить подход","kind":"sheet","status":"built","shot":"s_end_edit"},{"id":"change_dist","lane":"train","col":5,"title":"Сменить дистанцию","kind":"sheet","status":"built","shot":"s_change_dist"},{"id":"delete_confirm","lane":"train","col":5,"row":1,"title":"Удалить тренировку?","kind":"sheet","status":"built","shot":"s_confirm_delete"},{"id":"finish","lane":"train","col":6,"title":"Как прошла тренировка?","kind":"sheet","status":"built","shot":"s_finish_sheet","note":"Самочувствие после, отметка «Перед стартом»."},{"id":"session_done","lane":"train","col":7,"title":"Тренировка закончена","route":"/training/s/:id","status":"built","shot":"s_session_done"},{"id":"progress","lane":"train","col":2,"row":1,"title":"Мой прогресс","route":"/training/progress","status":"built","shot":"m_progress_full","note":"Объём, процент попаданий по мишени и дистанции."},{"id":"goal","lane":"train","col":3,"row":1,"title":"Цель месяца","kind":"sheet","status":"built","shot":"s_goal_sheet"},{"id":"journal","lane":"train","col":6,"row":1,"title":"Журнал","route":"/training/journal","status":"built","shot":"m_journal_full","note":"Тренировки, матчи и упражнения по дням."},{"id":"arrow_plot","lane":"train","col":8,"title":"Стрелы на мишени и фото","status":"planned","task":"T20","note":"Отметка каждой стрелы на мишени, фото мишени."},{"id":"my_bow","lane":"train","col":8,"row":1,"title":"Мой лук: луки и наборы стрел","status":"planned","task":"T26","note":"Лук и набор стрел на тренировку; ждёт ответов активных стрелков."},{"id":"bow_compare","lane":"train","col":9,"row":1,"title":"Сравнение наборов","status":"planned","task":"T26","note":"Процент попаданий по набору и дистанции, отметка «мало стрел»."},{"id":"bow_tuning","lane":"train","col":9,"title":"Настройка лука","status":"planned","note":"Из второй волны, отложено до живых стрелков."},{"id":"match_setup","lane":"match","col":2,"title":"Новый матч","kind":"sheet","status":"built","shot":"s_match_virtual","note":"Человек или виртуальный соперник со сценарием давления."},{"id":"match","lane":"match","col":3,"title":"Матч идёт","route":"/training/s/:id","status":"built","shot":"s_match","note":"Подход соперника показан до моего."},{"id":"match_end","lane":"match","col":4,"title":"Матч закончен","route":"/training/s/:id","status":"built","shot":"s_match_end"},{"id":"reflect","lane":"match","col":5,"title":"Разобрать матч","kind":"sheet","status":"built","shot":"s_match_reflect"},{"id":"routine","lane":"match","col":6,"title":"Мой ритуал","route":"/training/routine","status":"built","shot":"m_routine","note":"Шаги перед выстрелом, фраза-якорь, показ на таймере."},{"id":"drills","lane":"match","col":7,"title":"Упражнения","route":"/training/drills","status":"built","shot":"m_drills","note":"Голова и техника; тексты из открытых источников, тренер пока не проверял."},{"id":"drill","lane":"match","col":8,"title":"Упражнение","route":"/training/drills/:id","status":"built","shot":"m_drill_run"},{"id":"myclub","lane":"club","col":1,"title":"Мой клуб","route":"/training/club","status":"built","shot":"m_myclub","note":"Создать клуб или вступить по коду (листы)."},{"id":"club","lane":"club","col":2,"title":"Клуб","route":"/training/club/:id","status":"built","shot":"m_club","note":"Состав, роли, соревнования и результаты клуба."},{"id":"club_invite","lane":"club","col":3,"title":"Пригласить: QR и код","kind":"sheet","status":"built","shot":"club_invite"},{"id":"club_requests","lane":"club","col":3,"row":1,"title":"Заявки в клуб","kind":"state","status":"built","shot":"club_requests"},{"id":"clubjoin","lane":"club","col":4,"row":1,"title":"Вступление в клуб","route":"/club/join/:code","status":"built","shot":"g_clubjoin","note":"По QR; нужен Nysana ID."},{"id":"comp_setup","lane":"club","col":4,"title":"Клубное соревнование: настройка","route":"/training/club/:id/comp","status":"built","shot":"m_compsetup","note":"Кто стреляет (члены и гости), мишень, сетка 1/2–1/8."},{"id":"comp","lane":"club","col":5,"title":"Соревнование идёт","route":"/training/comp/:id","status":"built","shot":"m_comp","note":"С одного телефона ведущего: квалификация → сетка."},{"id":"comp_score","lane":"club","col":6,"title":"Ввод подхода стрелка","kind":"sheet","status":"built","shot":"s_comp_score"},{"id":"comp_shootoff","lane":"club","col":6,"row":1,"title":"Перестрелка на границе","kind":"sheet","status":"built","shot":"club_shootoff"},{"id":"comp_finished","lane":"club","col":7,"title":"Соревнование закончено","route":"/training/comp/:id","status":"built","shot":"club_finished"},{"id":"comp_result","lane":"club","col":8,"title":"Результат соревнования","route":"/training/club/:id/result/:compId","status":"built","shot":"club_result"},{"id":"member_copy","lane":"club","col":8,"row":1,"title":"Копия у участника","route":"/training/s/:id","status":"built","shot":"club_member_copy","note":"Квалификация и матчи участника попадают в его тренировки."},{"id":"club_news","lane":"club","col":9,"title":"Анонсы и события клуба","status":"planned","note":"Волна 3, часть 3."},{"id":"league","lane":"league","col":1,"title":"Лига","route":"/league","status":"stub","shot":"g_league","note":"Заглушка: «Здесь появятся регулярные круговые турниры»."},{"id":"league_table","lane":"league","col":2,"title":"Таблица лиги","status":"planned","task":"T23","note":"Круговые туры на новом движке, эталоны archers_league_kz."},{"id":"league_tour","lane":"league","col":3,"title":"Тур лиги: матчи","status":"planned","task":"T23"},{"id":"coach_students","lane":"coach","col":2,"title":"Мои ученики","status":"planned","task":"T21","note":"Перед этой частью — перенос данных в Казахстан (T12)."},{"id":"coach_student","lane":"coach","col":3,"title":"Ученик: тренировки и прогресс","status":"planned","task":"T21","note":"Только то, что ученик отметил «показывать тренеру»."},{"id":"coach_task","lane":"coach","col":4,"title":"Задание ученику","status":"planned","task":"T21"},{"id":"my_tasks","lane":"coach","col":5,"title":"Задания от тренера","status":"planned","task":"T21","note":"Сторона ученика."},{"id":"judge_login","lane":"judge","col":2,"title":"Вход судьи","status":"planned","task":"T22"},{"id":"judge_target","lane":"judge","col":3,"title":"Ввод счёта по мишени","status":"planned","task":"T22"},{"id":"judge_match","lane":"judge","col":4,"title":"Матч сетки: ввод","status":"planned","task":"T22"},{"id":"constructor","lane":"judge","col":5,"title":"Конструктор турнира","status":"planned","task":"T22","note":"Скорее в админке организатора, не в приложении лучника."}],"edges":[["launch","home"],["home","tournaments","вкладка"],["home","league","вкладка"],["home","training","вкладка"],["home","me_guest","вкладка"],["me_guest","signin"],["signin","signin_code"],["signin_code","find_self","первый вход"],["signin_code","me"],["find_self","me"],["me","edit"],["me","wards"],["me","public"],["wards","ward_new"],["wards","ward"],["ward","edit"],["ward","mytourn","турнир подопечного"],["ward","handover"],["me","trophies"],["claim","signin"],["claim","me"],["notfound","home"],["tournaments","tournament"],["tournament","tourn_grid"],["tourn_grid","tourn_results"],["tournament","mytourn"],["mytourn","signin"],["training","block_sheet","Начать тренировку"],["block_sheet","session"],["session","timer"],["session","end_edit"],["session","change_dist"],["session","delete_confirm"],["session","finish"],["finish","session_done"],["training","progress"],["progress","goal"],["training","journal"],["journal","session_done"],["journal","drill"],["training","signin"],["session","arrow_plot"],["block_sheet","my_bow"],["my_bow","bow_compare"],["block_sheet","match_setup","Матч"],["match_setup","match"],["match","match_end"],["match_end","reflect"],["training","routine"],["routine","timer"],["training","drills"],["drills","drill"],["training","myclub"],["myclub","club"],["myclub","signin"],["club","club_invite"],["club","club_requests"],["club_invite","clubjoin","QR"],["clubjoin","signin"],["clubjoin","find_self"],["club","comp_setup"],["comp_setup","comp"],["comp","comp_score"],["comp","comp_shootoff"],["comp","comp_finished"],["club","comp_result"],["comp_finished","member_copy"],["club","club_news"],["league","league_table"],["league_table","league_tour"],["club","coach_students"],["coach_students","coach_student"],["coach_student","coach_task"],["coach_task","my_tasks"],["tournament","judge_login"],["judge_login","judge_target"],["judge_target","judge_match"],["judge_match","constructor"]]};
+const X0=240,CW=210,CH=330,RG=34,LG=70;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const world=document.getElementById('world'),view=document.getElementById('view'),svg=document.getElementById('edges'),side=document.getElementById('side');
+document.getElementById('title').textContent=D.title;
+document.getElementById('sub').textContent=D.app+' · обновлено '+D.updated;
+const by={},pos={};
+let y=40,maxX=0;
+const laneTop={};
+for(const l of D.lanes){
+  const ss=D.screens.filter(s=>s.lane===l.id);
+  const rows=Math.max(1,...ss.map(s=>(s.row||0)+1));
+  laneTop[l.id]=y;
+  const el=document.createElement('div');el.className='lane';el.style.top=y-24+'px';
+  el.innerHTML='<b>'+esc(l.name)+'</b>';world.appendChild(el);
+  for(const s of ss){by[s.id]=s;const x=X0+(s.col-1)*CW,yy=y+20+(s.row||0)*(CH+RG);pos[s.id]={x,y:yy};maxX=Math.max(maxX,x+CW)}
+  y+=20+rows*(CH+RG)+LG;
+}
+const W=maxX+80,H=y;
+world.style.width=W+'px';world.style.height=H+'px';
+svg.setAttribute('width',W);svg.setAttribute('height',H);
+for(const l of world.querySelectorAll('.lane'))l.style.width=W+'px';
+pos.launch={x:40,y:laneTop.profile+20+CH/2-40};
+const lb=document.createElement('div');lb.className='launch';lb.textContent='Запуск';lb.style.left='40px';lb.style.top=pos.launch.y+'px';world.appendChild(lb);
+const kindTag=s=>s.status==='planned'?'<span class="tag planned">нужно сделать'+(s.task?' · '+esc(s.task):'')+'</span>':s.status==='stub'?'<span class="tag stub">заглушка</span>':(s.kind==='sheet'?'<span class="tag sheet">лист</span>':s.kind==='state'?'<span class="tag sheet">состояние</span>':'<span class="tag built">есть</span>');
+world.insertAdjacentHTML('beforeend',D.screens.map(s=>{
+  const p=pos[s.id],cls='card '+s.status+(s.kind==='sheet'?' sheet':'');
+  const img=s.shot?'<img loading="lazy" src="shots/'+esc(s.shot)+'.webp" alt="">':'<div class="ph">'+esc(s.note||'Экрана ещё нет')+'</div>';
+  return '<div class="'+cls+'" tabindex="0" role="button" data-id="'+esc(s.id)+'" style="left:'+p.x+'px;top:'+p.y+'px">'+img+'<div class="t">'+esc(s.title)+'</div><div class="m">'+kindTag(s)+'</div></div>';
+}).join(''));
+const cards={};for(const c of world.querySelectorAll('.card'))cards[c.dataset.id]=c;
+function hOf(id){return id==='launch'?40:(cards[id]?.offsetHeight||CH)}
+function wOf(id){return id==='launch'?90:168}
+function drawEdges(sel){
+  svg.innerHTML=D.edges.map(([a,b])=>{
+    const A=pos[a],B=pos[b];if(!A||!B)return'';
+    const planned=by[b]?.status==='planned'||by[a]?.status==='planned';
+    const on=!sel||a===sel||b===sel;
+    let x1=A.x+wOf(a),y1=A.y+hOf(a)/2,x2=B.x,y2=B.y+hOf(b)/2,d;
+    if(x2>x1+10){const m=(x2-x1)/2;d=`M${x1},${y1} C${x1+m},${y1} ${x2-m},${y2} ${x2},${y2}`}
+    else{x1=A.x+wOf(a)/2;y1=A.y;x2=B.x+wOf(b)/2;y2=B.y;const top=Math.min(y1,y2)-40;d=`M${x1},${y1} C${x1},${top} ${x2},${top} ${x2},${y2}`}
+    const col=planned?'var(--mute)':'var(--blue)';
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${on&&sel?3.5:2}" ${planned?'stroke-dasharray="7 6"':''} opacity="${on?(sel?1:.55):.08}" marker-end="url(#ar${planned?'p':'b'})"/>`;
+  }).join('')+'<defs><marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0a5cff"/></marker><marker id="arp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8d96a6"/></marker></defs>';
+}
+const cnt=f=>D.screens.filter(f).length;
+function overview(){
+  side.innerHTML='<div class="stats">'+
+   [[cnt(s=>s.status==='built'&&!s.kind),'экранов есть'],[cnt(s=>s.status==='built'&&s.kind),'листов и состояний'],[cnt(s=>s.status==='stub'),'заглушки'],[cnt(s=>s.status==='planned'),'нужно сделать']]
+   .map(([n,t])=>'<div class="stat"><b>'+n+'</b><span>'+t+'</span></div>').join('')+'</div>'+
+   '<p>'+esc(D.how)+'</p><h3>Нужно сделать</h3><ul>'+
+   D.screens.filter(s=>s.status!=='built').map(s=>'<li><button data-go="'+esc(s.id)+'">'+esc(s.title)+' '+kindTag(s)+'</button></li>').join('')+'</ul>'+
+   '<div class="legend"><div><i></i>Переход есть</div><div><i class="d"></i>Переход к экрану, которого ещё нет</div><div>Синяя рамка — лист или состояние экрана, жёлтая — заглушка</div></div>';
+}
+let sel=null;
+function select(id){
+  sel=id;for(const c of Object.values(cards))c.classList.toggle('sel',c.dataset.id===id);
+  drawEdges(id);
+  if(!id){overview();return}
+  const s=by[id],lane=D.lanes.find(l=>l.id===s.lane);
+  const out=D.edges.filter(e=>e[0]===id),inc=D.edges.filter(e=>e[1]===id);
+  const li=(arr,i)=>arr.map(e=>{const o=by[e[i]];return o?'<li><button data-go="'+esc(o.id)+'">'+esc(o.title)+(e[2]?' · '+esc(e[2]):'')+'</button></li>':''}).join('');
+  side.innerHTML='<button data-go="">← Обзор</button><h2>'+esc(s.title)+'</h2><div>'+kindTag(s)+'</div>'+
+   (s.shot?'<img src="shots/'+esc(s.shot)+'.webp" alt="Скриншот: '+esc(s.title)+'">':'<div class="ph">Экрана ещё нет</div>')+
+   '<dl><dt>Раздел</dt><dd>'+esc(lane?.name)+'</dd>'+(s.route?'<dt>Адрес</dt><dd><code>'+esc(s.route)+'</code></dd>':'')+(s.task?'<dt>Задача</dt><dd>'+esc(s.task)+'</dd>':'')+'</dl>'+
+   (s.note?'<p>'+esc(s.note)+'</p>':'')+
+   (out.length?'<h3>Куда ведёт</h3><ul>'+li(out,1)+'</ul>':'')+(inc.length?'<h3>Откуда приходят</h3><ul>'+li(inc,0)+'</ul>':'');
+  side.scrollTop=0;
+}
+side.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const id=b.dataset.go;select(id||null);if(id)center(id)});
+world.addEventListener('click',e=>{const c=e.target.closest('.card');if(c&&!moved)select(c.dataset.id)});
+world.addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(c.dataset.id)}});
+let filt='all';
+document.getElementById('filters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;
+  for(const x of document.querySelectorAll('#filters button'))x.setAttribute('aria-pressed',x===b);
+  for(const s of D.screens)cards[s.id].classList.toggle('dim',filt!=='all'&&s.status!==filt)});
+// pan and zoom
+let k=1,tx=0,ty=0,moved=false;
+const apply=()=>world.style.transform=`translate(${tx}px,${ty}px) scale(${k})`;
+function fit(){const r=view.getBoundingClientRect();k=Math.min(r.width/W,r.height/H,1);k=Math.max(k,.15);tx=(r.width-W*k)/2;ty=10;apply()}
+function zoomAt(f,cx,cy){const nk=Math.min(2.5,Math.max(.12,k*f));tx=cx-(cx-tx)*nk/k;ty=cy-(cy-ty)*nk/k;k=nk;apply()}
+function center(id){const p=pos[id],r=view.getBoundingClientRect();if(k<.6)k=.8;tx=r.width/2-(p.x+84)*k;ty=r.height/2-(p.y+CH/2)*k;world.classList.add('anim');apply();setTimeout(()=>world.classList.remove('anim'),350)}
+view.addEventListener('wheel',e=>{e.preventDefault();const r=view.getBoundingClientRect();
+  if(e.ctrlKey||e.metaKey)zoomAt(Math.exp(-e.deltaY*.01),e.clientX-r.left,e.clientY-r.top);else{tx-=e.deltaX;ty-=e.deltaY;apply()}},{passive:false});
+const pts=new Map();let last=null,pinch=null;
+view.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;last={x:e.clientX,y:e.clientY}});
+view.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=view.getBoundingClientRect();
+    if(pinch)zoomAt(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);pinch=d;moved=true;return}
+  const dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.abs(dx)+Math.abs(dy)>3){moved=true;view.classList.add('drag')}
+  if(moved){tx+=dx;ty+=dy;apply()}last={x:e.clientX,y:e.clientY}});
+const up=e=>{pts.delete(e.pointerId);pinch=null;view.classList.remove('drag');setTimeout(()=>moved=false,0)};
+view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
+document.getElementById('fit').onclick=fit;
+document.getElementById('zin').onclick=()=>{const r=view.getBoundingClientRect();zoomAt(1.25,r.width/2,r.height/2)};
+document.getElementById('zout').onclick=()=>{const r=view.getBoundingClientRect();zoomAt(.8,r.width/2,r.height/2)};
+overview();
+requestAnimationFrame(()=>{drawEdges(null);const r=view.getBoundingClientRect();k=Math.max(Math.min(r.width/W,1),.3);tx=Math.max((r.width-W*k)/2,0);ty=10;apply()});
+window.addEventListener('load',()=>drawEdges(sel));
+}
+</script>
+</body>
