@@ -76,6 +76,11 @@ class _CompScreenState extends ConsumerState<CompScreen> {
         ? v.bracketSize.slots
         : v.entries.length;
     final finished = v.status == CompStatus.finished;
+    // После перестрелки победитель — над чертой (тестовый вечер).
+    final table = switch (v.cut) {
+      final cut? when v.qualDone => tableAfterCut(v.table, cut),
+      _ => v.table,
+    };
     final bracketStarted = v.bracket?.any((m) => m.started) ?? false;
     final canEditQual = !finished && !bracketStarted;
     return Scaffold(
@@ -125,8 +130,8 @@ class _CompScreenState extends ConsumerState<CompScreen> {
           ],
           const SizedBox(height: NysanaSpacing.lg),
           Text(l10n.compTable, style: theme.textTheme.titleMedium),
-          for (var i = 0; i < v.table.length; i++) ...[
-            if (i == cutN && cutN < v.table.length)
+          for (var i = 0; i < table.length; i++) ...[
+            if (i == cutN && cutN < table.length)
               Padding(
                 key: const ValueKey('comp-cut-line'),
                 padding: const EdgeInsets.symmetric(vertical: NysanaSpacing.xs),
@@ -146,7 +151,7 @@ class _CompScreenState extends ConsumerState<CompScreen> {
                   ],
                 ),
               ),
-            _TableRow(view: v, s: v.table[i]),
+            _TableRow(view: v, s: table[i]),
           ],
           if (v.shootoff case final so? when !finished && v.qualDone) ...[
             const SizedBox(height: NysanaSpacing.md),

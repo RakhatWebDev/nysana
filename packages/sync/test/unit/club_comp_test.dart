@@ -158,6 +158,26 @@ void main() {
       },
     );
 
+    test('tableAfterCut puts the shootoff winner above the line', () {
+      final cut = resolveCut(three, 2, const [
+        ShootoffRound(arrows: {'a': 1, 'b': 1, 'c': 0}),
+        ShootoffRound(arrows: {'a': 0, 'b': 1}),
+      ], drawSeed: 's');
+      final t = tableAfterCut(three, cut);
+      expect(t.map((x) => x.entryId), ['x', 'b', 'a', 'c']);
+      expect(t.map((x) => x.place), [1, 2, 3, 4]);
+    });
+
+    test('tableAfterCut: equals below the line share a place', () {
+      final s = standings([r('a', 9), r('b', 5), r('c', 5), r('d', 5)], cut: 2);
+      final cut = resolveCut(s, 2, const [
+        ShootoffRound(arrows: {'b': 1, 'c': 0, 'd': 0}),
+      ], drawSeed: 's');
+      final t = tableAfterCut(s, cut);
+      expect(t.map((x) => x.entryId).take(2), ['a', 'b']);
+      expect(t.map((x) => x.place), [1, 2, 3, 3]);
+    });
+
     final two = standings([r('a', 9), r('b', 9), r('c', 1)], cut: 1);
 
     test('zones: the higher arrow wins', () {

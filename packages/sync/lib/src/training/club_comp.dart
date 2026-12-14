@@ -303,6 +303,47 @@ CutResult resolveCut(
   return (passed, [if (open.isNotEmpty) open, ...dropped]);
 }
 
+/// Таблица после перестрелки: прошедшие над чертой (в порядке таблицы,
+/// равные выше черты делят место), под чертой — выбывшие в порядке
+/// перестрелки, места по группам [CutResult.outGroup]. Без этого
+/// победитель перестрелки оставался под чертой, а проигравший — над ней.
+List<Standing> tableAfterCut(List<Standing> table, CutResult cut) {
+  final byId = {for (final s in table) s.entryId: s};
+  final seeds = cut.seeds.toSet();
+  final above = [
+    for (final s in table)
+      if (seeds.contains(s.entryId))
+        Standing(
+          entryId: s.entryId,
+          place: s.place,
+          total: s.total,
+          centre: s.centre,
+          tiedAtCut: s.tiedAtCut,
+        ),
+  ];
+  final below = <Standing>[];
+  int? group;
+  var place = 0;
+  for (var i = 0; i < cut.out.length; i++) {
+    final id = cut.out[i];
+    final s = byId[id];
+    if (s == null) continue;
+    final g = cut.outGroup[id];
+    if (g != group) place = above.length + i + 1;
+    group = g;
+    below.add(
+      Standing(
+        entryId: id,
+        place: place,
+        total: s.total,
+        centre: s.centre,
+        tiedAtCut: s.tiedAtCut,
+      ),
+    );
+  }
+  return [...above, ...below];
+}
+
 /// Жребий: повторяемый порядок от [seed] (id соревнования), не зависит
 /// от порядка входа.
 List<String> drawOrder(List<String> tied, String seed) {
