@@ -191,6 +191,44 @@ void main() {
         expect(() => diary.addEnd(b.id, scores: [6]), throwsArgumentError);
       });
 
+      test('Orta Asia: an own stance sticks until changed', () async {
+        final id = await diary.startSession(
+          first: BlockSetup.forTarget('orta_asia'),
+        );
+        final block = (await diary.session(id))!.current!.id;
+        final e1 = await diary.addEnd(block, scores: [1]);
+        var b = (await diary.session(id))!.current!;
+        expect(b.ends.single.stance, isNull);
+        expect(b.stanceOf(b.ends.single), Stance.standing);
+        expect(b.nextStance, Stance.standing);
+
+        // Тренирует только разворот: выбранное держится.
+        await diary.addEnd(block, scores: [2], stance: Stance.turning);
+        b = (await diary.session(id))!.current!;
+        expect(b.stanceOf(b.ends.last), Stance.turning);
+        expect(b.nextStance, Stance.turning);
+
+        // Правка положения записанного подхода и сброс к шаблону.
+        await diary.setEndStance(e1, Stance.kneeling);
+        b = (await diary.session(id))!.current!;
+        expect(b.stanceOf(b.ends.first), Stance.kneeling);
+        await diary.setEndStance(e1, null);
+        b = (await diary.session(id))!.current!;
+        expect(b.stanceOf(b.ends.first), Stance.standing);
+        expect(b.ends.first.scores, [1]);
+
+        final report = (await diary.sync())!;
+        expect(report.rejected, isEmpty);
+      });
+
+      test('no stance on targets without stances', () async {
+        final id = await diary.startSession(
+          first: BlockSetup.forTarget('jamby'),
+        );
+        final b = (await diary.session(id))!.current!;
+        expect(b.nextStance, isNull);
+      });
+
       test('a catalogue target overrides the chosen scoring', () async {
         final id = await diary.startSession(
           first: const BlockSetup(

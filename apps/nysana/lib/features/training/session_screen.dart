@@ -325,19 +325,46 @@ class _FinishedCard extends StatelessWidget {
 
 /// A block: its title, its ends (tap one to fix it) and, for the current
 /// block, the pad that records the next end.
-class _BlockCard extends ConsumerWidget {
+class _BlockCard extends ConsumerStatefulWidget {
   const _BlockCard({required this.block, required this.current});
 
   final TrainingBlockInfo block;
   final bool current;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BlockCard> createState() => _BlockCardState();
+}
+
+class _BlockCardState extends ConsumerState<_BlockCard> {
+  /// The stance picked for the next end; null — [TrainingBlockInfo.nextStance].
+  Stance? _stance;
+  int _stanceFor = -1;
+
+  Future<void> _addEnd({int? hits, List<int>? scores}) async {
+    final b = widget.block;
+    final stance = _stance;
+    setState(() => _stance = null);
+    await _write(
+      context,
+      ref,
+      (d) => d.addEnd(b.id, hits: hits, scores: scores, stance: stance),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
-    final b = block;
+    final b = widget.block;
+    final current = widget.current;
     final next = b.ends.length + 1;
     final plan = b.plannedEnds;
+    // A pick holds for its end only.
+    if (_stanceFor != next) {
+      _stanceFor = next;
+      _stance = null;
+    }
+    final nextStance = _stance ?? b.nextStance;
     return NysanaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -364,7 +391,7 @@ class _BlockCard extends ConsumerWidget {
                     key: ValueKey('training-end-${e.id}'),
                     label: Text('${e.points}'),
                     tooltip: l10n.trainingEndNumber(i + 1),
-                    onPressed: () => _editEnd(context, ref, b, e, i + 1),
+                    onPressed: () => _editEnd(b, e, i + 1),
                   ),
               ],
             ),
@@ -378,13 +405,9 @@ class _BlockCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      [
-                        plan == null
-                            ? l10n.trainingEndNumber(next)
-                            : l10n.trainingEndOfPlan(next, plan),
-                        if (b.stanceAt(next) case final st?)
-                          stanceName(l10n, st),
-                      ].join(' · '),
+                      plan == null
+                          ? l10n.trainingEndNumber(next)
+                          : l10n.trainingEndOfPlan(next, plan),
                       key: const ValueKey('training-next-end'),
                       style: theme.textTheme.labelLarge,
                     ),
@@ -393,23 +416,26 @@ class _BlockCard extends ConsumerWidget {
                   EndTimerButton(arrows: b.arrowsPerEnd),
                 ],
               ),
+              if (nextStance != null) ...[
+                const SizedBox(height: NysanaSpacing.sm),
+                _StanceChips(
+                  keyPrefix: 'training-next-stance',
+                  selected: nextStance,
+                  onPick: (s) => setState(() => _stance = s),
+                ),
+              ],
               const SizedBox(height: NysanaSpacing.sm),
               if (b.scoring == Scoring.zones)
                 _ZonesPad(
                   key: ValueKey('zones-${b.id}-$next'),
                   arrows: b.arrowsPerEnd,
                   zones: b.zones,
-                  onDone: (scores) => _write(
-                    context,
-                    ref,
-                    (d) => d.addEnd(b.id, scores: scores),
-                  ),
+                  onDone: (scores) => _addEnd(scores: scores),
                 )
               else
                 _HitsPad(
                   arrows: b.arrowsPerEnd,
-                  onPick: (hits) =>
-                      _write(context, ref, (d) => d.addEnd(b.id, hits: hits)),
+                  onPick: (hits) => _addEnd(hits: hits),
                 ),
             ],
           ],
@@ -419,8 +445,6 @@ class _BlockCard extends ConsumerWidget {
   }
 
   Future<void> _editEnd(
-    BuildContext context,
-    WidgetRef ref,
     TrainingBlockInfo b,
     TrainingEndInfo e,
     int number,
@@ -441,6 +465,16 @@ class _BlockCard extends ConsumerWidget {
               style: Theme.of(sheet).textTheme.titleLarge,
             ),
             const SizedBox(height: NysanaSpacing.md),
+            if (b.stanceOf(e) case final st?) ...[
+              _StanceChips(
+                keyPrefix: 'training-end-stance',
+                selected: st,
+                onPick: (s) => Navigator.of(
+                  sheet,
+                ).pop(_EndEdit(stance: s, restance: true)),
+              ),
+              const SizedBox(height: NysanaSpacing.md),
+            ],
             if (b.scoring == Scoring.zones)
               _ZonesPad(
                 arrows: e.arrows,
@@ -467,23 +501,70 @@ class _BlockCard extends ConsumerWidget {
         ),
       ),
     );
-    if (result == null || !context.mounted) return;
+    if (result == null || !mounted) return;
     await _write(
       context,
       ref,
       (d) => result.delete
           ? d.deleteEnd(e.id)
+          : result.restance
+          // The pattern's own stance is kept as «by the pattern».
+          ? d.setEndStance(
+              e.id,
+              result.stance == b.stanceAt(number) ? null : result.stance,
+            )
           : d.updateEnd(e.id, hits: result.hits, scores: result.scores),
     );
   }
 }
 
 final class _EndEdit {
-  const _EndEdit({this.hits, this.scores, this.delete = false});
+  const _EndEdit({
+    this.hits,
+    this.scores,
+    this.delete = false,
+    this.stance,
+    this.restance = false,
+  });
 
   final int? hits;
   final List<int>? scores;
   final bool delete;
+
+  /// A new stance ([restance]) for an Orta Asia end.
+  final Stance? stance;
+  final bool restance;
+}
+
+/// «Стоя · С разворотом · С колена»: the stance of an Orta Asia end.
+class _StanceChips extends StatelessWidget {
+  const _StanceChips({
+    required this.keyPrefix,
+    required this.selected,
+    required this.onPick,
+  });
+
+  final String keyPrefix;
+  final Stance selected;
+  final ValueChanged<Stance> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    return Wrap(
+      spacing: NysanaSpacing.sm,
+      runSpacing: NysanaSpacing.sm,
+      children: [
+        for (final s in Stance.values)
+          ChoiceChip(
+            key: ValueKey('$keyPrefix-${s.name}'),
+            label: Text(stanceName(l10n, s)),
+            selected: s == selected,
+            onSelected: (_) => onPick(s),
+          ),
+      ],
+    );
+  }
 }
 
 /// Lays [count] equal buttons out in rows that fill the width: one row up

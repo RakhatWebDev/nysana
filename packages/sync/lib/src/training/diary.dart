@@ -238,6 +238,10 @@ final class TrainingEndInfo {
 
   /// Стрел, попавших в мишень: попадания или стрелы с очками больше 0.
   int get hitCount => hits ?? scores?.where((s) => s > 0).length ?? 0;
+
+  /// Положение, выбранное стрелком; `null` — по номеру подхода
+  /// ([TrainingBlockInfo.stanceOf]).
+  Stance? get stance => Stance.fromWire(row.data['stance']);
 }
 
 /// Блок с его подходами.
@@ -292,8 +296,22 @@ final class TrainingBlockInfo {
   bool get scored => zones.last > 1;
 
   /// Положение подхода номер [number] (с 1, по порядку в блоке) у мишени
-  /// с положениями («Орта Азия»); иначе `null`.
+  /// с положениями («Орта Азия») по шаблону; иначе `null`.
   Stance? stanceAt(int number) => target?.stanceAt(number);
+
+  /// Положение записанного подхода: выбранное стрелком или по шаблону.
+  Stance? stanceOf(TrainingEndInfo e) {
+    final i = ends.indexWhere((x) => x.id == e.id);
+    return e.stance ?? stanceAt(i < 0 ? ends.length + 1 : i + 1);
+  }
+
+  /// Положение следующего подхода: выбранное стрелком у прошлого подхода
+  /// держится (тренирует только разворот), иначе — по шаблону.
+  Stance? get nextStance {
+    if (target?.stances.isEmpty ?? true) return null;
+    return (ends.isEmpty ? null : ends.last.stance) ??
+        stanceAt(ends.length + 1);
+  }
 
   /// Настройка, с которой этот блок начинали.
   BlockSetup get setup => BlockSetup(
@@ -549,9 +567,15 @@ final class TrainingDiary {
     _changed();
   }
 
-  /// Записывает подход: [hits] при «попал или нет», [scores] при зонах.
+  /// Записывает подход: [hits] при «попал или нет», [scores] при зонах;
+  /// [stance] — положение, выбранное стрелком (`null` — по шаблону).
   /// Отвечает id подхода.
-  Future<String> addEnd(String blockId, {int? hits, List<int>? scores}) async {
+  Future<String> addEnd(
+    String blockId, {
+    int? hits,
+    List<int>? scores,
+    Stance? stance,
+  }) async {
     final b = await _row(TrainingTable.blocks, blockId);
     final all = await _store.rows(ownerId, TrainingTable.ends);
     final positions = [
@@ -570,6 +594,7 @@ final class TrainingDiary {
           ? 1
           : positions.reduce((a, c) => a > c ? a : c) + 1,
       ..._result(b, arrows, hits, scores),
+      'stance': stance?.name,
     });
     _changed();
     return id;
@@ -615,6 +640,17 @@ final class TrainingDiary {
         }
         return {'arrows': scores.length, 'hits': null, 'scores': scores};
     }
+  }
+
+  /// Положение подхода у «Орта Азия»: [stance] выбрал стрелок, `null` —
+  /// снова по шаблону.
+  Future<void> setEndStance(String endId, Stance? stance) async {
+    final e = await _row(TrainingTable.ends, endId);
+    await _channel.save(TrainingTable.ends, {
+      ...e.data,
+      'stance': stance?.name,
+    });
+    _changed();
   }
 
   Future<void> deleteEnd(String endId) async {
