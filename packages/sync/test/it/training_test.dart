@@ -191,6 +191,68 @@ void main() {
     },
   );
 
+  test(
+    'a routine from the diary is accepted and reaches another phone',
+    () async {
+      final a = await sb.newUser('ritual');
+      final (ch1, store1) = await phone(a);
+      final (ch2, store2) = await phone(a);
+      final diary = TrainingDiary(
+        ownerId: a.id,
+        store: store1,
+        channel: ch1,
+        autoSync: false,
+      );
+      addTearDown(diary.close);
+      await diary.saveRoutine(const [
+        RoutineStep(title: 'Стойка', seconds: 3),
+        RoutineStep(title: 'Хват'),
+      ], 'Одна стрела');
+      final r = await diary.sync();
+      expect(r!.rejected, isEmpty);
+      await ch2.sync();
+      final other = TrainingDiary(
+        ownerId: a.id,
+        store: store2,
+        channel: ch2,
+        autoSync: false,
+      );
+      addTearDown(other.close);
+      final got = (await other.routine())!;
+      expect(got.steps, const [
+        RoutineStep(title: 'Стойка', seconds: 3),
+        RoutineStep(title: 'Хват'),
+      ]);
+      expect(got.anchorPhrase, 'Одна стрела');
+    },
+  );
+
+  test('«Сделал» from the diary is accepted with its training', () async {
+    final a = await sb.newUser('drill');
+    final (ch1, store1) = await phone(a);
+    final diary = TrainingDiary(
+      ownerId: a.id,
+      store: store1,
+      channel: ch1,
+      autoSync: false,
+    );
+    addTearDown(diary.close);
+    final s = await diary.startSession();
+    await diary.logDrill('pyramid', sessionId: s);
+    await diary.logDrill('box_breathing');
+    final r = await diary.sync();
+    expect(r!.rejected, isEmpty);
+    final rows = await sb.rows(
+      'select drill_id from public.training_drill_log '
+      'where owner_id = @id::uuid order by drill_id',
+      {'id': a.id},
+    );
+    expect(rows, [
+      {'drill_id': 'box_breathing'},
+      {'drill_id': 'pyramid'},
+    ]);
+  });
+
   test('the server refuses bad rows one by one and keeps the rest', () async {
     final a = await sb.newUser('trainer');
     final (ch, store) = await phone(a);

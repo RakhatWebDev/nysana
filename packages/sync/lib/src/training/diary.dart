@@ -7,6 +7,7 @@ import 'channel.dart';
 import 'match.dart';
 import 'model.dart';
 import 'progress.dart';
+import 'routine.dart';
 import 'store.dart';
 import 'targets.dart';
 
@@ -926,6 +927,112 @@ final class TrainingDiary {
       'stance': stance?.name,
     });
     _changed();
+  }
+
+  /// Ритуал стрелка: последний по времени правки неудалённый; нет —
+  /// `null`.
+  Future<Routine?> routine() async {
+    TrainingRow? last;
+    for (final r in await _store.rows(ownerId, TrainingTable.routines)) {
+      if (r.deleted) continue;
+      if (last == null || r.clientUpdatedAt.isAfter(last.clientUpdatedAt)) {
+        last = r;
+      }
+    }
+    if (last == null) return null;
+    final steps = switch (last.data['steps']) {
+      final List<Object?> l => [
+        for (final x in l)
+          if (RoutineStep.fromWire(x) case final s?) s,
+      ],
+      _ => const <RoutineStep>[],
+    };
+    return Routine(
+      id: last.key,
+      steps: steps,
+      anchorPhrase: last.data['anchor_phrase'] as String?,
+    );
+  }
+
+  /// Сохраняет ритуал: [steps] (1–8, название 1–60 символов, секунды 1–60
+  /// или нет) и фразу-якорь [anchor] (пустая — нет). Ритуал один: правится
+  /// та же строка.
+  Future<void> saveRoutine(List<RoutineStep> steps, String? anchor) async {
+    if (steps.length < minRoutineSteps || steps.length > maxRoutineSteps) {
+      throw ArgumentError('routine: $minRoutineSteps..$maxRoutineSteps steps');
+    }
+    final clean = <Map<String, Object?>>[];
+    for (final s in steps) {
+      final title = s.title.trim();
+      if (title.isEmpty || title.length > maxRoutineStepTitleLength) {
+        throw ArgumentError(
+          'routine step title: 1..$maxRoutineStepTitleLength',
+        );
+      }
+      final sec = s.seconds;
+      if (sec != null && (sec < 1 || sec > maxRoutineStepSeconds)) {
+        throw ArgumentError('routine step seconds: 1..$maxRoutineStepSeconds');
+      }
+      clean.add(RoutineStep(title: title, seconds: sec).toWire());
+    }
+    final current = await routine();
+    await _channel.save(TrainingTable.routines, {
+      'id': current?.id ?? _newId(),
+      'steps': clean,
+      'anchor_phrase': _clip(anchor, maxAnchorPhraseLength),
+    });
+    _changed();
+  }
+
+  /// «Сделал» упражнение [drillId] сегодня; [sessionId] — если на
+  /// тренировке. Отвечает id отметки.
+  Future<String> logDrill(String drillId, {String? sessionId}) async {
+    if (!RegExp(r'^[a-z0-9_]{1,64}$').hasMatch(drillId)) {
+      throw ArgumentError('drill id: $drillId');
+    }
+    final now = _clock.now().toLocal();
+    final id = _newId();
+    await _channel.save(TrainingTable.drillLog, {
+      'id': id,
+      'drill_id': drillId,
+      'done_on':
+          '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}',
+      'session_id': sessionId,
+    });
+    _changed();
+    return id;
+  }
+
+  /// Отметки «Сделал», новые первыми; с [since] — начиная с этого дня.
+  Future<List<DrillLogEntry>> drillLog({DateTime? since}) async {
+    final from = since == null
+        ? null
+        : DateTime(since.year, since.month, since.day);
+    final out = <(DrillLogEntry, DateTime)>[];
+    for (final r in await _store.rows(ownerId, TrainingTable.drillLog)) {
+      if (r.deleted) continue;
+      final day = DateTime.tryParse('${r.data['done_on']}');
+      final drill = r.data['drill_id'];
+      if (day == null || drill is! String) continue;
+      final doneOn = DateTime(day.year, day.month, day.day);
+      if (from != null && doneOn.isBefore(from)) continue;
+      out.add((
+        DrillLogEntry(
+          id: r.key,
+          drillId: drill,
+          doneOn: doneOn,
+          sessionId: r.data['session_id'] as String?,
+        ),
+        r.clientUpdatedAt,
+      ));
+    }
+    out.sort((a, b) {
+      final c = b.$1.doneOn.compareTo(a.$1.doneOn);
+      return c != 0 ? c : b.$2.compareTo(a.$2);
+    });
+    return [for (final e in out) e.$1];
   }
 
   /// Ставит цель месяца [month] в стрелах; `null` — снимает.

@@ -1001,4 +1001,139 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get trainingResetDefaultAnchor => 'Свой ритуал. Одна стрела.';
+
+  @override
+  String get trainingRoutine => 'Мой ритуал';
+
+  @override
+  String get trainingRoutineHint => 'Шаги перед каждым выстрелом';
+
+  @override
+  String get trainingRoutineAddStep => 'Добавить шаг';
+
+  @override
+  String trainingRoutineStep(int n) {
+    return 'Шаг $n';
+  }
+
+  @override
+  String get trainingRoutineSeconds => 'с';
+
+  @override
+  String get trainingRoutineDeleteStep => 'Удалить шаг';
+
+  @override
+  String get trainingRoutineAnchor => 'Фраза-якорь';
+
+  @override
+  String get trainingRoutineAnchorHint =>
+      'Короткая фраза для сброса между подходами матча';
+
+  @override
+  String get trainingRoutineShowOnTimer => 'Показывать на таймере подхода';
+
+  @override
+  String get trainingRoutineSaved => 'Ритуал сохранён';
+
+  @override
+  String get trainingRoutineTpl1 => 'Стойка';
+
+  @override
+  String get trainingRoutineTpl2 => 'Стрела на тетиву';
+
+  @override
+  String get trainingRoutineTpl3 => 'Вдох, плечи вниз';
+
+  @override
+  String get trainingRoutineTpl4 => 'Натяжение до упора';
+
+  @override
+  String get trainingRoutineTpl5 => 'Прицел, взгляд в центр';
+
+  @override
+  String get trainingRoutineTpl6 => 'Выпуск';
+
+  @override
+  String get trainingRoutineTpl7 => 'Удержание до попадания';
+
+  @override
+  String get trainingDrills => 'Упражнения';
+
+  @override
+  String get trainingDrillsHint => 'Голова и техника';
+
+  @override
+  String get trainingDrillsMind => 'Голова';
+
+  @override
+  String get trainingDrillsTechnique => 'Техника';
+
+  @override
+  String get trainingDrillsUnverified =>
+      'Из открытых источников, тренер пока не проверял';
+
+  @override
+  String get trainingSituationTrailing => 'Отстаю';
+
+  @override
+  String get trainingSituationPressure => 'Соперник давит';
+
+  @override
+  String get trainingSituationLeading => 'Веду';
+
+  @override
+  String get trainingSituationTargetPanic => 'Таргет-паника';
+
+  @override
+  String get trainingSituationBeforeCompetition => 'Перед турниром';
+
+  @override
+  String get trainingSituationEveryTraining => 'Каждая тренировка';
+
+  @override
+  String trainingDrillMinutes(int n) {
+    return '$n мин';
+  }
+
+  @override
+  String trainingDrillLevel(int n) {
+    return 'Уровень $n';
+  }
+
+  @override
+  String trainingDrillSource(String source) {
+    return 'Источник: $source';
+  }
+
+  @override
+  String get trainingDrillSourceApps => 'обзор приложений для тренировок';
+
+  @override
+  String get trainingDrillStart => 'Начать';
+
+  @override
+  String get trainingDrillStop => 'Стоп';
+
+  @override
+  String get trainingDrillDone => 'Сделал';
+
+  @override
+  String get trainingDrillDoneSaved => 'Отмечено';
+
+  @override
+  String get trainingDrillToTraining => 'В тренировку';
+
+  @override
+  String trainingDrillDoneTimes(int n) {
+    return 'Сделано: $n';
+  }
+
+  @override
+  String get trainingBreathInhale => 'Вдох';
+
+  @override
+  String get trainingBreathPause => 'Пауза';
+
+  @override
+  String get trainingBreathExhale => 'Выдох';
 }

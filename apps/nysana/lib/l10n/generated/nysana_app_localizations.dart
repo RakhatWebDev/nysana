@@ -1866,6 +1866,252 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'My routine. One arrow.'**
   String get trainingResetDefaultAnchor;
+
+  /// Entry and title: the archer's pre-shot routine.
+  ///
+  /// In en, this message translates to:
+  /// **'My routine'**
+  String get trainingRoutine;
+
+  /// Subtitle of the routine entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps before every shot'**
+  String get trainingRoutineHint;
+
+  /// Button: adds a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a step'**
+  String get trainingRoutineAddStep;
+
+  /// Field label: the title of a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {n}'**
+  String trainingRoutineStep(int n);
+
+  /// Field label: optional seconds of a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'s'**
+  String get trainingRoutineSeconds;
+
+  /// Tooltip: deletes a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the step'**
+  String get trainingRoutineDeleteStep;
+
+  /// Field: the phrase shown in the reset between match ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Anchor phrase'**
+  String get trainingRoutineAnchor;
+
+  /// Helper text of the anchor phrase field.
+  ///
+  /// In en, this message translates to:
+  /// **'A short line for the reset between match ends'**
+  String get trainingRoutineAnchorHint;
+
+  /// Switch: shows the routine steps on the end timer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on the end timer'**
+  String get trainingRoutineShowOnTimer;
+
+  /// Snackbar after saving the routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine saved'**
+  String get trainingRoutineSaved;
+
+  /// Routine template step 1 (bow without a sight).
+  ///
+  /// In en, this message translates to:
+  /// **'Stance'**
+  String get trainingRoutineTpl1;
+
+  /// Routine template step 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow on the string'**
+  String get trainingRoutineTpl2;
+
+  /// Routine template step 3.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe in, shoulders down'**
+  String get trainingRoutineTpl3;
+
+  /// Routine template step 4.
+  ///
+  /// In en, this message translates to:
+  /// **'Full draw'**
+  String get trainingRoutineTpl4;
+
+  /// Routine template step 5.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim, eyes on the centre'**
+  String get trainingRoutineTpl5;
+
+  /// Routine template step 6.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get trainingRoutineTpl6;
+
+  /// Routine template step 7.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold until it hits'**
+  String get trainingRoutineTpl7;
+
+  /// Entry and title: the library of drills.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercises'**
+  String get trainingDrills;
+
+  /// Subtitle of the drills entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Head and technique'**
+  String get trainingDrillsHint;
+
+  /// Tab: mental drills.
+  ///
+  /// In en, this message translates to:
+  /// **'Head'**
+  String get trainingDrillsMind;
+
+  /// Tab: technique drills.
+  ///
+  /// In en, this message translates to:
+  /// **'Technique'**
+  String get trainingDrillsTechnique;
+
+  /// Note on the drills library.
+  ///
+  /// In en, this message translates to:
+  /// **'From open sources, not yet checked by a coach'**
+  String get trainingDrillsUnverified;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind'**
+  String get trainingSituationTrailing;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Opponent presses'**
+  String get trainingSituationPressure;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Ahead'**
+  String get trainingSituationLeading;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Target panic'**
+  String get trainingSituationTargetPanic;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a tournament'**
+  String get trainingSituationBeforeCompetition;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Every training'**
+  String get trainingSituationEveryTraining;
+
+  /// Drill duration.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String trainingDrillMinutes(int n);
+
+  /// Drill level 1–3.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {n}'**
+  String trainingDrillLevel(int n);
+
+  /// Drill source line.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String trainingDrillSource(String source);
+
+  /// Drill source when it comes from the project's review of apps.
+  ///
+  /// In en, this message translates to:
+  /// **'review of training apps'**
+  String get trainingDrillSourceApps;
+
+  /// Button: starts the drill timer or breathing.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get trainingDrillStart;
+
+  /// Button: stops the drill timer.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get trainingDrillStop;
+
+  /// Button: marks the drill done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get trainingDrillDone;
+
+  /// Snackbar after marking a drill done.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as done'**
+  String get trainingDrillDoneSaved;
+
+  /// Button: adds a technique block for this drill.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to training'**
+  String get trainingDrillToTraining;
+
+  /// How many times the drill was marked done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {n}'**
+  String trainingDrillDoneTimes(int n);
+
+  /// Breathing phase without seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe in'**
+  String get trainingBreathInhale;
+
+  /// Breathing phase without seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold'**
+  String get trainingBreathPause;
+
+  /// Breathing phase without seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe out'**
+  String get trainingBreathExhale;
 }
 
 class _NysanaAppLocalizationsDelegate

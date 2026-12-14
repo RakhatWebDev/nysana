@@ -159,7 +159,9 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
               const SizedBox(height: NysanaSpacing.md),
               ResetStrip(
                 key: ValueKey('reset-${b.id}-${b.ends.length}'),
-                anchor: l10n.trainingResetDefaultAnchor,
+                anchor:
+                    ref.watch(trainingRoutineProvider).value?.anchorPhrase ??
+                    l10n.trainingResetDefaultAnchor,
                 onDone: () => setState(() => _resetAfter = null),
               ),
             ],
