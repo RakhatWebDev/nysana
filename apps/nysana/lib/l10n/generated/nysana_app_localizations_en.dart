@@ -1635,4 +1635,196 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingPhotoNotYet => 'The photo hasn\'t arrived yet';
+
+  @override
+  String get judgeTitle => 'Judging';
+
+  @override
+  String get judgeEmpty => 'No judge assignments';
+
+  @override
+  String get judgeEmptyHint =>
+      'The organiser assigns judges to targets in the tournament constructor.';
+
+  @override
+  String judgeTargets(String targets) {
+    return 'Targets: $targets';
+  }
+
+  @override
+  String get judgeNoPrograms => 'No programmes in this assignment yet.';
+
+  @override
+  String judgeArchersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archers on your targets',
+      one: '1 archer on your targets',
+      zero: 'No archers on your targets',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeStageStarted => 'Running';
+
+  @override
+  String get judgeStageWaiting => 'Not started';
+
+  @override
+  String get judgeStageClosed => 'Closed';
+
+  @override
+  String get judgeEndNotSent => 'Not sent';
+
+  @override
+  String get judgeEndSent => 'Sent, not official';
+
+  @override
+  String get judgeEndConfirmed => 'Accepted by the server';
+
+  @override
+  String get judgeEndPublished => 'Published';
+
+  @override
+  String get judgeEndQuarantined => 'With the head judge for review';
+
+  @override
+  String get judgeEndRejected => 'Rejected';
+
+  @override
+  String get judgeEndConflict => 'Conflict with another entry';
+
+  @override
+  String get judgeEndHeadJudge => 'Needs the head judge';
+
+  @override
+  String get judgeEndDiverged => 'Differs from the server';
+
+  @override
+  String get judgeErrOffline =>
+      'No connection. Work starts once the phone is online; ends you enter later are kept on the phone.';
+
+  @override
+  String get judgeErrWeb =>
+      'Ends are entered in the Android app; the website only shows your targets.';
+
+  @override
+  String get judgeErrNotAssigned =>
+      'You are not assigned to these targets any more. Ask the head judge.';
+
+  @override
+  String get judgeErrEnded => 'The tournament is over.';
+
+  @override
+  String get judgeErrUpdate => 'Update the app to judge in this tournament.';
+
+  @override
+  String get judgeErrDeviceRevoked =>
+      'This phone was revoked by the head judge. Entry is closed.';
+
+  @override
+  String get judgeErrLeaseRevoked =>
+      'The head judge ended your work. Entry is closed.';
+
+  @override
+  String get judgeErrSignedOut => 'Sign in again.';
+
+  @override
+  String judgeErrOther(String code) {
+    return 'Could not start: $code';
+  }
+
+  @override
+  String get judgeNotFound => 'This assignment is gone';
+
+  @override
+  String get judgeMyTargets => 'My targets';
+
+  @override
+  String get judgeSyncNow => 'Send now';
+
+  @override
+  String judgeEndsFormat(int ends, int arrows) {
+    return '$ends ends × $arrows arrows';
+  }
+
+  @override
+  String judgeUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ends waiting to be sent',
+      one: '1 end waiting to be sent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeStartHint =>
+      'Start work on this phone: it is registered as your device and the head judge sees who enters ends.';
+
+  @override
+  String get judgeStartWork => 'Start work';
+
+  @override
+  String get judgeStageNotStartedHint =>
+      'The head judge has not started the stage yet. Pull down to refresh.';
+
+  @override
+  String get judgeStageClosedHint => 'Scoring of this stage is closed.';
+
+  @override
+  String judgeTarget(int no) {
+    return 'Target $no';
+  }
+
+  @override
+  String judgeTotal(int total) {
+    return 'Total $total';
+  }
+
+  @override
+  String judgeTapToEnter(int end) {
+    return 'Tap to enter end $end';
+  }
+
+  @override
+  String judgeEndProblem(int end, String status) {
+    return 'End $end: $status';
+  }
+
+  @override
+  String judgeEndOf(int end, int ends) {
+    return 'End $end of $ends';
+  }
+
+  @override
+  String judgeArrow(int n) {
+    return 'Arrow $n';
+  }
+
+  @override
+  String get judgeMiss => 'Miss';
+
+  @override
+  String get judgeHit => 'Hit';
+
+  @override
+  String get judgeSaveEnd => 'Save end';
+
+  @override
+  String judgeProfileHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tournaments: your targets and end entry',
+      one: '1 tournament: your targets and end entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeReasonRestart => 'start work again and re-enter the end';
 }
