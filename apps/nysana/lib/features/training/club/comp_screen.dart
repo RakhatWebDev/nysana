@@ -370,6 +370,9 @@ class _TableRow extends StatelessWidget {
   }
 }
 
+String _so(BracketMatch m, String side) =>
+    m.result?.shootoffWinner == side ? '*' : '';
+
 class _MatchTile extends StatelessWidget {
   const _MatchTile({required this.view, required this.match, this.onTap});
 
@@ -389,7 +392,9 @@ class _MatchTile extends StatelessWidget {
     final score = m.isBye
         ? l10n.compBye
         : m.started
-        ? '${m.sumA} : ${m.sumB}'
+        // Победитель перестрелки при равном счёте — «*», как на странице
+        // итогов клуба.
+        ? '${m.sumA}${_so(m, 'a')} : ${m.sumB}${_so(m, 'b')}'
         : '';
     return ListTile(
       key: ValueKey('comp-match-${m.round}-${m.slot}'),

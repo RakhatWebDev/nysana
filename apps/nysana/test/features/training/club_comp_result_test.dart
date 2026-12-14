@@ -182,4 +182,66 @@ void main() {
     expect(find.text('Финал'), findsOneWidget);
     expect(find.text('12:12*'), findsOneWidget);
   });
+
+  testWidgets('equal totals in the table follow the final places', (
+    tester,
+  ) async {
+    // Тестовый вечер: Дана (5-е место) и Нурлан (6-е) с равной суммой
+    // стояли в таблице наоборот.
+    await _wide(tester);
+    final club = FakeClubRepository()
+      ..seed(
+        name: 'Жебе',
+        members: {
+          'u1': ('Я', <ClubRole>{ClubRole.head}, MemberStatus.active),
+        },
+      );
+    club.seedCompetition(
+      'club0',
+      ClubCompetition(
+        compId: 'c1',
+        startedAt: DateTime.utc(2026, 12, 18, 5),
+        disciplineKey: 'jamby',
+        bracketSize: 4,
+        entries: const [
+          ClubCompetitionEntry(
+            entryId: 'n',
+            name: 'Нурлан',
+            guest: false,
+            total: 17,
+          ),
+          ClubCompetitionEntry(
+            entryId: 'd',
+            name: 'Дана',
+            guest: false,
+            total: 17,
+          ),
+          ClubCompetitionEntry(
+            entryId: 'w',
+            name: 'Сауле',
+            guest: false,
+            total: 22,
+            seed: 1,
+          ),
+        ],
+        matches: const [],
+        places: const [
+          (entryId: 'w', place: 1),
+          (entryId: 'd', place: 5),
+          (entryId: 'n', place: 6),
+        ],
+      ),
+    );
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      club: club,
+      location: '/training/club/club0/result/c1',
+    );
+    await tester.pumpAndSettle();
+    double y(String id) =>
+        tester.getTopLeft(find.byKey(ValueKey('result-row-$id'))).dy;
+    expect(y('w'), lessThan(y('d')));
+    expect(y('d'), lessThan(y('n')));
+  });
 }
