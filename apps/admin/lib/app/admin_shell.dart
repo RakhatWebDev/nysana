@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
+import '../data/operator_repository.dart';
 import '../data/providers.dart';
+import '../features/console/console_list_screen.dart';
 import '../features/auth/denied_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../l10n/generated/admin_localizations.dart';
@@ -58,7 +60,7 @@ class AdminShell extends ConsumerWidget {
       ) =>
         isOperator
             ? _Console(location: location, email: email, child: child)
-            : DeniedScreen(email: email),
+            : _StaffGate(location: location, email: email, child: child),
       _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
     };
   }
@@ -78,7 +80,9 @@ class _Console extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AdminLocalizations.of(context);
-    final selected = location.startsWith('/tournaments')
+    final selected = location.startsWith('/console')
+        ? 4
+        : location.startsWith('/tournaments')
         ? 3
         : location.startsWith('/lists')
         ? 2
@@ -120,7 +124,13 @@ class _Console extends ConsumerWidget {
             selectedIndex: selected,
             labelType: NavigationRailLabelType.all,
             onDestinationSelected: (i) => context.go(
-              const ['/requests', '/people', '/lists', '/tournaments'][i],
+              const [
+                '/requests',
+                '/people',
+                '/lists',
+                '/tournaments',
+                '/console',
+              ][i],
             ),
             destinations: [
               NavigationRailDestination(
@@ -149,6 +159,11 @@ class _Console extends ConsumerWidget {
                 selectedIcon: const Icon(Icons.emoji_events),
                 label: Text(l10n.navTournaments),
               ),
+              NavigationRailDestination(
+                icon: const Icon(Icons.gavel_outlined),
+                selectedIcon: const Icon(Icons.gavel),
+                label: Text(l10n.navConsole),
+              ),
             ],
           ),
           const VerticalDivider(width: NysanaSizes.borderWidth),
@@ -156,6 +171,53 @@ class _Console extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+/// Someone who is not an operator: the console of their tournaments when
+/// they hold a console role there (director, technical delegate, head
+/// judge, chief secretary), otherwise "not an operator".
+class _StaffGate extends ConsumerWidget {
+  const _StaffGate({
+    required this.location,
+    required this.email,
+    required this.child,
+  });
+
+  final String location;
+  final String? email;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AdminLocalizations.of(context);
+    return switch (ref.watch(consoleTournamentsProvider)) {
+      AsyncData(value: OpOk(:final value)) when value.isNotEmpty => Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.navConsole),
+          actions: [
+            IconButton(
+              tooltip: l10n.refresh,
+              icon: const Icon(Icons.refresh),
+              onPressed: () => invalidateOperatorData(ref),
+            ),
+            const LanguageMenu(),
+            IconButton(
+              tooltip: l10n.signOut,
+              icon: const Icon(Icons.logout),
+              onPressed: () =>
+                  unawaited(ref.read(idRepositoryProvider).signOut()),
+            ),
+          ],
+        ),
+        body: location.startsWith('/console/')
+            ? child
+            : const ConsoleListScreen(),
+      ),
+      AsyncData() => DeniedScreen(email: email),
+      AsyncError() => DeniedScreen(email: email),
+      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
+    };
   }
 }
 

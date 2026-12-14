@@ -911,4 +911,231 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get opErrorNotFound => 'Не найдено: возможно, уже удалено.';
+
+  @override
+  String get navConsole => 'Пульт';
+
+  @override
+  String get consoleTitle => 'Пульт главного судьи';
+
+  @override
+  String get consoleIntro =>
+      'Квалификация программы по шагам: правила, старт, ввод, закрытие, проверка, утверждение, публикация. Каждый шаг — событие журнала с твоей подписью.';
+
+  @override
+  String get consoleEmpty => 'Нет турниров, где у тебя роль пульта.';
+
+  @override
+  String get consoleReadOnly => 'только просмотр';
+
+  @override
+  String get consoleQualification => 'квалификация';
+
+  @override
+  String get consolePublished => 'Итоги опубликованы';
+
+  @override
+  String get consoleStepRules => 'Правила';
+
+  @override
+  String get consoleStepStart => 'Старт';
+
+  @override
+  String get consoleStepClose => 'Закрыть ввод';
+
+  @override
+  String get consoleStepValidate => 'Проверка';
+
+  @override
+  String get consoleStepCertify => 'Утверждение';
+
+  @override
+  String get consoleStepPublish => 'Публикация';
+
+  @override
+  String get consoleHintRules =>
+      'Воркер проверил правила программы; технический делегат их утверждает. После этого их не поменять.';
+
+  @override
+  String get consoleHintStart =>
+      'Старт фиксирует, кто и на какой мишени стреляет. После него судьи вводят подходы.';
+
+  @override
+  String get consoleHintClose =>
+      'Судьи вводят подходы. Закрой ввод, когда у всех сданы все подходы.';
+
+  @override
+  String get consoleHintValidate =>
+      'Ввод закрыт. Проверь таблицу и отметки воркера, затем отметь этап проверенным.';
+
+  @override
+  String get consoleHintCertify =>
+      'Утверждение делает итоги официальными. После него итоги меняются только через отзыв.';
+
+  @override
+  String get consoleHintPublish =>
+      'Публикация показывает утверждённые итоги на открытой странице турнира.';
+
+  @override
+  String get consoleHintDone => 'Квалификация завершена.';
+
+  @override
+  String get consoleActionRules => 'Утвердить правила';
+
+  @override
+  String get consoleActionStart => 'Начать квалификацию';
+
+  @override
+  String get consoleActionClose => 'Закрыть ввод';
+
+  @override
+  String get consoleActionValidate => 'Отметить проверенным';
+
+  @override
+  String get consoleActionCertify => 'Утвердить итоги';
+
+  @override
+  String get consoleActionPublish => 'Опубликовать итоги';
+
+  @override
+  String get consoleConfirmPlain => 'Это запишется в журнал с твоей подписью.';
+
+  @override
+  String get consoleConfirmStart =>
+      'Места фиксируются как в таблице. Поменять их потом — отдельное решение.';
+
+  @override
+  String get consoleConfirmClose =>
+      'Судьи больше не смогут вводить подходы этого этапа.';
+
+  @override
+  String get consoleConfirmCertify => 'Итоги станут официальными.';
+
+  @override
+  String get consoleConfirmPublish => 'Итоги увидят все на странице турнира.';
+
+  @override
+  String consoleSent(String step) {
+    return 'Готово: $step';
+  }
+
+  @override
+  String get consoleQuarantined =>
+      'Сервер отправил решение в карантин: оно ждёт разбора.';
+
+  @override
+  String consoleOnlyRole(String role) {
+    return 'Этот шаг делает: $role';
+  }
+
+  @override
+  String get consoleBlockRulesNotChecked =>
+      'Воркер ещё не проверил правила. Он запущен?';
+
+  @override
+  String get consoleBlockRulesInvalid =>
+      'Воркер нашёл ошибки в правилах: поправь программу в конструкторе.';
+
+  @override
+  String get consoleBlockNoEntries => 'В программе нет участников.';
+
+  @override
+  String get consoleBlockUnplaced =>
+      'Сначала расставь всех по мишеням (конструктор, «Мишени»).';
+
+  @override
+  String get consoleReasonNotAuthorized =>
+      'Отклонено: у тебя нет права на этот шаг.';
+
+  @override
+  String get consoleReasonRulesNotApproved =>
+      'Отклонено: правила ещё не утверждены.';
+
+  @override
+  String get consoleReasonPreviousStage =>
+      'Отклонено: предыдущий этап не утверждён.';
+
+  @override
+  String get consoleReasonSnapshot =>
+      'Отклонено: список мест неверен (кто-то дважды или на занятом месте).';
+
+  @override
+  String get consoleReasonAlreadyStarted => 'Этап уже начат.';
+
+  @override
+  String get consoleReasonNotOpen => 'Отклонено: этап уже не открыт.';
+
+  @override
+  String get consoleReasonStale =>
+      'Отклонено: воркер ещё не догнал журнал. Повтори через минуту.';
+
+  @override
+  String consoleReasonOther(String reason) {
+    return 'Сервер отклонил: $reason';
+  }
+
+  @override
+  String get consoleWorkerNotYet =>
+      'Воркер ещё не обработал этап: суммы и места появятся после него.';
+
+  @override
+  String consoleWorkerError(String error) {
+    return 'Ошибка воркера: $error';
+  }
+
+  @override
+  String get consoleFlagTie => 'Равенство на границе выхода: нужен жребий.';
+
+  @override
+  String consoleFlagOther(String flag) {
+    return 'Отметка воркера: $flag';
+  }
+
+  @override
+  String consoleQuarantineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count событий в карантине',
+      few: '$count события в карантине',
+      one: '$count событие в карантине',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get consoleColTarget => 'Мишень';
+
+  @override
+  String get consoleColArcher => 'Лучник';
+
+  @override
+  String get consoleColEnds => 'Подходов сдано/введено';
+
+  @override
+  String get consoleColTotal => 'Сумма';
+
+  @override
+  String get consoleColRank => 'Место';
+
+  @override
+  String get setupRoleTechnicalDelegate => 'Технический делегат';
+
+  @override
+  String get consoleRoleChiefSecretary => 'Главный секретарь';
+
+  @override
+  String get consoleDrawLots => 'Провести жребий';
+
+  @override
+  String get consoleLotsDrawn => 'Жребий проведён: воркер обновит места.';
+
+  @override
+  String get consoleReasonProtestWindow =>
+      'Отклонено: окно протестов ещё открыто.';
+
+  @override
+  String consoleProtestWindow(String time) {
+    return 'Окно протестов открыто до $time: проверка возможна после него.';
+  }
 }

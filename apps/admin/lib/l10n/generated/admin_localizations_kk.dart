@@ -915,4 +915,228 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get opErrorNotFound => 'Табылмады: мүмкін, бұрын жойылған.';
+
+  @override
+  String get navConsole => 'Пульт';
+
+  @override
+  String get consoleTitle => 'Бас төреші пульті';
+
+  @override
+  String get consoleIntro =>
+      'Бағдарлама іріктеуі қадаммен: ережелер, бастау, енгізу, жабу, тексеру, бекіту, жариялау. Әр қадам — сіздің қолыңыз қойылған журнал оқиғасы.';
+
+  @override
+  String get consoleEmpty => 'Пульт рөлі бар турнир жоқ.';
+
+  @override
+  String get consoleReadOnly => 'тек қарау';
+
+  @override
+  String get consoleQualification => 'іріктеу';
+
+  @override
+  String get consolePublished => 'Қорытынды жарияланды';
+
+  @override
+  String get consoleStepRules => 'Ережелер';
+
+  @override
+  String get consoleStepStart => 'Бастау';
+
+  @override
+  String get consoleStepClose => 'Енгізуді жабу';
+
+  @override
+  String get consoleStepValidate => 'Тексеру';
+
+  @override
+  String get consoleStepCertify => 'Бекіту';
+
+  @override
+  String get consoleStepPublish => 'Жариялау';
+
+  @override
+  String get consoleHintRules =>
+      'Воркер бағдарлама ережелерін тексерді; техникалық делегат бекітеді. Содан кейін өзгертуге болмайды.';
+
+  @override
+  String get consoleHintStart =>
+      'Бастау кім қай нысанада ататынын бекітеді. Содан кейін төрешілер сериялар енгізеді.';
+
+  @override
+  String get consoleHintClose =>
+      'Төрешілер сериялар енгізуде. Барлығының сериялары тапсырылғанда енгізуді жабыңыз.';
+
+  @override
+  String get consoleHintValidate =>
+      'Енгізу жабық. Кестені және воркер белгілерін тексеріп, кезеңді тексерілді деп белгілеңіз.';
+
+  @override
+  String get consoleHintCertify =>
+      'Бекіту қорытындыны ресми етеді. Содан кейін тек кері қайтару арқылы өзгереді.';
+
+  @override
+  String get consoleHintPublish =>
+      'Жариялау бекітілген қорытындыны турнирдің ашық бетінде көрсетеді.';
+
+  @override
+  String get consoleHintDone => 'Іріктеу аяқталды.';
+
+  @override
+  String get consoleActionRules => 'Ережелерді бекіту';
+
+  @override
+  String get consoleActionStart => 'Іріктеуді бастау';
+
+  @override
+  String get consoleActionClose => 'Енгізуді жабу';
+
+  @override
+  String get consoleActionValidate => 'Тексерілді деп белгілеу';
+
+  @override
+  String get consoleActionCertify => 'Қорытындыны бекіту';
+
+  @override
+  String get consoleActionPublish => 'Қорытындыны жариялау';
+
+  @override
+  String get consoleConfirmPlain => 'Бұл журналға сіздің қолыңызбен жазылады.';
+
+  @override
+  String get consoleConfirmStart =>
+      'Орындар кестедегідей бекітіледі. Кейін өзгерту — бөлек шешім.';
+
+  @override
+  String get consoleConfirmClose =>
+      'Төрешілер бұл кезеңнің серияларын енді енгізе алмайды.';
+
+  @override
+  String get consoleConfirmCertify => 'Қорытынды ресми болады.';
+
+  @override
+  String get consoleConfirmPublish => 'Қорытындыны турнир бетінде бәрі көреді.';
+
+  @override
+  String consoleSent(String step) {
+    return 'Дайын: $step';
+  }
+
+  @override
+  String get consoleQuarantined =>
+      'Сервер шешімді карантинге жіберді: қаралуды күтеді.';
+
+  @override
+  String consoleOnlyRole(String role) {
+    return 'Бұл қадамды жасайды: $role';
+  }
+
+  @override
+  String get consoleBlockRulesNotChecked =>
+      'Воркер ережелерді әлі тексермеді. Ол іске қосылған ба?';
+
+  @override
+  String get consoleBlockRulesInvalid =>
+      'Воркер ережелерден қате тапты: бағдарламаны конструкторда түзетіңіз.';
+
+  @override
+  String get consoleBlockNoEntries => 'Бағдарламада қатысушы жоқ.';
+
+  @override
+  String get consoleBlockUnplaced =>
+      'Алдымен барлығын нысаналарға орналастырыңыз (конструктор, «Нысаналар»).';
+
+  @override
+  String get consoleReasonNotAuthorized =>
+      'Қабылданбады: бұл қадамға құқығыңыз жоқ.';
+
+  @override
+  String get consoleReasonRulesNotApproved =>
+      'Қабылданбады: ережелер әлі бекітілмеген.';
+
+  @override
+  String get consoleReasonPreviousStage =>
+      'Қабылданбады: алдыңғы кезең бекітілмеген.';
+
+  @override
+  String get consoleReasonSnapshot => 'Қабылданбады: орындар тізімі қате.';
+
+  @override
+  String get consoleReasonAlreadyStarted => 'Кезең басталып қойған.';
+
+  @override
+  String get consoleReasonNotOpen => 'Қабылданбады: кезең енді ашық емес.';
+
+  @override
+  String get consoleReasonStale =>
+      'Қабылданбады: воркер журналды әлі қуып жетпеді. Бір минуттан кейін қайталаңыз.';
+
+  @override
+  String consoleReasonOther(String reason) {
+    return 'Сервер қабылдамады: $reason';
+  }
+
+  @override
+  String get consoleWorkerNotYet =>
+      'Воркер кезеңді әлі өңдемеді: қосындылар мен орындар кейін шығады.';
+
+  @override
+  String consoleWorkerError(String error) {
+    return 'Воркер қатесі: $error';
+  }
+
+  @override
+  String get consoleFlagTie => 'Шекарада теңдік: жеребе керек.';
+
+  @override
+  String consoleFlagOther(String flag) {
+    return 'Воркер белгісі: $flag';
+  }
+
+  @override
+  String consoleQuarantineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Карантинде $count оқиға',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get consoleColTarget => 'Нысана';
+
+  @override
+  String get consoleColArcher => 'Садақшы';
+
+  @override
+  String get consoleColEnds => 'Серия тапсырылды/енгізілді';
+
+  @override
+  String get consoleColTotal => 'Қосынды';
+
+  @override
+  String get consoleColRank => 'Орын';
+
+  @override
+  String get setupRoleTechnicalDelegate => 'Техникалық делегат';
+
+  @override
+  String get consoleRoleChiefSecretary => 'Бас хатшы';
+
+  @override
+  String get consoleDrawLots => 'Жеребе тарту';
+
+  @override
+  String get consoleLotsDrawn => 'Жеребе тартылды: воркер орындарды жаңартады.';
+
+  @override
+  String get consoleReasonProtestWindow =>
+      'Қабылданбады: наразылық терезесі әлі ашық.';
+
+  @override
+  String consoleProtestWindow(String time) {
+    return 'Наразылық терезесі $time дейін ашық: тексеру одан кейін.';
+  }
 }

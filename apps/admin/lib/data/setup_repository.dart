@@ -11,7 +11,13 @@ import 'setup_types.dart';
 import 'supabase_operator_repository.dart';
 
 /// Roles the constructor assigns.
-const setupRoles = ['director', 'head_judge', 'judge', 'secretary'];
+const setupRoles = [
+  'director',
+  'technical_delegate',
+  'head_judge',
+  'judge',
+  'secretary',
+];
 
 abstract interface class SetupRepository {
   Future<OpResult<List<SetupOrganization>>> organizations();

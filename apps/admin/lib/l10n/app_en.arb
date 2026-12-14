@@ -780,5 +780,288 @@
   "opErrorNotFound": "Not found: maybe it was already removed.",
   "@opErrorNotFound": {
     "description": "T22: tournament constructor."
+  },
+  "navConsole": "Console",
+  "@navConsole": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleTitle": "Head judge console",
+  "@consoleTitle": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleIntro": "Qualification of a programme step by step: rules, start, entry, closing, check, certification, publication. Each step is a journal event signed by you.",
+  "@consoleIntro": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleEmpty": "You have no tournament with a console role.",
+  "@consoleEmpty": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReadOnly": "view only",
+  "@consoleReadOnly": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleQualification": "qualification",
+  "@consoleQualification": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consolePublished": "Results published",
+  "@consolePublished": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepRules": "Rules",
+  "@consoleStepRules": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepStart": "Start",
+  "@consoleStepStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepClose": "Close entry",
+  "@consoleStepClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepValidate": "Check",
+  "@consoleStepValidate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepCertify": "Certify",
+  "@consoleStepCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepPublish": "Publish",
+  "@consoleStepPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintRules": "The worker has checked the programme's rules; the technical delegate approves them. After that they can't be changed.",
+  "@consoleHintRules": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintStart": "Start fixes who shoots and on which target. Judges can enter ends after that.",
+  "@consoleHintStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintClose": "Judges are entering ends. Close entry when every archer has all ends submitted.",
+  "@consoleHintClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintValidate": "Entry is closed. Check the table and the worker's flags, then mark the stage as checked.",
+  "@consoleHintValidate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintCertify": "Certification makes the results official. After it the results only change through revocation.",
+  "@consoleHintCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintPublish": "Publication shows the certified results on the public tournament page.",
+  "@consoleHintPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintDone": "The qualification is complete.",
+  "@consoleHintDone": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionRules": "Approve rules",
+  "@consoleActionRules": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionStart": "Start qualification",
+  "@consoleActionStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionClose": "Close entry",
+  "@consoleActionClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionValidate": "Mark as checked",
+  "@consoleActionValidate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionCertify": "Certify results",
+  "@consoleActionCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionPublish": "Publish results",
+  "@consoleActionPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmPlain": "This is recorded in the journal with your signature.",
+  "@consoleConfirmPlain": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmStart": "Places are fixed as in the table. Changing them later is a separate decision.",
+  "@consoleConfirmStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmClose": "Judges can no longer enter ends in this stage.",
+  "@consoleConfirmClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmCertify": "The results become official.",
+  "@consoleConfirmCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmPublish": "Everyone will see the results on the tournament page.",
+  "@consoleConfirmPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleSent": "Done: {step}",
+  "@consoleSent": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleQuarantined": "The server put the decision in quarantine: it waits for a review.",
+  "@consoleQuarantined": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleOnlyRole": "This step is done by: {role}",
+  "@consoleOnlyRole": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleBlockRulesNotChecked": "The worker hasn't checked the rules yet. Is it running?",
+  "@consoleBlockRulesNotChecked": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleBlockRulesInvalid": "The worker found errors in the rules: fix the programme in the constructor.",
+  "@consoleBlockRulesInvalid": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleBlockNoEntries": "No participants in the programme.",
+  "@consoleBlockNoEntries": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleBlockUnplaced": "Place everyone on targets first (constructor, «Targets»).",
+  "@consoleBlockUnplaced": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonNotAuthorized": "Refused: you have no right for this step.",
+  "@consoleReasonNotAuthorized": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonRulesNotApproved": "Refused: the rules are not approved yet.",
+  "@consoleReasonRulesNotApproved": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonPreviousStage": "Refused: the previous stage is not certified.",
+  "@consoleReasonPreviousStage": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonSnapshot": "Refused: the list of places is wrong (someone twice or on a taken place).",
+  "@consoleReasonSnapshot": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonAlreadyStarted": "The stage has already started.",
+  "@consoleReasonAlreadyStarted": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonNotOpen": "Refused: the stage is no longer open.",
+  "@consoleReasonNotOpen": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonStale": "Refused: the worker hasn't caught up yet. Try again in a minute.",
+  "@consoleReasonStale": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonOther": "Refused by the server: {reason}",
+  "@consoleReasonOther": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleWorkerNotYet": "The worker hasn't processed this stage yet: totals and places appear after it does.",
+  "@consoleWorkerNotYet": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleWorkerError": "Worker error: {error}",
+  "@consoleWorkerError": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleFlagTie": "Tie on the qualification line: draw lots.",
+  "@consoleFlagTie": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleFlagOther": "Worker flag: {flag}",
+  "@consoleFlagOther": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleQuarantineCount": "{count, plural, =1{1 event in quarantine} other{{count} events in quarantine}}",
+  "@consoleQuarantineCount": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "consoleColTarget": "Target",
+  "@consoleColTarget": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColArcher": "Archer",
+  "@consoleColArcher": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColEnds": "Ends submitted/entered",
+  "@consoleColEnds": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColTotal": "Total",
+  "@consoleColTotal": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColRank": "Place",
+  "@consoleColRank": {
+    "description": "T22 part 2: head judge console."
+  },
+  "setupRoleTechnicalDelegate": "Technical delegate",
+  "@setupRoleTechnicalDelegate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleRoleChiefSecretary": "Chief secretary",
+  "@consoleRoleChiefSecretary": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleDrawLots": "Draw lots",
+  "@consoleDrawLots": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleLotsDrawn": "Lots drawn: the worker will update the places.",
+  "@consoleLotsDrawn": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonProtestWindow": "Refused: the protest window is still open.",
+  "@consoleReasonProtestWindow": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleProtestWindow": "The protest window is open until {time}: the check is possible after it.",
+  "@consoleProtestWindow": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }
