@@ -7,6 +7,8 @@ import '../features/lists/lists_screen.dart';
 import '../features/people/people_screen.dart';
 import '../features/people/person_screen.dart';
 import '../features/requests/requests_screen.dart';
+import '../features/console/console_list_screen.dart';
+import '../features/console/console_screen.dart';
 import '../features/tournaments/setup_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
 import '../data/operator_types.dart';
@@ -54,6 +56,17 @@ GoRouter createRouter({String initialLocation = '/requests'}) => GoRouter(
               path: ':id',
               builder: (_, state) =>
                   SetupScreen(tournamentId: state.pathParameters['id']!),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/console',
+          builder: (_, _) => const ConsoleListScreen(),
+          routes: [
+            GoRoute(
+              path: ':id',
+              builder: (_, state) =>
+                  ConsoleScreen(competitionId: state.pathParameters['id']!),
             ),
           ],
         ),

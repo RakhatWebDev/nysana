@@ -1683,6 +1683,378 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Not found: maybe it was already removed.'**
   String get opErrorNotFound;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Console'**
+  String get navConsole;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Head judge console'**
+  String get consoleTitle;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification of a programme step by step: rules, start, entry, closing, check, certification, publication. Each step is a journal event signed by you.'**
+  String get consoleIntro;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no tournament with a console role.'**
+  String get consoleEmpty;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'view only'**
+  String get consoleReadOnly;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'qualification'**
+  String get consoleQualification;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Results published'**
+  String get consolePublished;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get consoleStepRules;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get consoleStepStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Close entry'**
+  String get consoleStepClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get consoleStepValidate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Certify'**
+  String get consoleStepCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get consoleStepPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker has checked the programme\'s rules; the technical delegate approves them. After that they can\'t be changed.'**
+  String get consoleHintRules;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start fixes who shoots and on which target. Judges can enter ends after that.'**
+  String get consoleHintStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges are entering ends. Close entry when every archer has all ends submitted.'**
+  String get consoleHintClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry is closed. Check the table and the worker\'s flags, then mark the stage as checked.'**
+  String get consoleHintValidate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Certification makes the results official. After it the results only change through revocation.'**
+  String get consoleHintCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Publication shows the certified results on the public tournament page.'**
+  String get consoleHintPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The qualification is complete.'**
+  String get consoleHintDone;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve rules'**
+  String get consoleActionRules;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start qualification'**
+  String get consoleActionStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Close entry'**
+  String get consoleActionClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as checked'**
+  String get consoleActionValidate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Certify results'**
+  String get consoleActionCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish results'**
+  String get consoleActionPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'This is recorded in the journal with your signature.'**
+  String get consoleConfirmPlain;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Places are fixed as in the table. Changing them later is a separate decision.'**
+  String get consoleConfirmStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges can no longer enter ends in this stage.'**
+  String get consoleConfirmClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The results become official.'**
+  String get consoleConfirmCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone will see the results on the tournament page.'**
+  String get consoleConfirmPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {step}'**
+  String consoleSent(String step);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The server put the decision in quarantine: it waits for a review.'**
+  String get consoleQuarantined;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'This step is done by: {role}'**
+  String consoleOnlyRole(String role);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker hasn\'t checked the rules yet. Is it running?'**
+  String get consoleBlockRulesNotChecked;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker found errors in the rules: fix the programme in the constructor.'**
+  String get consoleBlockRulesInvalid;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'No participants in the programme.'**
+  String get consoleBlockNoEntries;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Place everyone on targets first (constructor, «Targets»).'**
+  String get consoleBlockUnplaced;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: you have no right for this step.'**
+  String get consoleReasonNotAuthorized;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the rules are not approved yet.'**
+  String get consoleReasonRulesNotApproved;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the previous stage is not certified.'**
+  String get consoleReasonPreviousStage;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the list of places is wrong (someone twice or on a taken place).'**
+  String get consoleReasonSnapshot;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The stage has already started.'**
+  String get consoleReasonAlreadyStarted;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the stage is no longer open.'**
+  String get consoleReasonNotOpen;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the worker hasn\'t caught up yet. Try again in a minute.'**
+  String get consoleReasonStale;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused by the server: {reason}'**
+  String consoleReasonOther(String reason);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker hasn\'t processed this stage yet: totals and places appear after it does.'**
+  String get consoleWorkerNotYet;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker error: {error}'**
+  String consoleWorkerError(String error);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Tie on the qualification line: draw lots.'**
+  String get consoleFlagTie;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker flag: {flag}'**
+  String consoleFlagOther(String flag);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 event in quarantine} other{{count} events in quarantine}}'**
+  String consoleQuarantineCount(int count);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get consoleColTarget;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Archer'**
+  String get consoleColArcher;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends submitted/entered'**
+  String get consoleColEnds;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get consoleColTotal;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get consoleColRank;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical delegate'**
+  String get setupRoleTechnicalDelegate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Chief secretary'**
+  String get consoleRoleChiefSecretary;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw lots'**
+  String get consoleDrawLots;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Lots drawn: the worker will update the places.'**
+  String get consoleLotsDrawn;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the protest window is still open.'**
+  String get consoleReasonProtestWindow;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The protest window is open until {time}: the check is possible after it.'**
+  String consoleProtestWindow(String time);
 }
 
 class _AdminLocalizationsDelegate

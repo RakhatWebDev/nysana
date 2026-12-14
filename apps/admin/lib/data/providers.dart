@@ -8,6 +8,8 @@ import '../shared/preferences.dart';
 import 'operator_repository.dart';
 import 'operator_types.dart';
 import 'participant_list_types.dart';
+import 'console_repository.dart';
+import 'console_types.dart';
 import 'participant_lists_repository.dart';
 import 'setup_repository.dart';
 import 'setup_types.dart';
@@ -62,8 +64,27 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(operatorTournamentsProvider)
     ..invalidate(participantListsProvider)
     ..invalidate(participantListProvider)
-    ..invalidate(tournamentSetupProvider);
+    ..invalidate(tournamentSetupProvider)
+    ..invalidate(consoleTournamentsProvider)
+    ..invalidate(consoleCompetitionProvider);
 }
+
+/// Tournaments whose console the signed-in person may open (T22 part 2).
+final consoleTournamentsProvider =
+    FutureProvider.autoDispose<OpResult<List<ConsoleTournament>>>(
+      (ref) => ref
+          .watch(consoleRepositoryProvider)
+          .tournaments(languageCode: _language(ref)),
+      name: 'consoleTournamentsProvider',
+    );
+
+final consoleCompetitionProvider = FutureProvider.autoDispose
+    .family<OpResult<ConsoleCompetition>, String>(
+      (ref, id) => ref
+          .watch(consoleRepositoryProvider)
+          .competition(id, languageCode: _language(ref)),
+      name: 'consoleCompetitionProvider',
+    );
 
 /// The constructor's view of one tournament (T22).
 final tournamentSetupProvider = FutureProvider.autoDispose

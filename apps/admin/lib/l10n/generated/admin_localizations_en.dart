@@ -916,4 +916,233 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get opErrorNotFound => 'Not found: maybe it was already removed.';
+
+  @override
+  String get navConsole => 'Console';
+
+  @override
+  String get consoleTitle => 'Head judge console';
+
+  @override
+  String get consoleIntro =>
+      'Qualification of a programme step by step: rules, start, entry, closing, check, certification, publication. Each step is a journal event signed by you.';
+
+  @override
+  String get consoleEmpty => 'You have no tournament with a console role.';
+
+  @override
+  String get consoleReadOnly => 'view only';
+
+  @override
+  String get consoleQualification => 'qualification';
+
+  @override
+  String get consolePublished => 'Results published';
+
+  @override
+  String get consoleStepRules => 'Rules';
+
+  @override
+  String get consoleStepStart => 'Start';
+
+  @override
+  String get consoleStepClose => 'Close entry';
+
+  @override
+  String get consoleStepValidate => 'Check';
+
+  @override
+  String get consoleStepCertify => 'Certify';
+
+  @override
+  String get consoleStepPublish => 'Publish';
+
+  @override
+  String get consoleHintRules =>
+      'The worker has checked the programme\'s rules; the technical delegate approves them. After that they can\'t be changed.';
+
+  @override
+  String get consoleHintStart =>
+      'Start fixes who shoots and on which target. Judges can enter ends after that.';
+
+  @override
+  String get consoleHintClose =>
+      'Judges are entering ends. Close entry when every archer has all ends submitted.';
+
+  @override
+  String get consoleHintValidate =>
+      'Entry is closed. Check the table and the worker\'s flags, then mark the stage as checked.';
+
+  @override
+  String get consoleHintCertify =>
+      'Certification makes the results official. After it the results only change through revocation.';
+
+  @override
+  String get consoleHintPublish =>
+      'Publication shows the certified results on the public tournament page.';
+
+  @override
+  String get consoleHintDone => 'The qualification is complete.';
+
+  @override
+  String get consoleActionRules => 'Approve rules';
+
+  @override
+  String get consoleActionStart => 'Start qualification';
+
+  @override
+  String get consoleActionClose => 'Close entry';
+
+  @override
+  String get consoleActionValidate => 'Mark as checked';
+
+  @override
+  String get consoleActionCertify => 'Certify results';
+
+  @override
+  String get consoleActionPublish => 'Publish results';
+
+  @override
+  String get consoleConfirmPlain =>
+      'This is recorded in the journal with your signature.';
+
+  @override
+  String get consoleConfirmStart =>
+      'Places are fixed as in the table. Changing them later is a separate decision.';
+
+  @override
+  String get consoleConfirmClose =>
+      'Judges can no longer enter ends in this stage.';
+
+  @override
+  String get consoleConfirmCertify => 'The results become official.';
+
+  @override
+  String get consoleConfirmPublish =>
+      'Everyone will see the results on the tournament page.';
+
+  @override
+  String consoleSent(String step) {
+    return 'Done: $step';
+  }
+
+  @override
+  String get consoleQuarantined =>
+      'The server put the decision in quarantine: it waits for a review.';
+
+  @override
+  String consoleOnlyRole(String role) {
+    return 'This step is done by: $role';
+  }
+
+  @override
+  String get consoleBlockRulesNotChecked =>
+      'The worker hasn\'t checked the rules yet. Is it running?';
+
+  @override
+  String get consoleBlockRulesInvalid =>
+      'The worker found errors in the rules: fix the programme in the constructor.';
+
+  @override
+  String get consoleBlockNoEntries => 'No participants in the programme.';
+
+  @override
+  String get consoleBlockUnplaced =>
+      'Place everyone on targets first (constructor, «Targets»).';
+
+  @override
+  String get consoleReasonNotAuthorized =>
+      'Refused: you have no right for this step.';
+
+  @override
+  String get consoleReasonRulesNotApproved =>
+      'Refused: the rules are not approved yet.';
+
+  @override
+  String get consoleReasonPreviousStage =>
+      'Refused: the previous stage is not certified.';
+
+  @override
+  String get consoleReasonSnapshot =>
+      'Refused: the list of places is wrong (someone twice or on a taken place).';
+
+  @override
+  String get consoleReasonAlreadyStarted => 'The stage has already started.';
+
+  @override
+  String get consoleReasonNotOpen => 'Refused: the stage is no longer open.';
+
+  @override
+  String get consoleReasonStale =>
+      'Refused: the worker hasn\'t caught up yet. Try again in a minute.';
+
+  @override
+  String consoleReasonOther(String reason) {
+    return 'Refused by the server: $reason';
+  }
+
+  @override
+  String get consoleWorkerNotYet =>
+      'The worker hasn\'t processed this stage yet: totals and places appear after it does.';
+
+  @override
+  String consoleWorkerError(String error) {
+    return 'Worker error: $error';
+  }
+
+  @override
+  String get consoleFlagTie => 'Tie on the qualification line: draw lots.';
+
+  @override
+  String consoleFlagOther(String flag) {
+    return 'Worker flag: $flag';
+  }
+
+  @override
+  String consoleQuarantineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events in quarantine',
+      one: '1 event in quarantine',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get consoleColTarget => 'Target';
+
+  @override
+  String get consoleColArcher => 'Archer';
+
+  @override
+  String get consoleColEnds => 'Ends submitted/entered';
+
+  @override
+  String get consoleColTotal => 'Total';
+
+  @override
+  String get consoleColRank => 'Place';
+
+  @override
+  String get setupRoleTechnicalDelegate => 'Technical delegate';
+
+  @override
+  String get consoleRoleChiefSecretary => 'Chief secretary';
+
+  @override
+  String get consoleDrawLots => 'Draw lots';
+
+  @override
+  String get consoleLotsDrawn =>
+      'Lots drawn: the worker will update the places.';
+
+  @override
+  String get consoleReasonProtestWindow =>
+      'Refused: the protest window is still open.';
+
+  @override
+  String consoleProtestWindow(String time) {
+    return 'The protest window is open until $time: the check is possible after it.';
+  }
 }

@@ -2,6 +2,7 @@
 
 import 'package:intl/intl.dart';
 
+import '../data/console_types.dart';
 import '../data/operator_repository.dart';
 import '../data/operator_types.dart';
 import '../data/participant_list_types.dart';
@@ -82,6 +83,8 @@ extension AdminTexts on AdminLocalizations {
     'head_judge' => setupRoleHeadJudge,
     'judge' => setupRoleJudge,
     'secretary' => setupRoleSecretary,
+    'technical_delegate' => setupRoleTechnicalDelegate,
+    'chief_secretary' => consoleRoleChiefSecretary,
     _ => role,
   };
 
@@ -94,6 +97,79 @@ extension AdminTexts on AdminLocalizations {
     'archived' => setupStatusArchived,
     _ => status,
   };
+
+  String consoleStepTitle(ConsoleStep step) => switch (step) {
+    ConsoleStep.rules => consoleStepRules,
+    ConsoleStep.start => consoleStepStart,
+    ConsoleStep.close => consoleStepClose,
+    ConsoleStep.validate => consoleStepValidate,
+    ConsoleStep.certify => consoleStepCertify,
+    ConsoleStep.publish => consoleStepPublish,
+    ConsoleStep.done => consolePublished,
+  };
+
+  String consoleStepHint(ConsoleStep step) => switch (step) {
+    ConsoleStep.rules => consoleHintRules,
+    ConsoleStep.start => consoleHintStart,
+    ConsoleStep.close => consoleHintClose,
+    ConsoleStep.validate => consoleHintValidate,
+    ConsoleStep.certify => consoleHintCertify,
+    ConsoleStep.publish => consoleHintPublish,
+    ConsoleStep.done => consoleHintDone,
+  };
+
+  String consoleAction(ConsoleStep step) => switch (step) {
+    ConsoleStep.rules => consoleActionRules,
+    ConsoleStep.start => consoleActionStart,
+    ConsoleStep.close => consoleActionClose,
+    ConsoleStep.validate => consoleActionValidate,
+    ConsoleStep.certify => consoleActionCertify,
+    ConsoleStep.publish => consoleActionPublish,
+    ConsoleStep.done => consolePublished,
+  };
+
+  String consoleConfirm(ConsoleStep step) => switch (step) {
+    ConsoleStep.start => consoleConfirmStart,
+    ConsoleStep.close => consoleConfirmClose,
+    ConsoleStep.certify => consoleConfirmCertify,
+    ConsoleStep.publish => consoleConfirmPublish,
+    _ => consoleConfirmPlain,
+  };
+
+  String consoleDone(ConsoleStep step) => consoleSent(consoleStepTitle(step));
+
+  /// Who may press [step]: the role that holds its permission.
+  String consoleNotYours(ConsoleStep step) => consoleOnlyRole(switch (step) {
+    ConsoleStep.rules => setupRoleTechnicalDelegate,
+    ConsoleStep.publish => setupRoleDirector,
+    _ => setupRoleHeadJudge,
+  });
+
+  String consoleBlock(ConsoleBlock block) => switch (block) {
+    ConsoleBlock.rulesNotChecked => consoleBlockRulesNotChecked,
+    ConsoleBlock.rulesInvalid => consoleBlockRulesInvalid,
+    ConsoleBlock.noEntries => consoleBlockNoEntries,
+    ConsoleBlock.unplaced => consoleBlockUnplaced,
+    ConsoleBlock.protestWindow => consoleReasonProtestWindow,
+  };
+
+  /// A rejection reason of the journal, in words where we know it.
+  String consoleReason(String reason) => switch (reason) {
+    'not_authorized' => consoleReasonNotAuthorized,
+    'rules_not_approved' => consoleReasonRulesNotApproved,
+    'previous_stage_not_certified' => consoleReasonPreviousStage,
+    'snapshot_invalid' => consoleReasonSnapshot,
+    'stage_already_started' => consoleReasonAlreadyStarted,
+    'stage_not_open' => consoleReasonNotOpen,
+    'protest_window_open' => consoleReasonProtestWindow,
+    'stale' || 'stale_projection' => consoleReasonStale,
+    _ => consoleReasonOther(reason),
+  };
+
+  /// A worker flag: `tie_unresolved:…` in words, others as they are.
+  String consoleFlag(String flag) => flag.startsWith('tie_unresolved')
+      ? consoleFlagTie
+      : consoleFlagOther(flag);
 
   String email(String? email) =>
       email == null || email.isEmpty ? requestFromUnknown : email;
