@@ -5,6 +5,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import 'target_marks.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
 
@@ -487,6 +488,10 @@ class _LineSheet extends StatelessWidget {
             m.formatMediumDate(line.weeks.first.start),
             style: theme.textTheme.bodySmall,
           ),
+          if (line.grouping case final g?) ...[
+            const SizedBox(height: NysanaSpacing.lg),
+            GroupingView(grouping: g, targetKey: line.key.targetKey),
+          ],
           if (line.byStance.isNotEmpty) ...[
             const SizedBox(height: NysanaSpacing.lg),
             Text(

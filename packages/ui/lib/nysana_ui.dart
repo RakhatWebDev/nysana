@@ -20,5 +20,6 @@ export 'src/components/nysana_button.dart';
 export 'src/components/nysana_card.dart';
 export 'src/components/nysana_text_field.dart';
 export 'src/components/status_chip.dart';
+export 'src/components/target_face.dart';
 export 'src/theme.dart';
 export 'src/tokens.dart';

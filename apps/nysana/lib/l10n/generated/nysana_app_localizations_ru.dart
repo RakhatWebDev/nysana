@@ -1552,4 +1552,76 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get compResultTitle => 'Итоги соревнования';
+
+  @override
+  String get trainingMarksButton => 'Отметить на мишени';
+
+  @override
+  String trainingMarksCount(int n, int total) {
+    return 'Отмечено $n из $total';
+  }
+
+  @override
+  String get trainingMarksTitle => 'Где легли стрелы';
+
+  @override
+  String get trainingMarksHelp =>
+      'Нажмите, куда легла каждая стрела. «Мимо» — если места не видно.';
+
+  @override
+  String get trainingMarksMiss => 'Мимо';
+
+  @override
+  String get trainingMarksUndo => 'Отменить';
+
+  @override
+  String get trainingMarksDone => 'Готово';
+
+  @override
+  String get trainingMarksClear => 'Убрать отметки';
+
+  @override
+  String get trainingGroupingTitle => 'Кучность';
+
+  @override
+  String trainingGroupingFew(int n, int min) {
+    return 'Пока мало отметок: $n из $min. Отмечайте стрелы в подходах.';
+  }
+
+  @override
+  String get trainingGroupingCentre => 'Кучно по центру';
+
+  @override
+  String trainingGroupingOff(String direction) {
+    return 'Чаще уходит $direction';
+  }
+
+  @override
+  String trainingGroupingStats(int points, int misses) {
+    return 'Отметок: $points · мимо без места: $misses';
+  }
+
+  @override
+  String get trainingDirUp => 'вверх';
+
+  @override
+  String get trainingDirUpRight => 'вверх и вправо';
+
+  @override
+  String get trainingDirRight => 'вправо';
+
+  @override
+  String get trainingDirDownRight => 'вниз и вправо';
+
+  @override
+  String get trainingDirDown => 'вниз';
+
+  @override
+  String get trainingDirDownLeft => 'вниз и влево';
+
+  @override
+  String get trainingDirLeft => 'влево';
+
+  @override
+  String get trainingDirUpLeft => 'вверх и влево';
 }

@@ -14,6 +14,7 @@ import 'match_sheet.dart';
 import 'mood_scale.dart';
 import 'reset_strip.dart';
 import 'score_pads.dart';
+import 'target_marks.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
 
@@ -497,15 +498,40 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
   Stance? _stance;
   int _stanceFor = -1;
 
+  /// Marks of the next end (T20), placed before its score.
+  List<ArrowMark?>? _marks;
+
   Future<void> _addEnd({int? hits, List<int>? scores}) async {
     final b = widget.block;
     final stance = _stance;
-    setState(() => _stance = null);
+    final marks = _marks;
+    setState(() {
+      _stance = null;
+      _marks = null;
+    });
     await _write(
       context,
       ref,
-      (d) => d.addEnd(b.id, hits: hits, scores: scores, stance: stance),
+      (d) => d.addEnd(
+        b.id,
+        hits: hits,
+        scores: scores,
+        stance: stance,
+        marks: marks,
+      ),
     );
+  }
+
+  Future<void> _markNext() async {
+    final b = widget.block;
+    final marks = await showTargetMarks(
+      context,
+      targetKey: b.target?.key,
+      arrows: b.arrowsPerEnd,
+      initial: _marks,
+    );
+    if (marks == null || !mounted) return;
+    setState(() => _marks = marks.isEmpty ? null : marks);
   }
 
   @override
@@ -520,6 +546,7 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
     if (_stanceFor != next) {
       _stanceFor = next;
       _stance = null;
+      _marks = null;
     }
     final nextStance = _stance ?? b.nextStance;
     return NysanaCard(
@@ -596,6 +623,16 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                   arrows: b.arrowsPerEnd,
                   onPick: (hits) => _addEnd(hits: hits),
                 ),
+              const SizedBox(height: NysanaSpacing.xs),
+              NysanaButton(
+                key: const ValueKey('training-next-marks'),
+                label: _marks == null
+                    ? l10n.trainingMarksButton
+                    : l10n.trainingMarksCount(_marks!.length, b.arrowsPerEnd),
+                icon: Icons.ads_click,
+                variant: NysanaButtonVariant.text,
+                onPressed: _markNext,
+              ),
             ],
           ],
         ],
@@ -647,6 +684,17 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                 selected: e.hits,
                 onPick: (h) => Navigator.of(sheet).pop(_EndEdit(hits: h)),
               ),
+            const SizedBox(height: NysanaSpacing.md),
+            NysanaButton(
+              key: const ValueKey('training-end-marks'),
+              label: e.marks == null
+                  ? l10n.trainingMarksButton
+                  : l10n.trainingMarksCount(e.marks!.length, e.arrows),
+              icon: Icons.ads_click,
+              variant: NysanaButtonVariant.secondary,
+              onPressed: () =>
+                  Navigator.of(sheet).pop(const _EndEdit(remark: true)),
+            ),
             const SizedBox(height: NysanaSpacing.lg),
             NysanaButton(
               key: const ValueKey('training-end-delete'),
@@ -661,6 +709,21 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
       ),
     );
     if (result == null || !mounted) return;
+    if (result.remark) {
+      final marks = await showTargetMarks(
+        context,
+        targetKey: b.target?.key,
+        arrows: e.arrows,
+        initial: e.marks,
+      );
+      if (marks == null || !mounted) return;
+      await _write(
+        context,
+        ref,
+        (d) => d.setEndMarks(e.id, marks.isEmpty ? null : marks),
+      );
+      return;
+    }
     await _write(
       context,
       ref,
@@ -684,6 +747,7 @@ final class _EndEdit {
     this.delete = false,
     this.stance,
     this.restance = false,
+    this.remark = false,
   });
 
   final int? hits;
@@ -693,6 +757,9 @@ final class _EndEdit {
   /// A new stance ([restance]) for an Orta Asia end.
   final Stance? stance;
   final bool restance;
+
+  /// Open the marks of the end (T20).
+  final bool remark;
 }
 
 /// «Стоя · С разворотом · С колена»: the stance of an Orta Asia end.

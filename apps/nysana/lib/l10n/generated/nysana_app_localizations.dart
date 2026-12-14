@@ -2826,6 +2826,132 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Competition results'**
   String get compResultTitle;
+
+  /// Opens the target drawing to mark where each arrow landed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark on the target'**
+  String get trainingMarksButton;
+
+  /// How many arrows of the end are marked.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked {n} of {total}'**
+  String trainingMarksCount(int n, int total);
+
+  /// Title of the marking screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the arrows landed'**
+  String get trainingMarksTitle;
+
+  /// Hint on the marking screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap where each arrow landed. «Miss» — if you can\'t see where.'**
+  String get trainingMarksHelp;
+
+  /// A missed arrow with no place.
+  ///
+  /// In en, this message translates to:
+  /// **'Miss'**
+  String get trainingMarksMiss;
+
+  /// Removes the last mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get trainingMarksUndo;
+
+  /// Saves the marks.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get trainingMarksDone;
+
+  /// Removes all marks of the end.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the marks'**
+  String get trainingMarksClear;
+
+  /// Section with the marks of recent ends on one target.
+  ///
+  /// In en, this message translates to:
+  /// **'Grouping'**
+  String get trainingGroupingTitle;
+
+  /// Not enough marks for a conclusion.
+  ///
+  /// In en, this message translates to:
+  /// **'Few marks yet: {n} of {min}. Mark arrows in your ends.'**
+  String trainingGroupingFew(int n, int min);
+
+  /// The group is centred.
+  ///
+  /// In en, this message translates to:
+  /// **'Tight around the centre'**
+  String get trainingGroupingCentre;
+
+  /// Where the group is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows tend to go {direction}'**
+  String trainingGroupingOff(String direction);
+
+  /// Counts under the grouping.
+  ///
+  /// In en, this message translates to:
+  /// **'Marks: {points} · misses without a place: {misses}'**
+  String trainingGroupingStats(int points, int misses);
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'up'**
+  String get trainingDirUp;
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'up and right'**
+  String get trainingDirUpRight;
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'right'**
+  String get trainingDirRight;
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'down and right'**
+  String get trainingDirDownRight;
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'down'**
+  String get trainingDirDown;
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'down and left'**
+  String get trainingDirDownLeft;
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'left'**
+  String get trainingDirLeft;
+
+  /// Direction.
+  ///
+  /// In en, this message translates to:
+  /// **'up and left'**
+  String get trainingDirUpLeft;
 }
 
 class _NysanaAppLocalizationsDelegate

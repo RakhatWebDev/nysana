@@ -1,4 +1,5 @@
 import 'diary.dart';
+import 'marks.dart';
 import 'targets.dart';
 
 /// «Мой прогресс» (T16): сколько я стреляю, как попадаю на каждой паре
@@ -97,6 +98,7 @@ final class ProgressLine {
     required this.weeks,
     required this.lastShot,
     this.byStance = const [],
+    this.grouping,
   });
 
   final ProgressKey key;
@@ -113,6 +115,10 @@ final class ProgressLine {
 
   /// У «Орта Азия» — те же цифры по каждому положению.
   final List<ProgressLine> byStance;
+
+  /// Кучность по отметкам стрел (T20) за всё время, последние
+  /// [groupingMaxMarks]; `null` — отметок нет.
+  final Grouping? grouping;
 
   /// Изменение процента к прошлому периоду в процентных пунктах (округлено);
   /// `null` — мало данных в одном из периодов.
@@ -257,6 +263,7 @@ TrainingProgress computeTrainingProgress(
       for (final s in Stance.values)
         if (a.byStance[s] case final sa?) line(k.withStance(s), sa),
     ],
+    grouping: a.grouping(),
   );
 
   final lines = [
@@ -284,6 +291,18 @@ final class _Acc {
   final byStance = <Stance, _Acc>{};
   DateTime? last;
 
+  /// Отметки с моментом тренировки и номером подхода — для порядка.
+  final _marks = <(DateTime, int, List<ArrowMark?>)>[];
+
+  Grouping? grouping() {
+    if (_marks.isEmpty) return null;
+    _marks.sort((x, y) {
+      final c = x.$1.compareTo(y.$1);
+      return c != 0 ? c : x.$2.compareTo(y.$2);
+    });
+    return groupingOf([for (final m in _marks) ...m.$3]);
+  }
+
   void add(
     DateTime at,
     TrainingEndInfo e,
@@ -294,6 +313,9 @@ final class _Acc {
     final h = e.hitCount;
     final p = e.points;
     if (last == null || at.isAfter(last!)) last = at;
+    if (e.marks case final m? when m.isNotEmpty) {
+      _marks.add((at, e.position, m));
+    }
     if (!at.isBefore(windowStart)) {
       current = current.add(n, h, p);
     } else if (!at.isBefore(prevStart)) {

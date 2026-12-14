@@ -196,6 +196,64 @@ void main() {
     expect(find.text('5/5'), findsOneWidget);
   });
 
+  testWidgets('marks: tap the arrows on the target, then the score', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    final seed = TrainingDiary(
+      ownerId: 'u1',
+      store: store,
+      channel: TrainingChannel(
+        ownerId: 'u1',
+        store: store,
+        transport: _Offline(),
+      ),
+      autoSync: false,
+    );
+    final id = await seed.startSession(first: BlockSetup.forTarget('jamby'));
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training/s/$id',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Отметить на мишени'), findsOneWidget);
+    await _tapKey(tester, 'training-next-marks');
+    expect(find.text('Где легли стрелы'), findsOneWidget);
+    final face = find.byKey(const ValueKey('training-marks-face'));
+    await tester.tapAt(tester.getCenter(face));
+    await tester.tapAt(tester.getCenter(face) + const Offset(0, 40));
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-marks-miss');
+    expect(find.text('Отмечено 3 из 5'), findsOneWidget);
+    await _tapKey(tester, 'training-marks-undo');
+    expect(find.text('Отмечено 2 из 5'), findsOneWidget);
+    await _tapKey(tester, 'training-marks-done');
+    expect(find.text('Отмечено 2 из 5'), findsOneWidget);
+    await _tapKey(tester, 'training-hits-2');
+    expect(find.text('Отметить на мишени'), findsOneWidget);
+
+    final end = (await seed.session(id))!.current!.ends.single;
+    expect(end.hits, 2);
+    final marks = end.marks!;
+    expect(marks, hasLength(2));
+    expect(marks.first!.x.abs(), lessThan(20));
+    expect(marks.first!.y.abs(), lessThan(20));
+    expect(marks.last!.y, lessThan(-100));
+
+    // The end's sheet opens the marks again; «Убрать отметки» clears them.
+    await _tapKey(tester, 'training-end-${end.id}');
+    expect(find.text('Отмечено 2 из 5'), findsOneWidget);
+    await _tapKey(tester, 'training-end-marks');
+    await _tapKey(tester, 'training-marks-clear');
+    expect((await seed.session(id))!.current!.ends.single.marks, isNull);
+    await seed.close();
+  });
+
   testWidgets('Turkish Qalqan: М 1 2 per arrow, total and hits', (
     tester,
   ) async {
