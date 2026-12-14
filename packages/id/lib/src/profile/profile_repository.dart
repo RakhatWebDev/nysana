@@ -40,6 +40,12 @@ abstract interface class ProfileRepository {
   /// (`set_publication_consent`).
   Future<RegistryResult<void>> setPublic(String personId, bool published);
 
+  /// A one-time code (`ABCDE-FGHJK`) with which a ward who is now an adult
+  /// takes [personId] as their own profile (`manager_issue_handover_code`);
+  /// the managers' access ends when it is used. Replaces any unused code.
+  /// Under 18 — [RegistryError.minorRequiresGuardian].
+  Future<RegistryResult<String>> issueHandoverCode(String personId);
+
   /// A profile for someone who cannot make one themselves
   /// (`create_managed_person`); the caller becomes its manager. A child's
   /// profile ([isMinor], or under 18 by [birthDate]) needs

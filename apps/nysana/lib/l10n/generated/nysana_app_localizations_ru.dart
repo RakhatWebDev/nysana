@@ -400,6 +400,18 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
       'Когда человек сможет вести профиль сам, пусть войдёт в Nysana Live, найдёт себя по имени и нажмёт «Это я». Администратор платформы проверит заявку и передаст профиль — тогда он исчезнет из вашего списка.';
 
   @override
+  String wardHandoverHelp(String name) {
+    return '$name уже 18. Передайте профиль: пусть войдёт в Nysana Live на своём телефоне и отсканирует код. Номер, результаты и история останутся, профиль станет его, а вы перестанете им управлять.';
+  }
+
+  @override
+  String get wardHandoverShowCode => 'Показать код';
+
+  @override
+  String get wardHandoverCodeHelp =>
+      'Код одноразовый. Новый код отменяет прежний.';
+
+  @override
   String get addWardTitle => 'Новый профиль';
 
   @override

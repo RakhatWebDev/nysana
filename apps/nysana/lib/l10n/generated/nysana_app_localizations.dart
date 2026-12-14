@@ -841,6 +841,24 @@ abstract class NysanaAppLocalizations {
   /// **'When the person can keep the profile themselves, they sign in to Nysana Live, find themselves by name and tap «That\'s me». A platform administrator checks the request and hands the profile over; then it leaves your list.'**
   String get wardTransferHelp;
 
+  /// T19: handing an adult ward's profile over by a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is 18 now. Hand the profile over: they sign in to Nysana Live on their own phone and scan the code. The number, results and history stay; the profile becomes theirs and you no longer manage it.'**
+  String wardHandoverHelp(String name);
+
+  /// T19: handing an adult ward's profile over by a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the code'**
+  String get wardHandoverShowCode;
+
+  /// T19: handing an adult ward's profile over by a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'The code works once. A new code cancels the previous one.'**
+  String get wardHandoverCodeHelp;
+
   /// Title of the add-a-person screen.
   ///
   /// In en, this message translates to:
