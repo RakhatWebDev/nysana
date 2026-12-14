@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(10);
+select plan(11);
 
 -- Судейский режим в приложении (T22 часть 3, 20261222000800).
 do $$ begin perform tests.world('a'); perform tests.world('b'); end $$;
@@ -18,6 +18,7 @@ select is(jsonb_array_length(public.judge_work() -> 0 -> 'competitions' -> 0 -> 
 select is((select array_agg(x ->> 'target_no')
            from jsonb_array_elements(public.judge_work() -> 0 -> 'competitions' -> 0 -> 'entries') x),
   array['1', '1'], 'only target 1');
+select ok(public.judge_work() -> 0 -> 'competitions' -> 0 ? 'category_name', 'category name');
 select is(public.judge_work() -> 0 -> 'competitions' -> 0 ->> 'phase', 'waiting',
   'stage not started yet');
 reset role;

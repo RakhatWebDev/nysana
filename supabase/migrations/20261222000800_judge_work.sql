@@ -26,6 +26,7 @@ begin
       'competitions', coalesce((
         select jsonb_agg(jsonb_build_object(
           'competition_id', c.id, 'preset_name', d.name, 'category', cat.key,
+          'category_name', cat.name,
           'stage_id', q.id, 'lifecycle', q.lifecycle,
           -- Ввод открыт между stage.started и stage.scoring_closed.
           'phase', case when q.id is null or q.started_at is null then 'waiting'
