@@ -711,6 +711,55 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get trainingRetry => 'Try again';
 
   @override
+  String trainingTimer(int seconds) {
+    return 'Timer $seconds s';
+  }
+
+  @override
+  String get trainingTimerHint => 'Long press to set your own time';
+
+  @override
+  String get trainingTimerPrepare => 'Get ready';
+
+  @override
+  String get trainingTimerShoot => 'Shoot';
+
+  @override
+  String get trainingTimerWarning => '30 seconds left';
+
+  @override
+  String get trainingTimerOver => 'Time!';
+
+  @override
+  String get trainingTimerTapToStop => 'Tap the screen to stop';
+
+  @override
+  String get trainingTimerTapToReturn => 'Tap the screen to go back';
+
+  @override
+  String trainingTimerOf(int seconds) {
+    return 'of $seconds s';
+  }
+
+  @override
+  String get trainingTimerSetTitle => 'End time';
+
+  @override
+  String trainingTimerSetHint(int arrows, int seconds) {
+    return '$arrows arrows × 20 s = $seconds s, plus 10 s to get ready';
+  }
+
+  @override
+  String trainingTimerSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String trainingTimerReset(int seconds) {
+    return 'As the target: $seconds s';
+  }
+
+  @override
   String get trainingNotFound => 'Training not found';
 
   @override

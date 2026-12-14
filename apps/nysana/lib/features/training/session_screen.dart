@@ -6,6 +6,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import 'block_sheet.dart';
+import 'end_timer_screen.dart';
 import 'finish_sheet.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
@@ -373,11 +374,19 @@ class _BlockCard extends ConsumerWidget {
             if (b.kind == BlockKind.count)
               _CountPad(block: b)
             else ...[
-              Text(
-                plan == null
-                    ? l10n.trainingEndNumber(next)
-                    : l10n.trainingEndOfPlan(next, plan),
-                style: theme.textTheme.labelLarge,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      plan == null
+                          ? l10n.trainingEndNumber(next)
+                          : l10n.trainingEndOfPlan(next, plan),
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                  // The end timer (T25): optional, records nothing.
+                  EndTimerButton(arrows: b.arrowsPerEnd),
+                ],
               ),
               const SizedBox(height: NysanaSpacing.sm),
               if (b.scoring == Scoring.zones)
