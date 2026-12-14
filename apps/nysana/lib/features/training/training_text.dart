@@ -3,13 +3,16 @@ import 'package:nysana_sync/nysana_sync.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 
-/// The name of a discipline key of the catalogue; null for none.
+/// The name of a target of the catalogue ([trainingTargets]); null for
+/// none, an unknown key as it is.
 String? disciplineName(NysanaAppLocalizations l10n, String? key) =>
     switch (key) {
       null => null,
       'jamby' => l10n.trainingDisciplineJamby,
       'qalqan' => l10n.trainingDisciplineQalqan,
+      'qalqan_tr' => l10n.trainingDisciplineQalqanTr,
       'puta' => l10n.trainingDisciplinePuta,
+      'orta_asia' => l10n.trainingDisciplineOrtaAsia,
       _ => key,
     };
 
@@ -18,6 +21,12 @@ String distanceText(NysanaAppLocalizations l10n, double m) =>
     l10n.trainingDistanceValue(
       m == m.roundToDouble() ? m.toStringAsFixed(0) : m.toString(),
     );
+
+String stanceName(NysanaAppLocalizations l10n, Stance s) => switch (s) {
+  Stance.standing => l10n.trainingStanceStanding,
+  Stance.turning => l10n.trainingStanceTurning,
+  Stance.kneeling => l10n.trainingStanceKneeling,
+};
 
 String purposeName(NysanaAppLocalizations l10n, BlockPurpose p) => switch (p) {
   BlockPurpose.warmup => l10n.trainingPurposeWarmup,
@@ -38,11 +47,14 @@ String setupTitle(NysanaAppLocalizations l10n, BlockSetup s) {
   final parts = <String>[
     if (s.kind == BlockKind.count)
       purposeName(l10n, s.purpose ?? BlockPurpose.warmup),
-    ?disciplineName(l10n, s.disciplineKey),
+    ?(disciplineName(l10n, s.disciplineKey) ?? s.disciplineLabel),
     if (s.distanceM case final d?) distanceText(l10n, d),
     if (s.kind == BlockKind.ends) ...[
       l10n.trainingArrowsPerEndShort(s.arrowsPerEnd),
-      if (s.scoring == Scoring.zones) l10n.trainingScoringZones,
+      // Old blocks scored 0–10 without a target of their own.
+      if (s.scoring == Scoring.zones &&
+          (targetOf(s.disciplineKey)?.hitsOnly ?? true))
+        l10n.trainingScoringZones,
     ],
   ];
   return parts.join(' · ');
@@ -56,8 +68,12 @@ String sessionWhen(BuildContext context, DateTime startedAt) {
       '${m.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
 }
 
-/// «20/25» for an ends block, «12 стрел» for a count block.
+/// «20/25» for an ends block, «48/63 · попаданий: 30» where points differ
+/// from hits, «12 стрел» for a count block.
 String blockResult(NysanaAppLocalizations l10n, TrainingBlockInfo b) =>
-    b.kind == BlockKind.count
-    ? l10n.trainingArrows(b.arrows)
-    : '${b.points}/${b.maxPoints}';
+    switch (b) {
+      _ when b.kind == BlockKind.count => l10n.trainingArrows(b.arrows),
+      _ when b.scored =>
+        '${b.points}/${b.maxPoints} · ${l10n.trainingHitsCount(b.hits)}',
+      _ => '${b.points}/${b.maxPoints}',
+    };

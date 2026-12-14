@@ -69,13 +69,13 @@ void main() {
     expect(find.text('Подход 4'), findsOneWidget);
     expect(_total(tester), '15 стрел');
 
-    // Change distance: Қалқан 50 м, 9 arrows by default, plan 5.
+    // Change distance: Қалқан қазақ fills in 50 м, 9 arrows and plan 7;
+    // the plan is changed to 5.
     await _tapKey(tester, 'training-new-block');
-    await _tapText(tester, 'Қалқан');
-    await _tapText(tester, '50 м');
+    await _tapKey(tester, 'training-target-qalqan');
     await _tapText(tester, '5');
     await _tapText(tester, 'Начать блок');
-    expect(find.text('Қалқан · 50 м · по 9 в подходе'), findsOneWidget);
+    expect(find.text('Қалқан қазақ · 50 м · по 9 в подходе'), findsOneWidget);
     expect(find.text('Подход 1 из 5'), findsOneWidget);
     expect(find.byKey(const ValueKey('training-hits-9')), findsOneWidget);
     await _tapKey(tester, 'training-hits-7');
@@ -117,11 +117,11 @@ void main() {
     expect(app.location, '/training');
     expect(find.text('24 стрелы'), findsOneWidget);
     expect(
-      find.textContaining('Қалқан · 50 м · по 9 в подходе  7/9'),
+      find.textContaining('Қалқан қазақ · 50 м · по 9 в подходе  7/9'),
       findsOneWidget,
     );
     expect(
-      find.text('Как в прошлый раз: Қалқан · 50 м · по 9 в подходе'),
+      find.text('Как в прошлый раз: Қалқан қазақ · 50 м · по 9 в подходе'),
       findsOneWidget,
     );
 
@@ -172,7 +172,7 @@ void main() {
     expect(find.text('5/5'), findsOneWidget);
   });
 
-  testWidgets('zones 1–10: a score per arrow, recorded when full', (
+  testWidgets('Turkish Qalqan: М 1 2 per arrow, total and hits', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -181,19 +181,68 @@ void main() {
     await pumpApp(tester, id: _signedIn(), location: '/training');
     await tester.pumpAndSettle();
     await _tapKey(tester, 'training-start');
-    await _tapText(tester, 'Без дисциплины');
-    await _tapText(tester, '18 м');
-    await _tapText(tester, 'Очки 1–10');
+    await _tapKey(tester, 'training-target-qalqan_tr');
     await tester.tap(find.text('3').first);
     await tester.pumpAndSettle();
     await _tapText(tester, 'Начать блок');
-    await _tapKey(tester, 'training-zone-10');
-    await _tapKey(tester, 'training-zone-9');
-    expect(find.text('10  9  ·'), findsOneWidget);
+    expect(find.text('Қалқан түрік · 50 м · по 3 в подходе'), findsOneWidget);
+    expect(find.text('Подход 1 из 7'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-zone-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-zone-3')), findsNothing);
+    await _tapKey(tester, 'training-zone-2');
+    await _tapKey(tester, 'training-zone-1');
+    expect(find.text('2  1  ·'), findsOneWidget);
+    expect(find.text('Стрела 3 из 3'), findsOneWidget);
+    expect(find.text('Сумма: 3'), findsOneWidget);
     await _tapKey(tester, 'training-zone-0');
-    expect(find.text('19/30'), findsOneWidget);
-    expect(find.text('Подход 2'), findsOneWidget);
+    expect(find.text('3/6 · попаданий: 2'), findsOneWidget);
+    expect(find.text('Подход 2 из 7'), findsOneWidget);
     expect(find.text('·  ·  ·'), findsOneWidget);
+    expect(find.text('Сумма: 0'), findsOneWidget);
+  });
+
+  testWidgets('Orta Asia: zones 1–5 and the stance of each end', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, id: _signedIn(), location: '/training');
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapKey(tester, 'training-target-orta_asia');
+    await _tapText(tester, 'Начать блок');
+    expect(find.text('«Орта Азия» · 40 м · по 7 в подходе'), findsOneWidget);
+    expect(find.text('Подход 1 из 9 · Стоя'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-zone-5')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-zone-6')), findsNothing);
+    for (var end = 0; end < 3; end++) {
+      for (final z in [5, 4, 3, 0, 1, 2, 5]) {
+        await _tapKey(tester, 'training-zone-$z');
+      }
+    }
+    expect(find.text('60/105 · попаданий: 18'), findsOneWidget);
+    expect(find.text('Подход 4 из 9 · С разворотом'), findsOneWidget);
+  });
+
+  testWidgets('own target: a name, hit or miss', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, id: _signedIn(), location: '/training');
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapKey(tester, 'training-target-own');
+    await tester.enterText(
+      find.byKey(const ValueKey('training-target-name')),
+      'Щит',
+    );
+    await tester.pumpAndSettle();
+    await _tapText(tester, '18 м');
+    await _tapText(tester, 'Начать блок');
+    expect(find.text('Щит · 18 м · по 5 в подходе'), findsOneWidget);
+    await _tapKey(tester, 'training-hits-4');
+    expect(find.text('4/5'), findsOneWidget);
   });
 
   testWidgets('arrows only: warm-up volume counts', (tester) async {

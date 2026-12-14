@@ -590,16 +590,16 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get trainingKindCount => 'Тек жебелер';
 
   @override
-  String get trainingDiscipline => 'Пән';
+  String get trainingDiscipline => 'Нысана';
 
   @override
-  String get trainingDisciplineNone => 'Пәнсіз';
+  String get trainingDisciplineNone => 'Өз нысанасы';
 
   @override
   String get trainingDisciplineJamby => 'Жамбы';
 
   @override
-  String get trainingDisciplineQalqan => 'Қалқан';
+  String get trainingDisciplineQalqan => 'Қалқан қазақ';
 
   @override
   String get trainingDisciplinePuta => 'Пұта';
@@ -623,12 +623,6 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get trainingDistanceError => '1-ден 150 метрге дейін';
-
-  @override
-  String get trainingScoring => 'Нәтиже';
-
-  @override
-  String get trainingScoringHits => 'Тиді / тимеді';
 
   @override
   String get trainingScoringZones => 'Ұпай 1–10';
@@ -773,4 +767,37 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get trainingSyncLogin => 'Жазбаларды жіберу үшін қайта кіріңіз';
+
+  @override
+  String get trainingDisciplineQalqanTr => 'Қалқан түрік';
+
+  @override
+  String get trainingDisciplineOrtaAsia => '«Орта Азия»';
+
+  @override
+  String get trainingTargetName => 'Нысана атауы';
+
+  @override
+  String get trainingStanceStanding => 'Тік тұрып';
+
+  @override
+  String get trainingStanceTurning => 'Бұрылып';
+
+  @override
+  String get trainingStanceKneeling => 'Тізерлеп';
+
+  @override
+  String trainingArrowOf(int n, int count) {
+    return '$count жебенің $n-сі';
+  }
+
+  @override
+  String trainingEndSum(int sum) {
+    return 'Қосынды: $sum';
+  }
+
+  @override
+  String trainingHitsCount(int count) {
+    return 'тигені: $count';
+  }
 }

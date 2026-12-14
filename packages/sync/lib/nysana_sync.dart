@@ -26,3 +26,4 @@ export 'src/training/store_drift.dart';
 export 'src/training/transport.dart';
 export 'src/training/channel.dart';
 export 'src/training/diary.dart';
+export 'src/training/targets.dart';

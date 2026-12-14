@@ -1174,13 +1174,13 @@ abstract class NysanaAppLocalizations {
   /// Block setup label.
   ///
   /// In en, this message translates to:
-  /// **'Discipline'**
+  /// **'Target'**
   String get trainingDiscipline;
 
   /// Block without a discipline.
   ///
   /// In en, this message translates to:
-  /// **'No discipline'**
+  /// **'Own target'**
   String get trainingDisciplineNone;
 
   /// Discipline name.
@@ -1192,7 +1192,7 @@ abstract class NysanaAppLocalizations {
   /// Discipline name.
   ///
   /// In en, this message translates to:
-  /// **'Qalqan'**
+  /// **'Kazakh Qalqan'**
   String get trainingDisciplineQalqan;
 
   /// Discipline name.
@@ -1236,18 +1236,6 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'From 1 to 150 metres'**
   String get trainingDistanceError;
-
-  /// Block setup label: how an end is scored.
-  ///
-  /// In en, this message translates to:
-  /// **'Result'**
-  String get trainingScoring;
-
-  /// Scoring: number of hits (Jamby, Qalqan).
-  ///
-  /// In en, this message translates to:
-  /// **'Hit or miss'**
-  String get trainingScoringHits;
 
   /// Scoring: points per arrow on a zoned target.
   ///
@@ -1500,6 +1488,60 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in again to send your entries'**
   String get trainingSyncLogin;
+
+  /// Catalogue target: Turkish Qalqan, centre scores 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Turkish Qalqan'**
+  String get trainingDisciplineQalqanTr;
+
+  /// Catalogue target «Орта Азия»: zones 1–5, three stances.
+  ///
+  /// In en, this message translates to:
+  /// **'Orta Asia'**
+  String get trainingDisciplineOrtaAsia;
+
+  /// Field: the name of an own (non-catalogue) target.
+  ///
+  /// In en, this message translates to:
+  /// **'Target name'**
+  String get trainingTargetName;
+
+  /// Orta Asia stance of an end.
+  ///
+  /// In en, this message translates to:
+  /// **'Standing'**
+  String get trainingStanceStanding;
+
+  /// Orta Asia stance: back to the target, turns to shoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning'**
+  String get trainingStanceTurning;
+
+  /// Orta Asia stance: from one or both knees.
+  ///
+  /// In en, this message translates to:
+  /// **'Kneeling'**
+  String get trainingStanceKneeling;
+
+  /// Which arrow of the end is being scored.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow {n} of {count}'**
+  String trainingArrowOf(int n, int count);
+
+  /// Running total of the end being scored.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {sum}'**
+  String trainingEndSum(int sum);
+
+  /// Hits of a block on a target where points differ from hits.
+  ///
+  /// In en, this message translates to:
+  /// **'hits: {count}'**
+  String trainingHitsCount(int count);
 }
 
 class _NysanaAppLocalizationsDelegate
