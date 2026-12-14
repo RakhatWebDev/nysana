@@ -136,7 +136,62 @@ class _ProgressView extends ConsumerWidget {
             style: theme.textTheme.bodyMedium,
           ),
         ],
+        const _MatchesCard(),
       ],
+    );
+  }
+}
+
+/// «Матчи»: wins, comebacks and held leads after the first end, the most
+/// frequent «Где поплыл?»; hidden until a match is finished.
+class _MatchesCard extends ConsumerWidget {
+  const _MatchesCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final stats = ref.watch(trainingMatchStatsProvider).value;
+    if (stats == null || stats.matches == 0) return const SizedBox.shrink();
+
+    List<String> lines(MatchCounts c) => [
+      l10n.trainingMatchesRecord(c.wins, c.losses),
+      if (c.trailedAfterFirst > 0)
+        l10n.trainingMatchesComebacks(c.comebacks, c.trailedAfterFirst),
+      if (c.ledAfterFirst > 0)
+        l10n.trainingMatchesHeld(c.heldLeads, c.ledAfterFirst),
+    ];
+
+    final both = stats.live.matches > 0 && stats.virtual.matches > 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: NysanaSpacing.lg),
+      child: NysanaCard(
+        key: const ValueKey('training-progress-matches'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.trainingMatches, style: theme.textTheme.titleMedium),
+            const SizedBox(height: NysanaSpacing.sm),
+            for (final line in lines(stats))
+              Text(line, style: theme.textTheme.bodyLarge),
+            if (stats.topTag case final tag?)
+              Text(
+                l10n.trainingMatchesTopTag(reflectionTagName(l10n, tag)),
+                style: theme.textTheme.bodyMedium,
+              ),
+            if (both)
+              for (final (title, c) in [
+                (l10n.trainingMatchesLive, stats.live),
+                (l10n.trainingMatchesVirtual, stats.virtual),
+              ]) ...[
+                const SizedBox(height: NysanaSpacing.md),
+                Text(title, style: theme.textTheme.titleSmall),
+                for (final line in lines(c))
+                  Text(line, style: theme.textTheme.bodyMedium),
+              ],
+          ],
+        ),
+      ),
     );
   }
 }

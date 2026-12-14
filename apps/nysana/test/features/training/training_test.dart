@@ -105,7 +105,7 @@ void main() {
 
     // Finish: mood, note, before a competition.
     await _tapKey(tester, 'training-finish');
-    await _tapKey(tester, 'training-mood-good');
+    await _tapKey(tester, 'training-mood-4');
     await tester.enterText(
       find.byKey(const ValueKey('training-note')),
       '50 м ровнее',
@@ -117,7 +117,7 @@ void main() {
     );
     await _tapText(tester, 'Закончить');
     expect(find.text('Закончена'), findsOneWidget);
-    expect(find.text('Хорошо'), findsOneWidget);
+    expect(find.text('Самочувствие — → 4'), findsOneWidget);
     expect(find.text('Перед стартом: ALTYN ORDA'), findsOneWidget);
     expect(find.text('50 м ровнее'), findsOneWidget);
     expect(find.byKey(const ValueKey('training-finish')), findsNothing);

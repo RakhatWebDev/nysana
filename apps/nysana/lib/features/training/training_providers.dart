@@ -183,3 +183,16 @@ final trainingDrillLogProvider = FutureProvider<List<DrillLogEntry>>((
   final diary = await ref.watch(trainingDiaryProvider.future);
   return diary?.drillLog() ?? const [];
 }, name: 'trainingDrillLogProvider');
+
+/// «Матчи» on «Мой прогресс» (T31): finished matches of all trainings.
+final trainingMatchStatsProvider = FutureProvider<MatchStats>((ref) async {
+  final sessions = await ref.watch(trainingSessionsProvider.future);
+  return computeMatchStats([for (final s in sessions) s.view]);
+}, name: 'trainingMatchStatsProvider');
+
+/// «Журнал» (T31): trainings, their matches and drills, newest first.
+final trainingJournalProvider = FutureProvider<List<JournalEntry>>((ref) async {
+  final sessions = await ref.watch(trainingSessionsProvider.future);
+  final drills = await ref.watch(trainingDrillLogProvider.future);
+  return journalEntries([for (final s in sessions) s.view], drills);
+}, name: 'trainingJournalProvider');

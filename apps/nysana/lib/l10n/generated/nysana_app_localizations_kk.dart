@@ -1131,4 +1131,104 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get trainingBreathExhale => 'Дем шығар';
+
+  @override
+  String get trainingMoodBeforeQuestion => 'Қазір қалайсың?';
+
+  @override
+  String get trainingMoodAfterQuestion => 'Жаттығудан кейін қалайсың?';
+
+  @override
+  String get trainingMoodScaleHint => '1 — қиын, 5 — тамаша';
+
+  @override
+  String get trainingMoodSkip => 'Өткізу';
+
+  @override
+  String trainingMoodBeforeAfter(String before, String after) {
+    return 'Көңіл-күй $before → $after';
+  }
+
+  @override
+  String get trainingReflect => 'Матчты талдау';
+
+  @override
+  String get trainingReflectWhere => 'Қай жерде шашырадың?';
+
+  @override
+  String get trainingTagTrailing => 'Артта қалдым';
+
+  @override
+  String get trainingTagPressure => 'Қарсылас қысым жасады';
+
+  @override
+  String get trainingTagLedRelaxed => 'Алда болып, босаңсыдым';
+
+  @override
+  String get trainingTagTargetPanic => 'Нысана үрейі';
+
+  @override
+  String get trainingTagSteady => 'Бәрі тұрақты';
+
+  @override
+  String get trainingReflectRoutine => 'Рәсім көмектесті ме?';
+
+  @override
+  String get trainingRoutineHelpedYes => 'Иә';
+
+  @override
+  String get trainingRoutineHelpedNo => 'Жоқ';
+
+  @override
+  String get trainingRoutineHelpedSkipped => 'Жасамадым';
+
+  @override
+  String get trainingReflectNote => 'Жазба';
+
+  @override
+  String get trainingReflectSaved => 'Талдау сақталды';
+
+  @override
+  String get trainingJournal => 'Күнделік';
+
+  @override
+  String get trainingJournalHint =>
+      'Жаттығулар, матчтар және жаттығу түрлері күн бойынша';
+
+  @override
+  String get trainingJournalEmpty => 'Әзірге бос';
+
+  @override
+  String trainingJournalDrill(String title) {
+    return 'Жаттығу: $title';
+  }
+
+  @override
+  String get trainingMatches => 'Матчтар';
+
+  @override
+  String trainingMatchesRecord(int wins, int losses) {
+    return 'Жеңіс $wins · жеңіліс $losses';
+  }
+
+  @override
+  String trainingMatchesComebacks(int n, int of) {
+    return 'Есе қайтардым: $of ішінен $n';
+  }
+
+  @override
+  String trainingMatchesHeld(int n, int of) {
+    return 'Алдыңғы орынды сақтадым: $of ішінен $n';
+  }
+
+  @override
+  String trainingMatchesTopTag(String tag) {
+    return 'Жиі: $tag';
+  }
+
+  @override
+  String get trainingMatchesLive => 'Тірі қарсыласпен';
+
+  @override
+  String get trainingMatchesVirtual => 'Виртуалды қарсыласпен';
 }

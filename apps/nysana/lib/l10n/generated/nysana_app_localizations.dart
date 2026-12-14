@@ -2112,6 +2112,180 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Breathe out'**
   String get trainingBreathExhale;
+
+  /// Asked once at the start of a training, 1 to 5.
+  ///
+  /// In en, this message translates to:
+  /// **'How do you feel now?'**
+  String get trainingMoodBeforeQuestion;
+
+  /// The 1-5 scale on the finish sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'How do you feel after?'**
+  String get trainingMoodAfterQuestion;
+
+  /// Explains the 1-5 mood scale.
+  ///
+  /// In en, this message translates to:
+  /// **'1 — hard, 5 — great'**
+  String get trainingMoodScaleHint;
+
+  /// Dismisses the mood question.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get trainingMoodSkip;
+
+  /// Mood before and after a training; a dash when not answered.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood {before} → {after}'**
+  String trainingMoodBeforeAfter(String before, String after);
+
+  /// Button under a finished match.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the match'**
+  String get trainingReflect;
+
+  /// Reflection question with tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Where did it slip?'**
+  String get trainingReflectWhere;
+
+  /// Reflection tag.
+  ///
+  /// In en, this message translates to:
+  /// **'I was behind'**
+  String get trainingTagTrailing;
+
+  /// Reflection tag.
+  ///
+  /// In en, this message translates to:
+  /// **'The opponent pressed'**
+  String get trainingTagPressure;
+
+  /// Reflection tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Led and relaxed'**
+  String get trainingTagLedRelaxed;
+
+  /// Reflection tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Target panic'**
+  String get trainingTagTargetPanic;
+
+  /// Reflection tag.
+  ///
+  /// In en, this message translates to:
+  /// **'All steady'**
+  String get trainingTagSteady;
+
+  /// Reflection question.
+  ///
+  /// In en, this message translates to:
+  /// **'Did the routine help?'**
+  String get trainingReflectRoutine;
+
+  /// Answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get trainingRoutineHelpedYes;
+
+  /// Answer.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get trainingRoutineHelpedNo;
+
+  /// Answer: the routine was not done.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t do it'**
+  String get trainingRoutineHelpedSkipped;
+
+  /// Reflection note field.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get trainingReflectNote;
+
+  /// Snackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Review saved'**
+  String get trainingReflectSaved;
+
+  /// Journal screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal'**
+  String get trainingJournal;
+
+  /// Journal entry card hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Trainings, matches and drills by day'**
+  String get trainingJournalHint;
+
+  /// Empty journal.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get trainingJournalEmpty;
+
+  /// A drill marked done.
+  ///
+  /// In en, this message translates to:
+  /// **'Drill: {title}'**
+  String trainingJournalDrill(String title);
+
+  /// Match stats card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches'**
+  String get trainingMatches;
+
+  /// Wins and losses.
+  ///
+  /// In en, this message translates to:
+  /// **'Won {wins} · lost {losses}'**
+  String trainingMatchesRecord(int wins, int losses);
+
+  /// Won after being behind after the first end.
+  ///
+  /// In en, this message translates to:
+  /// **'Came back {n} of {of}'**
+  String trainingMatchesComebacks(int n, int of);
+
+  /// Won after leading after the first end.
+  ///
+  /// In en, this message translates to:
+  /// **'Held the lead {n} of {of}'**
+  String trainingMatchesHeld(int n, int of);
+
+  /// The most frequent reflection tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Most often: {tag}'**
+  String trainingMatchesTopTag(String tag);
+
+  /// Stats for real opponents.
+  ///
+  /// In en, this message translates to:
+  /// **'Real opponent'**
+  String get trainingMatchesLive;
+
+  /// Stats for the virtual opponent.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual opponent'**
+  String get trainingMatchesVirtual;
 }
 
 class _NysanaAppLocalizationsDelegate

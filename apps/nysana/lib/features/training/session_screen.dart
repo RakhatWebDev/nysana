@@ -9,6 +9,7 @@ import 'block_sheet.dart';
 import 'end_timer_screen.dart';
 import 'finish_sheet.dart';
 import 'match_sheet.dart';
+import 'mood_scale.dart';
 import 'reset_strip.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
@@ -86,6 +87,9 @@ class _SessionView extends ConsumerStatefulWidget {
 class _SessionViewState extends ConsumerState<_SessionView> {
   final _scroll = ScrollController();
   int _lastSize = -1;
+
+  /// «Как ты сейчас?» was skipped on this screen.
+  bool _moodSkipped = false;
 
   @override
   void dispose() {
@@ -171,7 +175,7 @@ class _SessionViewState extends ConsumerState<_SessionView> {
       ref,
       (d) => d.finish(
         session.id,
-        mood: input.mood,
+        moodAfter: input.moodAfter,
         note: input.note,
         beforeCompetition: input.beforeCompetition,
         competitionLabel: input.competitionLabel,
@@ -241,6 +245,18 @@ class _SessionViewState extends ConsumerState<_SessionView> {
             _FinishedCard(session: session),
             const SizedBox(height: NysanaSpacing.md),
           ],
+          // Asked once, before the first arrow; skippable.
+          if (active &&
+              session.moodBefore == null &&
+              !_moodSkipped &&
+              view.arrows == 0) ...[
+            _MoodBeforeCard(
+              onAnswer: (v) =>
+                  _write(context, ref, (d) => d.setMoodBefore(session.id, v)),
+              onSkip: () => setState(() => _moodSkipped = true),
+            ),
+            const SizedBox(height: NysanaSpacing.md),
+          ],
           for (final b in view.blocks) ...[
             if (b.kind == BlockKind.match)
               _MatchCard(
@@ -304,6 +320,50 @@ class _SessionViewState extends ConsumerState<_SessionView> {
   }
 }
 
+/// «Как ты сейчас?» 1–5 at the start of a training.
+class _MoodBeforeCard extends StatelessWidget {
+  const _MoodBeforeCard({required this.onAnswer, required this.onSkip});
+
+  final ValueChanged<int> onAnswer;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return NysanaCard(
+      key: const ValueKey('training-mood-before'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.trainingMoodBeforeQuestion,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('training-mood-before-skip'),
+                onPressed: onSkip,
+                child: Text(l10n.trainingMoodSkip),
+              ),
+            ],
+          ),
+          MoodScale(
+            value: null,
+            keyPrefix: 'training-mood-before',
+            onChanged: (v) {
+              if (v != null) onAnswer(v);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FinishedCard extends StatelessWidget {
   const _FinishedCard({required this.session});
 
@@ -313,7 +373,7 @@ class _FinishedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
-    final mood = session.mood;
+    final mood = session.moodAfter ?? session.moodBefore;
     return NysanaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,12 +388,13 @@ class _FinishedCard extends StatelessWidget {
               ),
               if (mood != null)
                 StatusChip(
-                  label: moodName(l10n, mood),
-                  kind: switch (mood) {
-                    Mood.good => StatusKind.success,
-                    Mood.ok => StatusKind.warning,
-                    Mood.bad => StatusKind.error,
-                  },
+                  key: const ValueKey('training-mood-chip'),
+                  label: moodBeforeAfter(
+                    l10n,
+                    session.moodBefore,
+                    session.moodAfter,
+                  ),
+                  kind: moodKind(mood),
                 ),
               if (session.beforeCompetition)
                 StatusChip(
