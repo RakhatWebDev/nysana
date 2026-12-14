@@ -147,17 +147,7 @@ class _SessionViewState extends ConsumerState<_SessionView> {
   Future<void> _newMatch(BlockSetup initial) async {
     final diary = ref.read(trainingDiaryProvider).value;
     if (diary == null) return;
-    final recent = await diary.recentOpponents();
-    final views = [for (final s in await diary.sessions()) s.view];
-    final now = DateTime.now();
-    if (!mounted) return;
-    final match = await showMatchSheet(
-      context,
-      recentOpponents: recent,
-      levelOf: (key, distance) =>
-          archerLevel(views, targetKey: key, distanceM: distance, now: now),
-      initial: initial,
-    );
+    final match = await pickMatch(context, diary, initial);
     if (match == null || !mounted) return;
     await _write(
       context,

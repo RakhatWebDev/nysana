@@ -166,6 +166,17 @@ void main() {
     expect(b.data['routine_helped'], 'yes');
   });
 
+  testWidgets('a tie in a finished training can still be decided', (
+    tester,
+  ) async {
+    final store = MemoryTrainingStore();
+    await _seedMatch(store, 's1', _at, [(4, 5), (5, 3), (3, 4)]);
+    await _open(tester, store, location: '/training/s/s1');
+    expect(find.text('Ничья. Кто ближе к центру?'), findsOneWidget);
+    await _tapKey(tester, 'match-shootoff-me');
+    expect(find.text('Победа'), findsOneWidget);
+  });
+
   testWidgets('the journal: training, its match and a drill by date', (
     tester,
   ) async {

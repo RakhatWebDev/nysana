@@ -6,6 +6,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import 'block_sheet.dart';
+import 'match_sheet.dart';
 import 'mood_scale.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
@@ -73,8 +74,21 @@ class _Diary extends ConsumerWidget {
       );
       if (first == null) return;
     }
+    // «Матч» in the start sheet: the match sheet first, then the training.
+    MatchSetup? match;
+    if (first.kind == BlockKind.match) {
+      if (!context.mounted) return;
+      match = await pickMatch(context, diary, first);
+      if (match == null) return;
+    }
     try {
-      final id = await diary.startSession(first: first);
+      final String id;
+      if (match != null) {
+        id = await diary.startSession();
+        await diary.addMatch(id, match);
+      } else {
+        id = await diary.startSession(first: first);
+      }
       router.go('/training/s/$id');
     } catch (_) {
       if (context.mounted) {

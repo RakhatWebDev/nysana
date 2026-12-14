@@ -112,6 +112,55 @@ void main() {
     expect(_chip(tester, 'match-diff'), 'Веду на 2');
   });
 
+  testWidgets('«Начать» → «Матч» starts a training with the match', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    final app = await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapKey(tester, 'training-kind-match');
+    expect(find.text('Новый матч'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('match-opponent-name')),
+      'Ерлан',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'match-start');
+    expect(app.location, startsWith('/training/s/'));
+    expect(find.text('против Ерлан'), findsOneWidget);
+    expect(await store.rows('u1', TrainingTable.sessions), hasLength(1));
+  });
+
+  testWidgets('«Начать» → «Матч», then back: no empty training', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapKey(tester, 'training-kind-match');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(await store.rows('u1', TrainingTable.sessions), isEmpty);
+  });
+
   testWidgets('a virtual opponent: catching up from −3, its end first', (
     tester,
   ) async {

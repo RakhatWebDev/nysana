@@ -113,6 +113,51 @@ void main() {
     });
   });
 
+  test('a training cannot start with a bare match block', () async {
+    await expectLater(
+      diary.startSession(first: jamby().copyWith(kind: BlockKind.match)),
+      throwsArgumentError,
+    );
+    expect(await diary.sessions(), isEmpty);
+  });
+
+  group('the shoot-off after edits', () {
+    Future<TrainingBlockInfo> block(String s) async =>
+        (await diary.session(s))!.blocks.single;
+
+    test('broken then restored tie asks again', () async {
+      final s = await diary.startSession();
+      final m = await match(s, [(4, 5), (5, 3), (3, 4)]); // 12:12
+      await diary.setShootoffWinner(m, MatchSide.me);
+      expect(matchScore(await block(s)).winner, MatchSide.me);
+      final first = (await block(s)).ends.first.id;
+
+      await diary.updateEnd(first, hits: 5); // 13:12
+      expect((await block(s)).shootoffWinner, isNull);
+      await diary.updateEnd(first, hits: 4); // 12:12 again
+      final score = matchScore(await block(s));
+      expect(score.needsShootoff, isTrue);
+      expect(score.winner, isNull);
+    });
+
+    test('an edit that keeps the tie keeps the decision', () async {
+      final s = await diary.startSession();
+      final m = await match(s, [(4, 5), (5, 3), (3, 4)]);
+      await diary.setShootoffWinner(m, MatchSide.opponent);
+      final first = (await block(s)).ends.first.id;
+      await diary.updateEnd(first, hits: 3, opponentHits: 4); // 11:11
+      expect(matchScore(await block(s)).winner, MatchSide.opponent);
+    });
+
+    test('deleting an end drops the decision', () async {
+      final s = await diary.startSession();
+      final m = await match(s, [(4, 5), (5, 3), (3, 4)]);
+      await diary.setShootoffWinner(m, MatchSide.me);
+      await diary.deleteEnd((await block(s)).ends.last.id);
+      expect((await block(s)).shootoffWinner, isNull);
+    });
+  });
+
   group('match reflection', () {
     test('tags, routine and a note are kept', () async {
       final s = await diary.startSession();

@@ -206,7 +206,9 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
               )
             else
               _pad(b, 'match-theirs-${b.id}-$next', (r) => _record(_mine!, r)),
-          ] else if (score.needsShootoff && widget.current) ...[
+            // A tie is decided whenever it shows: also in a finished training
+            // or after an edit.
+          ] else if (score.needsShootoff) ...[
             const SizedBox(height: NysanaSpacing.md),
             Text(
               l10n.trainingShootoffQuestion,

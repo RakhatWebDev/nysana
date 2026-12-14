@@ -294,3 +294,23 @@ class _MatchSheetState extends State<MatchSheet> {
     );
   }
 }
+
+/// The match sheet with the archer's recent opponents and level (for the
+/// virtual opponent); `null` when it was closed.
+Future<MatchSetup?> pickMatch(
+  BuildContext context,
+  TrainingDiary diary,
+  BlockSetup initial,
+) async {
+  final recent = await diary.recentOpponents();
+  final views = [for (final s in await diary.sessions()) s.view];
+  final now = DateTime.now();
+  if (!context.mounted) return null;
+  return showMatchSheet(
+    context,
+    recentOpponents: recent,
+    levelOf: (key, distance) =>
+        archerLevel(views, targetKey: key, distanceM: distance, now: now),
+    initial: initial,
+  );
+}

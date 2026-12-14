@@ -631,6 +631,9 @@ final class TrainingDiary {
   Future<String> startSession({BlockSetup? first, int? moodBefore}) async {
     final error = first?.error;
     if (error != null) throw ArgumentError('block setup: $error');
+    if (first?.kind == BlockKind.match) {
+      throw ArgumentError('a match is added with addMatch');
+    }
     _checkMood(moodBefore, 'moodBefore');
     final id = _newId();
     await _channel.save(TrainingTable.sessions, {
@@ -880,7 +883,25 @@ final class TrainingDiary {
           keep ? TrainingEndInfo._(e).opponentScores : opponentScores,
         ),
     });
+    if (match) await _dropStaleShootoff(b);
     _changed();
+  }
+
+  /// «Кто ближе к центру?» answers only the tie it was asked for: once an
+  /// edit breaks the tie (or removes an end) the answer goes, so a tie
+  /// that comes back is asked again.
+  Future<void> _dropStaleShootoff(TrainingRow block) async {
+    final b = await _row(TrainingTable.blocks, block.key);
+    if (b.data['shootoff_winner'] == null) return;
+    final view = await session(b.data['session_id']! as String);
+    final info = view?.blocks.where((x) => x.id == b.key).firstOrNull;
+    if (info == null) return;
+    final score = matchScore(info);
+    if (score.diff == 0 && score.endsShot >= score.endsPlanned) return;
+    await _channel.save(TrainingTable.blocks, {
+      ...b.data,
+      'shootoff_winner': null,
+    });
   }
 
   Map<String, Object?> _opponent(
@@ -1115,7 +1136,17 @@ final class TrainingDiary {
   }
 
   Future<void> deleteEnd(String endId) async {
+    final e = await _store.row(ownerId, TrainingTable.ends, endId);
     await _channel.delete(TrainingTable.ends, endId);
+    final blockId = e?.data['block_id'];
+    if (blockId is String) {
+      final b = await _store.row(ownerId, TrainingTable.blocks, blockId);
+      if (b != null &&
+          !b.deleted &&
+          BlockKind.fromWire(b.data['kind']) == BlockKind.match) {
+        await _dropStaleShootoff(b);
+      }
+    }
     _changed();
   }
 
