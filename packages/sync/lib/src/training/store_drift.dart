@@ -211,7 +211,47 @@ final class DriftTrainingStore implements TrainingStore {
     await tx.runDelete('delete from training_meta where owner_id = ?', [
       ownerId,
     ]);
+    await tx.runDelete('delete from training_photo where owner_id = ?', [
+      ownerId,
+    ]);
   });
+
+  @override
+  Future<void> putPhoto(String ownerId, String path, Uint8List bytes) => _tx(
+    (tx) => tx.runInsert(
+      'insert or replace into training_photo (owner_id, path, bytes) '
+      'values (?, ?, ?)',
+      [ownerId, path, bytes],
+    ),
+  );
+
+  @override
+  Future<Uint8List?> photo(String ownerId, String path) => _tx((tx) async {
+    final rows = await tx.runSelect(
+      'select bytes from training_photo where owner_id = ? and path = ?',
+      [ownerId, path],
+    );
+    if (rows.isEmpty) return null;
+    final b = rows.single['bytes'];
+    return b is Uint8List ? b : Uint8List.fromList((b! as List).cast<int>());
+  });
+
+  @override
+  Future<List<String>> photoPaths(String ownerId) => _tx((tx) async {
+    final rows = await tx.runSelect(
+      'select path from training_photo where owner_id = ? order by path',
+      [ownerId],
+    );
+    return [for (final r in rows) r['path']! as String];
+  });
+
+  @override
+  Future<void> dropPhoto(String ownerId, String path) => _tx(
+    (tx) => tx.runDelete(
+      'delete from training_photo where owner_id = ? and path = ?',
+      [ownerId, path],
+    ),
+  );
 
   @override
   Future<void> close() async {
@@ -234,6 +274,13 @@ const _tables = [
   )''',
   '''create index if not exists training_row_dirty
     on training_row (owner_id, dirty, ord, key)''',
+  // Снимки мишени, ещё не отправленные на сервер (T20).
+  '''create table if not exists training_photo (
+    owner_id text not null,
+    path text not null,
+    bytes blob not null,
+    primary key (owner_id, path)
+  )''',
   '''create table if not exists training_meta (
     owner_id text not null,
     key text not null,

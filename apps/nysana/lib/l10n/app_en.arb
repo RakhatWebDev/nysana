@@ -2233,5 +2233,29 @@
   "trainingDirUpLeft": "up and left",
   "@trainingDirUpLeft": {
     "description": "Direction."
+  },
+  "trainingPhotoButton": "Target photo",
+  "@trainingPhotoButton": {
+    "description": "Takes a photo of the target for the end."
+  },
+  "trainingPhotoTaken": "Photo taken · retake",
+  "@trainingPhotoTaken": {
+    "description": "The next end has a photo; a tap retakes it."
+  },
+  "trainingPhotoRetake": "Retake",
+  "@trainingPhotoRetake": {
+    "description": "Takes the photo again."
+  },
+  "trainingPhotoRemove": "Delete the photo",
+  "@trainingPhotoRemove": {
+    "description": "Removes the photo of the end."
+  },
+  "trainingPhotoTooBig": "The photo is too large, try again",
+  "@trainingPhotoTooBig": {
+    "description": "A photo over 1 MB."
+  },
+  "trainingPhotoNotYet": "The photo hasn't arrived yet",
+  "@trainingPhotoNotYet": {
+    "description": "The file is not on this phone and the server can't be reached or doesn't have it yet."
   }
 }

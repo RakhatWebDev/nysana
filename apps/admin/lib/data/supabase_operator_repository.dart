@@ -148,16 +148,36 @@ final class SupabaseOperatorRepository implements OperatorRepository {
     String personId, {
     required String reason,
     required String confirmNo,
-  }) => _guard(
-    () => _client.rpc<void>(
+  }) => _guard(() async {
+    await _client.rpc<void>(
       'operator_anonymize_person',
       params: {
         'p_person': personId,
         'p_reason': reason.trim(),
         'p_confirm_no': confirmNo.trim(),
       },
-    ),
-  );
+    );
+    await _purgeTrainingPhotos();
+  });
+
+  /// Target photos (T20) of people who can no longer sign in: anonymized
+  /// or deleted. Only the storage API deletes files, so the server queues
+  /// them and the operator's console removes them. Best effort: what is
+  /// left goes with the next anonymization.
+  Future<void> _purgeTrainingPhotos() async {
+    try {
+      final r = await _client.rpc<Object?>('operator_photo_purge_list');
+      final paths = [for (final x in (r as List?) ?? const []) x as String];
+      if (paths.isEmpty) return;
+      await _client.storage.from('training-photos').remove(paths);
+      await _client.rpc<void>(
+        'operator_photo_purged',
+        params: {'p_paths': paths},
+      );
+    } on Object catch (e, st) {
+      _onError?.call(e, st);
+    }
+  }
 
   Future<OpResult<T>> _guard<T>(Future<T> Function() call) async {
     try {
