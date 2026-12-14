@@ -2286,6 +2286,216 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Virtual opponent'**
   String get trainingMatchesVirtual;
+
+  /// Club (training wave 3): My club
+  ///
+  /// In en, this message translates to:
+  /// **'My club'**
+  String get clubMine;
+
+  /// Club (training wave 3): Members, invites and club competitions
+  ///
+  /// In en, this message translates to:
+  /// **'Members, invites and club competitions'**
+  String get clubMineHint;
+
+  /// Club (training wave 3): You are not in a club yet
+  ///
+  /// In en, this message translates to:
+  /// **'You are not in a club yet'**
+  String get clubNone;
+
+  /// Club (training wave 3): Create a club
+  ///
+  /// In en, this message translates to:
+  /// **'Create a club'**
+  String get clubCreate;
+
+  /// Club (training wave 3): Join by code
+  ///
+  /// In en, this message translates to:
+  /// **'Join by code'**
+  String get clubJoinByCode;
+
+  /// Club (training wave 3): Name
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get clubName;
+
+  /// Club (training wave 3): City
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get clubCity;
+
+  /// Club (training wave 3): Club code
+  ///
+  /// In en, this message translates to:
+  /// **'Club code'**
+  String get clubCodeLabel;
+
+  /// Club (training wave 3): Continue
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get clubContinue;
+
+  /// Club (training wave 3): Create
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get clubCreateSave;
+
+  /// Club (training wave 3): Request sent, waiting for the head
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent, waiting for the head'**
+  String get clubPending;
+
+  /// Club (training wave 3): Invite
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get clubInvite;
+
+  /// Club (training wave 3): Show the QR or read out the code
+  ///
+  /// In en, this message translates to:
+  /// **'Show the QR or read out the code'**
+  String get clubInviteHint;
+
+  /// Club (training wave 3): Members
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get clubRoster;
+
+  /// Club (training wave 3): Requests
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get clubRequests;
+
+  /// Club (training wave 3): Accept
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get clubAccept;
+
+  /// Club (training wave 3): Decline
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get clubDecline;
+
+  /// Club (training wave 3): Head
+  ///
+  /// In en, this message translates to:
+  /// **'Head'**
+  String get clubRoleHead;
+
+  /// Club (training wave 3): Leader
+  ///
+  /// In en, this message translates to:
+  /// **'Leader'**
+  String get clubRoleLeader;
+
+  /// Club (training wave 3): Coach
+  ///
+  /// In en, this message translates to:
+  /// **'Coach'**
+  String get clubRoleCoach;
+
+  /// Club (training wave 3): Make head
+  ///
+  /// In en, this message translates to:
+  /// **'Make head'**
+  String get clubMakeHead;
+
+  /// Club (training wave 3): Remove from the club
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from the club'**
+  String get clubRemove;
+
+  /// Club (training wave 3): Leave the club
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the club'**
+  String get clubLeave;
+
+  /// Club (training wave 3): Offline: showing the saved members
+  ///
+  /// In en, this message translates to:
+  /// **'Offline: showing the saved members'**
+  String get clubOffline;
+
+  /// Club (training wave 3): Join a club
+  ///
+  /// In en, this message translates to:
+  /// **'Join a club'**
+  String get clubJoinTitle;
+
+  /// Club (training wave 3): Send a request
+  ///
+  /// In en, this message translates to:
+  /// **'Send a request'**
+  String get clubJoinSend;
+
+  /// Club (training wave 3): Club members will see your name and the results of club competitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Club members will see your name and the results of club competitions.'**
+  String get clubJoinConsent;
+
+  /// Club (training wave 3): No club has this code
+  ///
+  /// In en, this message translates to:
+  /// **'No club has this code'**
+  String get clubJoinUnknown;
+
+  /// Club (training wave 3): A club needs a Nysana ID
+  ///
+  /// In en, this message translates to:
+  /// **'A club needs a Nysana ID'**
+  String get clubNeedId;
+
+  /// Club (training wave 3): Get a Nysana ID
+  ///
+  /// In en, this message translates to:
+  /// **'Get a Nysana ID'**
+  String get clubGetId;
+
+  /// Club (training wave 3): Sign in to join a club
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to join a club'**
+  String get clubSignIn;
+
+  /// Club (training wave 3): That did not work. Check the connection and try again
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Check the connection and try again'**
+  String get clubError;
+
+  /// Club (training wave 3): The head declined your request to this club
+  ///
+  /// In en, this message translates to:
+  /// **'The head declined your request to this club'**
+  String get clubErrorRemoved;
+
+  /// Club (training wave 3): First hand the club over to another member
+  ///
+  /// In en, this message translates to:
+  /// **'First hand the club over to another member'**
+  String get clubErrorTransfer;
+
+  /// Club (training wave 3): Retry
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get clubRetry;
 }
 
 class _NysanaAppLocalizationsDelegate

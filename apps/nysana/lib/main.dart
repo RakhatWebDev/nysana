@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:nysana_id/nysana_id.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'features/training/club/club_providers.dart';
 import 'features/training/training_providers.dart';
 import 'shared/config.dart';
 import 'shared/preferences.dart';
@@ -114,6 +116,11 @@ Future<void> main() async {
                 )
               : const UnconfiguredCompetitionsRepository(),
         ),
+        // Clubs (T32): on the server only.
+        if (config.isConfigured)
+          clubRepositoryProvider.overrideWithValue(
+            ClubRpcRepository.supabase(Supabase.instance.client),
+          ),
         // The training diary is sent to the same server (T14, T15); a
         // build without server settings keeps it on the phone.
         if (config.isConfigured)
