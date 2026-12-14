@@ -18,6 +18,9 @@ final class FakeTrainingServer implements TrainingTransport {
   /// Сессия владельца истекла.
   bool expired = false;
 
+  /// Отклонять все строки этих таблиц с этой причиной (`club_not_leader`).
+  final rejectTables = <String, String>{};
+
   int pushCalls = 0;
   int pullCalls = 0;
 
@@ -60,7 +63,7 @@ final class FakeTrainingServer implements TrainingTransport {
     for (final t in TrainingTable.values) {
       for (final r in changes[t.wire] ?? const <Map<String, Object?>>[]) {
         final key = r[t.keyField]! as String;
-        if (r['reject'] case final String reason) {
+        if ((r['reject'] ?? rejectTables[t.wire]) case final String reason) {
           rejected.add({'table': t.wire, 'id': key, 'reason': reason});
           continue;
         }

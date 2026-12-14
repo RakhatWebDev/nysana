@@ -4,12 +4,15 @@ import 'package:uuid/uuid.dart';
 
 import '../clock.dart';
 import 'channel.dart';
+import 'club_comp.dart';
 import 'match.dart';
 import 'model.dart';
 import 'progress.dart';
 import 'routine.dart';
 import 'store.dart';
 import 'targets.dart';
+
+part 'club_comp_diary.dart';
 
 /// Вид блока: «только стрелы» (разминка, пристрелка, техника), подходы
 /// с результатом или матч один на один (подходы с результатом и соперник).
