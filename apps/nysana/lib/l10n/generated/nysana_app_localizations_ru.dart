@@ -1235,4 +1235,112 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get trainingMatchesVirtual => 'С виртуальным';
+
+  @override
+  String get clubMine => 'Мой клуб';
+
+  @override
+  String get clubMineHint => 'Состав, приглашения и клубные соревнования';
+
+  @override
+  String get clubNone => 'Вы пока не в клубе';
+
+  @override
+  String get clubCreate => 'Создать клуб';
+
+  @override
+  String get clubJoinByCode => 'Вступить по коду';
+
+  @override
+  String get clubName => 'Название';
+
+  @override
+  String get clubCity => 'Город';
+
+  @override
+  String get clubCodeLabel => 'Код клуба';
+
+  @override
+  String get clubContinue => 'Продолжить';
+
+  @override
+  String get clubCreateSave => 'Создать';
+
+  @override
+  String get clubPending => 'Заявка отправлена, ждёт руководителя';
+
+  @override
+  String get clubInvite => 'Пригласить';
+
+  @override
+  String get clubInviteHint => 'Покажите QR или продиктуйте код';
+
+  @override
+  String get clubRoster => 'Состав';
+
+  @override
+  String get clubRequests => 'Заявки';
+
+  @override
+  String get clubAccept => 'Принять';
+
+  @override
+  String get clubDecline => 'Отклонить';
+
+  @override
+  String get clubRoleHead => 'Руководитель';
+
+  @override
+  String get clubRoleLeader => 'Ведущий';
+
+  @override
+  String get clubRoleCoach => 'Тренер';
+
+  @override
+  String get clubMakeHead => 'Сделать руководителем';
+
+  @override
+  String get clubRemove => 'Исключить из клуба';
+
+  @override
+  String get clubLeave => 'Выйти из клуба';
+
+  @override
+  String get clubOffline => 'Нет связи: показан сохранённый состав';
+
+  @override
+  String get clubJoinTitle => 'Вступление в клуб';
+
+  @override
+  String get clubJoinSend => 'Отправить заявку';
+
+  @override
+  String get clubJoinConsent =>
+      'Члены клуба увидят ваше имя и результаты клубных соревнований.';
+
+  @override
+  String get clubJoinUnknown => 'Клуб с таким кодом не найден';
+
+  @override
+  String get clubNeedId => 'Для клуба нужен Nysana ID';
+
+  @override
+  String get clubGetId => 'Получить Nysana ID';
+
+  @override
+  String get clubSignIn => 'Войдите, чтобы вступить в клуб';
+
+  @override
+  String get clubError => 'Не получилось. Проверьте связь и попробуйте ещё раз';
+
+  @override
+  String get clubErrorRemoved =>
+      'Руководитель отклонил вашу заявку в этот клуб';
+
+  @override
+  String get clubErrorTransfer =>
+      'Сначала передайте руководство другому члену клуба';
+
+  @override
+  String get clubRetry => 'Повторить';
 }

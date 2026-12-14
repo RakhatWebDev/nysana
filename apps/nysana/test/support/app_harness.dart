@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana/app/app.dart';
 import 'package:nysana/app/router.dart';
+import 'package:nysana/features/training/club/club_providers.dart';
 import 'package:nysana/features/training/training_providers.dart';
 import 'package:nysana/shared/config.dart';
 import 'package:nysana/shared/preferences.dart';
+import 'package:nysana_club/nysana_club.dart';
+import 'package:nysana_club/testing.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:nysana_competitions/testing.dart';
 import 'package:nysana_id/nysana_id.dart';
@@ -38,7 +41,8 @@ final class AppHarness {
 /// (a [FakeRegistryRepository] by default), [profile] (an empty
 /// [FakeProfileRepository] by default), [competitions] (an empty
 /// [FakeCompetitionsRepository] by default), [google] (none by default)
-/// and [training] (the diary's store; a new in-memory one by default).
+/// [training] (the diary's store; a new in-memory one by default) and
+/// [club] (an empty [FakeClubRepository] by default).
 ///
 /// A first launch starts from the preferences in [saved]. With [relaunch],
 /// the previous app is torn down and the preferences store it wrote is
@@ -57,6 +61,7 @@ Future<AppHarness> pumpApp(
   CompetitionsRepository? competitions,
   GoogleAuthAdapter? google,
   TrainingStore? training,
+  ClubRepository? club,
   String location = '/',
   AppConfig config = testConfig,
   Map<String, Object> saved = const {},
@@ -89,6 +94,7 @@ Future<AppHarness> pumpApp(
           competitions ?? FakeCompetitionsRepository(),
         ),
         googleAuthAdapterProvider.overrideWithValue(google),
+        clubRepositoryProvider.overrideWithValue(club ?? FakeClubRepository()),
         // The diary on the phone: in memory (no server, no auto-send).
         trainingStoreProvider.overrideWith(
           (ref) async => training ?? MemoryTrainingStore(),

@@ -1,0 +1,18 @@
+name: nysana_club
+description: Clubs of Nysana Live — create a club, join by code, roster and roles, over Supabase functions; a cached roster for offline club competitions.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.18.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

@@ -1689,5 +1689,145 @@
   "trainingMatchesVirtual": "Virtual opponent",
   "@trainingMatchesVirtual": {
     "description": "Stats for the virtual opponent."
+  },
+  "clubMine": "My club",
+  "@clubMine": {
+    "description": "Club (training wave 3): My club"
+  },
+  "clubMineHint": "Members, invites and club competitions",
+  "@clubMineHint": {
+    "description": "Club (training wave 3): Members, invites and club competitions"
+  },
+  "clubNone": "You are not in a club yet",
+  "@clubNone": {
+    "description": "Club (training wave 3): You are not in a club yet"
+  },
+  "clubCreate": "Create a club",
+  "@clubCreate": {
+    "description": "Club (training wave 3): Create a club"
+  },
+  "clubJoinByCode": "Join by code",
+  "@clubJoinByCode": {
+    "description": "Club (training wave 3): Join by code"
+  },
+  "clubName": "Name",
+  "@clubName": {
+    "description": "Club (training wave 3): Name"
+  },
+  "clubCity": "City",
+  "@clubCity": {
+    "description": "Club (training wave 3): City"
+  },
+  "clubCodeLabel": "Club code",
+  "@clubCodeLabel": {
+    "description": "Club (training wave 3): Club code"
+  },
+  "clubContinue": "Continue",
+  "@clubContinue": {
+    "description": "Club (training wave 3): Continue"
+  },
+  "clubCreateSave": "Create",
+  "@clubCreateSave": {
+    "description": "Club (training wave 3): Create"
+  },
+  "clubPending": "Request sent, waiting for the head",
+  "@clubPending": {
+    "description": "Club (training wave 3): Request sent, waiting for the head"
+  },
+  "clubInvite": "Invite",
+  "@clubInvite": {
+    "description": "Club (training wave 3): Invite"
+  },
+  "clubInviteHint": "Show the QR or read out the code",
+  "@clubInviteHint": {
+    "description": "Club (training wave 3): Show the QR or read out the code"
+  },
+  "clubRoster": "Members",
+  "@clubRoster": {
+    "description": "Club (training wave 3): Members"
+  },
+  "clubRequests": "Requests",
+  "@clubRequests": {
+    "description": "Club (training wave 3): Requests"
+  },
+  "clubAccept": "Accept",
+  "@clubAccept": {
+    "description": "Club (training wave 3): Accept"
+  },
+  "clubDecline": "Decline",
+  "@clubDecline": {
+    "description": "Club (training wave 3): Decline"
+  },
+  "clubRoleHead": "Head",
+  "@clubRoleHead": {
+    "description": "Club (training wave 3): Head"
+  },
+  "clubRoleLeader": "Leader",
+  "@clubRoleLeader": {
+    "description": "Club (training wave 3): Leader"
+  },
+  "clubRoleCoach": "Coach",
+  "@clubRoleCoach": {
+    "description": "Club (training wave 3): Coach"
+  },
+  "clubMakeHead": "Make head",
+  "@clubMakeHead": {
+    "description": "Club (training wave 3): Make head"
+  },
+  "clubRemove": "Remove from the club",
+  "@clubRemove": {
+    "description": "Club (training wave 3): Remove from the club"
+  },
+  "clubLeave": "Leave the club",
+  "@clubLeave": {
+    "description": "Club (training wave 3): Leave the club"
+  },
+  "clubOffline": "Offline: showing the saved members",
+  "@clubOffline": {
+    "description": "Club (training wave 3): Offline: showing the saved members"
+  },
+  "clubJoinTitle": "Join a club",
+  "@clubJoinTitle": {
+    "description": "Club (training wave 3): Join a club"
+  },
+  "clubJoinSend": "Send a request",
+  "@clubJoinSend": {
+    "description": "Club (training wave 3): Send a request"
+  },
+  "clubJoinConsent": "Club members will see your name and the results of club competitions.",
+  "@clubJoinConsent": {
+    "description": "Club (training wave 3): Club members will see your name and the results of club competitions."
+  },
+  "clubJoinUnknown": "No club has this code",
+  "@clubJoinUnknown": {
+    "description": "Club (training wave 3): No club has this code"
+  },
+  "clubNeedId": "A club needs a Nysana ID",
+  "@clubNeedId": {
+    "description": "Club (training wave 3): A club needs a Nysana ID"
+  },
+  "clubGetId": "Get a Nysana ID",
+  "@clubGetId": {
+    "description": "Club (training wave 3): Get a Nysana ID"
+  },
+  "clubSignIn": "Sign in to join a club",
+  "@clubSignIn": {
+    "description": "Club (training wave 3): Sign in to join a club"
+  },
+  "clubError": "That did not work. Check the connection and try again",
+  "@clubError": {
+    "description": "Club (training wave 3): That did not work. Check the connection and try again"
+  },
+  "clubErrorRemoved": "The head declined your request to this club",
+  "@clubErrorRemoved": {
+    "description": "Club (training wave 3): The head declined your request to this club"
+  },
+  "clubErrorTransfer": "First hand the club over to another member",
+  "@clubErrorTransfer": {
+    "description": "Club (training wave 3): First hand the club over to another member"
+  },
+  "clubRetry": "Retry",
+  "@clubRetry": {
+    "description": "Club (training wave 3): Retry"
   }
 }

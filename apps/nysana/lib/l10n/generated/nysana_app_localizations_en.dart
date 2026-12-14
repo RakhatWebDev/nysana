@@ -1232,4 +1232,111 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingMatchesVirtual => 'Virtual opponent';
+
+  @override
+  String get clubMine => 'My club';
+
+  @override
+  String get clubMineHint => 'Members, invites and club competitions';
+
+  @override
+  String get clubNone => 'You are not in a club yet';
+
+  @override
+  String get clubCreate => 'Create a club';
+
+  @override
+  String get clubJoinByCode => 'Join by code';
+
+  @override
+  String get clubName => 'Name';
+
+  @override
+  String get clubCity => 'City';
+
+  @override
+  String get clubCodeLabel => 'Club code';
+
+  @override
+  String get clubContinue => 'Continue';
+
+  @override
+  String get clubCreateSave => 'Create';
+
+  @override
+  String get clubPending => 'Request sent, waiting for the head';
+
+  @override
+  String get clubInvite => 'Invite';
+
+  @override
+  String get clubInviteHint => 'Show the QR or read out the code';
+
+  @override
+  String get clubRoster => 'Members';
+
+  @override
+  String get clubRequests => 'Requests';
+
+  @override
+  String get clubAccept => 'Accept';
+
+  @override
+  String get clubDecline => 'Decline';
+
+  @override
+  String get clubRoleHead => 'Head';
+
+  @override
+  String get clubRoleLeader => 'Leader';
+
+  @override
+  String get clubRoleCoach => 'Coach';
+
+  @override
+  String get clubMakeHead => 'Make head';
+
+  @override
+  String get clubRemove => 'Remove from the club';
+
+  @override
+  String get clubLeave => 'Leave the club';
+
+  @override
+  String get clubOffline => 'Offline: showing the saved members';
+
+  @override
+  String get clubJoinTitle => 'Join a club';
+
+  @override
+  String get clubJoinSend => 'Send a request';
+
+  @override
+  String get clubJoinConsent =>
+      'Club members will see your name and the results of club competitions.';
+
+  @override
+  String get clubJoinUnknown => 'No club has this code';
+
+  @override
+  String get clubNeedId => 'A club needs a Nysana ID';
+
+  @override
+  String get clubGetId => 'Get a Nysana ID';
+
+  @override
+  String get clubSignIn => 'Sign in to join a club';
+
+  @override
+  String get clubError =>
+      'That did not work. Check the connection and try again';
+
+  @override
+  String get clubErrorRemoved => 'The head declined your request to this club';
+
+  @override
+  String get clubErrorTransfer => 'First hand the club over to another member';
+
+  @override
+  String get clubRetry => 'Retry';
 }

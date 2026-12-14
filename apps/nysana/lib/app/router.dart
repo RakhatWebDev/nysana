@@ -17,6 +17,9 @@ import '../features/profile/wards_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
+import '../features/training/club/club_join_screen.dart';
+import '../features/training/club/club_screen.dart';
+import '../features/training/club/my_club_screen.dart';
 import '../features/training/progress_screen.dart';
 import '../features/training/routine_screen.dart';
 import '../features/training/drill_screen.dart';
@@ -120,6 +123,18 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                     ),
                   ],
                 ),
+                // «Мой клуб» and one club (T32).
+                GoRoute(
+                  path: 'club',
+                  builder: (_, _) => const MyClubScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':id',
+                      builder: (_, state) =>
+                          ClubScreen(clubId: state.pathParameters['id']!),
+                    ),
+                  ],
+                ),
                 // One training: its blocks and the next end (T15).
                 GoRoute(
                   path: 's/:id',
@@ -183,6 +198,12 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       ],
     ),
     GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+    // The QR or code of a club: ask to join it (T32).
+    GoRoute(
+      path: '/club/join/:code',
+      builder: (_, state) =>
+          ClubJoinScreen(code: state.pathParameters['code']!.toUpperCase()),
+    ),
     // The QR of an accreditation card: take the profile with its code.
     GoRoute(
       path: '/c/:code',

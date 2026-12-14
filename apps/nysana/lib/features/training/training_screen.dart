@@ -126,6 +126,7 @@ class _Diary extends ConsumerWidget {
         const _RoutineEntry(),
         const _DrillsEntry(),
         const _JournalEntry(),
+        const _ClubEntry(),
         for (final s in active) ...[
           NysanaCard(
             key: ValueKey('training-active-${s.session.id}'),
@@ -260,6 +261,40 @@ class _PastCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// «Мой клуб» (T32): the roster, invites and club competitions.
+class _ClubEntry extends StatelessWidget {
+  const _ClubEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: NysanaCard(
+        key: const ValueKey('training-club'),
+        onTap: () => context.go('/training/club'),
+        child: Row(
+          children: [
+            const Icon(Icons.groups_outlined),
+            const SizedBox(width: NysanaSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.clubMine, style: theme.textTheme.titleMedium),
+                  Text(l10n.clubMineHint, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }

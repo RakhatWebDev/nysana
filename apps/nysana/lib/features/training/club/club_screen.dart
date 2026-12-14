@@ -1,0 +1,274 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nysana_club/nysana_club.dart';
+import 'package:nysana_id/nysana_id.dart';
+import 'package:nysana_ui/nysana_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../../../l10n/generated/nysana_app_localizations.dart';
+import '../../../shared/config.dart';
+import 'club_providers.dart';
+import 'club_text.dart';
+
+/// One club (`/training/club/:id`, T32): the roster, the head's requests,
+/// «Пригласить» (QR and code), roles, leaving.
+class ClubScreen extends ConsumerWidget {
+  const ClubScreen({required this.clubId, super.key});
+
+  final String clubId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final club = ref
+        .watch(myClubsProvider)
+        .value
+        ?.where((c) => c.id == clubId)
+        .firstOrNull;
+    final roster = ref.watch(clubRosterProvider(clubId));
+    final me = switch (ref.watch(sessionProvider).value) {
+      SignedInSession(:final userId) => userId,
+      _ => null,
+    };
+    final isHead = club?.isHead ?? false;
+    return Scaffold(
+      appBar: AppBar(title: Text(club?.name ?? l10n.clubMine)),
+      body: switch (roster) {
+        AsyncData(value: (:final members, :final offline)) => ListView(
+          padding: const EdgeInsets.all(NysanaSpacing.lg),
+          children: [
+            if (offline)
+              Padding(
+                padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+                child: Text(
+                  l10n.clubOffline,
+                  key: const ValueKey('club-offline'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            if (club != null) Text(club.city, style: theme.textTheme.bodySmall),
+            if (club?.joinCode case final code?) ...[
+              const SizedBox(height: NysanaSpacing.md),
+              NysanaButton(
+                key: const ValueKey('club-invite'),
+                label: l10n.clubInvite,
+                icon: Icons.qr_code_2,
+                onPressed: () => _invite(context, ref, code),
+              ),
+            ],
+            if (isHead &&
+                members.any((m) => m.status == MemberStatus.pending)) ...[
+              const SizedBox(height: NysanaSpacing.lg),
+              Text(l10n.clubRequests, style: theme.textTheme.titleMedium),
+              for (final m in members)
+                if (m.status == MemberStatus.pending)
+                  ListTile(
+                    key: ValueKey('club-request-${m.userId}'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(m.label),
+                    subtitle: Text(m.nysanaNo),
+                    trailing: Wrap(
+                      spacing: NysanaSpacing.sm,
+                      children: [
+                        TextButton(
+                          key: ValueKey('club-decline-${m.userId}'),
+                          onPressed: () => _act(
+                            context,
+                            ref,
+                            (r) => r.decide(clubId, m.userId, accept: false),
+                          ),
+                          child: Text(l10n.clubDecline),
+                        ),
+                        FilledButton(
+                          key: ValueKey('club-accept-${m.userId}'),
+                          onPressed: () => _act(
+                            context,
+                            ref,
+                            (r) => r.decide(clubId, m.userId, accept: true),
+                          ),
+                          child: Text(l10n.clubAccept),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+            const SizedBox(height: NysanaSpacing.lg),
+            Text(l10n.clubRoster, style: theme.textTheme.titleMedium),
+            for (final m in members)
+              if (m.status == MemberStatus.active)
+                ListTile(
+                  key: ValueKey('club-member-${m.userId}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(m.label),
+                  subtitle: Text(
+                    [
+                      m.nysanaNo,
+                      for (final r in ClubRole.values)
+                        if (m.roles.contains(r)) clubRoleText(l10n, r),
+                    ].join(' · '),
+                  ),
+                  onTap: isHead && m.userId != me && !offline
+                      ? () => _memberSheet(context, ref, m)
+                      : null,
+                ),
+            if (!isHead && club != null && !offline) ...[
+              const SizedBox(height: NysanaSpacing.lg),
+              NysanaButton(
+                key: const ValueKey('club-leave'),
+                label: l10n.clubLeave,
+                variant: NysanaButtonVariant.text,
+                onPressed: () async {
+                  final ok = await _act(context, ref, (r) => r.leave(clubId));
+                  if (ok && context.mounted) context.go('/training/club');
+                },
+              ),
+            ],
+          ],
+        ),
+        AsyncError(:final error) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(clubErrorText(l10n, error)),
+              const SizedBox(height: NysanaSpacing.md),
+              NysanaButton(
+                label: l10n.clubRetry,
+                onPressed: () => ref.invalidate(clubRosterProvider(clubId)),
+              ),
+            ],
+          ),
+        ),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
+    );
+  }
+
+  /// Runs [call]; on success refreshes the club, on failure says why.
+  Future<bool> _act(
+    BuildContext context,
+    WidgetRef ref,
+    Future<void> Function(ClubRepository) call,
+  ) async {
+    final l10n = NysanaAppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await call(ref.read(clubRepositoryProvider));
+      ref
+        ..invalidate(clubRosterProvider(clubId))
+        ..invalidate(myClubsProvider);
+      return true;
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(clubErrorText(l10n, e))));
+      return false;
+    }
+  }
+
+  void _invite(BuildContext context, WidgetRef ref, String code) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final configured = ref.read(appConfigProvider).publicUrl;
+    final base = configured.isNotEmpty
+        ? configured
+        : (kIsWeb ? Uri.base.origin : '');
+    final link = base.isEmpty
+        ? null
+        : '${base.endsWith('/') ? base.substring(0, base.length - 1) : base}'
+              '/club/join/$code';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SingleChildScrollView(
+        padding: const EdgeInsets.all(NysanaSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (link != null)
+              Container(
+                key: const ValueKey('club-qr'),
+                padding: const EdgeInsets.all(NysanaSpacing.sm),
+                decoration: BoxDecoration(
+                  color: NysanaColorSchemes.light.onPrimary,
+                  borderRadius: BorderRadius.circular(NysanaRadii.md),
+                ),
+                child: QrImageView(
+                  data: link,
+                  size: 200,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: NysanaColorSchemes.light.onPrimary,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: NysanaBrand.purple,
+                  ),
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: NysanaBrand.purple,
+                  ),
+                ),
+              ),
+            const SizedBox(height: NysanaSpacing.md),
+            Text(
+              code,
+              key: const ValueKey('club-code'),
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: NysanaSpacing.sm),
+            Text(l10n.clubInviteHint, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _memberSheet(BuildContext context, WidgetRef ref, ClubMember m) {
+    final l10n = NysanaAppLocalizations.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) {
+        Future<void> run(Future<void> Function(ClubRepository) call) async {
+          Navigator.of(sheet).pop();
+          await _act(context, ref, call);
+        }
+
+        Set<ClubRole> toggled(ClubRole r) =>
+            m.roles.contains(r) ? ({...m.roles}..remove(r)) : {...m.roles, r};
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(title: Text(m.label), subtitle: Text(m.nysanaNo)),
+              for (final r in [ClubRole.leader, ClubRole.coach])
+                SwitchListTile(
+                  key: ValueKey('club-role-${r.name}'),
+                  title: Text(clubRoleText(l10n, r)),
+                  value: m.roles.contains(r),
+                  onChanged: (_) => run(
+                    (repo) => repo.setRoles(clubId, m.userId, toggled(r)),
+                  ),
+                ),
+              ListTile(
+                key: const ValueKey('club-make-head'),
+                leading: const Icon(Icons.star_outline),
+                title: Text(l10n.clubMakeHead),
+                onTap: () => run(
+                  (repo) => repo.setRoles(clubId, m.userId, {
+                    ...m.roles,
+                    ClubRole.head,
+                  }),
+                ),
+              ),
+              ListTile(
+                key: const ValueKey('club-remove'),
+                leading: const Icon(Icons.person_remove_outlined),
+                title: Text(l10n.clubRemove),
+                onTap: () => run((repo) => repo.remove(clubId, m.userId)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

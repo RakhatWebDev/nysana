@@ -525,6 +525,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.2"
+  nysana_club:
+    dependency: "direct main"
+    description:
+      path: "../../packages/club"
+      relative: true
+    source: path
+    version: "0.1.0"
   nysana_competitions:
     dependency: "direct main"
     description:
