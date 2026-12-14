@@ -1052,4 +1052,85 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingRoutineTpl7 => 'Hold until it hits';
+
+  @override
+  String get trainingDrills => 'Exercises';
+
+  @override
+  String get trainingDrillsHint => 'Head and technique';
+
+  @override
+  String get trainingDrillsMind => 'Head';
+
+  @override
+  String get trainingDrillsTechnique => 'Technique';
+
+  @override
+  String get trainingDrillsUnverified =>
+      'From open sources, not yet checked by a coach';
+
+  @override
+  String get trainingSituationTrailing => 'Behind';
+
+  @override
+  String get trainingSituationPressure => 'Opponent presses';
+
+  @override
+  String get trainingSituationLeading => 'Ahead';
+
+  @override
+  String get trainingSituationTargetPanic => 'Target panic';
+
+  @override
+  String get trainingSituationBeforeCompetition => 'Before a tournament';
+
+  @override
+  String get trainingSituationEveryTraining => 'Every training';
+
+  @override
+  String trainingDrillMinutes(int n) {
+    return '$n min';
+  }
+
+  @override
+  String trainingDrillLevel(int n) {
+    return 'Level $n';
+  }
+
+  @override
+  String trainingDrillSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get trainingDrillSourceApps => 'review of training apps';
+
+  @override
+  String get trainingDrillStart => 'Start';
+
+  @override
+  String get trainingDrillStop => 'Stop';
+
+  @override
+  String get trainingDrillDone => 'Done';
+
+  @override
+  String get trainingDrillDoneSaved => 'Marked as done';
+
+  @override
+  String get trainingDrillToTraining => 'Add to training';
+
+  @override
+  String trainingDrillDoneTimes(int n) {
+    return 'Done: $n';
+  }
+
+  @override
+  String get trainingBreathInhale => 'Breathe in';
+
+  @override
+  String get trainingBreathPause => 'Hold';
+
+  @override
+  String get trainingBreathExhale => 'Breathe out';
 }

@@ -4,13 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import 'breathing.dart';
+import 'drills.dart';
 
 /// How long the reset between match ends lasts.
 const resetSeconds = 30;
-
-/// The breathing pattern of the reset: in 4 — hold 4 — out 6 seconds.
-const _breathIn = 4, _breathHold = 4, _breathOut = 6;
-const _breathCycle = _breathIn + _breathHold + _breathOut;
 
 /// «Сброс 30 с» after a match end (not the last): a breathing circle
 /// (in 4 — hold 4 — out 6), the anchor phrase and a countdown. Closes by
@@ -57,14 +55,12 @@ class _ResetStripState extends State<ResetStrip> {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final t = _elapsed % _breathCycle;
-    final (phase, grow, seconds) = t < _breathIn
-        ? (l10n.trainingBreathIn, true, _breathIn)
-        : t < _breathIn + _breathHold
-        ? (l10n.trainingBreathHold, true, _breathHold)
-        : (l10n.trainingBreathOut, false, _breathOut);
-    const small = NysanaSpacing.xl;
-    const big = NysanaSpacing.xxxl + NysanaSpacing.md;
+    final b = breathAt(resetBreathing, _elapsed);
+    final phase = switch (b.phase) {
+      BreathPhase.inhale => l10n.trainingBreathIn,
+      BreathPhase.hold => l10n.trainingBreathHold,
+      BreathPhase.exhale => l10n.trainingBreathOut,
+    };
     return Container(
       key: const ValueKey('training-reset'),
       padding: const EdgeInsets.all(NysanaSpacing.md),
@@ -74,20 +70,11 @@ class _ResetStripState extends State<ResetStrip> {
       ),
       child: Row(
         children: [
-          SizedBox.square(
-            dimension: big,
-            child: Center(
-              child: AnimatedContainer(
-                duration: Duration(seconds: seconds),
-                curve: Curves.easeInOut,
-                width: grow ? big : small,
-                height: grow ? big : small,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.secondary,
-                ),
-              ),
-            ),
+          BreathingCircle(
+            full: b.full,
+            seconds: resetBreathing
+                .firstWhere((p) => p.phase == b.phase)
+                .seconds,
           ),
           const SizedBox(width: NysanaSpacing.md),
           Expanded(

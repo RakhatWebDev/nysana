@@ -1968,6 +1968,150 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Hold until it hits'**
   String get trainingRoutineTpl7;
+
+  /// Entry and title: the library of drills.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercises'**
+  String get trainingDrills;
+
+  /// Subtitle of the drills entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Head and technique'**
+  String get trainingDrillsHint;
+
+  /// Tab: mental drills.
+  ///
+  /// In en, this message translates to:
+  /// **'Head'**
+  String get trainingDrillsMind;
+
+  /// Tab: technique drills.
+  ///
+  /// In en, this message translates to:
+  /// **'Technique'**
+  String get trainingDrillsTechnique;
+
+  /// Note on the drills library.
+  ///
+  /// In en, this message translates to:
+  /// **'From open sources, not yet checked by a coach'**
+  String get trainingDrillsUnverified;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind'**
+  String get trainingSituationTrailing;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Opponent presses'**
+  String get trainingSituationPressure;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Ahead'**
+  String get trainingSituationLeading;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Target panic'**
+  String get trainingSituationTargetPanic;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a tournament'**
+  String get trainingSituationBeforeCompetition;
+
+  /// Drill situation.
+  ///
+  /// In en, this message translates to:
+  /// **'Every training'**
+  String get trainingSituationEveryTraining;
+
+  /// Drill duration.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String trainingDrillMinutes(int n);
+
+  /// Drill level 1–3.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {n}'**
+  String trainingDrillLevel(int n);
+
+  /// Drill source line.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String trainingDrillSource(String source);
+
+  /// Drill source when it comes from the project's review of apps.
+  ///
+  /// In en, this message translates to:
+  /// **'review of training apps'**
+  String get trainingDrillSourceApps;
+
+  /// Button: starts the drill timer or breathing.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get trainingDrillStart;
+
+  /// Button: stops the drill timer.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get trainingDrillStop;
+
+  /// Button: marks the drill done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get trainingDrillDone;
+
+  /// Snackbar after marking a drill done.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as done'**
+  String get trainingDrillDoneSaved;
+
+  /// Button: adds a technique block for this drill.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to training'**
+  String get trainingDrillToTraining;
+
+  /// How many times the drill was marked done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {n}'**
+  String trainingDrillDoneTimes(int n);
+
+  /// Breathing phase without seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe in'**
+  String get trainingBreathInhale;
+
+  /// Breathing phase without seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold'**
+  String get trainingBreathPause;
+
+  /// Breathing phase without seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe out'**
+  String get trainingBreathExhale;
 }
 
 class _NysanaAppLocalizationsDelegate

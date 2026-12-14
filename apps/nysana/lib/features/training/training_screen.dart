@@ -109,6 +109,7 @@ class _Diary extends ConsumerWidget {
         const _SyncLine(),
         const _ProgressEntry(),
         const _RoutineEntry(),
+        const _DrillsEntry(),
         for (final s in active) ...[
           NysanaCard(
             key: ValueKey('training-active-${s.session.id}'),
@@ -246,6 +247,43 @@ class _PastCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// «Упражнения»: the library of drills.
+class _DrillsEntry extends StatelessWidget {
+  const _DrillsEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: NysanaCard(
+        key: const ValueKey('training-drills'),
+        onTap: () => context.go('/training/drills'),
+        child: Row(
+          children: [
+            const Icon(Icons.psychology_outlined),
+            const SizedBox(width: NysanaSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.trainingDrills, style: theme.textTheme.titleMedium),
+                  Text(
+                    l10n.trainingDrillsHint,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }

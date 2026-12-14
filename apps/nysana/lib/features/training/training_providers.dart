@@ -174,3 +174,12 @@ class TrainingShowRoutine extends Notifier<bool> {
     }
   }
 }
+
+/// «Сделал» marks of the drills (T30), newest first.
+final trainingDrillLogProvider = FutureProvider<List<DrillLogEntry>>((
+  ref,
+) async {
+  ref.watch(_trainingTickProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary?.drillLog() ?? const [];
+}, name: 'trainingDrillLogProvider');

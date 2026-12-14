@@ -159,6 +159,10 @@ Drill _drill(Object? c) {
 
 /// The library, read once from the assets.
 final drillsProvider = FutureProvider<List<Drill>>(
-  (ref) async => parseDrills(await rootBundle.loadString(drillsAsset)),
+  // Structured data: once parsed, the cards come back synchronously.
+  (ref) => rootBundle.loadStructuredData(
+    drillsAsset,
+    (raw) async => parseDrills(raw),
+  ),
   name: 'drillsProvider',
 );
