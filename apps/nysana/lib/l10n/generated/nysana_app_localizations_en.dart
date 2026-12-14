@@ -400,6 +400,18 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
       'When the person can keep the profile themselves, they sign in to Nysana Live, find themselves by name and tap «That\'s me». A platform administrator checks the request and hands the profile over; then it leaves your list.';
 
   @override
+  String wardHandoverHelp(String name) {
+    return '$name is 18 now. Hand the profile over: they sign in to Nysana Live on their own phone and scan the code. The number, results and history stay; the profile becomes theirs and you no longer manage it.';
+  }
+
+  @override
+  String get wardHandoverShowCode => 'Show the code';
+
+  @override
+  String get wardHandoverCodeHelp =>
+      'The code works once. A new code cancels the previous one.';
+
+  @override
   String get addWardTitle => 'New profile';
 
   @override

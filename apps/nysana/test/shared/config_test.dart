@@ -65,4 +65,25 @@ void main() {
       expect(const AppConfig().isConfigured, isFalse);
     });
   });
+
+  group('claimUri', () {
+    test('the public address with /c/ and the code without the dash', () {
+      expect(
+        const AppConfig(
+          publicUrl: 'https://nysana-live.pages.dev/',
+        ).claimUri('ABCDE-FGHJK').toString(),
+        'https://nysana-live.pages.dev/c/ABCDEFGHJK',
+      );
+    });
+
+    test('falls back to the web origin, none off the web', () {
+      expect(
+        const AppConfig()
+            .claimUri('ABCDE-FGHJK', webOrigin: 'http://localhost:3000')
+            .toString(),
+        'http://localhost:3000/c/ABCDEFGHJK',
+      );
+      expect(const AppConfig().claimUri('ABCDE-FGHJK'), isNull);
+    });
+  });
 }

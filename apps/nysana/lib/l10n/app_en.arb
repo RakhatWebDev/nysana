@@ -492,6 +492,23 @@
   "@wardTransferHelp": {
     "description": "How a managed profile is handed over."
   },
+  "wardHandoverHelp": "{name} is 18 now. Hand the profile over: they sign in to Nysana Live on their own phone and scan the code. The number, results and history stay; the profile becomes theirs and you no longer manage it.",
+  "@wardHandoverHelp": {
+    "description": "T19: handing an adult ward's profile over by a one-time code.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wardHandoverShowCode": "Show the code",
+  "@wardHandoverShowCode": {
+    "description": "T19: handing an adult ward's profile over by a one-time code."
+  },
+  "wardHandoverCodeHelp": "The code works once. A new code cancels the previous one.",
+  "@wardHandoverCodeHelp": {
+    "description": "T19: handing an adult ward's profile over by a one-time code."
+  },
   "addWardTitle": "New profile",
   "@addWardTitle": {
     "description": "Title of the add-a-person screen."
