@@ -441,5 +441,13 @@
   "compBracketStarted": "Торда келулер бар — іріктеуді өзгертуге болмайды",
   "compMatchesOpen": "Барлық матч ойналған жоқ",
   "compNone": "Әзірге жарыс жоқ",
-  "compError": "Сақталмады. Қайталап көріңіз"
+  "compError": "Сақталмады. Қайталап көріңіз",
+  "trainingClubComp": "Клуб жарысы",
+  "trainingCopyHint": "Клуб жарысының көшірмесі: тек жүргізуші түзете алады.",
+  "trainingCopyReadOnly": "Бұл клуб жарысының көшірмесі: мұнда түзетуге болмайды",
+  "trainingStatsHidden": "Статистикада есептемеу",
+  "compResults": "Клуб нәтижелері",
+  "compResultsEmpty": "Аяқталған жарыстар әлі жоқ",
+  "compWinner": "Жеңімпаз: {name}",
+  "compResultTitle": "Жарыс қорытындысы"
 }

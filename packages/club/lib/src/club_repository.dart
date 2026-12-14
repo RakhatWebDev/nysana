@@ -43,6 +43,12 @@ abstract interface class ClubRepository {
   Future<String> rotateCode(String clubId);
   Future<List<ClubSummary>> myClubs();
   Future<List<ClubMember>> roster(String clubId);
+
+  /// Finished competitions of the club, newest first (members only).
+  Future<List<ClubCompetitionSummary>> competitions(String clubId);
+
+  /// One finished competition: table, bracket, places (members only).
+  Future<ClubCompetition> competition(String compId);
 }
 
 /// Calls a Postgres function and returns its JSON result.
@@ -146,6 +152,18 @@ final class ClubRpcRepository implements ClubRepository {
     for (final r in _rows(await _call('club_roster', {'p_club': clubId})))
       ClubMember.fromJson(r),
   ];
+
+  @override
+  Future<List<ClubCompetitionSummary>> competitions(String clubId) async => [
+    for (final r in _rows(await _call('club_competitions', {'p_club': clubId})))
+      ClubCompetitionSummary.fromJson(r),
+  ];
+
+  @override
+  Future<ClubCompetition> competition(String compId) async =>
+      ClubCompetition.fromJson(
+        ((await _call('club_competition', {'p_comp': compId}))! as Map).cast(),
+      );
 }
 
 /// A build without server settings: clubs need the server, so every call
@@ -183,4 +201,9 @@ final class UnconfiguredClubRepository implements ClubRepository {
   Future<List<ClubSummary>> myClubs() async => _fail();
   @override
   Future<List<ClubMember>> roster(String clubId) async => _fail();
+  @override
+  Future<List<ClubCompetitionSummary>> competitions(String clubId) async =>
+      _fail();
+  @override
+  Future<ClubCompetition> competition(String compId) async => _fail();
 }

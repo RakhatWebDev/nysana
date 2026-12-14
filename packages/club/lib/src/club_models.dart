@@ -109,3 +109,152 @@ final class ClubMember {
   /// The name to show: the display name, or the Nysana number if hidden.
   String get label => displayName ?? nysanaNo;
 }
+
+/// A finished club competition in the club's list (`club_competitions`).
+final class ClubCompetitionSummary {
+  const ClubCompetitionSummary({
+    required this.compId,
+    required this.startedAt,
+    required this.entrants,
+    this.finishedAt,
+    this.disciplineKey,
+    this.disciplineLabel,
+    this.distanceM,
+    this.winner,
+  });
+
+  factory ClubCompetitionSummary.fromJson(Map<String, Object?> j) =>
+      ClubCompetitionSummary(
+        compId: j['comp_id']! as String,
+        startedAt: DateTime.parse(j['started_at']! as String),
+        finishedAt: switch (j['finished_at']) {
+          final String s => DateTime.parse(s),
+          _ => null,
+        },
+        disciplineKey: j['discipline_key'] as String?,
+        disciplineLabel: j['discipline_label'] as String?,
+        distanceM: (j['distance_m'] as num?)?.toDouble(),
+        entrants: (j['entrants'] as num?)?.toInt() ?? 0,
+        winner: j['winner'] as String?,
+      );
+
+  final String compId;
+  final DateTime startedAt;
+  final DateTime? finishedAt;
+  final String? disciplineKey;
+  final String? disciplineLabel;
+  final double? distanceM;
+  final int entrants;
+  final String? winner;
+}
+
+/// One archer of a finished competition: the qualification total and seed.
+final class ClubCompetitionEntry {
+  const ClubCompetitionEntry({
+    required this.entryId,
+    required this.name,
+    required this.guest,
+    required this.total,
+    this.seed,
+  });
+
+  final String entryId;
+  final String name;
+  final bool guest;
+  final int total;
+  final int? seed;
+}
+
+/// A bracket match of a finished competition.
+final class ClubCompetitionMatch {
+  const ClubCompetitionMatch({
+    required this.round,
+    required this.slot,
+    required this.sumA,
+    required this.sumB,
+    this.entryA,
+    this.entryB,
+    this.shootoffWinner,
+  });
+
+  final int round;
+  final int slot;
+  final String? entryA;
+  final String? entryB;
+  final int sumA;
+  final int sumB;
+  final String? shootoffWinner;
+}
+
+/// A finished competition for the club page (`club_competition`).
+final class ClubCompetition {
+  const ClubCompetition({
+    required this.compId,
+    required this.startedAt,
+    required this.bracketSize,
+    required this.entries,
+    required this.matches,
+    required this.places,
+    this.disciplineKey,
+    this.disciplineLabel,
+    this.distanceM,
+  });
+
+  factory ClubCompetition.fromJson(Map<String, Object?> j) {
+    int i(Object? v) => (v as num?)?.toInt() ?? 0;
+    List<Map<String, Object?>> rows(Object? v) => [
+      for (final r in (v as List?) ?? const []) (r as Map).cast(),
+    ];
+    return ClubCompetition(
+      compId: j['comp_id']! as String,
+      startedAt: DateTime.parse(j['started_at']! as String),
+      disciplineKey: j['discipline_key'] as String?,
+      disciplineLabel: j['discipline_label'] as String?,
+      distanceM: (j['distance_m'] as num?)?.toDouble(),
+      bracketSize: i(j['bracket_size']),
+      entries: [
+        for (final r in rows(j['entries']))
+          ClubCompetitionEntry(
+            entryId: r['entry_id']! as String,
+            name: r['name'] as String? ?? '',
+            guest: r['guest'] == true,
+            total: i(r['total']),
+            seed: (r['seed'] as num?)?.toInt(),
+          ),
+      ],
+      matches: [
+        for (final r in rows(j['matches']))
+          ClubCompetitionMatch(
+            round: i(r['round']),
+            slot: i(r['slot']),
+            entryA: r['entry_a'] as String?,
+            entryB: r['entry_b'] as String?,
+            sumA: i(r['sum_a']),
+            sumB: i(r['sum_b']),
+            shootoffWinner: r['shootoff_winner'] as String?,
+          ),
+      ],
+      places: [
+        for (final r in rows(j['places']))
+          (entryId: r['entry_id']! as String, place: i(r['place'])),
+      ],
+    );
+  }
+
+  final String compId;
+  final DateTime startedAt;
+  final String? disciplineKey;
+  final String? disciplineLabel;
+  final double? distanceM;
+  final int bracketSize;
+  final List<ClubCompetitionEntry> entries;
+  final List<ClubCompetitionMatch> matches;
+  final List<({String entryId, int place})> places;
+
+  ClubCompetitionEntry? entry(String? id) {
+    for (final e in entries) {
+      if (e.entryId == id) return e;
+    }
+    return null;
+  }
+}

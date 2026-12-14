@@ -17,6 +17,7 @@ import '../features/profile/wards_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
+import '../features/training/club/club_comp_result_screen.dart';
 import '../features/training/club/club_join_screen.dart';
 import '../features/training/club/club_screen.dart';
 import '../features/training/club/comp_screen.dart';
@@ -140,6 +141,13 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                           path: 'comp',
                           builder: (_, state) => CompSetupScreen(
                             clubId: state.pathParameters['id']!,
+                          ),
+                        ),
+                        // A finished competition for every member (T34).
+                        GoRoute(
+                          path: 'result/:compId',
+                          builder: (_, state) => ClubCompResultScreen(
+                            compId: state.pathParameters['compId']!,
                           ),
                         ),
                       ],

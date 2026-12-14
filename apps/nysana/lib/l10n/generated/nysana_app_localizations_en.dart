@@ -1502,4 +1502,32 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get compError => 'Could not save. Try again';
+
+  @override
+  String get trainingClubComp => 'Club competition';
+
+  @override
+  String get trainingCopyHint =>
+      'A copy from the club competition: only the leader can change it.';
+
+  @override
+  String get trainingCopyReadOnly =>
+      'This is a club competition copy: it cannot be changed here';
+
+  @override
+  String get trainingStatsHidden => 'Leave out of my statistics';
+
+  @override
+  String get compResults => 'Club results';
+
+  @override
+  String get compResultsEmpty => 'No finished competitions yet';
+
+  @override
+  String compWinner(String name) {
+    return 'Winner: $name';
+  }
+
+  @override
+  String get compResultTitle => 'Competition results';
 }

@@ -196,6 +196,48 @@ final class FakeClubRepository implements ClubRepository {
           ),
     ];
   }
+
+  final _competitions = <String, List<ClubCompetition>>{};
+
+  /// A finished competition of club [clubId] for [competitions] and
+  /// [competition].
+  void seedCompetition(String clubId, ClubCompetition c) =>
+      (_competitions[clubId] ??= []).add(c);
+
+  @override
+  Future<List<ClubCompetitionSummary>> competitions(String clubId) async {
+    _guard();
+    final c = _club(clubId);
+    if (c.members[me]?.status != MemberStatus.active) throw ClubError.notFound;
+    return [
+      for (final x
+          in (_competitions[clubId] ?? const <ClubCompetition>[]).reversed)
+        ClubCompetitionSummary(
+          compId: x.compId,
+          startedAt: x.startedAt,
+          disciplineKey: x.disciplineKey,
+          distanceM: x.distanceM,
+          entrants: x.entries.length,
+          winner: x
+              .entry(x.places.where((p) => p.place == 1).firstOrNull?.entryId)
+              ?.name,
+        ),
+    ];
+  }
+
+  @override
+  Future<ClubCompetition> competition(String compId) async {
+    _guard();
+    for (final MapEntry(:key, :value) in _competitions.entries) {
+      for (final c in value) {
+        if (c.compId == compId &&
+            _club(key).members[me]?.status == MemberStatus.active) {
+          return c;
+        }
+      }
+    }
+    throw ClubError.notFound;
+  }
 }
 
 final class _Club {

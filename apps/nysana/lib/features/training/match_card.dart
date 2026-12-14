@@ -7,10 +7,18 @@ part of 'session_screen.dart';
 /// offers 30 s of breathing. A tie after the last end asks who was closer
 /// to the centre.
 class _MatchCard extends ConsumerStatefulWidget {
-  const _MatchCard({super.key, required this.block, required this.current});
+  const _MatchCard({
+    super.key,
+    required this.block,
+    required this.current,
+    this.readOnly = false,
+  });
 
   final TrainingBlockInfo block;
   final bool current;
+
+  /// A club competition copy: shown, never changed.
+  final bool readOnly;
 
   @override
   ConsumerState<_MatchCard> createState() => _MatchCardState();
@@ -158,7 +166,9 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                     key: ValueKey('training-end-${e.id}'),
                     label: Text('${e.points}:${e.opponentPoints}'),
                     tooltip: l10n.trainingEndNumber(i + 1),
-                    onPressed: () => _editEnd(b, e, i + 1),
+                    onPressed: widget.readOnly
+                        ? null
+                        : () => _editEnd(b, e, i + 1),
                   ),
               ],
             ),
@@ -221,7 +231,7 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
               _pad(b, 'match-theirs-${b.id}-$next', (r) => _record(_mine!, r)),
             // A tie is decided whenever it shows: also in a finished training
             // or after an edit.
-          ] else if (score.needsShootoff) ...[
+          ] else if (score.needsShootoff && !widget.readOnly) ...[
             const SizedBox(height: NysanaSpacing.md),
             Text(
               l10n.trainingShootoffQuestion,
@@ -288,15 +298,16 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const ValueKey('match-reflect'),
-                  icon: const Icon(Icons.rate_review_outlined),
-                  label: Text(l10n.trainingReflect),
-                  onPressed: () => _reflect(b),
+              if (!widget.readOnly)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('match-reflect'),
+                    icon: const Icon(Icons.rate_review_outlined),
+                    label: Text(l10n.trainingReflect),
+                    onPressed: () => _reflect(b),
+                  ),
                 ),
-              ),
             ],
           ],
         ],

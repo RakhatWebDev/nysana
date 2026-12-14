@@ -67,12 +67,18 @@ Future<T?> _write<T>(
   if (diary == null) return null;
   try {
     return await action(diary);
-  } catch (_) {
+  } catch (e) {
     if (context.mounted) {
       final l10n = NysanaAppLocalizations.of(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.trainingSaveError)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is TrainingReadOnly
+                ? l10n.trainingCopyReadOnly
+                : l10n.trainingSaveError,
+          ),
+        ),
+      );
     }
     return null;
   }
@@ -213,28 +219,35 @@ class _SessionViewState extends ConsumerState<_SessionView> {
           ],
         ),
         actions: [
-          PopupMenuButton<String>(
-            key: const ValueKey('training-menu'),
-            onSelected: (v) {
-              if (v == 'delete') _delete();
-              if (v == 'edit') _finish();
-            },
-            itemBuilder: (_) => [
-              if (!active)
+          if (!session.readOnly)
+            PopupMenuButton<String>(
+              key: const ValueKey('training-menu'),
+              onSelected: (v) {
+                if (v == 'delete') _delete();
+                if (v == 'edit') _finish();
+              },
+              itemBuilder: (_) => [
+                if (!active)
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Text(l10n.trainingEditFinish),
+                  ),
                 PopupMenuItem(
-                  value: 'edit',
-                  child: Text(l10n.trainingEditFinish),
+                  value: 'delete',
+                  child: Text(l10n.trainingDelete),
                 ),
-              PopupMenuItem(value: 'delete', child: Text(l10n.trainingDelete)),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
       body: ListView(
         controller: _scroll,
         padding: const EdgeInsets.all(NysanaSpacing.lg),
         children: [
-          if (!active) ...[
+          if (session.readOnly) ...[
+            _CopyCard(session: session),
+            const SizedBox(height: NysanaSpacing.md),
+          ] else if (!active) ...[
             _FinishedCard(session: session),
             const SizedBox(height: NysanaSpacing.md),
           ],
@@ -256,11 +269,13 @@ class _SessionViewState extends ConsumerState<_SessionView> {
                 key: ValueKey('match-${b.id}'),
                 block: b,
                 current: active && identical(b, view.current),
+                readOnly: session.readOnly,
               )
             else
               _BlockCard(
                 block: b,
                 current: active && identical(b, view.current),
+                readOnly: session.readOnly,
               ),
             const SizedBox(height: NysanaSpacing.md),
           ],
@@ -357,6 +372,47 @@ class _MoodBeforeCard extends StatelessWidget {
   }
 }
 
+/// A club competition copy: where it came from and
+/// «Не учитывать в статистике».
+class _CopyCard extends ConsumerWidget {
+  const _CopyCard({required this.session});
+
+  final TrainingSessionInfo session;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return NysanaCard(
+      key: const ValueKey('training-copy'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: NysanaSpacing.sm,
+            runSpacing: NysanaSpacing.sm,
+            children: [
+              StatusChip(label: l10n.trainingClubComp, kind: StatusKind.info),
+              if (session.place case final club?)
+                StatusChip(label: club, kind: StatusKind.neutral),
+            ],
+          ),
+          const SizedBox(height: NysanaSpacing.xs),
+          Text(l10n.trainingCopyHint, style: theme.textTheme.bodySmall),
+          SwitchListTile(
+            key: const ValueKey('training-stats-hidden'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.trainingStatsHidden),
+            value: session.statsHidden,
+            onChanged: (v) =>
+                _write(context, ref, (d) => d.setStatsHidden(session.id, v)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FinishedCard extends StatelessWidget {
   const _FinishedCard({required this.session});
 
@@ -420,10 +476,17 @@ class _FinishedCard extends StatelessWidget {
 /// A block: its title, its ends (tap one to fix it) and, for the current
 /// block, the pad that records the next end.
 class _BlockCard extends ConsumerStatefulWidget {
-  const _BlockCard({required this.block, required this.current});
+  const _BlockCard({
+    required this.block,
+    required this.current,
+    this.readOnly = false,
+  });
 
   final TrainingBlockInfo block;
   final bool current;
+
+  /// A club competition copy: shown, never changed.
+  final bool readOnly;
 
   @override
   ConsumerState<_BlockCard> createState() => _BlockCardState();
@@ -485,7 +548,9 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                     key: ValueKey('training-end-${e.id}'),
                     label: Text('${e.points}'),
                     tooltip: l10n.trainingEndNumber(i + 1),
-                    onPressed: () => _editEnd(b, e, i + 1),
+                    onPressed: widget.readOnly
+                        ? null
+                        : () => _editEnd(b, e, i + 1),
                   ),
               ],
             ),
