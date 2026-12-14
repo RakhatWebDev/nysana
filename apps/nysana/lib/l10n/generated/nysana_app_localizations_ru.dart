@@ -504,7 +504,7 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get trainingStart => 'Начать тренировку';
 
   @override
-  String get trainingRepeatLast => 'Как в прошлый раз';
+  String get trainingRepeatLast => 'Повторить тренировку';
 
   @override
   String get trainingActive => 'Тренировка идёт';
@@ -801,5 +801,86 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   @override
   String trainingHitsCount(int count) {
     return 'попаданий: $count';
+  }
+
+  @override
+  String get trainingProgress => 'Мой прогресс';
+
+  @override
+  String get trainingProgressMonthGoal => 'Цель месяца';
+
+  @override
+  String trainingProgressMonthArrows(String arrows) {
+    return 'За месяц: $arrows';
+  }
+
+  @override
+  String trainingProgressGoalOf(int done, int goal) {
+    return '$done из $goal стрел';
+  }
+
+  @override
+  String get trainingProgressSetGoal => 'Поставить цель';
+
+  @override
+  String get trainingProgressEditGoal => 'Изменить цель';
+
+  @override
+  String get trainingProgressRemoveGoal => 'Снять цель';
+
+  @override
+  String get trainingProgressGoalHint => 'Стрел за месяц';
+
+  @override
+  String get trainingProgressGoalError => 'От 1 до 100 000';
+
+  @override
+  String get trainingProgressSave => 'Сохранить';
+
+  @override
+  String trainingProgressThisWeek(String arrows, String sessions) {
+    return 'Эта неделя: $arrows · $sessions';
+  }
+
+  @override
+  String trainingSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count тренировок',
+      few: '$count тренировки',
+      one: '$count тренировка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trainingProgressAll => 'Все тренировки';
+
+  @override
+  String get trainingProgressLittleData => 'мало данных';
+
+  @override
+  String get trainingProgressWindow =>
+      'Процент попаданий за последние 4 недели';
+
+  @override
+  String trainingProgressWarmup(String arrows) {
+    return 'Разминка и пристрелка за месяц: $arrows, входят в объём';
+  }
+
+  @override
+  String get trainingProgressEmpty =>
+      'Здесь появится процент попаданий по каждой мишени и дистанции';
+
+  @override
+  String get trainingProgressWeeks => 'По неделям';
+
+  @override
+  String get trainingProgressByStance => 'По положениям';
+
+  @override
+  String trainingProgressPoints(int points) {
+    return 'очки: $points';
   }
 }

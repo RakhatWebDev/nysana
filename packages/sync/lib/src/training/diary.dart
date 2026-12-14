@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../clock.dart';
 import 'channel.dart';
 import 'model.dart';
+import 'progress.dart';
 import 'store.dart';
 import 'targets.dart';
 
@@ -88,6 +89,7 @@ const maxNoteLength = 2000;
 const maxCompetitionLabelLength = 200;
 const maxDistanceM = 150;
 const maxDisciplineLabelLength = 100;
+const maxMonthGoal = 100000;
 
 /// Настройка нового блока: что выбирают в листе «Новый блок» и что
 /// предлагает «Как в прошлый раз».
@@ -457,6 +459,75 @@ final class TrainingDiary {
     return null;
   }
 
+  /// Блоки последней законченной тренировки по порядку — «Повторить
+  /// тренировку»: новая начинается с первого, следующие предлагает
+  /// [nextSetup]. План блока с подходами — сколько было (или его план).
+  Future<List<BlockSetup>> lastPlan() async {
+    for (final s in await sessions()) {
+      if (s.session.active || s.view.blocks.isEmpty) continue;
+      return [for (final b in s.view.blocks) _planned(b)];
+    }
+    return const [];
+  }
+
+  /// Следующий блок для «Сменить дистанцию»: у самой свежей прошлой
+  /// тренировки, которая начиналась теми же блоками, что и [sessionId], —
+  /// её блок после них. Повтор тренировки так идёт по своему плану. Нет
+  /// такой — `null`.
+  Future<BlockSetup?> nextSetup(String sessionId) async {
+    final view = await session(sessionId);
+    if (view == null) return null;
+    final mine = [for (final b in view.blocks) b.setup];
+    for (final s in await sessions()) {
+      if (s.session.id == sessionId || s.session.active) continue;
+      final theirs = s.view.blocks;
+      if (theirs.length <= mine.length) continue;
+      var same = true;
+      for (var i = 0; i < mine.length && same; i++) {
+        same = _sameBlock(mine[i], theirs[i].setup);
+      }
+      if (same) return _planned(theirs[mine.length]);
+    }
+    return null;
+  }
+
+  static BlockSetup _planned(TrainingBlockInfo b) => b.kind == BlockKind.ends
+      ? b.setup.copyWith(
+          plannedEnds: () =>
+              (b.plannedEnds ?? b.ends.length).clamp(1, maxPlannedEnds),
+        )
+      : b.setup;
+
+  static bool _sameBlock(BlockSetup a, BlockSetup b) =>
+      a.kind == b.kind &&
+      a.disciplineKey == b.disciplineKey &&
+      a.disciplineLabel == b.disciplineLabel &&
+      a.distanceM == b.distanceM &&
+      (a.kind == BlockKind.count
+          ? a.purpose == b.purpose
+          : a.arrowsPerEnd == b.arrowsPerEnd);
+
+  /// Цель месяца [month] в стрелах (любой день месяца) или `null`.
+  Future<int?> monthGoal(DateTime month) async {
+    final r = await _store.row(ownerId, TrainingTable.goals, _monthKey(month));
+    if (r == null || r.deleted) return null;
+    return _int(r.data['arrows']);
+  }
+
+  /// «Мой прогресс» на момент [now] (по умолчанию — сейчас).
+  Future<TrainingProgress> progress({
+    DateTime? now,
+    ProgressFilter filter = ProgressFilter.all,
+  }) async {
+    final at = now ?? _clock.now();
+    return computeTrainingProgress(
+      [for (final s in await sessions()) s.view],
+      now: at,
+      monthGoal: await monthGoal(at),
+      filter: filter,
+    );
+  }
+
   TrainingSessionView _assemble(
     TrainingRow s,
     List<TrainingRow> blocks,
@@ -653,6 +724,24 @@ final class TrainingDiary {
     _changed();
   }
 
+  /// Ставит цель месяца [month] в стрелах; `null` — снимает.
+  Future<void> setMonthGoal(DateTime month, int? arrows) async {
+    final key = _monthKey(month);
+    if (arrows == null) {
+      await _channel.delete(TrainingTable.goals, key);
+    } else {
+      if (arrows < 1 || arrows > maxMonthGoal) {
+        throw RangeError.range(arrows, 1, maxMonthGoal);
+      }
+      await _channel.save(TrainingTable.goals, {
+        'month': key,
+        'arrows': arrows,
+        'deleted_at': null,
+      });
+    }
+    _changed();
+  }
+
   Future<void> deleteEnd(String endId) async {
     await _channel.delete(TrainingTable.ends, endId);
     _changed();
@@ -814,6 +903,13 @@ final class TrainingDiary {
 }
 
 String _iso(DateTime t) => t.toUtc().toIso8601String();
+
+/// `yyyy-MM-01` — ключ цели месяца (местный месяц).
+String _monthKey(DateTime t) {
+  final m = monthOf(t);
+  return '${m.year.toString().padLeft(4, '0')}-'
+      '${m.month.toString().padLeft(2, '0')}-01';
+}
 
 DateTime? _time(Object? v) => v is String ? DateTime.parse(v).toUtc() : null;
 

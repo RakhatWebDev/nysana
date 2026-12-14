@@ -1021,10 +1021,10 @@ abstract class NysanaAppLocalizations {
   /// **'Start a training'**
   String get trainingStart;
 
-  /// Button prefix: start a training with the last block's setup in one tap; followed by the setup.
+  /// Button prefix: repeat the last training (starts with its first block, offers its next ones); followed by its blocks.
   ///
   /// In en, this message translates to:
-  /// **'Same as last time'**
+  /// **'Repeat the training'**
   String get trainingRepeatLast;
 
   /// Card of a training not finished yet.
@@ -1542,6 +1542,126 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'hits: {count}'**
   String trainingHitsCount(int count);
+
+  /// Title and entry of the progress screen.
+  ///
+  /// In en, this message translates to:
+  /// **'My progress'**
+  String get trainingProgress;
+
+  /// Monthly arrow goal label.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly goal'**
+  String get trainingProgressMonthGoal;
+
+  /// Arrows shot this month without a goal; arrows is a ready «N стрел» text.
+  ///
+  /// In en, this message translates to:
+  /// **'This month: {arrows}'**
+  String trainingProgressMonthArrows(String arrows);
+
+  /// Arrows this month against the goal.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {goal} arrows'**
+  String trainingProgressGoalOf(int done, int goal);
+
+  /// Button: set the monthly goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a goal'**
+  String get trainingProgressSetGoal;
+
+  /// Button: change the monthly goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the goal'**
+  String get trainingProgressEditGoal;
+
+  /// Button: remove the monthly goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the goal'**
+  String get trainingProgressRemoveGoal;
+
+  /// Field label of the monthly goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows a month'**
+  String get trainingProgressGoalHint;
+
+  /// The goal is out of range.
+  ///
+  /// In en, this message translates to:
+  /// **'From 1 to 100,000'**
+  String get trainingProgressGoalError;
+
+  /// Save the goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get trainingProgressSave;
+
+  /// Arrows and trainings this week; both are ready texts.
+  ///
+  /// In en, this message translates to:
+  /// **'This week: {arrows} · {sessions}'**
+  String trainingProgressThisWeek(String arrows, String sessions);
+
+  /// Number of trainings.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 training} other{{count} trainings}}'**
+  String trainingSessionsCount(int count);
+
+  /// Filter: all trainings.
+  ///
+  /// In en, this message translates to:
+  /// **'All trainings'**
+  String get trainingProgressAll;
+
+  /// Fewer than 100 arrows in the period: no trend.
+  ///
+  /// In en, this message translates to:
+  /// **'not enough data'**
+  String get trainingProgressLittleData;
+
+  /// Caption above the target lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Hit rate over the last 4 weeks'**
+  String get trainingProgressWindow;
+
+  /// Count-only arrows this month; arrows is a ready text.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm-up and sighting this month: {arrows}, counted in the volume'**
+  String trainingProgressWarmup(String arrows);
+
+  /// No ends with a result yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hit rate for each target and distance will show here'**
+  String get trainingProgressEmpty;
+
+  /// Chart title in the line sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'By week'**
+  String get trainingProgressWeeks;
+
+  /// Orta Asia stance breakdown title.
+  ///
+  /// In en, this message translates to:
+  /// **'By stance'**
+  String get trainingProgressByStance;
+
+  /// Points where they differ from hits.
+  ///
+  /// In en, this message translates to:
+  /// **'points: {points}'**
+  String trainingProgressPoints(int points);
 }
 
 class _NysanaAppLocalizationsDelegate

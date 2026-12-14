@@ -504,7 +504,7 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get trainingStart => 'Start a training';
 
   @override
-  String get trainingRepeatLast => 'Same as last time';
+  String get trainingRepeatLast => 'Repeat the training';
 
   @override
   String get trainingActive => 'Training in progress';
@@ -800,5 +800,84 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   @override
   String trainingHitsCount(int count) {
     return 'hits: $count';
+  }
+
+  @override
+  String get trainingProgress => 'My progress';
+
+  @override
+  String get trainingProgressMonthGoal => 'Monthly goal';
+
+  @override
+  String trainingProgressMonthArrows(String arrows) {
+    return 'This month: $arrows';
+  }
+
+  @override
+  String trainingProgressGoalOf(int done, int goal) {
+    return '$done of $goal arrows';
+  }
+
+  @override
+  String get trainingProgressSetGoal => 'Set a goal';
+
+  @override
+  String get trainingProgressEditGoal => 'Change the goal';
+
+  @override
+  String get trainingProgressRemoveGoal => 'Remove the goal';
+
+  @override
+  String get trainingProgressGoalHint => 'Arrows a month';
+
+  @override
+  String get trainingProgressGoalError => 'From 1 to 100,000';
+
+  @override
+  String get trainingProgressSave => 'Save';
+
+  @override
+  String trainingProgressThisWeek(String arrows, String sessions) {
+    return 'This week: $arrows · $sessions';
+  }
+
+  @override
+  String trainingSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trainings',
+      one: '1 training',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trainingProgressAll => 'All trainings';
+
+  @override
+  String get trainingProgressLittleData => 'not enough data';
+
+  @override
+  String get trainingProgressWindow => 'Hit rate over the last 4 weeks';
+
+  @override
+  String trainingProgressWarmup(String arrows) {
+    return 'Warm-up and sighting this month: $arrows, counted in the volume';
+  }
+
+  @override
+  String get trainingProgressEmpty =>
+      'Your hit rate for each target and distance will show here';
+
+  @override
+  String get trainingProgressWeeks => 'By week';
+
+  @override
+  String get trainingProgressByStance => 'By stance';
+
+  @override
+  String trainingProgressPoints(int points) {
+    return 'points: $points';
   }
 }
