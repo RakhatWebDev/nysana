@@ -19,6 +19,8 @@ import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
 import '../features/training/club/club_join_screen.dart';
 import '../features/training/club/club_screen.dart';
+import '../features/training/club/comp_screen.dart';
+import '../features/training/club/comp_setup_screen.dart';
 import '../features/training/club/my_club_screen.dart';
 import '../features/training/progress_screen.dart';
 import '../features/training/routine_screen.dart';
@@ -132,8 +134,23 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                       path: ':id',
                       builder: (_, state) =>
                           ClubScreen(clubId: state.pathParameters['id']!),
+                      routes: [
+                        // A new club competition (T33).
+                        GoRoute(
+                          path: 'comp',
+                          builder: (_, state) => CompSetupScreen(
+                            clubId: state.pathParameters['id']!,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
+                ),
+                // A club competition on the leader's phone (T33).
+                GoRoute(
+                  path: 'comp/:id',
+                  builder: (_, state) =>
+                      CompScreen(compId: state.pathParameters['id']!),
                 ),
                 // One training: its blocks and the next end (T15).
                 GoRoute(

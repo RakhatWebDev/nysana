@@ -8,10 +8,20 @@ enum TrainingTable {
   ends,
   goals,
   routines,
-  drillLog;
+  drillLog,
+  comps,
+  compEntries,
+  compEnds,
+  compMatches;
 
   /// Имя раздела в `p_changes` и в ответе `training_pull`.
-  String get wire => this == drillLog ? 'drill_log' : name;
+  String get wire => switch (this) {
+    drillLog => 'drill_log',
+    compEntries => 'comp_entries',
+    compEnds => 'comp_ends',
+    compMatches => 'comp_matches',
+    _ => name,
+  };
 
   /// Ключ строки: `id` (uuid клиента), у цели месяца — `month`
   /// (`yyyy-MM-01`): цель одна на месяц.

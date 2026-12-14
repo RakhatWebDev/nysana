@@ -1343,4 +1343,170 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get clubRetry => 'Повторить';
+
+  @override
+  String get compTitle => 'Клубное соревнование';
+
+  @override
+  String get compClubComps => 'Соревнования клуба';
+
+  @override
+  String get compEntrants => 'Кто стреляет';
+
+  @override
+  String get compGuestAdd => 'Добавить гостя';
+
+  @override
+  String get compGuestName => 'Имя гостя';
+
+  @override
+  String get compGuest => 'гость';
+
+  @override
+  String get compTarget => 'Мишень';
+
+  @override
+  String compEnds(int n) {
+    return 'Подходов: $n';
+  }
+
+  @override
+  String compArrows(int n) {
+    return 'Стрел в подходе: $n';
+  }
+
+  @override
+  String get compBracket => 'Сетка';
+
+  @override
+  String compBracketHint(int n, String size) {
+    return 'Для $n участников предлагаем $size';
+  }
+
+  @override
+  String get compBronze => 'Матч за 3-е место';
+
+  @override
+  String get compStart => 'Начать';
+
+  @override
+  String get compNeedTwo => 'Отметьте хотя бы двух участников';
+
+  @override
+  String compEndOf(int n, int count) {
+    return 'Подход $n из $count';
+  }
+
+  @override
+  String get compTable => 'Таблица';
+
+  @override
+  String compCutLine(int n) {
+    return 'Черта: $n проходят в сетку';
+  }
+
+  @override
+  String get compBuildBracket => 'Построить сетку';
+
+  @override
+  String compShootoffPeople(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n человека',
+      many: '$n человек',
+      few: '$n человека',
+      one: '$n человек',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String compShootoffPlaces(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n места',
+      many: '$n мест',
+      few: '$n места',
+      one: '$n место',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String compShootoffTitle(String people, String places) {
+    return 'Перестрелка: $people на $places';
+  }
+
+  @override
+  String get compShootoffHint =>
+      'По одной стреле. Равные стрелы — отметьте, кто ближе к центру.';
+
+  @override
+  String compShootoffRound(int n) {
+    return 'Круг $n';
+  }
+
+  @override
+  String get compClosest => 'Ближе к центру';
+
+  @override
+  String get compShootoffSave => 'Записать круг';
+
+  @override
+  String get compShootoffUndo => 'Отменить последний круг';
+
+  @override
+  String get compRoundFinal => 'Финал';
+
+  @override
+  String get compRoundBronze => 'За 3-е место';
+
+  @override
+  String get compBye => 'проходит без матча';
+
+  @override
+  String get compWaiting => 'ждёт соперника';
+
+  @override
+  String get compWhoCloser => 'Ничья. Кто ближе к центру?';
+
+  @override
+  String get compPlaces => 'Итоговые места';
+
+  @override
+  String get compFinish => 'Завершить';
+
+  @override
+  String get compStatusQual => 'Квалификация';
+
+  @override
+  String get compStatusShootoff => 'Перестрелка';
+
+  @override
+  String get compStatusBracket => 'Сетка';
+
+  @override
+  String get compStatusFinished => 'Завершено';
+
+  @override
+  String get compRejected =>
+      'Сервер не принял соревнование: вы больше не ведущий клуба. Оно осталось на телефоне.';
+
+  @override
+  String get compUnsent => 'Ещё не отправлено — уйдёт, когда появится связь';
+
+  @override
+  String get compBracketStarted =>
+      'В сетке уже есть подходы — квалификацию не поправить';
+
+  @override
+  String get compMatchesOpen => 'Не все матчи сыграны';
+
+  @override
+  String get compNone => 'Соревнований пока нет';
+
+  @override
+  String get compError => 'Не получилось сохранить. Попробуйте ещё раз';
 }

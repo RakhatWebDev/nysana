@@ -1339,4 +1339,167 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get clubRetry => 'Retry';
+
+  @override
+  String get compTitle => 'Club competition';
+
+  @override
+  String get compClubComps => 'Club competitions';
+
+  @override
+  String get compEntrants => 'Who shoots';
+
+  @override
+  String get compGuestAdd => 'Add a guest';
+
+  @override
+  String get compGuestName => 'Guest name';
+
+  @override
+  String get compGuest => 'guest';
+
+  @override
+  String get compTarget => 'Target';
+
+  @override
+  String compEnds(int n) {
+    return 'Ends: $n';
+  }
+
+  @override
+  String compArrows(int n) {
+    return 'Arrows per end: $n';
+  }
+
+  @override
+  String get compBracket => 'Bracket';
+
+  @override
+  String compBracketHint(int n, String size) {
+    return 'For $n archers we suggest $size';
+  }
+
+  @override
+  String get compBronze => 'Match for 3rd place';
+
+  @override
+  String get compStart => 'Start';
+
+  @override
+  String get compNeedTwo => 'Pick at least two archers';
+
+  @override
+  String compEndOf(int n, int count) {
+    return 'End $n of $count';
+  }
+
+  @override
+  String get compTable => 'Table';
+
+  @override
+  String compCutLine(int n) {
+    return 'Cut: $n go to the bracket';
+  }
+
+  @override
+  String get compBuildBracket => 'Build the bracket';
+
+  @override
+  String compShootoffPeople(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n archers',
+      one: '$n archer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String compShootoffPlaces(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places',
+      one: '$n place',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String compShootoffTitle(String people, String places) {
+    return 'Shoot-off: $people for $places';
+  }
+
+  @override
+  String get compShootoffHint =>
+      'One arrow each. Equal arrows: mark who is closer to the centre.';
+
+  @override
+  String compShootoffRound(int n) {
+    return 'Round $n';
+  }
+
+  @override
+  String get compClosest => 'Closer to the centre';
+
+  @override
+  String get compShootoffSave => 'Save the round';
+
+  @override
+  String get compShootoffUndo => 'Undo the last round';
+
+  @override
+  String get compRoundFinal => 'Final';
+
+  @override
+  String get compRoundBronze => 'For 3rd place';
+
+  @override
+  String get compBye => 'goes through without a match';
+
+  @override
+  String get compWaiting => 'waiting';
+
+  @override
+  String get compWhoCloser => 'A tie. Who is closer to the centre?';
+
+  @override
+  String get compPlaces => 'Final places';
+
+  @override
+  String get compFinish => 'Finish';
+
+  @override
+  String get compStatusQual => 'Qualification';
+
+  @override
+  String get compStatusShootoff => 'Shoot-off';
+
+  @override
+  String get compStatusBracket => 'Bracket';
+
+  @override
+  String get compStatusFinished => 'Finished';
+
+  @override
+  String get compRejected =>
+      'The server did not accept the competition: you no longer lead the club. It stays on this phone.';
+
+  @override
+  String get compUnsent =>
+      'Not sent yet — it will go when there is a connection';
+
+  @override
+  String get compBracketStarted =>
+      'The bracket already has ends — the qualification can no longer change';
+
+  @override
+  String get compMatchesOpen => 'Not all matches are played';
+
+  @override
+  String get compNone => 'No competitions yet';
+
+  @override
+  String get compError => 'Could not save. Try again';
 }

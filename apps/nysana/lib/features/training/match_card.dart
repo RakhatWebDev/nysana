@@ -56,13 +56,13 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
     String key,
     ValueChanged<({int? hits, List<int>? scores})> onDone,
   ) => b.scoring == Scoring.zones
-      ? _ZonesPad(
+      ? ZonesPad(
           key: ValueKey(key),
           arrows: b.arrowsPerEnd,
           zones: b.zones,
           onDone: (s) => onDone((hits: null, scores: s)),
         )
-      : _HitsPad(
+      : HitsPad(
           key: ValueKey(key),
           arrows: b.arrowsPerEnd,
           onPick: (h) => onDone((hits: h, scores: null)),
@@ -412,7 +412,7 @@ class _MatchEndSheetState extends State<_MatchEndSheet> {
           const SizedBox(height: NysanaSpacing.sm),
           if (mine == null)
             zones
-                ? _ZonesPad(
+                ? ZonesPad(
                     key: const ValueKey('match-edit-mine'),
                     arrows: e.arrows,
                     zones: b.zones,
@@ -420,7 +420,7 @@ class _MatchEndSheetState extends State<_MatchEndSheet> {
                     onDone: (s) =>
                         setState(() => _mine = (hits: null, scores: s)),
                   )
-                : _HitsPad(
+                : HitsPad(
                     key: const ValueKey('match-edit-mine'),
                     arrows: e.arrows,
                     selected: e.hits,
@@ -429,7 +429,7 @@ class _MatchEndSheetState extends State<_MatchEndSheet> {
                   )
           else
             zones
-                ? _ZonesPad(
+                ? ZonesPad(
                     key: const ValueKey('match-edit-theirs'),
                     arrows: e.arrows,
                     zones: b.zones,
@@ -441,7 +441,7 @@ class _MatchEndSheetState extends State<_MatchEndSheet> {
                       ),
                     ),
                   )
-                : _HitsPad(
+                : HitsPad(
                     key: const ValueKey('match-edit-theirs'),
                     arrows: e.arrows,
                     selected: e.opponentHits,

@@ -1338,4 +1338,154 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get clubRetry => 'Қайталау';
+
+  @override
+  String get compTitle => 'Клуб жарысы';
+
+  @override
+  String get compClubComps => 'Клуб жарыстары';
+
+  @override
+  String get compEntrants => 'Кім атады';
+
+  @override
+  String get compGuestAdd => 'Қонақ қосу';
+
+  @override
+  String get compGuestName => 'Қонақтың аты';
+
+  @override
+  String get compGuest => 'қонақ';
+
+  @override
+  String get compTarget => 'Нысана';
+
+  @override
+  String compEnds(int n) {
+    return 'Келу саны: $n';
+  }
+
+  @override
+  String compArrows(int n) {
+    return 'Бір келуде жебе: $n';
+  }
+
+  @override
+  String get compBracket => 'Тор';
+
+  @override
+  String compBracketHint(int n, String size) {
+    return '$n қатысушыға $size ұсынамыз';
+  }
+
+  @override
+  String get compBronze => '3-орын үшін матч';
+
+  @override
+  String get compStart => 'Бастау';
+
+  @override
+  String get compNeedTwo => 'Кемінде екі қатысушыны белгілеңіз';
+
+  @override
+  String compEndOf(int n, int count) {
+    return '$count келудің $n-сі';
+  }
+
+  @override
+  String get compTable => 'Кесте';
+
+  @override
+  String compCutLine(int n) {
+    return 'Сызық: торға $n өтеді';
+  }
+
+  @override
+  String get compBuildBracket => 'Торды құру';
+
+  @override
+  String compShootoffPeople(int n) {
+    return '$n адам';
+  }
+
+  @override
+  String compShootoffPlaces(int n) {
+    return '$n орын';
+  }
+
+  @override
+  String compShootoffTitle(String people, String places) {
+    return 'Қайта ату: $places үшін $people';
+  }
+
+  @override
+  String get compShootoffHint =>
+      'Әрқайсысына бір жебе. Тең болса — ортаға кім жақын екенін белгілеңіз.';
+
+  @override
+  String compShootoffRound(int n) {
+    return '$n-айналым';
+  }
+
+  @override
+  String get compClosest => 'Ортаға жақын';
+
+  @override
+  String get compShootoffSave => 'Айналымды жазу';
+
+  @override
+  String get compShootoffUndo => 'Соңғы айналымды болдырмау';
+
+  @override
+  String get compRoundFinal => 'Финал';
+
+  @override
+  String get compRoundBronze => '3-орын үшін';
+
+  @override
+  String get compBye => 'матчсыз өтеді';
+
+  @override
+  String get compWaiting => 'қарсыласын күтуде';
+
+  @override
+  String get compWhoCloser => 'Тең. Ортаға кім жақын?';
+
+  @override
+  String get compPlaces => 'Қорытынды орындар';
+
+  @override
+  String get compFinish => 'Аяқтау';
+
+  @override
+  String get compStatusQual => 'Іріктеу';
+
+  @override
+  String get compStatusShootoff => 'Қайта ату';
+
+  @override
+  String get compStatusBracket => 'Тор';
+
+  @override
+  String get compStatusFinished => 'Аяқталды';
+
+  @override
+  String get compRejected =>
+      'Сервер жарысты қабылдамады: сіз енді клуб жүргізушісі емессіз. Жарыс телефонда қалды.';
+
+  @override
+  String get compUnsent => 'Әлі жіберілмеді — байланыс болғанда кетеді';
+
+  @override
+  String get compBracketStarted =>
+      'Торда келулер бар — іріктеуді өзгертуге болмайды';
+
+  @override
+  String get compMatchesOpen => 'Барлық матч ойналған жоқ';
+
+  @override
+  String get compNone => 'Әзірге жарыс жоқ';
+
+  @override
+  String get compError => 'Сақталмады. Қайталап көріңіз';
 }
