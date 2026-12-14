@@ -27,6 +27,10 @@ begin
         select jsonb_agg(jsonb_build_object(
           'competition_id', c.id, 'preset_name', d.name, 'category', cat.key,
           'stage_id', q.id, 'lifecycle', q.lifecycle,
+          -- Ввод открыт между stage.started и stage.scoring_closed.
+          'phase', case when q.id is null or q.started_at is null then 'waiting'
+                        when q.scoring_closed_at is not null or q.lifecycle <> 'open' then 'closed'
+                        else 'scoring' end,
           'params', coalesce(td.params #> '{stages,0,params}', '{}'::jsonb),
           'entries', coalesce((
             select jsonb_agg(jsonb_build_object(
@@ -46,7 +50,7 @@ begin
         join public.discipline d on d.id = td.discipline_id
         join public.category cat on cat.id = c.category_id
         left join lateral (
-          select s.id, s.lifecycle from public.stage s
+          select s.id, s.lifecycle, s.started_at, s.scoring_closed_at from public.stage s
           where s.competition_id = c.id and s.kind = 'qualification'
           order by s.seq limit 1) q on true
         where c.tournament_id = t.id
