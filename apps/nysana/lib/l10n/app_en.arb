@@ -2113,5 +2113,125 @@
   "compResultTitle": "Competition results",
   "@compResultTitle": {
     "description": "Club competition (training wave 3): Competition results"
+  },
+  "trainingMarksButton": "Mark on the target",
+  "@trainingMarksButton": {
+    "description": "Opens the target drawing to mark where each arrow landed."
+  },
+  "trainingMarksCount": "Marked {n} of {total}",
+  "@trainingMarksCount": {
+    "description": "How many arrows of the end are marked.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "2"
+      },
+      "total": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "trainingMarksTitle": "Where the arrows landed",
+  "@trainingMarksTitle": {
+    "description": "Title of the marking screen."
+  },
+  "trainingMarksHelp": "Tap where each arrow landed. «Miss» — if you can't see where.",
+  "@trainingMarksHelp": {
+    "description": "Hint on the marking screen."
+  },
+  "trainingMarksMiss": "Miss",
+  "@trainingMarksMiss": {
+    "description": "A missed arrow with no place."
+  },
+  "trainingMarksUndo": "Undo",
+  "@trainingMarksUndo": {
+    "description": "Removes the last mark."
+  },
+  "trainingMarksDone": "Done",
+  "@trainingMarksDone": {
+    "description": "Saves the marks."
+  },
+  "trainingMarksClear": "Remove the marks",
+  "@trainingMarksClear": {
+    "description": "Removes all marks of the end."
+  },
+  "trainingGroupingTitle": "Grouping",
+  "@trainingGroupingTitle": {
+    "description": "Section with the marks of recent ends on one target."
+  },
+  "trainingGroupingFew": "Few marks yet: {n} of {min}. Mark arrows in your ends.",
+  "@trainingGroupingFew": {
+    "description": "Not enough marks for a conclusion.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "4"
+      },
+      "min": {
+        "type": "int",
+        "example": "10"
+      }
+    }
+  },
+  "trainingGroupingCentre": "Tight around the centre",
+  "@trainingGroupingCentre": {
+    "description": "The group is centred."
+  },
+  "trainingGroupingOff": "Arrows tend to go {direction}",
+  "@trainingGroupingOff": {
+    "description": "Where the group is off.",
+    "placeholders": {
+      "direction": {
+        "type": "String",
+        "example": "down and left"
+      }
+    }
+  },
+  "trainingGroupingStats": "Marks: {points} · misses without a place: {misses}",
+  "@trainingGroupingStats": {
+    "description": "Counts under the grouping.",
+    "placeholders": {
+      "points": {
+        "type": "int",
+        "example": "40"
+      },
+      "misses": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "trainingDirUp": "up",
+  "@trainingDirUp": {
+    "description": "Direction."
+  },
+  "trainingDirUpRight": "up and right",
+  "@trainingDirUpRight": {
+    "description": "Direction."
+  },
+  "trainingDirRight": "right",
+  "@trainingDirRight": {
+    "description": "Direction."
+  },
+  "trainingDirDownRight": "down and right",
+  "@trainingDirDownRight": {
+    "description": "Direction."
+  },
+  "trainingDirDown": "down",
+  "@trainingDirDown": {
+    "description": "Direction."
+  },
+  "trainingDirDownLeft": "down and left",
+  "@trainingDirDownLeft": {
+    "description": "Direction."
+  },
+  "trainingDirLeft": "left",
+  "@trainingDirLeft": {
+    "description": "Direction."
+  },
+  "trainingDirUpLeft": "up and left",
+  "@trainingDirUpLeft": {
+    "description": "Direction."
   }
 }

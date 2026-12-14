@@ -1545,4 +1545,76 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get compResultTitle => 'Competition results';
+
+  @override
+  String get trainingMarksButton => 'Mark on the target';
+
+  @override
+  String trainingMarksCount(int n, int total) {
+    return 'Marked $n of $total';
+  }
+
+  @override
+  String get trainingMarksTitle => 'Where the arrows landed';
+
+  @override
+  String get trainingMarksHelp =>
+      'Tap where each arrow landed. «Miss» — if you can\'t see where.';
+
+  @override
+  String get trainingMarksMiss => 'Miss';
+
+  @override
+  String get trainingMarksUndo => 'Undo';
+
+  @override
+  String get trainingMarksDone => 'Done';
+
+  @override
+  String get trainingMarksClear => 'Remove the marks';
+
+  @override
+  String get trainingGroupingTitle => 'Grouping';
+
+  @override
+  String trainingGroupingFew(int n, int min) {
+    return 'Few marks yet: $n of $min. Mark arrows in your ends.';
+  }
+
+  @override
+  String get trainingGroupingCentre => 'Tight around the centre';
+
+  @override
+  String trainingGroupingOff(String direction) {
+    return 'Arrows tend to go $direction';
+  }
+
+  @override
+  String trainingGroupingStats(int points, int misses) {
+    return 'Marks: $points · misses without a place: $misses';
+  }
+
+  @override
+  String get trainingDirUp => 'up';
+
+  @override
+  String get trainingDirUpRight => 'up and right';
+
+  @override
+  String get trainingDirRight => 'right';
+
+  @override
+  String get trainingDirDownRight => 'down and right';
+
+  @override
+  String get trainingDirDown => 'down';
+
+  @override
+  String get trainingDirDownLeft => 'down and left';
+
+  @override
+  String get trainingDirLeft => 'left';
+
+  @override
+  String get trainingDirUpLeft => 'up and left';
 }

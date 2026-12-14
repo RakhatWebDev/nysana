@@ -150,4 +150,53 @@ void main() {
     await _tapKey(tester, 'training-progress-goal-remove');
     expect(find.text('За месяц: 107 стрел'), findsOneWidget);
   });
+
+  testWidgets('«Кучность» from the marked ends of a line', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = (await tester.runAsync(() async {
+      final store = MemoryTrainingStore();
+      final diary = TrainingDiary(
+        ownerId: 'u1',
+        store: store,
+        channel: TrainingChannel(
+          ownerId: 'u1',
+          store: store,
+          transport: _Offline(),
+        ),
+        autoSync: false,
+      );
+      final id = await diary.startSession(first: BlockSetup.forTarget('jamby'));
+      final block = (await diary.session(id))!.current!.id;
+      for (var i = 0; i < 3; i++) {
+        await diary.addEnd(
+          block,
+          hits: 4,
+          marks: const [
+            ArrowMark(-300, -300),
+            ArrowMark(-400, -200),
+            ArrowMark(-200, -400),
+            ArrowMark(-300, -300),
+            null,
+          ],
+        );
+      }
+      await diary.finish(id);
+      await diary.close();
+      return store;
+    }))!;
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training/progress',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Жамбы · 30 м'));
+    await tester.pumpAndSettle();
+    expect(find.text('Кучность'), findsOneWidget);
+    expect(find.text('Чаще уходит вниз и влево'), findsOneWidget);
+    expect(find.text('Отметок: 12 · мимо без места: 3'), findsOneWidget);
+  });
 }

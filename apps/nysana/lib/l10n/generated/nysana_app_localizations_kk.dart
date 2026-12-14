@@ -1531,4 +1531,76 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get compResultTitle => 'Жарыс қорытындысы';
+
+  @override
+  String get trainingMarksButton => 'Нысанада белгілеу';
+
+  @override
+  String trainingMarksCount(int n, int total) {
+    return '$total ішінен $n белгіленді';
+  }
+
+  @override
+  String get trainingMarksTitle => 'Жебелер қайда тиді';
+
+  @override
+  String get trainingMarksHelp =>
+      'Әр жебе тиген жерді басыңыз. «Тимеді» — орны көрінбесе.';
+
+  @override
+  String get trainingMarksMiss => 'Тимеді';
+
+  @override
+  String get trainingMarksUndo => 'Болдырмау';
+
+  @override
+  String get trainingMarksDone => 'Дайын';
+
+  @override
+  String get trainingMarksClear => 'Белгілерді өшіру';
+
+  @override
+  String get trainingGroupingTitle => 'Топтау';
+
+  @override
+  String trainingGroupingFew(int n, int min) {
+    return 'Белгі әзірге аз: $min ішінен $n. Сериялардағы жебелерді белгілеңіз.';
+  }
+
+  @override
+  String get trainingGroupingCentre => 'Ортасына жинақы';
+
+  @override
+  String trainingGroupingOff(String direction) {
+    return 'Жебе жиі $direction кетеді';
+  }
+
+  @override
+  String trainingGroupingStats(int points, int misses) {
+    return 'Белгі: $points · орны жоқ тимеген: $misses';
+  }
+
+  @override
+  String get trainingDirUp => 'жоғары';
+
+  @override
+  String get trainingDirUpRight => 'жоғары және оңға';
+
+  @override
+  String get trainingDirRight => 'оңға';
+
+  @override
+  String get trainingDirDownRight => 'төмен және оңға';
+
+  @override
+  String get trainingDirDown => 'төмен';
+
+  @override
+  String get trainingDirDownLeft => 'төмен және солға';
+
+  @override
+  String get trainingDirLeft => 'солға';
+
+  @override
+  String get trainingDirUpLeft => 'жоғары және солға';
 }

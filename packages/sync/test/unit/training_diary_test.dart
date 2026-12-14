@@ -221,6 +221,42 @@ void main() {
         expect(report.rejected, isEmpty);
       });
 
+      test('marks: optional, kept on edits, trimmed to the arrows', () async {
+        final id = await diary.startSession(
+          first: BlockSetup.forTarget('jamby'),
+        );
+        final block = (await diary.session(id))!.current!.id;
+        final e1 = await diary.addEnd(
+          block,
+          hits: 3,
+          marks: const [ArrowMark(0, 0), null, ArrowMark(120, -340)],
+        );
+        final e2 = await diary.addEnd(block, hits: 5);
+        var b = (await diary.session(id))!.current!;
+        expect(b.ends.first.marks, const [
+          ArrowMark(0, 0),
+          null,
+          ArrowMark(120, -340),
+        ]);
+        expect(b.ends.first.hits, 3);
+        expect(b.ends.last.marks, isNull);
+
+        // A fixed score keeps the marks; marks added to an end later.
+        await diary.updateEnd(e1, hits: 4);
+        await diary.setEndMarks(e2, [
+          for (var i = 0; i < 7; i++) ArrowMark(i, i),
+        ]);
+        b = (await diary.session(id))!.current!;
+        expect(b.ends.first.marks, hasLength(3));
+        expect(b.ends.first.hits, 4);
+        expect(b.ends.last.marks, hasLength(5));
+
+        await diary.setEndMarks(e1, null);
+        b = (await diary.session(id))!.current!;
+        expect(b.ends.first.marks, isNull);
+        expect((await diary.sync())!.rejected, isEmpty);
+      });
+
       test('no stance on targets without stances', () async {
         final id = await diary.startSession(
           first: BlockSetup.forTarget('jamby'),

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../clock.dart';
 import 'channel.dart';
 import 'club_comp.dart';
+import 'marks.dart';
 import 'match.dart';
 import 'model.dart';
 import 'progress.dart';
@@ -293,6 +294,9 @@ final class TrainingEndInfo {
   /// Положение, выбранное стрелком; `null` — по номеру подхода
   /// ([TrainingBlockInfo.stanceOf]).
   Stance? get stance => Stance.fromWire(row.data['stance']);
+
+  /// Отметки стрел на мишени (T20) по порядку; `null` — подход без отметок.
+  List<ArrowMark?>? get marks => marksFromWire(row.data['marks']);
 
   /// Результат соперника в подходе матча (в той же форме, что свой).
   int? get opponentHits => _int(row.data['opponent_hits']);
@@ -819,17 +823,24 @@ final class TrainingDiary {
     int? hits,
     List<int>? scores,
     Stance? stance,
+    List<ArrowMark?>? marks,
   }) async {
     await _guard(TrainingTable.blocks, blockId);
     final b = await _row(TrainingTable.blocks, blockId);
     if (BlockKind.fromWire(b.data['kind']) == BlockKind.match) {
       throw StateError('a match end is added with addMatchEnd');
     }
-    return _addEnd(
+    final result = _result(
       b,
-      _result(b, _int(b.data['arrows_per_end']) ?? 0, hits, scores),
-      stance,
+      _int(b.data['arrows_per_end']) ?? 0,
+      hits,
+      scores,
     );
+    return _addEnd(b, {
+      ...result,
+      if (marks != null && marks.isNotEmpty)
+        'marks': marksToWire(_fit(marks, result['arrows']! as int)),
+    }, stance);
   }
 
   /// Записывает подход матча: свой результат и результат соперника в
@@ -905,9 +916,13 @@ final class TrainingDiary {
       throw StateError('not a match block');
     }
     final keep = opponentHits == null && opponentScores == null;
+    final marks = TrainingEndInfo._(e).marks;
     await _channel.save(TrainingTable.ends, {
       ...e.data,
       ...mine,
+      // Стрел стало меньше — лишние отметки уходят.
+      if (marks != null)
+        'marks': marksToWire(_fit(marks, mine['arrows']! as int)),
       if (match)
         ..._opponent(
           b,
@@ -1037,6 +1052,23 @@ final class TrainingDiary {
 
   /// Положение подхода у «Орта Азия»: [stance] выбрал стрелок, `null` —
   /// снова по шаблону.
+  /// Отметки стрел подхода (T20); `null` или пусто — снять отметки.
+  /// Лишние сверх числа стрел отбрасываются.
+  Future<void> setEndMarks(String endId, List<ArrowMark?>? marks) async {
+    await _guard(TrainingTable.ends, endId);
+    final e = await _row(TrainingTable.ends, endId);
+    await _channel.save(TrainingTable.ends, {
+      ...e.data,
+      'marks': marksToWire(
+        marks == null ? null : _fit(marks, _int(e.data['arrows']) ?? 0),
+      ),
+    });
+    _changed();
+  }
+
+  static List<ArrowMark?> _fit(List<ArrowMark?> marks, int arrows) =>
+      marks.length > arrows ? marks.sublist(0, arrows) : marks;
+
   Future<void> setEndStance(String endId, Stance? stance) async {
     await _guard(TrainingTable.ends, endId);
     final e = await _row(TrainingTable.ends, endId);
