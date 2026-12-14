@@ -253,6 +253,61 @@ void main() {
     ]);
   });
 
+  test('mood 1–5 and the match reflection reach the server', () async {
+    final a = await sb.newUser('mood');
+    final (ch1, store1) = await phone(a);
+    final diary = TrainingDiary(
+      ownerId: a.id,
+      store: store1,
+      channel: ch1,
+      autoSync: false,
+    );
+    addTearDown(diary.close);
+    final s = await diary.startSession(moodBefore: 2);
+    final m = await diary.addMatch(
+      s,
+      MatchSetup(
+        block: BlockSetup.forTarget('jamby'),
+        opponent: OpponentKind.person,
+        opponentName: 'Ерлан',
+      ),
+    );
+    await diary.addMatchEnd(m, hits: 4, opponentHits: 5);
+    await diary.setMatchReflection(
+      m,
+      tags: ['trailing'],
+      routineHelped: RoutineHelped.no,
+      note: 'руки',
+    );
+    await diary.finish(s, moodAfter: 5);
+    final r = await diary.sync();
+    expect(r!.rejected, isEmpty);
+    expect(
+      await sb.rows(
+        'select mood_before, mood_after from public.training_session '
+        'where id = @id::uuid',
+        {'id': s},
+      ),
+      [
+        {'mood_before': 2, 'mood_after': 5},
+      ],
+    );
+    expect(
+      await sb.rows(
+        'select reflection_tags::text as tags, routine_helped, reflection_note '
+        'from public.training_block where id = @id::uuid',
+        {'id': m},
+      ),
+      [
+        {
+          'tags': '{trailing}',
+          'routine_helped': 'no',
+          'reflection_note': 'руки',
+        },
+      ],
+    );
+  });
+
   test('the server refuses bad rows one by one and keeps the rest', () async {
     final a = await sb.newUser('trainer');
     final (ch, store) = await phone(a);

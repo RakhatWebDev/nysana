@@ -97,11 +97,11 @@ void main() {
         expect((await diary.activeSession())!.id, id);
 
         clock.advance(const Duration(hours: 2));
-        await diary.finish(id, mood: Mood.good, note: '  50 м ровнее  ');
+        await diary.finish(id, moodAfter: 4, note: '  50 м ровнее  ');
         view = (await diary.session(id))!;
         expect(view.session.active, isFalse);
         expect(view.session.endedAt, DateTime.utc(2026, 12, 12, 7));
-        expect(view.session.mood, Mood.good);
+        expect(view.session.moodAfter, 4);
         expect(view.session.note, '50 м ровнее');
         expect(await diary.activeSession(), isNull);
 
