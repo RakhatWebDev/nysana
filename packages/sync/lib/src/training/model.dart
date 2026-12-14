@@ -19,11 +19,27 @@ enum TrainingTable {
   /// ставят снова (как на сервере).
   bool get stickyDelete => this != goals;
 
+  /// Таблица по имени или `null`, если этот клиент её не знает (сервер
+  /// новее приложения): такие строки канал пропускает.
+  static TrainingTable? tryWire(String s) {
+    for (final t in values) {
+      if (t.wire == s) return t;
+    }
+    return null;
+  }
+
   static TrainingTable fromWire(String s) => values.firstWhere(
     (t) => t.wire == s,
     orElse: () => throw FormatException('unknown training table: $s'),
   );
 }
+
+/// Таблицы, которые знает этот клиент, через запятую. Хранилка помнит
+/// метку последней синхронизации: выросла — канал один раз получает всё с
+/// начала, потому что строки новых таблиц прошлая версия пропускала.
+final trainingTablesTag = [
+  for (final t in TrainingTable.values) t.wire,
+].join(',');
 
 /// Строка дневника на телефоне: данные в форме колонок таблицы сервера
 /// (`client_updated_at`, `deleted_at` — ISO-8601 в UTC), флаг «не

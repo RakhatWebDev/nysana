@@ -148,6 +148,60 @@ void channelContract(Future<TrainingStore> Function() open) {
     },
   );
 
+  test('pull skips rows of unknown tables and moves the cursor', () async {
+    server.putForeign(owner, 'routines', 'r1');
+    await device(store).save(TrainingTable.sessions, session('s1'));
+    await ch.sync();
+    final r = await ch.sync();
+    expect(r.offline, isFalse);
+    expect(await store.rows(owner, TrainingTable.sessions), hasLength(1));
+    final calls = server.pullCalls;
+    expect((await ch.sync()).pulled, 0);
+    expect(server.pullCalls - calls, 1);
+  });
+
+  test(
+    'a client that learned a new table pulls everything once more',
+    () async {
+      await ch.save(TrainingTable.sessions, session('s1'));
+      await ch.sync();
+      // Как будто прошлая версия приложения не знала целей месяца: строку
+      // цели она пропустила, а курсор ушёл дальше.
+      final phone2 = await open();
+      addTearDown(phone2.close);
+      await device(phone2).sync();
+      await ch.save(TrainingTable.goals, {
+        'month': '2026-12-01',
+        'arrows': 3000,
+      });
+      await ch.sync();
+      await phone2.applyRemote(owner, const [], await server.lastSeq(owner));
+      await phone2.putTablesSeen(owner, 'templates,sessions,blocks,ends');
+      expect(await phone2.rows(owner, TrainingTable.goals), isEmpty);
+
+      await device(phone2).sync();
+      expect(await phone2.rows(owner, TrainingTable.goals), hasLength(1));
+      expect(await phone2.tablesSeen(owner), trainingTablesTag);
+
+      final calls = server.pullCalls;
+      await device(phone2).sync();
+      expect(server.pullCalls - calls, 1);
+    },
+  );
+
+  test('push ignores rejections of unknown tables', () async {
+    server.extraRejection = (
+      table: 'routines',
+      id: 'r1',
+      reason: 'training_invalid',
+    );
+    await ch.save(TrainingTable.sessions, session('s1'));
+    final r = await ch.sync();
+    expect(r.pushed, 1);
+    expect(r.rejected, isEmpty);
+    expect(await store.dirty(owner), isEmpty);
+  });
+
   test('rows go out parents first', () async {
     await ch.save(TrainingTable.ends, {'id': 'e1', 'block_id': 'b1'});
     await ch.save(TrainingTable.goals, {'month': '2026-12-01', 'arrows': 3000});

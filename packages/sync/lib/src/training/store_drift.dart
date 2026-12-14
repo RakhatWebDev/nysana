@@ -196,6 +196,14 @@ final class DriftTrainingStore implements TrainingStore {
   );
 
   @override
+  Future<String?> tablesSeen(String ownerId) =>
+      _tx((tx) async => await _meta(tx, ownerId, 'tables_seen') as String?);
+
+  @override
+  Future<void> putTablesSeen(String ownerId, String tag) =>
+      _tx((tx) => _putMeta(tx, ownerId, 'tables_seen', tag));
+
+  @override
   Future<void> purgeOwner(String ownerId) => _tx((tx) async {
     await tx.runDelete('delete from training_row where owner_id = ?', [
       ownerId,
