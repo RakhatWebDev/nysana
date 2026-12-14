@@ -420,5 +420,47 @@
     }
   },
   "showNameMessage": "The name will be visible by the usual rules again: the person's consent or the tournament organizer's basis. Do this only if the person asked.",
-  "shownToast": "Name shown again"
+  "shownToast": "Name shown again",
+  "personAnonymize": "Anonymize",
+  "personAnonymizedSince": "Anonymized on {date} · {email}",
+  "@personAnonymizedSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "personAnonymizedReason": "Reason: {reason}",
+  "@personAnonymizedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "anonymizeTitle": "Anonymize {name}?",
+  "@anonymizeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "anonymizeMessage": "This cannot be undone. Name, birth date, country, documents and QR codes are wiped. Trainings, club memberships and the app login are deleted. Tournament results stay: tables show «Participant No. N». Merged duplicates are included.",
+  "anonymizeReasonLabel": "Reason: where the request came from, no name",
+  "anonymizeConfirmLabel": "Type {no} to confirm",
+  "@anonymizeConfirmLabel": {
+    "placeholders": {
+      "no": {
+        "type": "String"
+      }
+    }
+  },
+  "anonymizedToast": "Person anonymized",
+  "opErrorAnonymizeInvalid": "Give a reason, up to 200 characters.",
+  "opErrorAnonymizeConfirm": "The number does not match.",
+  "opErrorAnonymizeStaff": "This is platform staff: remove them from operators first."
 }

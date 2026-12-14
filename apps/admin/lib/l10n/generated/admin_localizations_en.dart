@@ -635,4 +635,48 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get shownToast => 'Name shown again';
+
+  @override
+  String get personAnonymize => 'Anonymize';
+
+  @override
+  String personAnonymizedSince(String date, String email) {
+    return 'Anonymized on $date · $email';
+  }
+
+  @override
+  String personAnonymizedReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String anonymizeTitle(String name) {
+    return 'Anonymize $name?';
+  }
+
+  @override
+  String get anonymizeMessage =>
+      'This cannot be undone. Name, birth date, country, documents and QR codes are wiped. Trainings, club memberships and the app login are deleted. Tournament results stay: tables show «Participant No. N». Merged duplicates are included.';
+
+  @override
+  String get anonymizeReasonLabel =>
+      'Reason: where the request came from, no name';
+
+  @override
+  String anonymizeConfirmLabel(String no) {
+    return 'Type $no to confirm';
+  }
+
+  @override
+  String get anonymizedToast => 'Person anonymized';
+
+  @override
+  String get opErrorAnonymizeInvalid => 'Give a reason, up to 200 characters.';
+
+  @override
+  String get opErrorAnonymizeConfirm => 'The number does not match.';
+
+  @override
+  String get opErrorAnonymizeStaff =>
+      'This is platform staff: remove them from operators first.';
 }

@@ -634,4 +634,47 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get shownToast => 'Имя снова показывается';
+
+  @override
+  String get personAnonymize => 'Обезличить';
+
+  @override
+  String personAnonymizedSince(String date, String email) {
+    return 'Обезличен $date · $email';
+  }
+
+  @override
+  String personAnonymizedReason(String reason) {
+    return 'Основание: $reason';
+  }
+
+  @override
+  String anonymizeTitle(String name) {
+    return 'Обезличить $name?';
+  }
+
+  @override
+  String get anonymizeMessage =>
+      'Это нельзя отменить. Сотрутся имя, дата рождения, страна, документы и QR-коды. Удалятся тренировки, членство в клубах и вход в приложение. Результаты турниров останутся: в таблицах будет «Участник № N». Касается и слитых дублей.';
+
+  @override
+  String get anonymizeReasonLabel => 'Основание: откуда просьба, без имени';
+
+  @override
+  String anonymizeConfirmLabel(String no) {
+    return 'Наберите $no для подтверждения';
+  }
+
+  @override
+  String get anonymizedToast => 'Человек обезличен';
+
+  @override
+  String get opErrorAnonymizeInvalid => 'Укажите основание, до 200 знаков.';
+
+  @override
+  String get opErrorAnonymizeConfirm => 'Номер набран неверно.';
+
+  @override
+  String get opErrorAnonymizeStaff =>
+      'Это сотрудник платформы: сначала уберите его из операторов.';
 }

@@ -250,6 +250,7 @@ class PersonCard {
     this.mergedFrom = const [],
     this.requests = const [],
     this.nameHide,
+    this.anonymization,
   });
 
   factory PersonCard.fromJson(Map<String, dynamic> json) {
@@ -257,6 +258,7 @@ class PersonCard {
     final into = json['merged_into_person'];
     final names = json['names'] as Map<String, dynamic>? ?? const {};
     final hide = json['name_hide'];
+    final anon = json['anonymization'];
     return PersonCard(
       brief: PersonBrief.fromJson(json),
       familyName: json['family_name'] as String,
@@ -291,6 +293,9 @@ class PersonCard {
           ProfileRequest.fromJson(r as Map<String, dynamic>),
       ],
       nameHide: hide is Map<String, dynamic> ? NameHide.fromJson(hide) : null,
+      anonymization: anon is Map<String, dynamic>
+          ? Anonymization.fromJson(anon)
+          : null,
     );
   }
 
@@ -316,6 +321,31 @@ class PersonCard {
   /// Set when the operator hid the person's name on request (for a merged
   /// duplicate: the hide of its merge tree). Null — the usual rules apply.
   final NameHide? nameHide;
+
+  /// The journal entry when the person (or, for a merged duplicate, its
+  /// merge tree) was anonymized. Null — not anonymized.
+  final Anonymization? anonymization;
+}
+
+/// The operator anonymized a person on request: personal data wiped,
+/// trainings, clubs and the login deleted; results stay as «Участник № N».
+@immutable
+class Anonymization {
+  const Anonymization({required this.at, required this.reason, this.email});
+
+  factory Anonymization.fromJson(Map<String, dynamic> json) => Anonymization(
+    at: DateTime.parse(json['at'] as String),
+    reason: json['reason'] as String,
+    email: json['email'] as String?,
+  );
+
+  final DateTime at;
+
+  /// Where the request came from, as the operator wrote it.
+  final String reason;
+
+  /// The operator who did it.
+  final String? email;
 }
 
 /// The operator hid a person's name on request: in tables the person is

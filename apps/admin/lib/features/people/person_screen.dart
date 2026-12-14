@@ -9,12 +9,13 @@ import '../../data/providers.dart';
 import '../../l10n/generated/admin_localizations.dart';
 import '../../shared/person_tile.dart';
 import '../../shared/texts.dart';
+import 'anonymize_dialog.dart';
 import 'merge_dialog.dart';
 import 'name_hide_dialog.dart';
 
 /// The operator's card of one person: every field, names, account,
 /// managers, merges both ways, requests, name in results; Merge…, Undo the
-/// merge, Hide / Show the name.
+/// merge, Hide / Show the name, Anonymize.
 class PersonScreen extends ConsumerStatefulWidget {
   const PersonScreen({super.key, required this.personId});
 
@@ -111,6 +112,22 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     );
   }
 
+  Future<void> _anonymize(PersonCard card) async {
+    final l10n = AdminLocalizations.of(context);
+    final input = await showAnonymizeDialog(context, card.brief);
+    if (input == null || !mounted) return;
+    await _act(
+      () => ref
+          .read(operatorRepositoryProvider)
+          .anonymize(
+            card.brief.id,
+            reason: input.reason,
+            confirmNo: input.confirmNo,
+          ),
+      l10n.anonymizedToast,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AdminLocalizations.of(context);
@@ -182,6 +199,16 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           PersonTile(person: p),
+          if (card.anonymization case final a?)
+            section(l10n.chipAnonymized, [
+              Text(
+                l10n.personAnonymizedSince(
+                  l10n.date(a.at),
+                  l10n.email(a.email),
+                ),
+              ),
+              Text(l10n.personAnonymizedReason(a.reason)),
+            ]),
           section(l10n.personNames, [
             field(
               l10n.personBaseName,
@@ -293,6 +320,14 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                         loading: _busy,
                         onPressed: _busy ? null : () => _showName(card),
                       ),
+              if (!p.isMerged && !p.anonymized)
+                NysanaButton(
+                  label: l10n.personAnonymize,
+                  icon: Icons.person_off_outlined,
+                  variant: NysanaButtonVariant.text,
+                  loading: _busy,
+                  onPressed: _busy ? null : () => _anonymize(card),
+                ),
             ],
           ),
         ],
