@@ -37,11 +37,11 @@ final _reset = find.byKey(const ValueKey('training-reset'));
 
 /// Starts a training with a Jamby block and opens «Матч» from «Сменить
 /// дистанцию».
-Future<void> _openMatch(WidgetTester tester) async {
+Future<AppHarness> _openMatch(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
-  await pumpApp(
+  final app = await pumpApp(
     tester,
     id: _signedIn(),
     training: MemoryTrainingStore(),
@@ -54,6 +54,7 @@ Future<void> _openMatch(WidgetTester tester) async {
   await _tapKey(tester, 'training-new-block');
   await _tapKey(tester, 'training-kind-match');
   expect(find.text('Новый матч'), findsOneWidget);
+  return app;
 }
 
 void main() {
@@ -164,7 +165,7 @@ void main() {
   testWidgets('a virtual opponent: catching up from −3, its end first', (
     tester,
   ) async {
-    await _openMatch(tester);
+    final app = await _openMatch(tester);
     await _tapKey(tester, 'match-virtual');
     await _tapKey(tester, 'match-scenario-catch_up');
     // No history: the level is asked.
@@ -175,9 +176,17 @@ void main() {
     expect(_chip(tester, 'match-diff'), 'Отстаю на 3');
     // The opponent's end is on screen before the archer shoots.
     expect(_text(tester, 'match-virtual-end'), startsWith('Соперник: '));
-    final theirs = int.parse(
-      _text(tester, 'match-virtual-end').substring('Соперник: '.length),
-    );
+    final drawn = _text(tester, 'match-virtual-end');
+    final theirs = int.parse(drawn.substring('Соперник: '.length));
+    // Leaving and coming back does not draw the end again.
+    final here = app.location;
+    for (var i = 0; i < 5; i++) {
+      app.router.go('/training');
+      await tester.pumpAndSettle();
+      app.router.go(here);
+      await tester.pumpAndSettle();
+      expect(_text(tester, 'match-virtual-end'), drawn);
+    }
     await _tapNow(tester, 'training-hits-5');
     expect(_reset, findsOneWidget);
     expect(find.widgetWithText(ActionChip, '5:$theirs'), findsOneWidget);

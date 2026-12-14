@@ -25,7 +25,6 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
 
   /// The virtual opponent's next end, drawn before the archer shoots.
   ({int? hits, List<int>? scores})? _virtual;
-  VirtualOpponent? _opponent;
 
   /// The reset strip shows after this many ends.
   int? _resetAfter;
@@ -83,13 +82,23 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
       _mine = null;
       _virtual = null;
     }
-    if (open && virtual) {
-      _virtual ??= (_opponent ??= VirtualOpponent(
+    final history = ref.watch(trainingSessionsProvider).value;
+    if (open && virtual && history != null) {
+      // Drawn from the block and the end number: the same end every time
+      // the card is built, and it hits the rings the archer hits.
+      _virtual ??= VirtualOpponent(
         scenario: b.scenario ?? MatchScenario.even,
         level: b.level ?? 0.5,
         zones: b.zones,
         arrows: b.arrowsPerEnd,
-      )).nextEnd();
+        zoneCounts: archerZones(
+          [for (final s in history) s.view],
+          targetKey: b.disciplineKey,
+          distanceM: b.distanceM,
+          now: DateTime.now(),
+        ),
+        random: Random(virtualSeed(b.id, next)),
+      ).nextEnd();
     }
     final diff = score.diff;
     final opponent = virtual
@@ -197,7 +206,11 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: NysanaSpacing.sm),
-            if (_mine == null)
+            if (virtual && _virtual == null)
+              // The archer's history is still loading: no end to shoot
+              // against yet.
+              const Center(child: CircularProgressIndicator())
+            else if (_mine == null)
               _pad(
                 b,
                 'match-mine-${b.id}-$next',
