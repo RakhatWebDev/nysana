@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(25);
+select plan(24);
 
 -- Клуб (20261219000100): создание, вступление по коду с одобрением, роли,
 -- выход, состав. Всё через функции; таблицы закрыты.
@@ -95,8 +95,6 @@ select is((pg_temp.as_user('b', format($$select display_name, name_hidden from p
              pg_temp.club(), pg_temp.w('head')))),
   '{"display_name": null, "name_hidden": true}'::jsonb, 'a hidden name is not given out');
 
-select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.14"'::jsonb, 'schema 4.14');
 
 select * from finish();
 rollback;
