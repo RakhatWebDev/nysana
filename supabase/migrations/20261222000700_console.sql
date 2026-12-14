@@ -131,7 +131,7 @@ begin
     'stages', coalesce((
       select jsonb_agg(jsonb_build_object(
         'stage_id', s.id, 'kind', s.kind, 'seq', s.seq, 'lifecycle', s.lifecycle,
-        'started_at', s.started_at, 'params', s.params,
+        'started_at', s.started_at, 'scoring_closed_at', s.scoring_closed_at, 'params', s.params,
         'flags', coalesce(to_jsonb(ps.flags), '[]'::jsonb), 'error', ps.error,
         'computed', ps.stage_id is not null)
         order by s.seq)
