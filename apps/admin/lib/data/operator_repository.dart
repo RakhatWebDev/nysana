@@ -36,6 +36,18 @@ enum OpError {
   anonymizeConfirm,
   anonymizeStaff,
   unknownTournament,
+  slugTaken,
+  badSlug,
+  badDates,
+  badProgram,
+  programExists,
+  hasEntries,
+  entryExists,
+  alreadyStarted,
+  badTargets,
+  badRole,
+  judgeScopeRequired,
+  notFound,
   unknown,
 }
 

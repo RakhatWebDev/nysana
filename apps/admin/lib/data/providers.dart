@@ -9,6 +9,8 @@ import 'operator_repository.dart';
 import 'operator_types.dart';
 import 'participant_list_types.dart';
 import 'participant_lists_repository.dart';
+import 'setup_repository.dart';
+import 'setup_types.dart';
 
 String _language(Ref ref) => ref.watch(appLocaleProvider).languageCode;
 
@@ -59,8 +61,18 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(personCardProvider)
     ..invalidate(operatorTournamentsProvider)
     ..invalidate(participantListsProvider)
-    ..invalidate(participantListProvider);
+    ..invalidate(participantListProvider)
+    ..invalidate(tournamentSetupProvider);
 }
+
+/// The constructor's view of one tournament (T22).
+final tournamentSetupProvider = FutureProvider.autoDispose
+    .family<OpResult<TournamentSetup>, String>(
+      (ref, id) => ref
+          .watch(setupRepositoryProvider)
+          .setup(id, languageCode: _language(ref)),
+      name: 'tournamentSetupProvider',
+    );
 
 final participantListsProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(participantListsRepositoryProvider).lists(),

@@ -707,4 +707,213 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get opErrorUnknownTournament => 'No such tournament.';
+
+  @override
+  String get setupNewTitle => 'New tournament';
+
+  @override
+  String get setupNewOrg => 'Organizer';
+
+  @override
+  String get setupNewNameRu => 'Name (Russian)';
+
+  @override
+  String get setupNewNameKk => 'Name (Kazakh)';
+
+  @override
+  String get setupNewSlug => 'Link name: a-z, 0-9, dash';
+
+  @override
+  String get setupNewStarts => 'Starts (YYYY-MM-DD)';
+
+  @override
+  String get setupNewEnds => 'Ends (YYYY-MM-DD)';
+
+  @override
+  String get setupNewVenue => 'Venue';
+
+  @override
+  String get setupNewCreate => 'Create';
+
+  @override
+  String get setupNewIncomplete =>
+      'Fill in a name, the link name and both dates.';
+
+  @override
+  String get setupTabPrograms => 'Programs';
+
+  @override
+  String get setupTabEntries => 'Participants';
+
+  @override
+  String get setupTabTargets => 'Targets';
+
+  @override
+  String get setupTabStaff => 'Judges';
+
+  @override
+  String get setupAddProgram => 'Add program';
+
+  @override
+  String get setupAdd => 'Add';
+
+  @override
+  String get setupSave => 'Save';
+
+  @override
+  String get setupRemove => 'Remove';
+
+  @override
+  String get setupNoPrograms => 'No programs yet. Add one from a preset.';
+
+  @override
+  String get setupStarted => 'started';
+
+  @override
+  String get setupStartedReadOnly =>
+      'The qualification has started: this program can\'t be changed.';
+
+  @override
+  String setupEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count participants',
+      one: '1 participant',
+      zero: 'no participants',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupFromList => 'From a participant list';
+
+  @override
+  String get setupAddPerson => 'Add by Nysana ID';
+
+  @override
+  String get setupNoEntries => 'No participants yet.';
+
+  @override
+  String get setupNoLists => 'No participant lists. Load one in «Lists».';
+
+  @override
+  String setupListResult(int added, int existing, int wrongSex, int noSex) {
+    return 'Added $added, already in $existing, other sex $wrongSex, no sex in the list $noSex.';
+  }
+
+  @override
+  String setupPlaceInOrder(int count) {
+    return 'Place in order, $count per target';
+  }
+
+  @override
+  String setupTarget(int number) {
+    return 'Target $number';
+  }
+
+  @override
+  String get setupTargetLabel => 'Target number';
+
+  @override
+  String get setupUnplaced => 'Not placed';
+
+  @override
+  String get setupAddStaff => 'Assign a judge';
+
+  @override
+  String get setupNoStaff => 'Nobody assigned yet.';
+
+  @override
+  String setupTargets(String list) {
+    return 'targets $list';
+  }
+
+  @override
+  String get setupTargetsLabel => 'Targets of this judge';
+
+  @override
+  String get setupPlaceFirst => 'Place the participants on targets first.';
+
+  @override
+  String get setupFindPerson => 'Find a person';
+
+  @override
+  String get setupFindPersonHint => 'Nysana ID or name';
+
+  @override
+  String get setupNobodyFound => 'Nobody found.';
+
+  @override
+  String get setupCategoryMen => 'Men';
+
+  @override
+  String get setupCategoryWomen => 'Women';
+
+  @override
+  String get setupRoleDirector => 'Director';
+
+  @override
+  String get setupRoleHeadJudge => 'Head judge';
+
+  @override
+  String get setupRoleJudge => 'Judge';
+
+  @override
+  String get setupRoleSecretary => 'Secretary';
+
+  @override
+  String get setupStatusDraft => 'draft';
+
+  @override
+  String get setupStatusEntriesOpen => 'entries open';
+
+  @override
+  String get setupStatusRunning => 'running';
+
+  @override
+  String get setupStatusClosed => 'closed';
+
+  @override
+  String get setupStatusArchived => 'archived';
+
+  @override
+  String get opErrorSlugTaken => 'This link name is taken.';
+
+  @override
+  String get opErrorBadSlug => 'Link name: 3–64 characters a-z, 0-9, dash.';
+
+  @override
+  String get opErrorBadDates => 'The end is before the start.';
+
+  @override
+  String get opErrorBadProgram => 'This preset can\'t make a program.';
+
+  @override
+  String get opErrorProgramExists =>
+      'This program is already in the tournament.';
+
+  @override
+  String get opErrorHasEntries =>
+      'The program has participants: remove them first.';
+
+  @override
+  String get opErrorEntryExists => 'This person is already in the program.';
+
+  @override
+  String get opErrorAlreadyStarted =>
+      'The qualification has started: nothing can be changed.';
+
+  @override
+  String get opErrorBadTargets => 'Wrong target or position.';
+
+  @override
+  String get opErrorBadRole => 'Unknown role.';
+
+  @override
+  String get opErrorJudgeScopeRequired =>
+      'A judge needs a program and targets.';
+
+  @override
+  String get opErrorNotFound => 'Not found: maybe it was already removed.';
 }

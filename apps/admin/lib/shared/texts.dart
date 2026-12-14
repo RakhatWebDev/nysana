@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../data/operator_repository.dart';
 import '../data/operator_types.dart';
 import '../data/participant_list_types.dart';
+import '../data/setup_types.dart';
 import '../features/lists/sheet_files.dart';
 import '../features/lists/sheet_parser.dart';
 import '../l10n/generated/admin_localizations.dart';
@@ -36,6 +37,18 @@ extension AdminTexts on AdminLocalizations {
     OpError.anonymizeConfirm => opErrorAnonymizeConfirm,
     OpError.anonymizeStaff => opErrorAnonymizeStaff,
     OpError.unknownTournament => opErrorUnknownTournament,
+    OpError.slugTaken => opErrorSlugTaken,
+    OpError.badSlug => opErrorBadSlug,
+    OpError.badDates => opErrorBadDates,
+    OpError.badProgram => opErrorBadProgram,
+    OpError.programExists => opErrorProgramExists,
+    OpError.hasEntries => opErrorHasEntries,
+    OpError.entryExists => opErrorEntryExists,
+    OpError.alreadyStarted => opErrorAlreadyStarted,
+    OpError.badTargets => opErrorBadTargets,
+    OpError.badRole => opErrorBadRole,
+    OpError.judgeScopeRequired => opErrorJudgeScopeRequired,
+    OpError.notFound => opErrorNotFound,
     OpError.unknown => opErrorUnknown,
   };
 
@@ -56,6 +69,30 @@ extension AdminTexts on AdminLocalizations {
     ManagerRelation.parent => relationParent,
     ManagerRelation.coach => relationCoach,
     ManagerRelation.organizer => relationOrganizer,
+  };
+
+  String setupCategory(SetupCategory category) => switch (category) {
+    SetupCategory.men => setupCategoryMen,
+    SetupCategory.women => setupCategoryWomen,
+  };
+
+  /// A staff role key (`setupRoles`); an unknown key as is.
+  String setupRole(String role) => switch (role) {
+    'director' => setupRoleDirector,
+    'head_judge' => setupRoleHeadJudge,
+    'judge' => setupRoleJudge,
+    'secretary' => setupRoleSecretary,
+    _ => role,
+  };
+
+  /// A tournament status; an unknown one as is.
+  String setupStatus(String status) => switch (status) {
+    'draft' => setupStatusDraft,
+    'entries_open' => setupStatusEntriesOpen,
+    'running' => setupStatusRunning,
+    'closed' => setupStatusClosed,
+    'archived' => setupStatusArchived,
+    _ => status,
   };
 
   String email(String? email) =>

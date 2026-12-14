@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../data/operator_repository.dart';
@@ -7,6 +8,7 @@ import '../../data/operator_types.dart';
 import '../../data/providers.dart';
 import '../../l10n/generated/admin_localizations.dart';
 import '../../shared/texts.dart';
+import 'new_tournament_dialog.dart';
 
 /// «Турниры» (T17): every tournament, newest first, with the «Major
 /// tournament» switch. A major tournament gives everyone who shot in it a
@@ -59,6 +61,21 @@ class _TournamentsScreenState extends ConsumerState<TournamentsScreen> {
             ),
             const SizedBox(height: NysanaSpacing.sm),
             Text(l10n.tournamentsIntro),
+            const SizedBox(height: NysanaSpacing.md),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                key: const Key('setup-new-tournament'),
+                onPressed: () async {
+                  final id = await showNewTournamentDialog(context);
+                  if (id == null || !context.mounted) return;
+                  ref.invalidate(operatorTournamentsProvider);
+                  context.go('/tournaments/$id');
+                },
+                icon: const Icon(Icons.add),
+                label: Text(l10n.setupNewTitle),
+              ),
+            ),
             const SizedBox(height: NysanaSpacing.lg),
             switch (ref.watch(operatorTournamentsProvider)) {
               AsyncData(value: OpOk(:final value)) when value.isEmpty =>
@@ -71,6 +88,7 @@ class _TournamentsScreenState extends ConsumerState<TournamentsScreen> {
                   for (final t in value)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
+                      onTap: () => context.go('/tournaments/${t.id}'),
                       title: Text(t.name(lang)),
                       subtitle: Text(
                         [

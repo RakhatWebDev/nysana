@@ -705,4 +705,210 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get opErrorUnknownTournament => 'Такого турнира нет.';
+
+  @override
+  String get setupNewTitle => 'Новый турнир';
+
+  @override
+  String get setupNewOrg => 'Организатор';
+
+  @override
+  String get setupNewNameRu => 'Название (рус.)';
+
+  @override
+  String get setupNewNameKk => 'Название (каз.)';
+
+  @override
+  String get setupNewSlug => 'Имя в ссылке: a-z, 0-9, дефис';
+
+  @override
+  String get setupNewStarts => 'Начало (ГГГГ-ММ-ДД)';
+
+  @override
+  String get setupNewEnds => 'Конец (ГГГГ-ММ-ДД)';
+
+  @override
+  String get setupNewVenue => 'Место';
+
+  @override
+  String get setupNewCreate => 'Создать';
+
+  @override
+  String get setupNewIncomplete => 'Заполни название, имя в ссылке и обе даты.';
+
+  @override
+  String get setupTabPrograms => 'Программы';
+
+  @override
+  String get setupTabEntries => 'Участники';
+
+  @override
+  String get setupTabTargets => 'Мишени';
+
+  @override
+  String get setupTabStaff => 'Судьи';
+
+  @override
+  String get setupAddProgram => 'Добавить программу';
+
+  @override
+  String get setupAdd => 'Добавить';
+
+  @override
+  String get setupSave => 'Сохранить';
+
+  @override
+  String get setupRemove => 'Убрать';
+
+  @override
+  String get setupNoPrograms => 'Программ пока нет. Добавь из пресета.';
+
+  @override
+  String get setupStarted => 'началась';
+
+  @override
+  String get setupStartedReadOnly =>
+      'Квалификация началась: программу менять нельзя.';
+
+  @override
+  String setupEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count участников',
+      few: '$count участника',
+      one: '$count участник',
+      zero: 'нет участников',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupFromList => 'Из списка участников';
+
+  @override
+  String get setupAddPerson => 'Добавить по Nysana ID';
+
+  @override
+  String get setupNoEntries => 'Участников пока нет.';
+
+  @override
+  String get setupNoLists => 'Списков нет. Загрузи список в «Списки».';
+
+  @override
+  String setupListResult(int added, int existing, int wrongSex, int noSex) {
+    return 'Добавлено $added, уже были $existing, другой пол $wrongSex, без пола в списке $noSex.';
+  }
+
+  @override
+  String setupPlaceInOrder(int count) {
+    return 'Расставить по порядку, по $count на мишень';
+  }
+
+  @override
+  String setupTarget(int number) {
+    return 'Мишень $number';
+  }
+
+  @override
+  String get setupTargetLabel => 'Номер мишени';
+
+  @override
+  String get setupUnplaced => 'Без мишени';
+
+  @override
+  String get setupAddStaff => 'Назначить судью';
+
+  @override
+  String get setupNoStaff => 'Пока никто не назначен.';
+
+  @override
+  String setupTargets(String list) {
+    return 'мишени $list';
+  }
+
+  @override
+  String get setupTargetsLabel => 'Мишени этого судьи';
+
+  @override
+  String get setupPlaceFirst => 'Сначала расставь участников по мишеням.';
+
+  @override
+  String get setupFindPerson => 'Найти человека';
+
+  @override
+  String get setupFindPersonHint => 'Nysana ID или имя';
+
+  @override
+  String get setupNobodyFound => 'Никого не нашли.';
+
+  @override
+  String get setupCategoryMen => 'Мужчины';
+
+  @override
+  String get setupCategoryWomen => 'Женщины';
+
+  @override
+  String get setupRoleDirector => 'Директор';
+
+  @override
+  String get setupRoleHeadJudge => 'Главный судья';
+
+  @override
+  String get setupRoleJudge => 'Судья';
+
+  @override
+  String get setupRoleSecretary => 'Секретарь';
+
+  @override
+  String get setupStatusDraft => 'черновик';
+
+  @override
+  String get setupStatusEntriesOpen => 'заявки открыты';
+
+  @override
+  String get setupStatusRunning => 'идёт';
+
+  @override
+  String get setupStatusClosed => 'закрыт';
+
+  @override
+  String get setupStatusArchived => 'в архиве';
+
+  @override
+  String get opErrorSlugTaken => 'Это имя в ссылке уже занято.';
+
+  @override
+  String get opErrorBadSlug => 'Имя в ссылке: 3–64 знака a-z, 0-9, дефис.';
+
+  @override
+  String get opErrorBadDates => 'Конец раньше начала.';
+
+  @override
+  String get opErrorBadProgram => 'Из этого пресета программу не собрать.';
+
+  @override
+  String get opErrorProgramExists => 'Такая программа уже есть в турнире.';
+
+  @override
+  String get opErrorHasEntries =>
+      'В программе есть участники: сначала убери их.';
+
+  @override
+  String get opErrorEntryExists => 'Этот человек уже в программе.';
+
+  @override
+  String get opErrorAlreadyStarted => 'Квалификация началась: менять нельзя.';
+
+  @override
+  String get opErrorBadTargets => 'Неверная мишень или позиция.';
+
+  @override
+  String get opErrorBadRole => 'Неизвестная роль.';
+
+  @override
+  String get opErrorJudgeScopeRequired => 'Судье нужны программа и мишени.';
+
+  @override
+  String get opErrorNotFound => 'Не найдено: возможно, уже удалено.';
 }

@@ -89,7 +89,7 @@
     {"id": "judge_login", "lane": "judge", "col": 2, "title": "Вход судьи", "status": "planned", "task": "T22"},
     {"id": "judge_target", "lane": "judge", "col": 3, "title": "Ввод счёта по мишени", "status": "planned", "task": "T22"},
     {"id": "judge_match", "lane": "judge", "col": 4, "title": "Матч сетки: ввод", "status": "planned", "task": "T22"},
-    {"id": "constructor", "lane": "judge", "col": 5, "title": "Конструктор турнира", "status": "planned", "task": "T22", "note": "Скорее в админке организатора, не в приложении лучника."}
+    {"id": "constructor", "lane": "judge", "col": 5, "title": "Конструктор турнира", "status": "built", "task": "T22", "shot": "a_constructor", "note": "Админка: новый турнир, программы из пресетов, участники из списка, раздача по мишеням, судьи на мишенях."}
   ],
   "edges": [
     ["launch", "home"], ["home", "tournaments", "вкладка"], ["home", "league", "вкладка"], ["home", "training", "вкладка"], ["home", "me_guest", "вкладка"],
