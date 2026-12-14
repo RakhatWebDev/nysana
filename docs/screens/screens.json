@@ -28,7 +28,7 @@
     {"id": "claim", "lane": "profile", "col": 4, "row": 1, "title": "Код с карточки аккредитации", "route": "/c/:code", "status": "built", "shot": "g_claim", "note": "QR с карточки: забрать профиль себе."},
     {"id": "notfound", "lane": "profile", "col": 1, "row": 1, "title": "Нет такой страницы", "route": "любой неизвестный", "status": "built", "shot": "g_404"},
     {"id": "handover", "lane": "profile", "col": 10, "row": 1, "title": "Передать профиль (18 лет)", "route": "/me/person/:id", "kind": "state", "status": "built", "task": "T19", "shot": "m_ward_handover", "note": "Подопечному 18+: «Показать код» — одноразовый QR и код; выросший сканирует (/c/:code) и забирает профиль, управление заканчивается."},
-    {"id": "trophies", "lane": "profile", "col": 10, "title": "Трофеи и значки", "status": "planned", "task": "T17", "note": "Медали 1–3 и значок участника большого турнира в профиле."},
+    {"id": "trophies", "lane": "profile", "col": 10, "row": 2, "title": "Трофеи и значки", "route": "/me", "kind": "state", "status": "built", "task": "T17", "shot": "m_trophies", "note": "Блок в профиле (своём, подопечного и на /p/): медали 1–3 турниров платформы и значок участника большого турнира (отмечает оператор). Нажатие открывает турнир."},
 
     {"id": "tournaments", "lane": "tourn", "col": 1, "title": "Турниры", "route": "/tournaments", "status": "built", "shot": "g_tournaments"},
     {"id": "tournament", "lane": "tourn", "col": 2, "title": "Турнир: квалификация", "route": "/tournaments/:slug", "status": "built", "shot": "g_tournament", "note": "Вкладки «Квалификация · Сетка · Итоги», обновление каждые 30 с."},

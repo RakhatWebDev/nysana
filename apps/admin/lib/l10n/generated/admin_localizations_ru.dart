@@ -677,4 +677,32 @@ class AdminLocalizationsRu extends AdminLocalizations {
   @override
   String get opErrorAnonymizeStaff =>
       'Это сотрудник платформы: сначала уберите его из операторов.';
+
+  @override
+  String get navTournaments => 'Турниры';
+
+  @override
+  String get tournamentsTitle => 'Турниры';
+
+  @override
+  String get tournamentsIntro =>
+      'Отметка «Большой турнир» даёт каждому, кто в нём стрелял, значок в профиле. Медали за 1–3 места выдаются сами по итогам программ.';
+
+  @override
+  String get tournamentsMajor => 'Большой турнир';
+
+  @override
+  String get tournamentsEmpty => 'Турниров пока нет.';
+
+  @override
+  String get tournamentsPrivate => 'скрыт';
+
+  @override
+  String get majorOnToast => 'Турнир отмечен большим';
+
+  @override
+  String get majorOffToast => 'Отметка снята';
+
+  @override
+  String get opErrorUnknownTournament => 'Такого турнира нет.';
 }

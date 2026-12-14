@@ -240,4 +240,19 @@ class NysanaCompetitionsLocalizationsEn
 
   @override
   String get competitionsStatRoundsWon => 'Rounds won';
+
+  @override
+  String get trophiesTitle => 'Trophies';
+
+  @override
+  String get trophiesEmpty =>
+      'No medals yet. Places 1–3 in tournaments and badges of major tournaments appear here.';
+
+  @override
+  String trophiesPlace(int place) {
+    return '$place place';
+  }
+
+  @override
+  String get trophiesMajor => 'Major tournament participant';
 }

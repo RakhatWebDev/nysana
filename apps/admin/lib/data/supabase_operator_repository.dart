@@ -124,6 +124,26 @@ final class SupabaseOperatorRepository implements OperatorRepository {
   }
 
   @override
+  Future<OpResult<List<OperatorTournament>>> tournaments() => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>('operator_tournaments');
+    return [
+      for (final r in rows)
+        OperatorTournament.fromJson(r as Map<String, dynamic>),
+    ];
+  });
+
+  @override
+  Future<OpResult<void>> setTournamentMajor(
+    String tournamentId, {
+    required bool major,
+  }) => _guard(
+    () => _client.rpc<void>(
+      'operator_set_tournament_major',
+      params: {'p_tournament': tournamentId, 'p_major': major},
+    ),
+  );
+
+  @override
   Future<OpResult<void>> anonymize(
     String personId, {
     required String reason,
@@ -185,6 +205,7 @@ const _raised = <String, OpError>{
   'anonymize_invalid': OpError.anonymizeInvalid,
   'anonymize_confirm': OpError.anonymizeConfirm,
   'anonymize_staff': OpError.anonymizeStaff,
+  'unknown_tournament': OpError.unknownTournament,
 };
 
 /// The file row a list import failed on: the server puts it in `detail`.

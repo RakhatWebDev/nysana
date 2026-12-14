@@ -241,4 +241,19 @@ class NysanaCompetitionsLocalizationsRu
 
   @override
   String get competitionsStatRoundsWon => 'Выиграно раундов';
+
+  @override
+  String get trophiesTitle => 'Трофеи';
+
+  @override
+  String get trophiesEmpty =>
+      'Пока нет медалей. Здесь появятся места 1–3 в турнирах и значки больших турниров.';
+
+  @override
+  String trophiesPlace(int place) {
+    return '$place место';
+  }
+
+  @override
+  String get trophiesMajor => 'Участник большого турнира';
 }

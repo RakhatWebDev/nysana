@@ -192,5 +192,14 @@
   "anonymizedToast": "Человек обезличен",
   "opErrorAnonymizeInvalid": "Укажите основание, до 200 знаков.",
   "opErrorAnonymizeConfirm": "Номер набран неверно.",
-  "opErrorAnonymizeStaff": "Это сотрудник платформы: сначала уберите его из операторов."
+  "opErrorAnonymizeStaff": "Это сотрудник платформы: сначала уберите его из операторов.",
+  "navTournaments": "Турниры",
+  "tournamentsTitle": "Турниры",
+  "tournamentsIntro": "Отметка «Большой турнир» даёт каждому, кто в нём стрелял, значок в профиле. Медали за 1–3 места выдаются сами по итогам программ.",
+  "tournamentsMajor": "Большой турнир",
+  "tournamentsEmpty": "Турниров пока нет.",
+  "tournamentsPrivate": "скрыт",
+  "majorOnToast": "Турнир отмечен большим",
+  "majorOffToast": "Отметка снята",
+  "opErrorUnknownTournament": "Такого турнира нет."
 }

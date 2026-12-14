@@ -529,6 +529,64 @@ final class OwnEntry {
   int get hashCode => Object.hash(tournamentId, competitionId, entryId);
 }
 
+/// What a trophy is: a medal (place 1–3 in a program) or the badge of a
+/// major tournament.
+enum TrophyKind { medal, major }
+
+/// One trophy of a person (`person_trophies`, `public_person_trophies`):
+/// a medal with its program and place, or a major tournament's badge.
+@immutable
+final class Trophy {
+  const Trophy({
+    required this.kind,
+    required this.tournamentId,
+    required this.tournamentSlug,
+    required this.tournamentName,
+    required this.startsOn,
+    this.competitionId,
+    this.disciplineName = const LocalizedText({}),
+    this.categoryName = const LocalizedText({}),
+    this.place,
+  });
+
+  factory Trophy.fromJson(Map<String, Object?> j) => Trophy(
+    kind: j['kind'] == 'major' ? TrophyKind.major : TrophyKind.medal,
+    tournamentId: j['tournament_id']! as String,
+    tournamentSlug: j['tournament_slug']! as String,
+    tournamentName: LocalizedText.fromJson(j['tournament_name']),
+    startsOn: DateTime.parse(j['starts_on']! as String),
+    competitionId: j['competition_id'] as String?,
+    disciplineName: LocalizedText.fromJson(j['discipline_name']),
+    categoryName: LocalizedText.fromJson(j['category_name']),
+    place: (j['place'] as num?)?.toInt(),
+  );
+
+  final TrophyKind kind;
+  final String tournamentId;
+  final String tournamentSlug;
+  final LocalizedText tournamentName;
+  final DateTime startsOn;
+
+  /// The program of a medal; null for a badge.
+  final String? competitionId;
+  final LocalizedText disciplineName;
+  final LocalizedText categoryName;
+
+  /// 1, 2 or 3 for a medal; null for a badge.
+  final int? place;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Trophy &&
+      other.kind == kind &&
+      other.tournamentId == tournamentId &&
+      other.competitionId == competitionId &&
+      other.place == place;
+
+  @override
+  int get hashCode => Object.hash(kind, tournamentId, competitionId, place);
+}
+
 /// Everything the tournament page shows, read in one go.
 @immutable
 final class TournamentData {

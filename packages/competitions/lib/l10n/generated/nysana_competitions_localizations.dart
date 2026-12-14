@@ -492,6 +492,30 @@ abstract class NysanaCompetitionsLocalizations {
   /// In en, this message translates to:
   /// **'Rounds won'**
   String get competitionsStatRoundsWon;
+
+  /// T17: trophies block in a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Trophies'**
+  String get trophiesTitle;
+
+  /// T17: trophies block in a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'No medals yet. Places 1–3 in tournaments and badges of major tournaments appear here.'**
+  String get trophiesEmpty;
+
+  /// T17: trophies block in a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} place'**
+  String trophiesPlace(int place);
+
+  /// T17: trophies block in a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Major tournament participant'**
+  String get trophiesMajor;
 }
 
 class _NysanaCompetitionsLocalizationsDelegate

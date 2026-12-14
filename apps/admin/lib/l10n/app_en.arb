@@ -462,5 +462,41 @@
   "anonymizedToast": "Person anonymized",
   "opErrorAnonymizeInvalid": "Give a reason, up to 200 characters.",
   "opErrorAnonymizeConfirm": "The number does not match.",
-  "opErrorAnonymizeStaff": "This is platform staff: remove them from operators first."
+  "opErrorAnonymizeStaff": "This is platform staff: remove them from operators first.",
+  "navTournaments": "Tournaments",
+  "@navTournaments": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsTitle": "Tournaments",
+  "@tournamentsTitle": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsIntro": "The «Major tournament» mark gives everyone who shot in it a badge in their profile. Medals for places 1–3 come by themselves from the programs' results.",
+  "@tournamentsIntro": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsMajor": "Major tournament",
+  "@tournamentsMajor": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsEmpty": "No tournaments yet.",
+  "@tournamentsEmpty": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsPrivate": "private",
+  "@tournamentsPrivate": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "majorOnToast": "Marked as a major tournament",
+  "@majorOnToast": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "majorOffToast": "Mark removed",
+  "@majorOffToast": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "opErrorUnknownTournament": "No such tournament.",
+  "@opErrorUnknownTournament": {
+    "description": "T17: tournaments and the major mark."
+  }
 }

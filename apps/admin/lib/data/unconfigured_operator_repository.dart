@@ -56,6 +56,16 @@ final class UnconfiguredOperatorRepository implements OperatorRepository {
   }) async => const OpFailed(_no);
 
   @override
+  Future<OpResult<List<OperatorTournament>>> tournaments() async =>
+      const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> setTournamentMajor(
+    String tournamentId, {
+    required bool major,
+  }) async => const OpFailed(_no);
+
+  @override
   Future<OpResult<void>> anonymize(
     String personId, {
     required String reason,

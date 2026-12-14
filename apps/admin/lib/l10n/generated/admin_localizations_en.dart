@@ -679,4 +679,32 @@ class AdminLocalizationsEn extends AdminLocalizations {
   @override
   String get opErrorAnonymizeStaff =>
       'This is platform staff: remove them from operators first.';
+
+  @override
+  String get navTournaments => 'Tournaments';
+
+  @override
+  String get tournamentsTitle => 'Tournaments';
+
+  @override
+  String get tournamentsIntro =>
+      'The «Major tournament» mark gives everyone who shot in it a badge in their profile. Medals for places 1–3 come by themselves from the programs\' results.';
+
+  @override
+  String get tournamentsMajor => 'Major tournament';
+
+  @override
+  String get tournamentsEmpty => 'No tournaments yet.';
+
+  @override
+  String get tournamentsPrivate => 'private';
+
+  @override
+  String get majorOnToast => 'Marked as a major tournament';
+
+  @override
+  String get majorOffToast => 'Mark removed';
+
+  @override
+  String get opErrorUnknownTournament => 'No such tournament.';
 }

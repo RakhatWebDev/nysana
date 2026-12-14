@@ -78,7 +78,9 @@ class _Console extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AdminLocalizations.of(context);
-    final selected = location.startsWith('/lists')
+    final selected = location.startsWith('/tournaments')
+        ? 3
+        : location.startsWith('/lists')
         ? 2
         : location.startsWith('/people')
         ? 1
@@ -117,8 +119,9 @@ class _Console extends ConsumerWidget {
           NavigationRail(
             selectedIndex: selected,
             labelType: NavigationRailLabelType.all,
-            onDestinationSelected: (i) =>
-                context.go(const ['/requests', '/people', '/lists'][i]),
+            onDestinationSelected: (i) => context.go(
+              const ['/requests', '/people', '/lists', '/tournaments'][i],
+            ),
             destinations: [
               NavigationRailDestination(
                 icon: _PendingBadge(
@@ -140,6 +143,11 @@ class _Console extends ConsumerWidget {
                 icon: const Icon(Icons.list_alt_outlined),
                 selectedIcon: const Icon(Icons.list_alt),
                 label: Text(l10n.navLists),
+              ),
+              NavigationRailDestination(
+                icon: const Icon(Icons.emoji_events_outlined),
+                selectedIcon: const Icon(Icons.emoji_events),
+                label: Text(l10n.navTournaments),
               ),
             ],
           ),

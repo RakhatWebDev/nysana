@@ -381,3 +381,56 @@ DateTime? _time(Object? value) =>
 
 DateTime? _date(Object? value) =>
     value is String ? DateTime.parse(value) : null;
+
+/// A tournament in the operator's list (`operator_tournaments`) with its
+/// «major tournament» mark (T17): everyone who shot in a major tournament
+/// gets its badge in their profile.
+@immutable
+class OperatorTournament {
+  const OperatorTournament({
+    required this.id,
+    required this.slug,
+    required this.names,
+    required this.startsOn,
+    required this.status,
+    required this.isPublic,
+    required this.major,
+  });
+
+  factory OperatorTournament.fromJson(Map<String, dynamic> json) =>
+      OperatorTournament(
+        id: json['id'] as String,
+        slug: json['slug'] as String,
+        names: switch (json['name']) {
+          final Map<String, dynamic> m => {
+            for (final e in m.entries)
+              if (e.value is String) e.key: e.value as String,
+          },
+          final String s => {'': s},
+          _ => const {},
+        },
+        startsOn: DateTime.parse(json['starts_on'] as String),
+        status: json['status'] as String,
+        isPublic: json['visibility'] == 'public',
+        major: json['major'] == true,
+      );
+
+  final String id;
+  final String slug;
+
+  /// Name by language code.
+  final Map<String, String> names;
+  final DateTime startsOn;
+
+  /// `draft`, `entries_open`, `running`, `closed` or `archived`.
+  final String status;
+  final bool isPublic;
+  final bool major;
+
+  /// The name in [languageCode], else Russian, Kazakh, any, the slug.
+  String name(String languageCode) =>
+      names[languageCode] ??
+      names['ru'] ??
+      names['kk'] ??
+      (names.values.isEmpty ? slug : names.values.first);
+}

@@ -37,3 +37,20 @@ final wardEntriesProvider = FutureProvider.autoDispose
           .ownEntries(personId: personId),
       name: 'wardEntriesProvider',
     );
+
+/// Trophies of the signed-in person (`null`) or of a managed profile.
+final trophiesProvider = FutureProvider.autoDispose
+    .family<List<Trophy>, String?>(
+      (ref, personId) => ref
+          .watch(competitionsRepositoryProvider)
+          .trophies(personId: personId),
+      name: 'trophiesProvider',
+    );
+
+/// Trophies on the public page of a Nysana ID number.
+final publicTrophiesProvider = FutureProvider.autoDispose
+    .family<List<Trophy>, int>(
+      (ref, nysanaNo) =>
+          ref.watch(competitionsRepositoryProvider).publicTrophies(nysanaNo),
+      name: 'publicTrophiesProvider',
+    );

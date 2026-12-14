@@ -35,6 +35,7 @@ enum OpError {
   anonymizeInvalid,
   anonymizeConfirm,
   anonymizeStaff,
+  unknownTournament,
   unknown,
 }
 
@@ -107,6 +108,15 @@ abstract interface class OperatorRepository {
   /// data, deletes trainings, clubs and the login; results stay. Cannot be
   /// undone. [reason] — where the request came from, without a name
   /// (≤ 200); [confirmNo] — the Nysana ID the operator typed.
+  /// Every tournament, newest first, with its «major» mark.
+  Future<OpResult<List<OperatorTournament>>> tournaments();
+
+  /// Marks the tournament major ([major]) or takes the mark off.
+  Future<OpResult<void>> setTournamentMajor(
+    String tournamentId, {
+    required bool major,
+  });
+
   Future<OpResult<void>> anonymize(
     String personId, {
     required String reason,

@@ -192,5 +192,14 @@
   "anonymizedToast": "Адам иесіздендірілді",
   "opErrorAnonymizeInvalid": "Негізді көрсетіңіз, 200 таңбаға дейін.",
   "opErrorAnonymizeConfirm": "Нөмір қате терілді.",
-  "opErrorAnonymizeStaff": "Бұл платформа қызметкері: алдымен оны операторлардан алып тастаңыз."
+  "opErrorAnonymizeStaff": "Бұл платформа қызметкері: алдымен оны операторлардан алып тастаңыз.",
+  "navTournaments": "Турнирлер",
+  "tournamentsTitle": "Турнирлер",
+  "tournamentsIntro": "«Үлкен турнир» белгісі онда атқан әрбір адамға профильде белгі береді. 1–3 орындардың медальдары бағдарлама қорытындысы бойынша өздігінен беріледі.",
+  "tournamentsMajor": "Үлкен турнир",
+  "tournamentsEmpty": "Әзірге турнир жоқ.",
+  "tournamentsPrivate": "жасырын",
+  "majorOnToast": "Турнир үлкен деп белгіленді",
+  "majorOffToast": "Белгі алынды",
+  "opErrorUnknownTournament": "Мұндай турнир жоқ."
 }
