@@ -474,5 +474,11 @@
   "trainingDirDown": "вниз",
   "trainingDirDownLeft": "вниз и влево",
   "trainingDirLeft": "влево",
-  "trainingDirUpLeft": "вверх и влево"
+  "trainingDirUpLeft": "вверх и влево",
+  "trainingPhotoButton": "Фото мишени",
+  "trainingPhotoTaken": "Фото снято · переснять",
+  "trainingPhotoRetake": "Переснять",
+  "trainingPhotoRemove": "Удалить фото",
+  "trainingPhotoTooBig": "Фото слишком большое, попробуйте ещё раз",
+  "trainingPhotoNotYet": "Фото ещё не загрузилось"
 }

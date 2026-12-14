@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
 import 'package:nysana_sync/nysana_sync.dart';
+import 'package:nysana/features/training/training_providers.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/strings.dart';
@@ -254,6 +257,59 @@ void main() {
     await seed.close();
   });
 
+  testWidgets('a target photo for the next end and in the end sheet', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    final seed = TrainingDiary(
+      ownerId: 'u1',
+      store: store,
+      channel: TrainingChannel(
+        ownerId: 'u1',
+        store: store,
+        transport: _Offline(),
+      ),
+      autoSync: false,
+    );
+    final id = await seed.startSession(first: BlockSetup.forTarget('jamby'));
+    var shots = 0;
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training/s/$id',
+      overrides: [
+        trainingPhotoPickerProvider.overrideWithValue(
+          () async => _png(++shots),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-next-photo');
+    expect(find.text('Фото снято · переснять'), findsOneWidget);
+    await _tapKey(tester, 'training-hits-4');
+    expect(find.text('Фото мишени'), findsOneWidget);
+
+    final end = (await tester.runAsync(
+      () async => (await seed.session(id))!.current!.ends.single,
+    ))!;
+    expect(end.photo, startsWith('u1/${end.id}-'));
+    expect(await tester.runAsync(() => store.photo('u1', end.photo!)), _png(1));
+
+    // The sheet shows it; «Удалить фото» removes it.
+    await _tapKey(tester, 'training-end-${end.id}');
+    expect(find.byKey(const ValueKey('training-end-photo')), findsOneWidget);
+    await _tapKey(tester, 'training-end-photo-remove');
+    final after = (await tester.runAsync(
+      () async => (await seed.session(id))!.current!.ends.single,
+    ))!;
+    expect(after.photo, isNull);
+    await tester.runAsync(seed.close);
+  });
+
   testWidgets('Turkish Qalqan: М 1 2 per arrow, total and hits', (
     tester,
   ) async {
@@ -420,3 +476,78 @@ final class _Offline implements TrainingTransport {
     Map<String, List<Map<String, Object?>>> changes,
   ) => throw const TransportUnavailable('offline');
 }
+
+/// A 1×1 PNG that differs by [n] (Image.memory needs real image bytes).
+Uint8List _png(int n) => Uint8List.fromList([
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0xF8,
+  0xCF,
+  0xC0,
+  0xF0,
+  0x1F,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0xFF,
+  0x89,
+  0x99,
+  0x3D,
+  0x1D,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
+  n,
+]);

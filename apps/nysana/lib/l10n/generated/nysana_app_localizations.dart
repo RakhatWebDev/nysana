@@ -2952,6 +2952,42 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'up and left'**
   String get trainingDirUpLeft;
+
+  /// Takes a photo of the target for the end.
+  ///
+  /// In en, this message translates to:
+  /// **'Target photo'**
+  String get trainingPhotoButton;
+
+  /// The next end has a photo; a tap retakes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo taken · retake'**
+  String get trainingPhotoTaken;
+
+  /// Takes the photo again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get trainingPhotoRetake;
+
+  /// Removes the photo of the end.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the photo'**
+  String get trainingPhotoRemove;
+
+  /// A photo over 1 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is too large, try again'**
+  String get trainingPhotoTooBig;
+
+  /// The file is not on this phone and the server can't be reached or doesn't have it yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo hasn\'t arrived yet'**
+  String get trainingPhotoNotYet;
 }
 
 class _NysanaAppLocalizationsDelegate

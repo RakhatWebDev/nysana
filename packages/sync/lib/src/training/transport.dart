@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:supabase/supabase.dart';
 
 import '../transport.dart';
 import '../transport_supabase.dart';
+import 'photos.dart';
 
 /// Сервер дневника тренировок для канала (T14): `training_push` и
 /// `training_pull` (миграция `20261211001000_training.sql`). Сеть и 5xx —
@@ -18,7 +21,8 @@ abstract interface class TrainingTransport {
 }
 
 /// [TrainingTransport] через клиент Supabase, в который вошёл владелец.
-final class SupabaseTrainingTransport implements TrainingTransport {
+final class SupabaseTrainingTransport
+    implements TrainingTransport, TrainingPhotoTransport {
   SupabaseTrainingTransport(this._client);
 
   final SupabaseClient _client;
@@ -58,5 +62,52 @@ final class SupabaseTrainingTransport implements TrainingTransport {
       ),
     );
     return (r! as Map).cast<String, Object?>();
+  }
+
+  StorageFileApi get _bucket => _client.storage.from('training-photos');
+
+  @override
+  Future<void> uploadPhoto(String ownerId, String path, Uint8List bytes) async {
+    _check(ownerId);
+    try {
+      await _bucket.uploadBinary(
+        path,
+        bytes,
+        fileOptions: const FileOptions(contentType: 'image/jpeg'),
+      );
+    } on StorageException catch (e) {
+      // Уже лежит (прошлая отправка дошла, ответ — нет).
+      if (e.statusCode == '409' || e.message.contains('exists')) return;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadPhoto(String ownerId, String path) {
+    _check(ownerId);
+    return _bucket.download(path);
+  }
+
+  @override
+  Future<List<String>> photoPurgeList(String ownerId) async {
+    _check(ownerId);
+    final r = await SupabaseTransport.guard(
+      ownerId,
+      () => _client.rpc<Object?>('training_photo_purge_list'),
+    );
+    return [for (final x in (r as List?) ?? const []) x as String];
+  }
+
+  @override
+  Future<void> removePhotos(String ownerId, List<String> paths) async {
+    _check(ownerId);
+    await _bucket.remove(paths);
+    await SupabaseTransport.guard(
+      ownerId,
+      () => _client.rpc<Object?>(
+        'training_photo_purged',
+        params: {'p_paths': paths},
+      ),
+    );
   }
 }

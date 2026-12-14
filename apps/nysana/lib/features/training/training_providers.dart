@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_sync/nysana_sync.dart';
 
@@ -54,6 +56,9 @@ Future<TrainingDiary> _openDiary(Ref ref, String userId) async {
       transport: transport ?? const _NoServer(),
     ),
     autoSync: transport != null,
+    photos: transport is TrainingPhotoTransport
+        ? transport as TrainingPhotoTransport
+        : null,
   );
   ref.onDispose(diary.close);
   if (transport != null) unawaited(diary.sync());
@@ -216,3 +221,32 @@ final trainingClubCompsProvider = FutureProvider.family<List<CompView>, String>(
   },
   name: 'trainingClubCompsProvider',
 );
+
+/// Takes a photo of the target (T20): the camera on a phone, a file or the
+/// camera in a browser. Widget tests override it.
+typedef TrainingPhotoPicker = Future<Uint8List?> Function();
+
+final trainingPhotoPickerProvider = Provider<TrainingPhotoPicker>(
+  (ref) => _pickTargetPhoto,
+  name: 'trainingPhotoPickerProvider',
+);
+
+Future<Uint8List?> _pickTargetPhoto() async {
+  final x = await ImagePicker().pickImage(
+    source: ImageSource.camera,
+    maxWidth: 1600,
+    maxHeight: 1600,
+    imageQuality: 70,
+  );
+  return x?.readAsBytes();
+}
+
+/// The bytes of a target photo: from the phone, else from the server;
+/// null when neither has it (yet).
+final trainingEndPhotoProvider = FutureProvider.family<Uint8List?, String>((
+  ref,
+  path,
+) async {
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary?.endPhoto(path);
+}, name: 'trainingEndPhotoProvider');

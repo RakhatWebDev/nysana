@@ -1617,4 +1617,22 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingDirUpLeft => 'up and left';
+
+  @override
+  String get trainingPhotoButton => 'Target photo';
+
+  @override
+  String get trainingPhotoTaken => 'Photo taken · retake';
+
+  @override
+  String get trainingPhotoRetake => 'Retake';
+
+  @override
+  String get trainingPhotoRemove => 'Delete the photo';
+
+  @override
+  String get trainingPhotoTooBig => 'The photo is too large, try again';
+
+  @override
+  String get trainingPhotoNotYet => 'The photo hasn\'t arrived yet';
 }

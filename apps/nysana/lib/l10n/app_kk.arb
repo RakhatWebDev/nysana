@@ -474,5 +474,11 @@
   "trainingDirDown": "төмен",
   "trainingDirDownLeft": "төмен және солға",
   "trainingDirLeft": "солға",
-  "trainingDirUpLeft": "жоғары және солға"
+  "trainingDirUpLeft": "жоғары және солға",
+  "trainingPhotoButton": "Нысана суреті",
+  "trainingPhotoTaken": "Сурет түсірілді · қайта түсіру",
+  "trainingPhotoRetake": "Қайта түсіру",
+  "trainingPhotoRemove": "Суретті өшіру",
+  "trainingPhotoTooBig": "Сурет тым үлкен, қайталап көріңіз",
+  "trainingPhotoNotYet": "Сурет әлі жүктелген жоқ"
 }

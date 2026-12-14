@@ -1603,4 +1603,22 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get trainingDirUpLeft => 'жоғары және солға';
+
+  @override
+  String get trainingPhotoButton => 'Нысана суреті';
+
+  @override
+  String get trainingPhotoTaken => 'Сурет түсірілді · қайта түсіру';
+
+  @override
+  String get trainingPhotoRetake => 'Қайта түсіру';
+
+  @override
+  String get trainingPhotoRemove => 'Суретті өшіру';
+
+  @override
+  String get trainingPhotoTooBig => 'Сурет тым үлкен, қайталап көріңіз';
+
+  @override
+  String get trainingPhotoNotYet => 'Сурет әлі жүктелген жоқ';
 }

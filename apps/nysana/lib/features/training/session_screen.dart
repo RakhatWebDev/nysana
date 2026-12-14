@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import 'block_sheet.dart';
+import 'end_photo.dart';
 import 'end_timer_screen.dart';
 import 'finish_sheet.dart';
 import 'match_sheet.dart';
@@ -501,13 +503,18 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
   /// Marks of the next end (T20), placed before its score.
   List<ArrowMark?>? _marks;
 
+  /// The target photo of the next end (T20).
+  Uint8List? _photo;
+
   Future<void> _addEnd({int? hits, List<int>? scores}) async {
     final b = widget.block;
     final stance = _stance;
     final marks = _marks;
+    final photo = _photo;
     setState(() {
       _stance = null;
       _marks = null;
+      _photo = null;
     });
     await _write(
       context,
@@ -518,8 +525,15 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
         scores: scores,
         stance: stance,
         marks: marks,
+        photo: photo,
       ),
     );
+  }
+
+  Future<void> _photoNext() async {
+    final bytes = await takeTargetPhoto(context, ref);
+    if (bytes == null || !mounted) return;
+    setState(() => _photo = bytes);
   }
 
   Future<void> _markNext() async {
@@ -547,6 +561,7 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
       _stanceFor = next;
       _stance = null;
       _marks = null;
+      _photo = null;
     }
     final nextStance = _stance ?? b.nextStance;
     return NysanaCard(
@@ -573,6 +588,9 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                 for (final (i, e) in b.ends.indexed)
                   ActionChip(
                     key: ValueKey('training-end-${e.id}'),
+                    avatar: e.photo == null
+                        ? null
+                        : const Icon(Icons.photo_camera_outlined),
                     label: Text('${e.points}'),
                     tooltip: l10n.trainingEndNumber(i + 1),
                     onPressed: widget.readOnly
@@ -624,14 +642,33 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                   onPick: (hits) => _addEnd(hits: hits),
                 ),
               const SizedBox(height: NysanaSpacing.xs),
-              NysanaButton(
-                key: const ValueKey('training-next-marks'),
-                label: _marks == null
-                    ? l10n.trainingMarksButton
-                    : l10n.trainingMarksCount(_marks!.length, b.arrowsPerEnd),
-                icon: Icons.ads_click,
-                variant: NysanaButtonVariant.text,
-                onPressed: _markNext,
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  NysanaButton(
+                    key: const ValueKey('training-next-marks'),
+                    label: _marks == null
+                        ? l10n.trainingMarksButton
+                        : l10n.trainingMarksCount(
+                            _marks!.length,
+                            b.arrowsPerEnd,
+                          ),
+                    icon: Icons.ads_click,
+                    variant: NysanaButtonVariant.text,
+                    onPressed: _markNext,
+                  ),
+                  NysanaButton(
+                    key: const ValueKey('training-next-photo'),
+                    label: _photo == null
+                        ? l10n.trainingPhotoButton
+                        : l10n.trainingPhotoTaken,
+                    icon: _photo == null
+                        ? Icons.photo_camera_outlined
+                        : Icons.check_circle_outline,
+                    variant: NysanaButtonVariant.text,
+                    onPressed: _photoNext,
+                  ),
+                ],
               ),
             ],
           ],
@@ -650,7 +687,7 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheet) => Padding(
+      builder: (sheet) => SingleChildScrollView(
         padding: const EdgeInsets.all(NysanaSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -685,6 +722,44 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                 onPick: (h) => Navigator.of(sheet).pop(_EndEdit(hits: h)),
               ),
             const SizedBox(height: NysanaSpacing.md),
+            if (e.photo case final path?) ...[
+              EndPhotoThumb(path: path),
+              Row(
+                children: [
+                  Expanded(
+                    child: NysanaButton(
+                      key: const ValueKey('training-end-photo-retake'),
+                      label: l10n.trainingPhotoRetake,
+                      icon: Icons.photo_camera_outlined,
+                      variant: NysanaButtonVariant.text,
+                      onPressed: () => Navigator.of(
+                        sheet,
+                      ).pop(const _EndEdit(rephoto: true)),
+                    ),
+                  ),
+                  Expanded(
+                    child: NysanaButton(
+                      key: const ValueKey('training-end-photo-remove'),
+                      label: l10n.trainingPhotoRemove,
+                      icon: Icons.delete_outline,
+                      variant: NysanaButtonVariant.text,
+                      onPressed: () => Navigator.of(
+                        sheet,
+                      ).pop(const _EndEdit(unphoto: true)),
+                    ),
+                  ),
+                ],
+              ),
+            ] else
+              NysanaButton(
+                key: const ValueKey('training-end-photo-take'),
+                label: l10n.trainingPhotoButton,
+                icon: Icons.photo_camera_outlined,
+                variant: NysanaButtonVariant.secondary,
+                onPressed: () =>
+                    Navigator.of(sheet).pop(const _EndEdit(rephoto: true)),
+              ),
+            const SizedBox(height: NysanaSpacing.sm),
             NysanaButton(
               key: const ValueKey('training-end-marks'),
               label: e.marks == null
@@ -709,6 +784,16 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
       ),
     );
     if (result == null || !mounted) return;
+    if (result.unphoto) {
+      await _write(context, ref, (d) => d.removeEndPhoto(e.id));
+      return;
+    }
+    if (result.rephoto) {
+      final bytes = await takeTargetPhoto(context, ref);
+      if (bytes == null || !mounted) return;
+      await _write(context, ref, (d) => d.setEndPhoto(e.id, bytes));
+      return;
+    }
     if (result.remark) {
       final marks = await showTargetMarks(
         context,
@@ -748,6 +833,8 @@ final class _EndEdit {
     this.stance,
     this.restance = false,
     this.remark = false,
+    this.rephoto = false,
+    this.unphoto = false,
   });
 
   final int? hits;
@@ -760,6 +847,10 @@ final class _EndEdit {
 
   /// Open the marks of the end (T20).
   final bool remark;
+
+  /// Take (again) or delete the end's target photo (T20).
+  final bool rephoto;
+  final bool unphoto;
 }
 
 /// «Стоя · С разворотом · С колена»: the stance of an Orta Asia end.

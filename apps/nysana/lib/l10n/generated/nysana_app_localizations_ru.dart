@@ -1624,4 +1624,22 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get trainingDirUpLeft => 'вверх и влево';
+
+  @override
+  String get trainingPhotoButton => 'Фото мишени';
+
+  @override
+  String get trainingPhotoTaken => 'Фото снято · переснять';
+
+  @override
+  String get trainingPhotoRetake => 'Переснять';
+
+  @override
+  String get trainingPhotoRemove => 'Удалить фото';
+
+  @override
+  String get trainingPhotoTooBig => 'Фото слишком большое, попробуйте ещё раз';
+
+  @override
+  String get trainingPhotoNotYet => 'Фото ещё не загрузилось';
 }
