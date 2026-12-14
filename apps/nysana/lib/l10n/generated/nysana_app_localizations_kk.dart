@@ -704,6 +704,55 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get trainingRetry => 'Қайталау';
 
   @override
+  String trainingTimer(int seconds) {
+    return 'Таймер $seconds с';
+  }
+
+  @override
+  String get trainingTimerHint => 'Өз уақытыңыз үшін ұзақ басыңыз';
+
+  @override
+  String get trainingTimerPrepare => 'Дайындалыңыз';
+
+  @override
+  String get trainingTimerShoot => 'Ату';
+
+  @override
+  String get trainingTimerWarning => '30 секунд қалды';
+
+  @override
+  String get trainingTimerOver => 'Уақыт бітті!';
+
+  @override
+  String get trainingTimerTapToStop => 'Тоқтату үшін экранды түртіңіз';
+
+  @override
+  String get trainingTimerTapToReturn => 'Оралу үшін экранды түртіңіз';
+
+  @override
+  String trainingTimerOf(int seconds) {
+    return 'барлығы $seconds с';
+  }
+
+  @override
+  String get trainingTimerSetTitle => 'Серия уақыты';
+
+  @override
+  String trainingTimerSetHint(int arrows, int seconds) {
+    return '$arrows жебе × 20 с = $seconds с, дайындыққа тағы 10 с';
+  }
+
+  @override
+  String trainingTimerSeconds(int seconds) {
+    return '$seconds с';
+  }
+
+  @override
+  String trainingTimerReset(int seconds) {
+    return 'Нысанадағыдай: $seconds с';
+  }
+
+  @override
   String get trainingNotFound => 'Жаттығу табылмады';
 
   @override

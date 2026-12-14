@@ -706,6 +706,55 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get trainingRetry => 'Повторить';
 
   @override
+  String trainingTimer(int seconds) {
+    return 'Таймер $seconds с';
+  }
+
+  @override
+  String get trainingTimerHint => 'Долгое нажатие — своё время';
+
+  @override
+  String get trainingTimerPrepare => 'Приготовиться';
+
+  @override
+  String get trainingTimerShoot => 'Стрельба';
+
+  @override
+  String get trainingTimerWarning => 'Осталось 30 секунд';
+
+  @override
+  String get trainingTimerOver => 'Время!';
+
+  @override
+  String get trainingTimerTapToStop => 'Коснитесь экрана, чтобы остановить';
+
+  @override
+  String get trainingTimerTapToReturn => 'Коснитесь экрана, чтобы вернуться';
+
+  @override
+  String trainingTimerOf(int seconds) {
+    return 'из $seconds с';
+  }
+
+  @override
+  String get trainingTimerSetTitle => 'Время подхода';
+
+  @override
+  String trainingTimerSetHint(int arrows, int seconds) {
+    return '$arrows стрел × 20 с = $seconds с, плюс 10 с на подготовку';
+  }
+
+  @override
+  String trainingTimerSeconds(int seconds) {
+    return '$seconds с';
+  }
+
+  @override
+  String trainingTimerReset(int seconds) {
+    return 'Как у мишени: $seconds с';
+  }
+
+  @override
   String get trainingNotFound => 'Тренировка не найдена';
 
   @override

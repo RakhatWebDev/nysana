@@ -862,6 +862,86 @@
   "@trainingRetry": {
     "description": "Retry button."
   },
+  "trainingTimer": "Timer {seconds} s",
+  "@trainingTimer": {
+    "description": "End timer button with its shooting time.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingTimerHint": "Long press to set your own time",
+  "@trainingTimerHint": {
+    "description": "Tooltip of the end timer button."
+  },
+  "trainingTimerPrepare": "Get ready",
+  "@trainingTimerPrepare": {
+    "description": "Timer phase before shooting."
+  },
+  "trainingTimerShoot": "Shoot",
+  "@trainingTimerShoot": {
+    "description": "Timer phase: shooting."
+  },
+  "trainingTimerWarning": "30 seconds left",
+  "@trainingTimerWarning": {
+    "description": "Timer phase: the last 30 seconds."
+  },
+  "trainingTimerOver": "Time!",
+  "@trainingTimerOver": {
+    "description": "Timer phase: time is up."
+  },
+  "trainingTimerTapToStop": "Tap the screen to stop",
+  "@trainingTimerTapToStop": {
+    "description": "Hint on the running timer."
+  },
+  "trainingTimerTapToReturn": "Tap the screen to go back",
+  "@trainingTimerTapToReturn": {
+    "description": "Hint when time is up."
+  },
+  "trainingTimerOf": "of {seconds} s",
+  "@trainingTimerOf": {
+    "description": "Under the countdown: the whole shooting time.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingTimerSetTitle": "End time",
+  "@trainingTimerSetTitle": {
+    "description": "Sheet title: the archer's own end time."
+  },
+  "trainingTimerSetHint": "{arrows} arrows × 20 s = {seconds} s, plus 10 s to get ready",
+  "@trainingTimerSetHint": {
+    "description": "How the default end time is counted.",
+    "placeholders": {
+      "arrows": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingTimerSeconds": "{seconds} s",
+  "@trainingTimerSeconds": {
+    "description": "A time in seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingTimerReset": "As the target: {seconds} s",
+  "@trainingTimerReset": {
+    "description": "Button: back to the default end time.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "trainingNotFound": "Training not found",
   "@trainingNotFound": {
     "description": "A training link that is not (or no longer) in the diary."

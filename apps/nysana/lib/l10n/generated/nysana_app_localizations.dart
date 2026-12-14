@@ -1381,6 +1381,84 @@ abstract class NysanaAppLocalizations {
   /// **'Try again'**
   String get trainingRetry;
 
+  /// End timer button with its shooting time.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer {seconds} s'**
+  String trainingTimer(int seconds);
+
+  /// Tooltip of the end timer button.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press to set your own time'**
+  String get trainingTimerHint;
+
+  /// Timer phase before shooting.
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready'**
+  String get trainingTimerPrepare;
+
+  /// Timer phase: shooting.
+  ///
+  /// In en, this message translates to:
+  /// **'Shoot'**
+  String get trainingTimerShoot;
+
+  /// Timer phase: the last 30 seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'30 seconds left'**
+  String get trainingTimerWarning;
+
+  /// Timer phase: time is up.
+  ///
+  /// In en, this message translates to:
+  /// **'Time!'**
+  String get trainingTimerOver;
+
+  /// Hint on the running timer.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the screen to stop'**
+  String get trainingTimerTapToStop;
+
+  /// Hint when time is up.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the screen to go back'**
+  String get trainingTimerTapToReturn;
+
+  /// Under the countdown: the whole shooting time.
+  ///
+  /// In en, this message translates to:
+  /// **'of {seconds} s'**
+  String trainingTimerOf(int seconds);
+
+  /// Sheet title: the archer's own end time.
+  ///
+  /// In en, this message translates to:
+  /// **'End time'**
+  String get trainingTimerSetTitle;
+
+  /// How the default end time is counted.
+  ///
+  /// In en, this message translates to:
+  /// **'{arrows} arrows × 20 s = {seconds} s, plus 10 s to get ready'**
+  String trainingTimerSetHint(int arrows, int seconds);
+
+  /// A time in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String trainingTimerSeconds(int seconds);
+
+  /// Button: back to the default end time.
+  ///
+  /// In en, this message translates to:
+  /// **'As the target: {seconds} s'**
+  String trainingTimerReset(int seconds);
+
   /// A training link that is not (or no longer) in the diary.
   ///
   /// In en, this message translates to:
