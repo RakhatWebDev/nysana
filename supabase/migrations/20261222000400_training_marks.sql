@@ -28,6 +28,7 @@ returns boolean language sql immutable set search_path = '' as $$
             and (m ->> 1)::numeric = trunc((m ->> 1)::numeric)
             and abs((m ->> 0)::numeric) <= 1500 and abs((m ->> 1)::numeric) <= 1500))))
 $$;
+revoke execute on function nysana_private.training_marks_ok(jsonb, int) from public;
 
 -- 2. Колонка.
 alter table public.training_end
