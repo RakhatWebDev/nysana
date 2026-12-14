@@ -1,0 +1,480 @@
+{
+  "version": 1,
+  "drills": [
+    {
+      "id": "reset_30",
+      "kind": "mind",
+      "situations": [
+        "trailing",
+        "pressure",
+        "leading"
+      ],
+      "minutes": 1,
+      "level": 1,
+      "title": {
+        "kk": "Демалыс 30 с",
+        "ru": "Сброс 30 с",
+        "en": "30-second reset"
+      },
+      "steps": {
+        "kk": [
+          "Садақты түсір, нысанадан көзіңді ал.",
+          "4 секунд дем ал, 4 секунд ұста, 6 секунд дем шығар — екі рет.",
+          "Тірек сөзіңді іштей айт.",
+          "Келесі серияда бір ғана нәрсеге назар аудар."
+        ],
+        "ru": [
+          "Опусти лук, отведи взгляд от мишени.",
+          "Вдох 4 с, пауза 4 с, выдох 6 с — два раза.",
+          "Скажи про себя свою фразу-якорь.",
+          "Выбери одну вещь, о которой думаешь в следующем подходе."
+        ],
+        "en": [
+          "Lower the bow, look away from the target.",
+          "Breathe in 4 s, hold 4 s, out 6 s — twice.",
+          "Say your anchor phrase to yourself.",
+          "Pick one thing to think about in the next end."
+        ]
+      },
+      "source": "apps-review",
+      "breathing": [
+        {
+          "phase": "in",
+          "seconds": 4
+        },
+        {
+          "phase": "hold",
+          "seconds": 4
+        },
+        {
+          "phase": "out",
+          "seconds": 6
+        }
+      ]
+    },
+    {
+      "id": "box_breathing",
+      "kind": "mind",
+      "situations": [
+        "pressure",
+        "beforeCompetition",
+        "everyTraining"
+      ],
+      "minutes": 4,
+      "level": 1,
+      "title": {
+        "kk": "Шаршы тыныс 4-4-4-4",
+        "ru": "Квадратное дыхание 4-4-4-4",
+        "en": "Box breathing 4-4-4-4"
+      },
+      "steps": {
+        "kk": [
+          "Тік тұр немесе отыр, иықты босат.",
+          "4 секунд дем ал, 4 ұста, 4 шығар, 4 ұста.",
+          "4 минут қайтала.",
+          "Жарыс алдында және атыс сызығына шығар алдында жаса."
+        ],
+        "ru": [
+          "Встань или сядь ровно, опусти плечи.",
+          "Вдох 4 с, пауза 4 с, выдох 4 с, пауза 4 с.",
+          "Повторяй 4 минуты.",
+          "Делай перед стартом и перед выходом на линию."
+        ],
+        "en": [
+          "Stand or sit up straight, drop the shoulders.",
+          "In 4 s, hold 4 s, out 4 s, hold 4 s.",
+          "Repeat for 4 minutes.",
+          "Use it before a start and before stepping to the line."
+        ]
+      },
+      "source": "apps-review",
+      "breathing": [
+        {
+          "phase": "in",
+          "seconds": 4
+        },
+        {
+          "phase": "hold",
+          "seconds": 4
+        },
+        {
+          "phase": "out",
+          "seconds": 4
+        },
+        {
+          "phase": "hold",
+          "seconds": 4
+        }
+      ]
+    },
+    {
+      "id": "ideal_shot",
+      "kind": "mind",
+      "situations": [
+        "targetPanic",
+        "beforeCompetition",
+        "everyTraining"
+      ],
+      "minutes": 5,
+      "level": 1,
+      "title": {
+        "kk": "Мінсіз атыс",
+        "ru": "Идеальный выстрел",
+        "en": "The perfect shot"
+      },
+      "steps": {
+        "kk": [
+          "Көзіңді жұм, ырғағыңның әр қадамын елесте.",
+          "Жебе ортаға тиіп жатқанын көр, керіштің дыбысын есті.",
+          "5 рет қайтала, асықпа.",
+          "Шын атыс алдында бір рет елестет."
+        ],
+        "ru": [
+          "Закрой глаза и представь каждый шаг своего ритуала.",
+          "Увидь, как стрела входит в центр, услышь звук тетивы.",
+          "Повтори 5 раз, не торопясь.",
+          "Перед настоящим выстрелом прокрути его один раз."
+        ],
+        "en": [
+          "Close your eyes and picture every step of your routine.",
+          "See the arrow go into the centre, hear the string.",
+          "Repeat 5 times, slowly.",
+          "Run it once before a real shot."
+        ]
+      },
+      "source": "https://www.psychologytoday.com/us/blog/imagery-coaching/202402/treating-target-panic-in-precision-sports"
+    },
+    {
+      "id": "match_script",
+      "kind": "mind",
+      "situations": [
+        "trailing",
+        "pressure",
+        "beforeCompetition"
+      ],
+      "minutes": 10,
+      "level": 2,
+      "title": {
+        "kk": "Матч сценарийі",
+        "ru": "Сценарий матча",
+        "en": "Match script"
+      },
+      "steps": {
+        "kk": [
+          "Ойша 1/8 матчын өткіз: қарсылас, 3 серия.",
+          "Бірінші сериядан кейін 2 ұпайға артта қалғаныңды елесте.",
+          "Не істейтініңді айт: тыныс, тірек сөз, ырғақ.",
+          "Матчты соңына дейін ойша ат, жеңіспен аяқта."
+        ],
+        "ru": [
+          "Мысленно проведи матч 1/8: соперник, 3 подхода.",
+          "Представь, что после первого подхода отстаёшь на 2.",
+          "Проговори, что делаешь: дыхание, фраза-якорь, ритуал.",
+          "Дострели матч в голове до конца и выиграй его."
+        ],
+        "en": [
+          "Play a 1/8 match in your head: an opponent, 3 ends.",
+          "Picture being 2 behind after the first end.",
+          "Say what you do: breathing, anchor phrase, routine.",
+          "Shoot the match to the end in your head and win it."
+        ]
+      },
+      "source": "apps-review"
+    },
+    {
+      "id": "process_not_score",
+      "kind": "mind",
+      "situations": [
+        "trailing",
+        "leading",
+        "pressure"
+      ],
+      "minutes": 15,
+      "level": 2,
+      "title": {
+        "kk": "Ұпай емес, процесс",
+        "ru": "Процесс, не счёт",
+        "en": "Process, not score"
+      },
+      "steps": {
+        "kk": [
+          "Әр серияға техниканың бір нүктесін таңда (тұрыс, тарту, жіберу).",
+          "Серияда тек соны ойла, ұпайды санама.",
+          "Соңғы жебе қай жаққа кетсе, келесі нүктені соған қарай таңда.",
+          "Серия соңында нүкте орындалды ма — соны ғана бағала."
+        ],
+        "ru": [
+          "На каждый подход выбери одну точку техники (стойка, натяжение, выпуск).",
+          "В подходе думай только о ней, счёт не считай.",
+          "Куда ушла последняя стрела — по этому выбирай следующую точку.",
+          "После подхода оцени только одно: сделал ли точку."
+        ],
+        "en": [
+          "Pick one point of technique for each end (stance, draw, release).",
+          "Think only about it in the end, do not count the score.",
+          "Let where the last arrow went choose the next point.",
+          "After the end judge one thing: did you do the point."
+        ]
+      },
+      "source": "https://www.worldarchery.sport/news/178467/10-training-exercises-will-make-your-archery-practice-more-efficient"
+    },
+    {
+      "id": "anchor_phrase",
+      "kind": "mind",
+      "situations": [
+        "trailing",
+        "pressure",
+        "targetPanic"
+      ],
+      "minutes": 3,
+      "level": 1,
+      "title": {
+        "kk": "Тірек сөз",
+        "ru": "Фраза-якорь",
+        "en": "Anchor phrase"
+      },
+      "steps": {
+        "kk": [
+          "Қысқа сөз ойлап тап: 3–5 сөз, «емес» жоқ.",
+          "Мысалы: «Өз ырғағым. Бір жебе».",
+          "Әр сериядан бұрын іштей айт.",
+          "«Менің ырғағым» бетінде жазып қой — демалыста көрінеді."
+        ],
+        "ru": [
+          "Придумай короткую фразу: 3–5 слов, без «не».",
+          "Например: «Свой ритуал. Одна стрела».",
+          "Говори её про себя перед каждым подходом.",
+          "Запиши в «Мой ритуал» — она появится в сбросе."
+        ],
+        "en": [
+          "Make up a short phrase: 3–5 words, no «don't».",
+          "For example: «My routine. One arrow.»",
+          "Say it to yourself before every end.",
+          "Write it in «My routine» — it shows in the reset."
+        ]
+      },
+      "source": "https://www.psychologytoday.com/us/blog/imagery-coaching/202402/treating-target-panic-in-precision-sports"
+    },
+    {
+      "id": "blank_routine",
+      "kind": "mind",
+      "situations": [
+        "targetPanic",
+        "everyTraining"
+      ],
+      "minutes": 10,
+      "level": 1,
+      "title": {
+        "kk": "Бос ырғақ",
+        "ru": "Ритуал вхолостую",
+        "en": "Routine without a target"
+      },
+      "steps": {
+        "kk": [
+          "3–5 метрден нысанасыз щитке ат.",
+          "Әр атыста ырғағыңның барлық қадамын толық жаса.",
+          "Көзіңді жұмып та атып көр.",
+          "20–30 жебе."
+        ],
+        "ru": [
+          "Стреляй в щит без мишени с 3–5 метров.",
+          "В каждом выстреле делай весь ритуал целиком.",
+          "Попробуй и с закрытыми глазами.",
+          "20–30 стрел."
+        ],
+        "en": [
+          "Shoot a bare boss from 3–5 metres.",
+          "Do your whole routine in every shot.",
+          "Try it with your eyes closed too.",
+          "20–30 arrows."
+        ]
+      },
+      "source": "https://www.psychologytoday.com/us/blog/imagery-coaching/202402/treating-target-panic-in-precision-sports",
+      "block_purpose": "technique"
+    },
+    {
+      "id": "blank_boss_target",
+      "kind": "technique",
+      "situations": [
+        "targetPanic",
+        "everyTraining"
+      ],
+      "minutes": 15,
+      "level": 1,
+      "title": {
+        "kk": "Нысана артта, бос щит",
+        "ru": "Пустой щит, мишень сзади",
+        "en": "Blank boss, target behind"
+      },
+      "steps": {
+        "kk": [
+          "Нысананы щиттің артына немесе жоғарысына қой.",
+          "Көздемей, щиттің ортасына ат — техникаға назар.",
+          "Нысана көз алдында тұрады, бірақ оны көздемейсің.",
+          "Таргет-паникаға қарсы: 30 жебе."
+        ],
+        "ru": [
+          "Повесь мишень за щитом или над ним.",
+          "Стреляй в середину щита, не целясь в мишень, — думай о технике.",
+          "Мишень в поле зрения, но целишься не в неё.",
+          "Против таргет-паники: 30 стрел."
+        ],
+        "en": [
+          "Hang the target behind or above the boss.",
+          "Shoot the middle of the boss without aiming at the target — think technique.",
+          "The target is in sight, but you do not aim at it.",
+          "Against target panic: 30 arrows."
+        ]
+      },
+      "source": "https://www.worldarchery.sport/news/178467/10-training-exercises-will-make-your-archery-practice-more-efficient",
+      "block_purpose": "technique"
+    },
+    {
+      "id": "pyramid",
+      "kind": "technique",
+      "situations": [
+        "everyTraining"
+      ],
+      "minutes": 20,
+      "level": 2,
+      "title": {
+        "kk": "Пирамида 3-5-7-9",
+        "ru": "Пирамида 3-5-7-9",
+        "en": "Pyramid 3-5-7-9"
+      },
+      "steps": {
+        "kk": [
+          "Серияларды 3, 5, 7, 9 жебеден ат, сосын кері: 7, 5, 3.",
+          "Әр серияда соңғы жебеге дейін ырғақты сақта.",
+          "Ұзын серияда шаршағанда техника бұзылмасын.",
+          "Барлығы 39 жебе."
+        ],
+        "ru": [
+          "Стреляй подходы по 3, 5, 7, 9 стрел, потом обратно: 7, 5, 3.",
+          "В каждом подходе держи ритуал до последней стрелы.",
+          "В длинных подходах следи, чтобы техника не ломалась от усталости.",
+          "Всего 39 стрел."
+        ],
+        "en": [
+          "Shoot ends of 3, 5, 7, 9 arrows, then back: 7, 5, 3.",
+          "Keep your routine to the last arrow of every end.",
+          "In the long ends do not let tiredness break your technique.",
+          "39 arrows in all."
+        ]
+      },
+      "source": "https://www.worldarchery.sport/news/178467/10-training-exercises-will-make-your-archery-practice-more-efficient",
+      "block_purpose": "technique"
+    },
+    {
+      "id": "rhythm_7_14",
+      "kind": "technique",
+      "situations": [
+        "pressure",
+        "beforeCompetition"
+      ],
+      "minutes": 15,
+      "level": 2,
+      "title": {
+        "kk": "Матч ырғағы 7:14",
+        "ru": "Ритм матча 7:14",
+        "en": "Match rhythm 7:14"
+      },
+      "steps": {
+        "kk": [
+          "Әр жебеге 7 секунд.",
+          "Жебеден кейін 14 секунд күт — қарсылас атып жатыр.",
+          "Күтіп тұрғанда тірек сөзді айт.",
+          "Матчтағыдай 3 серия."
+        ],
+        "ru": [
+          "На выстрел — 7 секунд.",
+          "После стрелы жди 14 секунд — стреляет соперник.",
+          "Пока ждёшь, говори фразу-якорь.",
+          "3 подхода, как в матче."
+        ],
+        "en": [
+          "7 seconds for each shot.",
+          "After the arrow wait 14 seconds — the opponent shoots.",
+          "Say your anchor phrase while you wait.",
+          "3 ends, as in a match."
+        ]
+      },
+      "source": "https://www.worldarchery.sport/news/178467/10-training-exercises-will-make-your-archery-practice-more-efficient",
+      "block_purpose": "technique"
+    },
+    {
+      "id": "card_deck",
+      "kind": "technique",
+      "situations": [
+        "trailing",
+        "pressure"
+      ],
+      "minutes": 20,
+      "level": 2,
+      "title": {
+        "kk": "Карта колодасына қарсы матч",
+        "ru": "Матч против колоды карт",
+        "en": "Match against a deck of cards"
+      },
+      "steps": {
+        "kk": [
+          "Колоданы арала. Әр серия алдында карта тарт.",
+          "Карта саны — қарсыластың тиген жебе саны (Жамбы: 1–5, Қалқан мен Пұта: 1–9; суретті карта — 0).",
+          "Сериянды ат, ұпайды салыстыр.",
+          "3 серия — матч. Жеңілсең, тағы ойна."
+        ],
+        "ru": [
+          "Перемешай колоду. Перед каждым подходом тяни карту.",
+          "Число на карте — попадания соперника (Жамбы: 1–5, Қалқан и Пұта: 1–9; картинка — 0).",
+          "Отстреляй свой подход, сравни счёт.",
+          "3 подхода — матч. Проиграл — сыграй ещё."
+        ],
+        "en": [
+          "Shuffle the deck. Draw a card before every end.",
+          "The card is the opponent's hits (Jamby: 1–5, Qalqan and Puta: 1–9; a picture card is 0).",
+          "Shoot your end, compare the score.",
+          "3 ends make a match. Lost — play again."
+        ]
+      },
+      "source": "https://www.worldarchery.sport/news/178467/10-training-exercises-will-make-your-archery-practice-more-efficient",
+      "block_purpose": "technique"
+    },
+    {
+      "id": "last_arrow",
+      "kind": "technique",
+      "situations": [
+        "pressure",
+        "leading"
+      ],
+      "minutes": 15,
+      "level": 2,
+      "title": {
+        "kk": "Соңғы жебе шешеді",
+        "ru": "Последняя стрела решает",
+        "en": "The last arrow decides"
+      },
+      "steps": {
+        "kk": [
+          "Әр серияның соңғы жебесі тиюі керек.",
+          "Тимесе — бүкіл серия 0.",
+          "Соңғы жебе алдында ырғақты толық жаса, асықпа.",
+          "5 серия, нәтижені жаз."
+        ],
+        "ru": [
+          "Последняя стрела каждого подхода должна попасть.",
+          "Не попала — весь подход считается 0.",
+          "Перед последней стрелой сделай ритуал целиком, без спешки.",
+          "5 подходов, запиши результат."
+        ],
+        "en": [
+          "The last arrow of every end must hit.",
+          "If it misses, the whole end counts 0.",
+          "Before the last arrow do your whole routine, no rushing.",
+          "5 ends, write down the result."
+        ]
+      },
+      "source": "apps-review",
+      "block_purpose": "technique"
+    }
+  ]
+}
