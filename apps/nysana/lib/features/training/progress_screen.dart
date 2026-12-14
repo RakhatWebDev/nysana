@@ -1,0 +1,457 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_sync/nysana_sync.dart';
+import 'package:nysana_ui/nysana_ui.dart';
+
+import '../../l10n/generated/nysana_app_localizations.dart';
+import 'training_providers.dart';
+import 'training_text.dart';
+
+/// «Мой прогресс» (`/training/progress`, T16): the month against its arrow
+/// goal, this week, and the hit rate of each target and distance over the
+/// last four weeks with the change to the four before. A line opens its
+/// weeks (and, for «Орта Азия», its stances).
+class TrainingProgressScreen extends ConsumerWidget {
+  const TrainingProgressScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final async = ref.watch(trainingProgressProvider);
+    final p = async.value;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.trainingProgress)),
+      body: p != null
+          ? _ProgressView(progress: p)
+          : async.hasError
+          ? EmptyState(
+              icon: Icons.error_outline,
+              title: l10n.trainingLoadError,
+              actionLabel: l10n.trainingRetry,
+              onAction: () => ref.invalidate(trainingProgressProvider),
+            )
+          : async.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : EmptyState(
+              icon: Icons.insights_outlined,
+              title: l10n.trainingGuest,
+            ),
+    );
+  }
+}
+
+/// «Жамбы · 30 м», ««Орта Азия» · 40 м · С колена».
+String progressTitle(NysanaAppLocalizations l10n, ProgressKey k) => [
+  ?(disciplineName(l10n, k.targetKey) ?? k.label),
+  if (k.distanceM case final d?) distanceText(l10n, d),
+  if (k.stance case final s?) stanceName(l10n, s),
+].join(' · ');
+
+String _percent(double? p) => p == null ? '—' : '${p.round()} %';
+
+/// «↑ 4», «↓ 2», «→», «мало данных».
+String trendText(NysanaAppLocalizations l10n, ProgressLine line) {
+  final d = line.delta;
+  if (d == null) return l10n.trainingProgressLittleData;
+  if (d > 0) return '↑ $d';
+  if (d < 0) return '↓ ${-d}';
+  return '→';
+}
+
+class _ProgressView extends ConsumerWidget {
+  const _ProgressView({required this.progress});
+
+  final TrainingProgress progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final p = progress;
+    final filter = ref.watch(trainingProgressFilterProvider);
+    final monthName = MaterialLocalizations.of(
+      context,
+    ).formatMonthYear(p.month);
+    return ListView(
+      padding: const EdgeInsets.all(NysanaSpacing.lg),
+      children: [
+        Text(
+          monthName,
+          key: const ValueKey('training-progress-month'),
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: NysanaSpacing.sm),
+        _GoalCard(progress: p),
+        const SizedBox(height: NysanaSpacing.md),
+        Text(
+          l10n.trainingProgressThisWeek(
+            l10n.trainingArrows(p.weekArrows),
+            l10n.trainingSessionsCount(p.weekSessions),
+          ),
+          key: const ValueKey('training-progress-week'),
+          style: theme.textTheme.bodyLarge,
+        ),
+        const SizedBox(height: NysanaSpacing.lg),
+        SegmentedButton<ProgressFilter>(
+          segments: [
+            ButtonSegment(
+              value: ProgressFilter.all,
+              label: Text(l10n.trainingProgressAll),
+            ),
+            ButtonSegment(
+              value: ProgressFilter.beforeCompetition,
+              label: Text(l10n.trainingBeforeCompetition),
+            ),
+          ],
+          selected: {filter},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) =>
+              ref.read(trainingProgressFilterProvider.notifier).set(v.single),
+        ),
+        const SizedBox(height: NysanaSpacing.md),
+        if (p.lines.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: NysanaSpacing.lg),
+            child: Text(
+              l10n.trainingProgressEmpty,
+              style: theme.textTheme.bodyMedium,
+            ),
+          )
+        else ...[
+          Text(l10n.trainingProgressWindow, style: theme.textTheme.bodySmall),
+          const SizedBox(height: NysanaSpacing.sm),
+          for (final line in p.lines) ...[
+            _LineCard(line: line),
+            const SizedBox(height: NysanaSpacing.sm),
+          ],
+        ],
+        if (p.monthWarmupArrows > 0) ...[
+          const SizedBox(height: NysanaSpacing.sm),
+          Text(
+            l10n.trainingProgressWarmup(
+              l10n.trainingArrows(p.monthWarmupArrows),
+            ),
+            key: const ValueKey('training-progress-warmup'),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The month's arrows against the goal, with a bar; set or change the goal.
+class _GoalCard extends ConsumerWidget {
+  const _GoalCard({required this.progress});
+
+  final TrainingProgress progress;
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final result = await showModalBottomSheet<_GoalEdit>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _GoalSheet(goal: progress.monthGoal),
+    );
+    if (result == null || !context.mounted) return;
+    final diary = ref.read(trainingDiaryProvider).value;
+    try {
+      await diary?.setMonthGoal(progress.month, result.arrows);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(NysanaAppLocalizations.of(context).trainingSaveError),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final p = progress;
+    final goal = p.monthGoal;
+    final share = p.goalShare;
+    return NysanaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.trainingProgressMonthGoal,
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: NysanaSpacing.xs),
+          Text(
+            goal == null
+                ? l10n.trainingProgressMonthArrows(
+                    l10n.trainingArrows(p.monthArrows),
+                  )
+                : l10n.trainingProgressGoalOf(p.monthArrows, goal),
+            key: const ValueKey('training-progress-goal'),
+            style: theme.textTheme.titleLarge,
+          ),
+          if (share != null) ...[
+            const SizedBox(height: NysanaSpacing.sm),
+            LinearProgressIndicator(
+              key: const ValueKey('training-progress-goal-bar'),
+              value: share.clamp(0, 1).toDouble(),
+              minHeight: NysanaSpacing.sm,
+              borderRadius: BorderRadius.circular(NysanaRadii.sm),
+            ),
+          ],
+          const SizedBox(height: NysanaSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: NysanaButton(
+              key: const ValueKey('training-progress-goal-edit'),
+              label: goal == null
+                  ? l10n.trainingProgressSetGoal
+                  : l10n.trainingProgressEditGoal,
+              icon: Icons.flag_outlined,
+              variant: NysanaButtonVariant.text,
+              onPressed: () => _edit(context, ref),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _GoalEdit {
+  const _GoalEdit(this.arrows);
+
+  /// null — remove the goal.
+  final int? arrows;
+}
+
+class _GoalSheet extends StatefulWidget {
+  const _GoalSheet({required this.goal});
+
+  final int? goal;
+
+  @override
+  State<_GoalSheet> createState() => _GoalSheetState();
+}
+
+class _GoalSheetState extends State<_GoalSheet> {
+  late final _field = TextEditingController(text: widget.goal?.toString());
+
+  int? get _value => int.tryParse(_field.text.trim());
+  bool get _valid {
+    final v = _value;
+    return v != null && v >= 1 && v <= maxMonthGoal;
+  }
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        NysanaSpacing.lg,
+        NysanaSpacing.lg,
+        NysanaSpacing.lg,
+        NysanaSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.trainingProgressMonthGoal,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: NysanaSpacing.md),
+          TextField(
+            key: const ValueKey('training-progress-goal-field'),
+            controller: _field,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+              labelText: l10n.trainingProgressGoalHint,
+              errorText: _field.text.isNotEmpty && !_valid
+                  ? l10n.trainingProgressGoalError
+                  : null,
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: NysanaSpacing.lg),
+          NysanaButton(
+            key: const ValueKey('training-progress-goal-save'),
+            label: l10n.trainingProgressSave,
+            onPressed: _valid
+                ? () => Navigator.of(context).pop(_GoalEdit(_value))
+                : null,
+          ),
+          if (widget.goal != null) ...[
+            const SizedBox(height: NysanaSpacing.sm),
+            NysanaButton(
+              key: const ValueKey('training-progress-goal-remove'),
+              label: l10n.trainingProgressRemoveGoal,
+              variant: NysanaButtonVariant.text,
+              onPressed: () => Navigator.of(context).pop(const _GoalEdit(null)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// «Жамбы · 30 м    72 %   ↑ 4»; a tap opens the weeks.
+class _LineCard extends StatelessWidget {
+  const _LineCard({required this.line});
+
+  final ProgressLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final c = line.current;
+    final scored = (targetOf(line.key.targetKey)?.maxZone ?? 1) > 1;
+    final title = progressTitle(l10n, line.key);
+    return NysanaCard(
+      key: ValueKey('training-progress-line-$title'),
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => _LineSheet(line: line),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleMedium),
+                Text(
+                  [
+                    l10n.trainingArrows(c.arrows),
+                    if (scored) l10n.trainingProgressPoints(c.points),
+                  ].join(' · '),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          Text(_percent(c.percent), style: theme.textTheme.titleLarge),
+          const SizedBox(width: NysanaSpacing.md),
+          SizedBox(
+            width: NysanaSpacing.xxxl * 2,
+            child: Text(
+              trendText(l10n, line),
+              key: ValueKey('training-progress-trend-$title'),
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The weeks of a line as bars of the hit rate; «Орта Азия» by stance.
+class _LineSheet extends StatelessWidget {
+  const _LineSheet({required this.line});
+
+  final ProgressLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final m = MaterialLocalizations.of(context);
+    const barArea = NysanaSpacing.xxxl * 3;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(NysanaSpacing.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            progressTitle(l10n, line.key),
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: NysanaSpacing.md),
+          Text(l10n.trainingProgressWeeks, style: theme.textTheme.titleSmall),
+          const SizedBox(height: NysanaSpacing.sm),
+          SizedBox(
+            height: barArea + NysanaSpacing.xl * 2,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final w in line.weeks)
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text(
+                          w.tally.percent == null
+                              ? ''
+                              : '${w.tally.percent!.round()}',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                        Container(
+                          height: barArea * (w.tally.percent ?? 0) / 100,
+                          margin: const EdgeInsets.symmetric(
+                            horizontal: NysanaSpacing.xs / 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary,
+                            borderRadius: BorderRadius.circular(NysanaRadii.sm),
+                          ),
+                        ),
+                        const SizedBox(height: NysanaSpacing.xs),
+                        Text(
+                          '${w.start.day}.${w.start.month}',
+                          style: theme.textTheme.labelSmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            m.formatMediumDate(line.weeks.first.start),
+            style: theme.textTheme.bodySmall,
+          ),
+          if (line.byStance.isNotEmpty) ...[
+            const SizedBox(height: NysanaSpacing.lg),
+            Text(
+              l10n.trainingProgressByStance,
+              style: theme.textTheme.titleSmall,
+            ),
+            for (final s in line.byStance)
+              ListTile(
+                key: ValueKey('training-progress-stance-${s.key.stance!.name}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(stanceName(l10n, s.key.stance!)),
+                subtitle: Text(l10n.trainingArrows(s.current.arrows)),
+                trailing: Text(
+                  '${_percent(s.current.percent)}   ${trendText(l10n, s)}',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}

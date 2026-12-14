@@ -118,7 +118,9 @@ class _SessionViewState extends ConsumerState<_SessionView> {
   Future<void> _newBlock() async {
     final view = widget.view;
     final diary = ref.read(trainingDiaryProvider).value;
+    // A repeated training goes on by its plan; otherwise the current block.
     final initial =
+        await diary?.nextSetup(view.session.id) ??
         view.current?.setup.copyWith(plannedEnds: () => null) ??
         await diary?.lastSetup() ??
         const BlockSetup(

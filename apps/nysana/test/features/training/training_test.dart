@@ -122,7 +122,8 @@ void main() {
     expect(find.text('50 м ровнее'), findsOneWidget);
     expect(find.byKey(const ValueKey('training-finish')), findsNothing);
 
-    // The list: the past training and «Как в прошлый раз» with Қалқан.
+    // The list: the past training and «Повторить тренировку» with its
+    // two blocks.
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(app.location, '/training');
@@ -132,13 +133,25 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Как в прошлый раз: Қалқан қазақ · 50 м · по 9 в подходе'),
+      find.text(
+        'Повторить тренировку: Жамбы · 30 м · по 5 в подходе → '
+        'Қалқан қазақ · 50 м · по 9 в подходе',
+      ),
       findsOneWidget,
     );
 
     // Everything is on the phone, waiting to be sent.
     final rows = await store.dirty('u1');
     expect(rows.where((r) => r.table == TrainingTable.ends), hasLength(4));
+
+    // Repeat: it starts with Жамбы (3 ends then), and «Сменить дистанцию»
+    // offers Қалқан with its plan of 5.
+    await _tapKey(tester, 'training-repeat-last');
+    expect(find.text('Подход 1 из 3'), findsOneWidget);
+    await _tapKey(tester, 'training-new-block');
+    await _tapText(tester, 'Начать блок');
+    expect(find.text('Подход 1 из 5'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-hits-9')), findsOneWidget);
   });
 
   testWidgets('«Как в прошлый раз» is one tap to the first end', (

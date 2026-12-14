@@ -10,7 +10,9 @@ import 'training_providers.dart';
 import 'training_text.dart';
 
 /// Training (`/training`): the diary. A guest is asked to sign in. Signed
-/// in: «Как в прошлый раз» (one tap to the first end), «Начать
+/// in: «Мой прогресс», «Повторить тренировку» (the last training's
+/// first block, one tap to the first end; its next blocks are offered by
+/// «Сменить дистанцию»), «Начать
 /// тренировку», the training that is going on, and past trainings. Works
 /// without the network; what is not sent yet is said below.
 class TrainingScreen extends ConsumerWidget {
@@ -89,7 +91,7 @@ class _Diary extends ConsumerWidget {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
     final sessions = ref.watch(trainingSessionsProvider).value;
-    final last = ref.watch(trainingLastSetupProvider).value;
+    final plan = ref.watch(trainingLastPlanProvider).value ?? const [];
     if (sessions == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -105,6 +107,7 @@ class _Diary extends ConsumerWidget {
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       children: [
         const _SyncLine(),
+        const _ProgressEntry(),
         for (final s in active) ...[
           NysanaCard(
             key: ValueKey('training-active-${s.session.id}'),
@@ -137,13 +140,15 @@ class _Diary extends ConsumerWidget {
         ],
         // While a training goes on, «Продолжить» is the main action; a
         // second one (morning and evening) is still a tap away.
-        if (last != null && active.isEmpty) ...[
+        if (plan.isNotEmpty && active.isEmpty) ...[
           NysanaButton(
             key: const ValueKey('training-repeat-last'),
-            label: '${l10n.trainingRepeatLast}: ${setupTitle(l10n, last)}',
+            label:
+                '${l10n.trainingRepeatLast}: '
+                '${[for (final b in plan) setupTitle(l10n, b)].join(' → ')}',
             icon: Icons.replay,
             expanded: true,
-            onPressed: () => _start(context, ref, setup: last),
+            onPressed: () => _start(context, ref, setup: plan.first),
           ),
           const SizedBox(height: NysanaSpacing.sm),
         ],
@@ -152,7 +157,7 @@ class _Diary extends ConsumerWidget {
           label: l10n.trainingStart,
           icon: Icons.add,
           expanded: true,
-          variant: last == null && active.isEmpty
+          variant: plan.isEmpty && active.isEmpty
               ? NysanaButtonVariant.primary
               : NysanaButtonVariant.secondary,
           onPressed: () => _start(context, ref),
@@ -240,6 +245,53 @@ class _PastCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// «Мой прогресс» with the month at a glance; opens the progress screen.
+class _ProgressEntry extends ConsumerWidget {
+  const _ProgressEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final p = ref.watch(trainingProgressProvider).value;
+    final goal = p?.monthGoal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: NysanaCard(
+        key: const ValueKey('training-progress'),
+        onTap: () => context.go('/training/progress'),
+        child: Row(
+          children: [
+            const Icon(Icons.insights_outlined),
+            const SizedBox(width: NysanaSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.trainingProgress,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  if (p != null)
+                    Text(
+                      goal == null
+                          ? l10n.trainingProgressMonthArrows(
+                              l10n.trainingArrows(p.monthArrows),
+                            )
+                          : l10n.trainingProgressGoalOf(p.monthArrows, goal),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }

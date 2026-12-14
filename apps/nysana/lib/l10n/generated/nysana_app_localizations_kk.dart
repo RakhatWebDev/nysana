@@ -504,7 +504,7 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get trainingStart => 'Жаттығуды бастау';
 
   @override
-  String get trainingRepeatLast => 'Өткендегідей';
+  String get trainingRepeatLast => 'Жаттығуды қайталау';
 
   @override
   String get trainingActive => 'Жаттығу жүріп жатыр';
@@ -799,5 +799,83 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   @override
   String trainingHitsCount(int count) {
     return 'тигені: $count';
+  }
+
+  @override
+  String get trainingProgress => 'Менің прогресім';
+
+  @override
+  String get trainingProgressMonthGoal => 'Айлық мақсат';
+
+  @override
+  String trainingProgressMonthArrows(String arrows) {
+    return 'Осы айда: $arrows';
+  }
+
+  @override
+  String trainingProgressGoalOf(int done, int goal) {
+    return '$goal жебенің $done-і';
+  }
+
+  @override
+  String get trainingProgressSetGoal => 'Мақсат қою';
+
+  @override
+  String get trainingProgressEditGoal => 'Мақсатты өзгерту';
+
+  @override
+  String get trainingProgressRemoveGoal => 'Мақсатты алып тастау';
+
+  @override
+  String get trainingProgressGoalHint => 'Айына жебе саны';
+
+  @override
+  String get trainingProgressGoalError => '1-ден 100 000-ға дейін';
+
+  @override
+  String get trainingProgressSave => 'Сақтау';
+
+  @override
+  String trainingProgressThisWeek(String arrows, String sessions) {
+    return 'Осы апта: $arrows · $sessions';
+  }
+
+  @override
+  String trainingSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count жаттығу',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trainingProgressAll => 'Барлық жаттығу';
+
+  @override
+  String get trainingProgressLittleData => 'дерек аз';
+
+  @override
+  String get trainingProgressWindow => 'Соңғы 4 аптадағы тигізу пайызы';
+
+  @override
+  String trainingProgressWarmup(String arrows) {
+    return 'Айдағы дайындық пен нысанаға келтіру: $arrows, көлемге кіреді';
+  }
+
+  @override
+  String get trainingProgressEmpty =>
+      'Мұнда әр нысана мен қашықтық бойынша тигізу пайызы шығады';
+
+  @override
+  String get trainingProgressWeeks => 'Апта бойынша';
+
+  @override
+  String get trainingProgressByStance => 'Қалып бойынша';
+
+  @override
+  String trainingProgressPoints(int points) {
+    return 'ұпай: $points';
   }
 }

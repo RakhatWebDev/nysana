@@ -582,9 +582,9 @@
   "@trainingStart": {
     "description": "Button: start a new training (opens the first block setup)."
   },
-  "trainingRepeatLast": "Same as last time",
+  "trainingRepeatLast": "Repeat the training",
   "@trainingRepeatLast": {
-    "description": "Button prefix: start a training with the last block's setup in one tap; followed by the setup."
+    "description": "Button prefix: repeat the last training (starts with its first block, offers its next ones); followed by its blocks."
   },
   "trainingActive": "Training in progress",
   "@trainingActive": {
@@ -1017,6 +1017,130 @@
       "count": {
         "type": "int",
         "example": "30"
+      }
+    }
+  },
+  "trainingProgress": "My progress",
+  "@trainingProgress": {
+    "description": "Title and entry of the progress screen."
+  },
+  "trainingProgressMonthGoal": "Monthly goal",
+  "@trainingProgressMonthGoal": {
+    "description": "Monthly arrow goal label."
+  },
+  "trainingProgressMonthArrows": "This month: {arrows}",
+  "@trainingProgressMonthArrows": {
+    "description": "Arrows shot this month without a goal; arrows is a ready «N стрел» text.",
+    "placeholders": {
+      "arrows": {
+        "type": "String",
+        "example": "420 стрел"
+      }
+    }
+  },
+  "trainingProgressGoalOf": "{done} of {goal} arrows",
+  "@trainingProgressGoalOf": {
+    "description": "Arrows this month against the goal.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "100"
+      },
+      "goal": {
+        "type": "int",
+        "example": "3000"
+      }
+    }
+  },
+  "trainingProgressSetGoal": "Set a goal",
+  "@trainingProgressSetGoal": {
+    "description": "Button: set the monthly goal."
+  },
+  "trainingProgressEditGoal": "Change the goal",
+  "@trainingProgressEditGoal": {
+    "description": "Button: change the monthly goal."
+  },
+  "trainingProgressRemoveGoal": "Remove the goal",
+  "@trainingProgressRemoveGoal": {
+    "description": "Button: remove the monthly goal."
+  },
+  "trainingProgressGoalHint": "Arrows a month",
+  "@trainingProgressGoalHint": {
+    "description": "Field label of the monthly goal."
+  },
+  "trainingProgressGoalError": "From 1 to 100,000",
+  "@trainingProgressGoalError": {
+    "description": "The goal is out of range."
+  },
+  "trainingProgressSave": "Save",
+  "@trainingProgressSave": {
+    "description": "Save the goal."
+  },
+  "trainingProgressThisWeek": "This week: {arrows} · {sessions}",
+  "@trainingProgressThisWeek": {
+    "description": "Arrows and trainings this week; both are ready texts.",
+    "placeholders": {
+      "arrows": {
+        "type": "String",
+        "example": "420 стрел"
+      },
+      "sessions": {
+        "type": "String",
+        "example": "3 тренировки"
+      }
+    }
+  },
+  "trainingSessionsCount": "{count, plural, =1{1 training} other{{count} trainings}}",
+  "@trainingSessionsCount": {
+    "description": "Number of trainings.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "trainingProgressAll": "All trainings",
+  "@trainingProgressAll": {
+    "description": "Filter: all trainings."
+  },
+  "trainingProgressLittleData": "not enough data",
+  "@trainingProgressLittleData": {
+    "description": "Fewer than 100 arrows in the period: no trend."
+  },
+  "trainingProgressWindow": "Hit rate over the last 4 weeks",
+  "@trainingProgressWindow": {
+    "description": "Caption above the target lines."
+  },
+  "trainingProgressWarmup": "Warm-up and sighting this month: {arrows}, counted in the volume",
+  "@trainingProgressWarmup": {
+    "description": "Count-only arrows this month; arrows is a ready text.",
+    "placeholders": {
+      "arrows": {
+        "type": "String",
+        "example": "310 стрел"
+      }
+    }
+  },
+  "trainingProgressEmpty": "Your hit rate for each target and distance will show here",
+  "@trainingProgressEmpty": {
+    "description": "No ends with a result yet."
+  },
+  "trainingProgressWeeks": "By week",
+  "@trainingProgressWeeks": {
+    "description": "Chart title in the line sheet."
+  },
+  "trainingProgressByStance": "By stance",
+  "@trainingProgressByStance": {
+    "description": "Orta Asia stance breakdown title."
+  },
+  "trainingProgressPoints": "points: {points}",
+  "@trainingProgressPoints": {
+    "description": "Points where they differ from hits.",
+    "placeholders": {
+      "points": {
+        "type": "int",
+        "example": "100"
       }
     }
   }

@@ -104,12 +104,12 @@ final trainingSessionProvider =
       return diary?.session(id);
     }, name: 'trainingSessionProvider');
 
-/// The setup of the last block, for «Как в прошлый раз».
-final trainingLastSetupProvider = FutureProvider<BlockSetup?>((ref) async {
+/// The blocks of the last finished training, for «Повторить тренировку».
+final trainingLastPlanProvider = FutureProvider<List<BlockSetup>>((ref) async {
   ref.watch(_trainingTickProvider);
   final diary = await ref.watch(trainingDiaryProvider.future);
-  return diary?.lastSetup();
-}, name: 'trainingLastSetupProvider');
+  return diary?.lastPlan() ?? const [];
+}, name: 'trainingLastPlanProvider');
 
 /// How sending to the server goes.
 final trainingSyncStateProvider = StreamProvider<TrainingSyncState>((
@@ -121,3 +121,25 @@ final trainingSyncStateProvider = StreamProvider<TrainingSyncState>((
   yield diary.syncState;
   yield* diary.syncStates;
 }, name: 'trainingSyncStateProvider');
+
+/// Which trainings «Мой прогресс» counts for its lines.
+final trainingProgressFilterProvider =
+    NotifierProvider<_ProgressFilter, ProgressFilter>(
+      _ProgressFilter.new,
+      name: 'trainingProgressFilterProvider',
+    );
+
+class _ProgressFilter extends Notifier<ProgressFilter> {
+  @override
+  ProgressFilter build() => ProgressFilter.all;
+
+  void set(ProgressFilter f) => state = f;
+}
+
+/// «Мой прогресс» now; null for a guest.
+final trainingProgressProvider = FutureProvider<TrainingProgress?>((ref) async {
+  ref.watch(_trainingTickProvider);
+  final filter = ref.watch(trainingProgressFilterProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary?.progress(filter: filter);
+}, name: 'trainingProgressProvider');
