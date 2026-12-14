@@ -1,3 +1,4 @@
+-- nysana:migration expand
 -- Самочувствие 1–5 до и после тренировки (волна 2, часть 4, T31):
 -- спец. docs/superpowers/specs/2026-12-14-training-wave2-design.md, «Журнал».
 -- Старое mood (good/ok/bad) остаётся для старых строк; новые клиенты пишут
