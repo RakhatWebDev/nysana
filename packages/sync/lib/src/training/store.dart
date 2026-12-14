@@ -50,6 +50,12 @@ abstract interface class TrainingStore {
 
   Future<void> putClockOffset(String ownerId, Duration offset);
 
+  /// [trainingTablesTag] клиента, который последним получал строки
+  /// владельца; `null` — ещё не записан.
+  Future<String?> tablesSeen(String ownerId);
+
+  Future<void> putTablesSeen(String ownerId, String tag);
+
   /// Стирает всё владельца (выход из аккаунта с удалением данных).
   Future<void> purgeOwner(String ownerId);
 
@@ -86,6 +92,7 @@ final class MemoryTrainingStore implements TrainingStore {
   final _rows = <String, Map<TrainingTable, Map<String, TrainingRow>>>{};
   final _cursor = <String, int>{};
   final _offset = <String, Duration>{};
+  final _seen = <String, String>{};
 
   Map<String, TrainingRow> _of(String owner, TrainingTable t) =>
       (_rows[owner] ??= {})[t] ??= {};
@@ -170,9 +177,17 @@ final class MemoryTrainingStore implements TrainingStore {
       _offset[ownerId] = offset;
 
   @override
+  Future<String?> tablesSeen(String ownerId) async => _seen[ownerId];
+
+  @override
+  Future<void> putTablesSeen(String ownerId, String tag) async =>
+      _seen[ownerId] = tag;
+
+  @override
   Future<void> purgeOwner(String ownerId) async {
     _rows.remove(ownerId);
     _cursor.remove(ownerId);
+    _seen.remove(ownerId);
     _offset.remove(ownerId);
   }
 

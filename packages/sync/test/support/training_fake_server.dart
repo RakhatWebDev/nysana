@@ -24,6 +24,25 @@ final class FakeTrainingServer implements TrainingTransport {
   Map<(String, String), Map<String, Object?>> of(String owner) =>
       _rows[owner] ??= {};
 
+  /// Наибольший `server_seq` владельца.
+  Future<int> lastSeq(String owner) async => [
+    0,
+    for (final r in of(owner).values) r['server_seq']! as int,
+  ].reduce((a, b) => a > b ? a : b);
+
+  /// Строка таблицы, которой этот клиент не знает (новая версия сервера).
+  void putForeign(String owner, String table, String id) {
+    of(owner)[(table, id)] = {
+      'id': id,
+      'client_updated_at': clock.now().toIso8601String(),
+      'server_seq': ++_seq,
+    };
+  }
+
+  /// Ответ `training_push` дополнительно отклоняет строку таблицы, которой
+  /// клиент не знает.
+  ({String table, String id, String reason})? extraRejection;
+
   void _gate(String owner) {
     if (offline) throw const TransportUnavailable('offline');
     if (expired) throw SessionExpired(owner);
@@ -59,6 +78,9 @@ final class FakeTrainingServer implements TrainingTransport {
           'server_seq': ++_seq,
         };
       }
+    }
+    if (extraRejection case final x?) {
+      rejected.add({'table': x.table, 'id': x.id, 'reason': x.reason});
     }
     return {'server_now': clock.now().toIso8601String(), 'rejected': rejected};
   }

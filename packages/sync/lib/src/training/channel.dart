@@ -138,8 +138,9 @@ final class TrainingChannel {
       for (final x in (res['rejected'] as List? ?? const [])) {
         final m = (x as Map).cast<String, Object?>();
         final key = m['id'] as String?;
-        if (key == null) continue;
-        final table = TrainingTable.fromWire(m['table']! as String);
+        final table = TrainingTable.tryWire(m['table']! as String);
+        // Отказ по таблице, которой этот клиент не знает, — не его строка.
+        if (key == null || table == null) continue;
         final reason = m['reason']! as String;
         rejected[(table, key)] = reason;
         report.rejected.add((table, key, reason));
@@ -153,21 +154,35 @@ final class TrainingChannel {
   }
 
   Future<void> _pull(TrainingSyncReport report) async {
+    final stored = await _store.cursor(ownerId);
+    // Клиент узнал новые таблицы: их строки прошлая версия пропускала, а
+    // курсор ушёл дальше — один раз получаем всё с начала (слияние строк
+    // повтор выдерживает).
+    var after = await _store.tablesSeen(ownerId) == trainingTablesTag
+        ? stored
+        : 0;
     while (true) {
-      final after = await _store.cursor(ownerId);
       final res = await _transport.pull(ownerId, after, pullPage);
       await _serverTime(res);
-      final rows = [
-        for (final x in res['rows']! as List)
+      final rows = <TrainingRow>[];
+      for (final x in res['rows']! as List) {
+        // Таблица новее приложения: строку пропускаем; её получит версия,
+        // которая таблицу знает (метка выше).
+        final table = TrainingTable.tryWire((x as Map)['table']! as String);
+        if (table == null) continue;
+        rows.add(
           TrainingRow(
-            table: TrainingTable.fromWire((x as Map)['table']! as String),
+            table: table,
             data: (x['row']! as Map).cast<String, Object?>(),
           ),
-      ];
-      await _store.applyRemote(ownerId, rows, (res['cursor']! as num).toInt());
+        );
+      }
+      after = (res['cursor']! as num).toInt();
+      await _store.applyRemote(ownerId, rows, after > stored ? after : stored);
       report.pulled += rows.length;
-      if (res['more'] != true) return;
+      if (res['more'] != true) break;
     }
+    await _store.putTablesSeen(ownerId, trainingTablesTag);
   }
 
   Future<void> _serverTime(Map<String, Object?> res) async {
