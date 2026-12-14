@@ -147,12 +147,12 @@ const usedBy={};steps.forEach(s=>{if(s.task)(usedBy[s.task]=usedBy[s.task]||new 
 const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c};
 
 // tally
-const all=count(steps),open=M.tasks.filter(t=>t.status!=='done').length;
+const all=count(steps),tk=count(M.tasks),inApp=all.done+all.partial+all.todo;
 document.getElementById('tally').innerHTML=
- `<div class="g"><b>${all.done}</b><span>${plural(all.done,'шаг работает','шага работают','шагов работают')}</span></div>`+
- `<div class="a"><b>${all.partial}</b><span>частично</span></div>`+
- `<div><b>${all.todo}</b><span>ещё нет</span></div>`+
- `<div><b>${open}</b><span>${plural(open,'открытая задача','открытые задачи','открытых задач')}</span></div>`;
+ `<div class="g"><b>${tk.done}</b><span>${plural(tk.done,'задача готова','задачи готовы','задач готово')}</span></div>`+
+ `<div class="a"><b>${tk.partial}</b><span>${plural(tk.partial,'задача частично','задачи частично','задач частично')}</span></div>`+
+ `<div><b>${tk.todo}</b><span>${plural(tk.todo,'задача впереди','задачи впереди','задач впереди')}</span></div>`+
+ `<div><b>${all.done} из ${inApp}</b><span>шагов в сценариях работают</span></div>`;
 const legend=ORDER.map(k=>`<span><i class="k-${k}"></i>${esc(ST[k])}</span>`).join('');
 document.getElementById('legend').innerHTML=legend;document.getElementById('legend2').innerHTML=legend;
 const miniBar=c=>{const t=ORDER.reduce((a,k)=>a+c[k],0)||1;return `<div class="mini">${ORDER.map(k=>c[k]?`<i class="k-${k}" style="width:${c[k]/t*100}%"></i>`:'').join('')}</div>`};
