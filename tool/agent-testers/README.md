@@ -21,7 +21,7 @@ gh workflow run agent-testers.yml -f source_repo=RakhatWebDev/nysana \
   -f app_dir=apps/nysana -f app_id=kz.nysana.live \
   -f android_build='bash ../../tool/agent-testers/build-android.sh' \
   -f apk_path=build/app/outputs/flutter-apk/app-debug.apk \
-  -f brief=briefs/nysana.md -f android_personas=anna,malik -f ios_personas=none
+  -f brief=briefs/nysana.md -f android_personas=olga,grace -f ios_personas=none
 bash scripts/collect.sh <run id>      # decrypts into runs/<id>/SUMMARY.md
 ```
 The build talks to the live server, so `brief.md` keeps the agents signed out
