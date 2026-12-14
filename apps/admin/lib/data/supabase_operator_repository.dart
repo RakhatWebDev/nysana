@@ -226,6 +226,18 @@ const _raised = <String, OpError>{
   'anonymize_confirm': OpError.anonymizeConfirm,
   'anonymize_staff': OpError.anonymizeStaff,
   'unknown_tournament': OpError.unknownTournament,
+  'slug_taken': OpError.slugTaken,
+  'bad_slug': OpError.badSlug,
+  'bad_dates': OpError.badDates,
+  'bad_program': OpError.badProgram,
+  'program_exists': OpError.programExists,
+  'has_entries': OpError.hasEntries,
+  'entry_exists': OpError.entryExists,
+  'already_started': OpError.alreadyStarted,
+  'bad_targets': OpError.badTargets,
+  'bad_role': OpError.badRole,
+  'judge_scope_required': OpError.judgeScopeRequired,
+  'not_found': OpError.notFound,
 };
 
 /// The file row a list import failed on: the server puts it in `detail`.

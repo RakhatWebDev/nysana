@@ -707,4 +707,212 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get opErrorUnknownTournament => 'Мұндай турнир жоқ.';
+
+  @override
+  String get setupNewTitle => 'Жаңа турнир';
+
+  @override
+  String get setupNewOrg => 'Ұйымдастырушы';
+
+  @override
+  String get setupNewNameRu => 'Атауы (орыс.)';
+
+  @override
+  String get setupNewNameKk => 'Атауы (қаз.)';
+
+  @override
+  String get setupNewSlug => 'Сілтемедегі атау: a-z, 0-9, сызықша';
+
+  @override
+  String get setupNewStarts => 'Басталуы (ЖЖЖЖ-АА-КК)';
+
+  @override
+  String get setupNewEnds => 'Аяқталуы (ЖЖЖЖ-АА-КК)';
+
+  @override
+  String get setupNewVenue => 'Өтетін орны';
+
+  @override
+  String get setupNewCreate => 'Құру';
+
+  @override
+  String get setupNewIncomplete =>
+      'Атауын, сілтемедегі атауды және екі күнді толтырыңыз.';
+
+  @override
+  String get setupTabPrograms => 'Бағдарламалар';
+
+  @override
+  String get setupTabEntries => 'Қатысушылар';
+
+  @override
+  String get setupTabTargets => 'Нысаналар';
+
+  @override
+  String get setupTabStaff => 'Төрешілер';
+
+  @override
+  String get setupAddProgram => 'Бағдарлама қосу';
+
+  @override
+  String get setupAdd => 'Қосу';
+
+  @override
+  String get setupSave => 'Сақтау';
+
+  @override
+  String get setupRemove => 'Алып тастау';
+
+  @override
+  String get setupNoPrograms => 'Әзірге бағдарлама жоқ. Үлгіден қосыңыз.';
+
+  @override
+  String get setupStarted => 'басталды';
+
+  @override
+  String get setupStartedReadOnly =>
+      'Іріктеу басталды: бағдарламаны өзгертуге болмайды.';
+
+  @override
+  String setupEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count қатысушы',
+      zero: 'қатысушы жоқ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupFromList => 'Қатысушылар тізімінен';
+
+  @override
+  String get setupAddPerson => 'Nysana ID бойынша қосу';
+
+  @override
+  String get setupNoEntries => 'Әзірге қатысушы жоқ.';
+
+  @override
+  String get setupNoLists => 'Тізім жоқ. «Тізімдер» бөлімінде жүктеңіз.';
+
+  @override
+  String setupListResult(int added, int existing, int wrongSex, int noSex) {
+    return 'Қосылды $added, бұрыннан бар $existing, басқа жыныс $wrongSex, тізімде жынысы жоқ $noSex.';
+  }
+
+  @override
+  String setupPlaceInOrder(int count) {
+    return 'Ретімен орналастыру, нысанаға $count';
+  }
+
+  @override
+  String setupTarget(int number) {
+    return 'Нысана $number';
+  }
+
+  @override
+  String get setupTargetLabel => 'Нысана нөмірі';
+
+  @override
+  String get setupUnplaced => 'Нысанасыз';
+
+  @override
+  String get setupAddStaff => 'Төреші тағайындау';
+
+  @override
+  String get setupNoStaff => 'Әзірге ешкім тағайындалмаған.';
+
+  @override
+  String setupTargets(String list) {
+    return 'нысаналар $list';
+  }
+
+  @override
+  String get setupTargetsLabel => 'Осы төрешінің нысаналары';
+
+  @override
+  String get setupPlaceFirst =>
+      'Алдымен қатысушыларды нысаналарға орналастырыңыз.';
+
+  @override
+  String get setupFindPerson => 'Адамды табу';
+
+  @override
+  String get setupFindPersonHint => 'Nysana ID немесе аты';
+
+  @override
+  String get setupNobodyFound => 'Ешкім табылмады.';
+
+  @override
+  String get setupCategoryMen => 'Ерлер';
+
+  @override
+  String get setupCategoryWomen => 'Әйелдер';
+
+  @override
+  String get setupRoleDirector => 'Директор';
+
+  @override
+  String get setupRoleHeadJudge => 'Бас төреші';
+
+  @override
+  String get setupRoleJudge => 'Төреші';
+
+  @override
+  String get setupRoleSecretary => 'Хатшы';
+
+  @override
+  String get setupStatusDraft => 'жоба';
+
+  @override
+  String get setupStatusEntriesOpen => 'өтінімдер ашық';
+
+  @override
+  String get setupStatusRunning => 'өтуде';
+
+  @override
+  String get setupStatusClosed => 'жабылды';
+
+  @override
+  String get setupStatusArchived => 'мұрағатта';
+
+  @override
+  String get opErrorSlugTaken => 'Бұл сілтеме атауы бос емес.';
+
+  @override
+  String get opErrorBadSlug => 'Сілтеме атауы: 3–64 таңба a-z, 0-9, сызықша.';
+
+  @override
+  String get opErrorBadDates => 'Аяқталуы басталуынан ерте.';
+
+  @override
+  String get opErrorBadProgram =>
+      'Бұл үлгіден бағдарлама құрастыру мүмкін емес.';
+
+  @override
+  String get opErrorProgramExists => 'Мұндай бағдарлама турнирде бар.';
+
+  @override
+  String get opErrorHasEntries =>
+      'Бағдарламада қатысушылар бар: алдымен оларды алып тастаңыз.';
+
+  @override
+  String get opErrorEntryExists => 'Бұл адам бағдарламада бар.';
+
+  @override
+  String get opErrorAlreadyStarted => 'Іріктеу басталды: өзгертуге болмайды.';
+
+  @override
+  String get opErrorBadTargets => 'Нысана немесе орын қате.';
+
+  @override
+  String get opErrorBadRole => 'Белгісіз рөл.';
+
+  @override
+  String get opErrorJudgeScopeRequired =>
+      'Төрешіге бағдарлама мен нысаналар керек.';
+
+  @override
+  String get opErrorNotFound => 'Табылмады: мүмкін, бұрын жойылған.';
 }

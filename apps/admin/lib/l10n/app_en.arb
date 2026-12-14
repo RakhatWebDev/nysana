@@ -498,5 +498,287 @@
   "opErrorUnknownTournament": "No such tournament.",
   "@opErrorUnknownTournament": {
     "description": "T17: tournaments and the major mark."
+  },
+  "setupNewTitle": "New tournament",
+  "@setupNewTitle": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewOrg": "Organizer",
+  "@setupNewOrg": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewNameRu": "Name (Russian)",
+  "@setupNewNameRu": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewNameKk": "Name (Kazakh)",
+  "@setupNewNameKk": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewSlug": "Link name: a-z, 0-9, dash",
+  "@setupNewSlug": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewStarts": "Starts (YYYY-MM-DD)",
+  "@setupNewStarts": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewEnds": "Ends (YYYY-MM-DD)",
+  "@setupNewEnds": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewVenue": "Venue",
+  "@setupNewVenue": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewCreate": "Create",
+  "@setupNewCreate": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewIncomplete": "Fill in a name, the link name and both dates.",
+  "@setupNewIncomplete": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabPrograms": "Programs",
+  "@setupTabPrograms": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabEntries": "Participants",
+  "@setupTabEntries": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabTargets": "Targets",
+  "@setupTabTargets": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabStaff": "Judges",
+  "@setupTabStaff": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAddProgram": "Add program",
+  "@setupAddProgram": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAdd": "Add",
+  "@setupAdd": {
+    "description": "T22: tournament constructor."
+  },
+  "setupSave": "Save",
+  "@setupSave": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRemove": "Remove",
+  "@setupRemove": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoPrograms": "No programs yet. Add one from a preset.",
+  "@setupNoPrograms": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStarted": "started",
+  "@setupStarted": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStartedReadOnly": "The qualification has started: this program can't be changed.",
+  "@setupStartedReadOnly": {
+    "description": "T22: tournament constructor."
+  },
+  "setupEntriesCount": "{count, plural, =0{no participants} =1{1 participant} other{{count} participants}}",
+  "@setupEntriesCount": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setupFromList": "From a participant list",
+  "@setupFromList": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAddPerson": "Add by Nysana ID",
+  "@setupAddPerson": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoEntries": "No participants yet.",
+  "@setupNoEntries": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoLists": "No participant lists. Load one in «Lists».",
+  "@setupNoLists": {
+    "description": "T22: tournament constructor."
+  },
+  "setupListResult": "Added {added}, already in {existing}, other sex {wrongSex}, no sex in the list {noSex}.",
+  "@setupListResult": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "existing": {
+        "type": "int"
+      },
+      "wrongSex": {
+        "type": "int"
+      },
+      "noSex": {
+        "type": "int"
+      }
+    }
+  },
+  "setupPlaceInOrder": "Place in order, {count} per target",
+  "@setupPlaceInOrder": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setupTarget": "Target {number}",
+  "@setupTarget": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "setupTargetLabel": "Target number",
+  "@setupTargetLabel": {
+    "description": "T22: tournament constructor."
+  },
+  "setupUnplaced": "Not placed",
+  "@setupUnplaced": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAddStaff": "Assign a judge",
+  "@setupAddStaff": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoStaff": "Nobody assigned yet.",
+  "@setupNoStaff": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTargets": "targets {list}",
+  "@setupTargets": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "setupTargetsLabel": "Targets of this judge",
+  "@setupTargetsLabel": {
+    "description": "T22: tournament constructor."
+  },
+  "setupPlaceFirst": "Place the participants on targets first.",
+  "@setupPlaceFirst": {
+    "description": "T22: tournament constructor."
+  },
+  "setupFindPerson": "Find a person",
+  "@setupFindPerson": {
+    "description": "T22: tournament constructor."
+  },
+  "setupFindPersonHint": "Nysana ID or name",
+  "@setupFindPersonHint": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNobodyFound": "Nobody found.",
+  "@setupNobodyFound": {
+    "description": "T22: tournament constructor."
+  },
+  "setupCategoryMen": "Men",
+  "@setupCategoryMen": {
+    "description": "T22: tournament constructor."
+  },
+  "setupCategoryWomen": "Women",
+  "@setupCategoryWomen": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleDirector": "Director",
+  "@setupRoleDirector": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleHeadJudge": "Head judge",
+  "@setupRoleHeadJudge": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleJudge": "Judge",
+  "@setupRoleJudge": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleSecretary": "Secretary",
+  "@setupRoleSecretary": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusDraft": "draft",
+  "@setupStatusDraft": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusEntriesOpen": "entries open",
+  "@setupStatusEntriesOpen": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusRunning": "running",
+  "@setupStatusRunning": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusClosed": "closed",
+  "@setupStatusClosed": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusArchived": "archived",
+  "@setupStatusArchived": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorSlugTaken": "This link name is taken.",
+  "@opErrorSlugTaken": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadSlug": "Link name: 3–64 characters a-z, 0-9, dash.",
+  "@opErrorBadSlug": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadDates": "The end is before the start.",
+  "@opErrorBadDates": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadProgram": "This preset can't make a program.",
+  "@opErrorBadProgram": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorProgramExists": "This program is already in the tournament.",
+  "@opErrorProgramExists": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorHasEntries": "The program has participants: remove them first.",
+  "@opErrorHasEntries": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorEntryExists": "This person is already in the program.",
+  "@opErrorEntryExists": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorAlreadyStarted": "The qualification has started: nothing can be changed.",
+  "@opErrorAlreadyStarted": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadTargets": "Wrong target or position.",
+  "@opErrorBadTargets": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadRole": "Unknown role.",
+  "@opErrorBadRole": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorJudgeScopeRequired": "A judge needs a program and targets.",
+  "@opErrorJudgeScopeRequired": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorNotFound": "Not found: maybe it was already removed.",
+  "@opErrorNotFound": {
+    "description": "T22: tournament constructor."
   }
 }

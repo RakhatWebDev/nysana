@@ -1311,6 +1311,378 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'No such tournament.'**
   String get opErrorUnknownTournament;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'New tournament'**
+  String get setupNewTitle;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Organizer'**
+  String get setupNewOrg;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (Russian)'**
+  String get setupNewNameRu;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (Kazakh)'**
+  String get setupNewNameKk;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Link name: a-z, 0-9, dash'**
+  String get setupNewSlug;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts (YYYY-MM-DD)'**
+  String get setupNewStarts;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends (YYYY-MM-DD)'**
+  String get setupNewEnds;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Venue'**
+  String get setupNewVenue;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get setupNewCreate;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in a name, the link name and both dates.'**
+  String get setupNewIncomplete;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs'**
+  String get setupTabPrograms;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Participants'**
+  String get setupTabEntries;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Targets'**
+  String get setupTabTargets;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges'**
+  String get setupTabStaff;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add program'**
+  String get setupAddProgram;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get setupAdd;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get setupSave;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get setupRemove;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'No programs yet. Add one from a preset.'**
+  String get setupNoPrograms;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'started'**
+  String get setupStarted;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The qualification has started: this program can\'t be changed.'**
+  String get setupStartedReadOnly;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no participants} =1{1 participant} other{{count} participants}}'**
+  String setupEntriesCount(int count);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'From a participant list'**
+  String get setupFromList;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add by Nysana ID'**
+  String get setupAddPerson;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'No participants yet.'**
+  String get setupNoEntries;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'No participant lists. Load one in «Lists».'**
+  String get setupNoLists;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {added}, already in {existing}, other sex {wrongSex}, no sex in the list {noSex}.'**
+  String setupListResult(int added, int existing, int wrongSex, int noSex);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Place in order, {count} per target'**
+  String setupPlaceInOrder(int count);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Target {number}'**
+  String setupTarget(int number);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Target number'**
+  String get setupTargetLabel;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Not placed'**
+  String get setupUnplaced;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign a judge'**
+  String get setupAddStaff;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody assigned yet.'**
+  String get setupNoStaff;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'targets {list}'**
+  String setupTargets(String list);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Targets of this judge'**
+  String get setupTargetsLabel;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Place the participants on targets first.'**
+  String get setupPlaceFirst;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a person'**
+  String get setupFindPerson;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana ID or name'**
+  String get setupFindPersonHint;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody found.'**
+  String get setupNobodyFound;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Men'**
+  String get setupCategoryMen;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Women'**
+  String get setupCategoryWomen;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Director'**
+  String get setupRoleDirector;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Head judge'**
+  String get setupRoleHeadJudge;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Judge'**
+  String get setupRoleJudge;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Secretary'**
+  String get setupRoleSecretary;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'draft'**
+  String get setupStatusDraft;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'entries open'**
+  String get setupStatusEntriesOpen;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'running'**
+  String get setupStatusRunning;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'closed'**
+  String get setupStatusClosed;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'archived'**
+  String get setupStatusArchived;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This link name is taken.'**
+  String get opErrorSlugTaken;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Link name: 3–64 characters a-z, 0-9, dash.'**
+  String get opErrorBadSlug;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The end is before the start.'**
+  String get opErrorBadDates;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This preset can\'t make a program.'**
+  String get opErrorBadProgram;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This program is already in the tournament.'**
+  String get opErrorProgramExists;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The program has participants: remove them first.'**
+  String get opErrorHasEntries;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This person is already in the program.'**
+  String get opErrorEntryExists;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The qualification has started: nothing can be changed.'**
+  String get opErrorAlreadyStarted;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong target or position.'**
+  String get opErrorBadTargets;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown role.'**
+  String get opErrorBadRole;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'A judge needs a program and targets.'**
+  String get opErrorJudgeScopeRequired;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found: maybe it was already removed.'**
+  String get opErrorNotFound;
 }
 
 class _AdminLocalizationsDelegate
