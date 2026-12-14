@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Каждая часть = миграционный PR, потом клиентский PR. Клиентский PR открывается только после того, как `migrate-cloud` применил миграцию к облаку (иначе веб, который выходит сам при мердже, шлёт колонки, которых нет, и сервер навсегда помечает строки `rejected`).
-- Миграции только расширяющие (`-- nysana:migration expand`), `schema_version` +0.1 за миграцию (сейчас `"4.9"`), pgTAP-тест на каждую в `supabase/tests/`.
+- Миграции только расширяющие (`-- nysana:migration expand`), `schema_version` — следующая минорная (`"4.10"`, `"4.11"` …; воркер сверяет точное значение — `server/worker/lib/src/config.dart` и тесты `worker_role`, `name_hide` правятся в той же миграции), pgTAP-тест на каждую в `supabase/tests/`.
 - Старые клиенты: блок `kind = 'match'` читается ими как `ends` (`BlockKind.fromWire`), это допустимо; неизвестная таблица в `training_pull` не должна валить синхронизацию (задача 1 — до первой новой таблицы).
 - Тексты — kk, ru, en сразу (`apps/nysana/lib/l10n/app_*.arb`); цвета только из `packages/ui` (тест-страж `no_color_literals_test.dart`).
 - Flutter 3.38.6 (как в CI); `dart format`, `flutter analyze`, `dart test` в `packages/sync`, `flutter test` в `apps/nysana`.
@@ -59,7 +59,7 @@
 **Interfaces:**
 - Produces (колонки): `training_block.kind ∈ {count, ends, match}`; `training_block.opponent_kind text check in ('person','virtual')`, `opponent_name text ≤ 100`, `opponent_person_id text ~ '^KZ-[0-9]{4,}$'`, `virtual_scenario text check in ('catch_up','pressure','hold','even')`, `virtual_level numeric(4,3) 0..1`, `start_diff smallint -20..20`, `shootoff_winner text check in ('me','opponent')`, `reflection_tags text[] ⊂ {'trailing','pressure','led_relaxed','target_panic','steady'}`, `routine_helped text check in ('yes','no','skipped')`, `reflection_note text ≤ 500`; `training_end.opponent_hits smallint 0..arrows`, `opponent_scores smallint[]` (длина = `arrows`, значения 0–10).
 - Правила: колонки соперника у блока не `match` — `null` (check); у `match` `opponent_kind` обязателен, `virtual_*` только при `virtual`; у подхода матча ровно одно из `opponent_hits`/`opponent_scores` по `scoring` блока, у остальных блоков оба `null` (`training_end_guard`); `training_end_guard` пускает подходы к `ends` и `match`.
-- `training_push`: новые колонки в insert и `on conflict do update` для `blocks` и `ends`; `schema_version` → `"5.0"`.
+- `training_push`: новые колонки в insert и `on conflict do update` для `blocks` и `ends`; `schema_version` → `"4.10"`.
 
 - [ ] pgTAP `training_match.test.sql` (по образцу `training_stance.test.sql`): матч с живым соперником и подходом `hits`+`opponent_hits` принят; матч на `zones` с `opponent_scores` принят; `opponent_hits` у блока `ends` → `training_invalid`; `opponent_hits > arrows` → `training_invalid`; `virtual_scenario` у `person` → `training_invalid`; `training_pull` отдаёт новые колонки; `kind` неизменяем (`training_block_kind_immutable` по-прежнему).
 - [ ] Прогнать `supabase test db` — падает.
@@ -125,7 +125,7 @@
 **Files:** Create `supabase/migrations/20261216000100_training_routine.sql`, `supabase/tests/training_routine.test.sql`
 
 **Interfaces:**
-- Produces: `training_routine (id uuid pk, owner_id, steps jsonb, anchor_phrase text ≤ 120, client_updated_at, deleted_at, server_seq, server_updated_at)`; `steps` — массив 1..8 объектов `{title: text 1..60, seconds: int 1..60 | null}` (check-функция); RLS и права как у `training_template`; `training_push` раздел `routines` (после `goals` в массивах ключей); `training_pull` отдаёт `routines`; `schema_version` `"5.1"`.
+- Produces: `training_routine (id uuid pk, owner_id, steps jsonb, anchor_phrase text ≤ 120, client_updated_at, deleted_at, server_seq, server_updated_at)`; `steps` — массив 1..8 объектов `{title: text 1..60, seconds: int 1..60 | null}` (check-функция); RLS и права как у `training_template`; `training_push` раздел `routines` (после `goals` в массивах ключей); `training_pull` отдаёт `routines`; `schema_version` `"4.11"`.
 - [ ] pgTAP: ритуал из 3 шагов принят и отдан pull-ом; 9 шагов, пустое `title`, `seconds 0` → `training_invalid`; чужой — не виден. Красный → миграция → зелёный; коммит, PR, мердж, ждать `migrate-cloud`. (Задача 1 уже в проде — старые клиенты пропустят `routines`.)
 
 ### Задача 7. Ритуал в дневнике
@@ -158,7 +158,7 @@
 **Files:** Create `supabase/migrations/20261217000100_training_drill_log.sql`, `supabase/tests/training_drill_log.test.sql`; Modify `model.dart` (`TrainingTable.drillLog`, wire `drill_log`), `diary.dart`; Test `packages/sync/test/unit/training_drill_log_test.dart`
 
 **Interfaces:**
-- Produces: таблица `training_drill_log (id uuid, owner_id, drill_id text ~ '^[a-z0-9_]{1,64}$', done_on date, session_id uuid null → training_session, client_updated_at, deleted_at, server_seq, server_updated_at)`, push/pull раздел `drill_log`, `schema_version` `"5.2"`; `TrainingDiary.logDrill(String drillId, {String? sessionId}) → Future<String>`, `drillLog({DateTime? since}) → Future<List<DrillLogEntry>>` (`DrillLogEntry { String id; String drillId; DateTime doneOn; String? sessionId; }`).
+- Produces: таблица `training_drill_log (id uuid, owner_id, drill_id text ~ '^[a-z0-9_]{1,64}$', done_on date, session_id uuid null → training_session, client_updated_at, deleted_at, server_seq, server_updated_at)`, push/pull раздел `drill_log`, `schema_version` `"4.12"`; `TrainingDiary.logDrill(String drillId, {String? sessionId}) → Future<String>`, `drillLog({DateTime? since}) → Future<List<DrillLogEntry>>` (`DrillLogEntry { String id; String drillId; DateTime doneOn; String? sessionId; }`).
 - [ ] pgTAP (принято, плохой `drill_id` → `training_invalid`, pull отдаёт) — красный → миграция → зелёный; **миграционный PR, мердж, ждать `migrate-cloud`**; затем тесты дневника → реализация → зелёный; коммит.
 
 ### Задача 11. Экран библиотеки
@@ -173,7 +173,7 @@
 
 **Files:** Create `supabase/migrations/20261218000100_training_mood_scale.sql`, `supabase/tests/training_mood_scale.test.sql`
 
-- Produces: `training_session.mood_before smallint 1..5`, `mood_after smallint 1..5`, push/pull; `schema_version` `"5.3"`.
+- Produces: `training_session.mood_before smallint 1..5`, `mood_after smallint 1..5`, push/pull; `schema_version` `"4.13"`.
 - [ ] pgTAP (1 и 5 приняты, 0 и 6 → `training_invalid`) — красный → миграция → зелёный; PR, мердж, ждать `migrate-cloud`.
 
 ### Задача 13. Журнал и статистика в `packages/sync`
