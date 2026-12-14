@@ -25,6 +25,17 @@ Future<void> _tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// The stance chip selected for the next end.
+String? _stance(WidgetTester tester) {
+  for (final s in ['standing', 'turning', 'kneeling']) {
+    final f = find.byKey(ValueKey('training-next-stance-$s'));
+    if (f.evaluate().isNotEmpty && tester.widget<ChoiceChip>(f).selected) {
+      return s;
+    }
+  }
+  return null;
+}
+
 String _total(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const ValueKey('training-total'))).data!;
 
@@ -207,13 +218,20 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    await pumpApp(tester, id: _signedIn(), location: '/training');
+    final store = MemoryTrainingStore();
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training',
+    );
     await tester.pumpAndSettle();
     await _tapKey(tester, 'training-start');
     await _tapKey(tester, 'training-target-orta_asia');
     await _tapText(tester, 'Начать блок');
     expect(find.text('«Орта Азия» · 40 м · по 7 в подходе'), findsOneWidget);
-    expect(find.text('Подход 1 из 9 · Стоя'), findsOneWidget);
+    expect(find.text('Подход 1 из 9'), findsOneWidget);
+    expect(_stance(tester), 'standing');
     expect(find.byKey(const ValueKey('training-zone-5')), findsOneWidget);
     expect(find.byKey(const ValueKey('training-zone-6')), findsNothing);
     for (var end = 0; end < 3; end++) {
@@ -222,7 +240,42 @@ void main() {
       }
     }
     expect(find.text('60/105 · попаданий: 18'), findsOneWidget);
-    expect(find.text('Подход 4 из 9 · С разворотом'), findsOneWidget);
+    expect(find.text('Подход 4 из 9'), findsOneWidget);
+    expect(_stance(tester), 'turning');
+
+    // Only kneeling today: the pick holds for the next ends.
+    await _tapKey(tester, 'training-next-stance-kneeling');
+    for (final z in [5, 5, 5, 5, 5, 5, 5]) {
+      await _tapKey(tester, 'training-zone-$z');
+    }
+    expect(find.text('Подход 5 из 9'), findsOneWidget);
+    expect(_stance(tester), 'kneeling');
+
+    // The first end was standing; it is fixed to turning in its sheet.
+    final firstEnd = find.byWidgetPredicate(
+      (w) => w is ActionChip && (w.label as Text).data == '20',
+    );
+    await tester.tap(firstEnd.first);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(const ValueKey('training-end-stance-standing')),
+          )
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const ValueKey('training-end-stance-turning')));
+    await tester.pumpAndSettle();
+    final ends = await store.rows('u1', TrainingTable.ends);
+    ends.sort(
+      (a, b) =>
+          (a.data['position']! as int).compareTo(b.data['position']! as int),
+    );
+    expect(
+      [for (final e in ends) e.data['stance']],
+      ['turning', null, null, 'kneeling'],
+    );
   });
 
   testWidgets('own target: a name, hit or miss', (tester) async {
