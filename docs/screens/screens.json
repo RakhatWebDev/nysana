@@ -27,7 +27,7 @@
     {"id": "ward", "lane": "profile", "col": 9, "row": 1, "title": "Подопечный", "route": "/me/person/:id", "status": "built", "shot": "m_ward", "note": "Профиль, публичная страница, турниры подопечного."},
     {"id": "claim", "lane": "profile", "col": 4, "row": 1, "title": "Код с карточки аккредитации", "route": "/c/:code", "status": "built", "shot": "g_claim", "note": "QR с карточки: забрать профиль себе."},
     {"id": "notfound", "lane": "profile", "col": 1, "row": 1, "title": "Нет такой страницы", "route": "любой неизвестный", "status": "built", "shot": "g_404"},
-    {"id": "handover", "lane": "profile", "col": 10, "row": 1, "title": "Передать профиль (18 лет)", "status": "planned", "task": "T19", "note": "QR или код для выросшего подопечного. Делается в треде «Закрыть оставшиеся задачи карты системы»."},
+    {"id": "handover", "lane": "profile", "col": 10, "row": 1, "title": "Передать профиль (18 лет)", "route": "/me/person/:id", "kind": "state", "status": "built", "task": "T19", "shot": "m_ward_handover", "note": "Подопечному 18+: «Показать код» — одноразовый QR и код; выросший сканирует (/c/:code) и забирает профиль, управление заканчивается."},
     {"id": "trophies", "lane": "profile", "col": 10, "title": "Трофеи и значки", "status": "planned", "task": "T17", "note": "Медали 1–3 и значок участника большого турнира в профиле."},
 
     {"id": "tournaments", "lane": "tourn", "col": 1, "title": "Турниры", "route": "/tournaments", "status": "built", "shot": "g_tournaments"},
@@ -92,7 +92,7 @@
   "edges": [
     ["launch", "home"], ["home", "tournaments", "вкладка"], ["home", "league", "вкладка"], ["home", "training", "вкладка"], ["home", "me_guest", "вкладка"],
     ["me_guest", "signin"], ["signin", "signin_code"], ["signin_code", "find_self", "первый вход"], ["signin_code", "me"], ["find_self", "me"],
-    ["me", "edit"], ["me", "wards"], ["me", "public"], ["wards", "ward_new"], ["wards", "ward"], ["ward", "edit"], ["ward", "mytourn", "турнир подопечного"], ["ward", "handover"], ["me", "trophies"],
+    ["me", "edit"], ["me", "wards"], ["me", "public"], ["wards", "ward_new"], ["wards", "ward"], ["ward", "edit"], ["ward", "mytourn", "турнир подопечного"], ["ward", "handover", "18+"], ["handover", "claim", "сканирует"], ["me", "trophies"],
     ["claim", "signin"], ["claim", "me"], ["notfound", "home"],
     ["tournaments", "tournament"], ["tournament", "tourn_grid"], ["tourn_grid", "tourn_results"], ["tournament", "mytourn"], ["mytourn", "signin"],
     ["training", "block_sheet", "Начать тренировку"], ["block_sheet", "session"], ["session", "timer"], ["session", "end_edit"], ["session", "change_dist"], ["session", "delete_confirm"], ["session", "finish"], ["finish", "session_done"],
