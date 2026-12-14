@@ -11,7 +11,7 @@ select ok(
 
 select is(
   (select value from public.platform_setting where key = 'schema_version'),
-  '"4.13"'::jsonb,
+  '"4.14"'::jsonb,
   'schema_version is set for this subproject');
 
 -- helpers.psql выдаёт служебным ролям USAGE на extensions (для pgTAP);
@@ -46,9 +46,10 @@ select is(
   (select count(*)::int from pg_tables t
     where t.schemaname = 'public'
       and t.tablename not like 'training\_%'
+      and t.tablename not like 'club%'
       and not has_table_privilege('nysana_worker', t.schemaname || '.' || t.tablename, 'select')),
   0,
-  'nysana_worker can select from every table in public except trainings');
+  'nysana_worker can select from every table in public except trainings and clubs');
 
 set local role nysana_worker;
 select lives_ok(

@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(6);
+select plan(5);
 
 -- Самочувствие 1–5 до и после тренировки (20261218000100, волна 2,
 -- часть 4): training_session.mood_before / mood_after через push/pull.
@@ -57,9 +57,6 @@ select is(pg_temp.reasons(pg_temp.push('a', jsonb_build_object('sessions',
 select is((select x -> 'row' ->> 'mood_after' from jsonb_array_elements(pg_temp.pull('a') -> 'rows') x
             where x ->> 'table' = 'sessions' and x -> 'row' ->> 'id' = pg_temp.w('s1')::text),
   '5', 'training_pull gives the scale back');
-
-select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.13"'::jsonb, 'schema 4.13');
 
 select * from finish();
 rollback;
