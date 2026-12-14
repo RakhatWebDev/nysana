@@ -2257,5 +2257,145 @@
   "trainingPhotoNotYet": "The photo hasn't arrived yet",
   "@trainingPhotoNotYet": {
     "description": "The file is not on this phone and the server can't be reached or doesn't have it yet."
-  }
+  },
+  "judgeTitle": "Judging",
+  "judgeEmpty": "No judge assignments",
+  "judgeEmptyHint": "The organiser assigns judges to targets in the tournament constructor.",
+  "judgeTargets": "Targets: {targets}",
+  "@judgeTargets": {
+    "placeholders": {
+      "targets": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeNoPrograms": "No programmes in this assignment yet.",
+  "judgeArchersCount": "{count, plural, =0{No archers on your targets} =1{1 archer on your targets} other{{count} archers on your targets}}",
+  "@judgeArchersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeStageStarted": "Running",
+  "judgeStageWaiting": "Not started",
+  "judgeStageClosed": "Closed",
+  "judgeEndNotSent": "Not sent",
+  "judgeEndSent": "Sent, not official",
+  "judgeEndConfirmed": "Accepted by the server",
+  "judgeEndPublished": "Published",
+  "judgeEndQuarantined": "With the head judge for review",
+  "judgeEndRejected": "Rejected",
+  "judgeEndConflict": "Conflict with another entry",
+  "judgeEndHeadJudge": "Needs the head judge",
+  "judgeEndDiverged": "Differs from the server",
+  "judgeErrOffline": "No connection. Work starts once the phone is online; ends you enter later are kept on the phone.",
+  "judgeErrWeb": "Ends are entered in the Android app; the website only shows your targets.",
+  "judgeErrNotAssigned": "You are not assigned to these targets any more. Ask the head judge.",
+  "judgeErrEnded": "The tournament is over.",
+  "judgeErrUpdate": "Update the app to judge in this tournament.",
+  "judgeErrDeviceRevoked": "This phone was revoked by the head judge. Entry is closed.",
+  "judgeErrLeaseRevoked": "The head judge ended your work. Entry is closed.",
+  "judgeErrSignedOut": "Sign in again.",
+  "judgeErrOther": "Could not start: {code}",
+  "@judgeErrOther": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeNotFound": "This assignment is gone",
+  "judgeMyTargets": "My targets",
+  "judgeSyncNow": "Send now",
+  "judgeEndsFormat": "{ends} ends × {arrows} arrows",
+  "@judgeEndsFormat": {
+    "placeholders": {
+      "ends": {
+        "type": "int"
+      },
+      "arrows": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeUnsent": "{count, plural, =1{1 end waiting to be sent} other{{count} ends waiting to be sent}}",
+  "@judgeUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeStartHint": "Start work on this phone: it is registered as your device and the head judge sees who enters ends.",
+  "judgeStartWork": "Start work",
+  "judgeStageNotStartedHint": "The head judge has not started the stage yet. Pull down to refresh.",
+  "judgeStageClosedHint": "Scoring of this stage is closed.",
+  "judgeTarget": "Target {no}",
+  "@judgeTarget": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeTotal": "Total {total}",
+  "@judgeTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeTapToEnter": "Tap to enter end {end}",
+  "@judgeTapToEnter": {
+    "placeholders": {
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeEndProblem": "End {end}: {status}",
+  "@judgeEndProblem": {
+    "placeholders": {
+      "end": {
+        "type": "int"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeEndOf": "End {end} of {ends}",
+  "@judgeEndOf": {
+    "placeholders": {
+      "end": {
+        "type": "int"
+      },
+      "ends": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeArrow": "Arrow {n}",
+  "@judgeArrow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeMiss": "Miss",
+  "judgeHit": "Hit",
+  "judgeSaveEnd": "Save end",
+  "judgeProfileHint": "{count, plural, =1{1 tournament: your targets and end entry} other{{count} tournaments: your targets and end entry}}",
+  "@judgeProfileHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeReasonRestart": "start work again and re-enter the end"
 }

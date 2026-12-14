@@ -1642,4 +1642,201 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get trainingPhotoNotYet => 'Фото ещё не загрузилось';
+
+  @override
+  String get judgeTitle => 'Судейство';
+
+  @override
+  String get judgeEmpty => 'Нет судейских назначений';
+
+  @override
+  String get judgeEmptyHint =>
+      'Судей на мишени назначает организатор в конструкторе турнира.';
+
+  @override
+  String judgeTargets(String targets) {
+    return 'Мишени: $targets';
+  }
+
+  @override
+  String get judgeNoPrograms => 'В назначении пока нет программ.';
+
+  @override
+  String judgeArchersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count лучников на ваших мишенях',
+      few: '$count лучника на ваших мишенях',
+      one: '$count лучник на ваших мишенях',
+      zero: 'На ваших мишенях никого',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeStageStarted => 'Идёт';
+
+  @override
+  String get judgeStageWaiting => 'Не начат';
+
+  @override
+  String get judgeStageClosed => 'Закрыт';
+
+  @override
+  String get judgeEndNotSent => 'Не отправлен';
+
+  @override
+  String get judgeEndSent => 'Отправлен, неофициально';
+
+  @override
+  String get judgeEndConfirmed => 'Принят сервером';
+
+  @override
+  String get judgeEndPublished => 'Опубликован';
+
+  @override
+  String get judgeEndQuarantined => 'На проверке у главного судьи';
+
+  @override
+  String get judgeEndRejected => 'Отклонён';
+
+  @override
+  String get judgeEndConflict => 'Конфликт с другой записью';
+
+  @override
+  String get judgeEndHeadJudge => 'Нужен главный судья';
+
+  @override
+  String get judgeEndDiverged => 'Расходится с сервером';
+
+  @override
+  String get judgeErrOffline =>
+      'Нет связи. Работа начинается, когда телефон в сети; подходы потом хранятся на телефоне.';
+
+  @override
+  String get judgeErrWeb =>
+      'Подходы вводятся в приложении на Android; на сайте видны только мишени.';
+
+  @override
+  String get judgeErrNotAssigned =>
+      'Вы больше не назначены на эти мишени. Обратитесь к главному судье.';
+
+  @override
+  String get judgeErrEnded => 'Турнир окончен.';
+
+  @override
+  String get judgeErrUpdate =>
+      'Обновите приложение, чтобы судить в этом турнире.';
+
+  @override
+  String get judgeErrDeviceRevoked =>
+      'Главный судья отозвал этот телефон. Ввод закрыт.';
+
+  @override
+  String get judgeErrLeaseRevoked =>
+      'Главный судья завершил вашу работу. Ввод закрыт.';
+
+  @override
+  String get judgeErrSignedOut => 'Войдите снова.';
+
+  @override
+  String judgeErrOther(String code) {
+    return 'Не получилось начать: $code';
+  }
+
+  @override
+  String get judgeNotFound => 'Этого назначения больше нет';
+
+  @override
+  String get judgeMyTargets => 'Мои мишени';
+
+  @override
+  String get judgeSyncNow => 'Отправить сейчас';
+
+  @override
+  String judgeEndsFormat(int ends, int arrows) {
+    return '$ends подходов × $arrows стрел';
+  }
+
+  @override
+  String judgeUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count подходов ждут отправки',
+      few: '$count подхода ждут отправки',
+      one: '$count подход ждёт отправки',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeStartHint =>
+      'Начните работу на этом телефоне: он станет вашим устройством, и главный судья видит, кто вводит подходы.';
+
+  @override
+  String get judgeStartWork => 'Начать работу';
+
+  @override
+  String get judgeStageNotStartedHint =>
+      'Главный судья ещё не начал этап. Потяните вниз, чтобы обновить.';
+
+  @override
+  String get judgeStageClosedHint => 'Ввод на этом этапе закрыт.';
+
+  @override
+  String judgeTarget(int no) {
+    return 'Мишень $no';
+  }
+
+  @override
+  String judgeTotal(int total) {
+    return 'Сумма $total';
+  }
+
+  @override
+  String judgeTapToEnter(int end) {
+    return 'Нажмите, чтобы ввести подход $end';
+  }
+
+  @override
+  String judgeEndProblem(int end, String status) {
+    return 'Подход $end: $status';
+  }
+
+  @override
+  String judgeEndOf(int end, int ends) {
+    return 'Подход $end из $ends';
+  }
+
+  @override
+  String judgeArrow(int n) {
+    return 'Стрела $n';
+  }
+
+  @override
+  String get judgeMiss => 'Мимо';
+
+  @override
+  String get judgeHit => 'Попал';
+
+  @override
+  String get judgeSaveEnd => 'Записать подход';
+
+  @override
+  String judgeProfileHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count турниров: ваши мишени и ввод подходов',
+      few: '$count турнира: ваши мишени и ввод подходов',
+      one: '$count турнир: ваши мишени и ввод подходов',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeReasonRestart =>
+      'начните работу снова и введите подход ещё раз';
 }

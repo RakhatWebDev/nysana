@@ -86,8 +86,8 @@
     {"id": "coach_task", "lane": "coach", "col": 4, "title": "Задание ученику", "status": "planned", "task": "T21"},
     {"id": "my_tasks", "lane": "coach", "col": 5, "title": "Задания от тренера", "status": "planned", "task": "T21", "note": "Сторона ученика."},
 
-    {"id": "judge_login", "lane": "judge", "col": 2, "title": "Вход судьи", "status": "planned", "task": "T22"},
-    {"id": "judge_target", "lane": "judge", "col": 3, "title": "Ввод счёта по мишени", "status": "planned", "task": "T22"},
+    {"id": "judge_login", "lane": "judge", "col": 2, "title": "Судейство", "route": "/judge", "status": "built", "task": "T22", "shot": "j_home", "note": "Из профиля, только у назначенного судьи: турниры, мишени, программы и их этап (ждёт, идёт, закрыт)."},
+    {"id": "judge_target", "lane": "judge", "col": 3, "title": "Мои мишени: ввод подходов", "route": "/judge/:assignment/:competition", "status": "built", "task": "T22", "shot": "j_targets", "note": "«Начать работу» (устройство и смена), лучники на мишенях, подход итогом (Калкан) или по стрелам (Пута, Жамбы), очередь без сети, статус каждого подхода."},
     {"id": "judge_match", "lane": "judge", "col": 4, "title": "Матч сетки: ввод", "status": "planned", "task": "T22"},
     {"id": "constructor", "lane": "judge", "col": 5, "title": "Конструктор турнира", "status": "built", "task": "T22", "shot": "a_constructor", "note": "Админка: новый турнир, программы из пресетов, участники из списка, раздача по мишеням, судьи на мишенях."},
     {"id": "hj_console", "lane": "judge", "col": 6, "title": "Пульт главного судьи", "status": "built", "task": "T22", "shot": "a_console", "note": "Админка: правила, старт, ход по мишеням, жребий, закрытие ввода, проверка, утверждение, публикация квалификации."}
@@ -106,6 +106,6 @@
     ["club", "comp_setup"], ["comp_setup", "comp"], ["comp", "comp_score"], ["comp", "comp_shootoff"], ["comp", "comp_finished"], ["club", "comp_result"], ["comp_finished", "member_copy"], ["club", "club_news"],
     ["league", "league_table"], ["league_table", "league_tour"],
     ["club", "coach_students"], ["coach_students", "coach_student"], ["coach_student", "coach_task"], ["coach_task", "my_tasks"],
-    ["tournament", "judge_login"], ["judge_login", "judge_target"], ["judge_target", "judge_match"], ["judge_match", "constructor"], ["constructor", "hj_console"]
+    ["me", "judge_login"], ["judge_login", "judge_target"], ["judge_target", "judge_match"], ["judge_match", "constructor"], ["constructor", "hj_console"]
   ]
 }

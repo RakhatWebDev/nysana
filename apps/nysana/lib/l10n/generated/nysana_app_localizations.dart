@@ -2988,6 +2988,288 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'The photo hasn\'t arrived yet'**
   String get trainingPhotoNotYet;
+
+  /// No description provided for @judgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Judging'**
+  String get judgeTitle;
+
+  /// No description provided for @judgeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No judge assignments'**
+  String get judgeEmpty;
+
+  /// No description provided for @judgeEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The organiser assigns judges to targets in the tournament constructor.'**
+  String get judgeEmptyHint;
+
+  /// No description provided for @judgeTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'Targets: {targets}'**
+  String judgeTargets(String targets);
+
+  /// No description provided for @judgeNoPrograms.
+  ///
+  /// In en, this message translates to:
+  /// **'No programmes in this assignment yet.'**
+  String get judgeNoPrograms;
+
+  /// No description provided for @judgeArchersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No archers on your targets} =1{1 archer on your targets} other{{count} archers on your targets}}'**
+  String judgeArchersCount(int count);
+
+  /// No description provided for @judgeStageStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get judgeStageStarted;
+
+  /// No description provided for @judgeStageWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get judgeStageWaiting;
+
+  /// No description provided for @judgeStageClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get judgeStageClosed;
+
+  /// No description provided for @judgeEndNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get judgeEndNotSent;
+
+  /// No description provided for @judgeEndSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent, not official'**
+  String get judgeEndSent;
+
+  /// No description provided for @judgeEndConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted by the server'**
+  String get judgeEndConfirmed;
+
+  /// No description provided for @judgeEndPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Published'**
+  String get judgeEndPublished;
+
+  /// No description provided for @judgeEndQuarantined.
+  ///
+  /// In en, this message translates to:
+  /// **'With the head judge for review'**
+  String get judgeEndQuarantined;
+
+  /// No description provided for @judgeEndRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get judgeEndRejected;
+
+  /// No description provided for @judgeEndConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict with another entry'**
+  String get judgeEndConflict;
+
+  /// No description provided for @judgeEndHeadJudge.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs the head judge'**
+  String get judgeEndHeadJudge;
+
+  /// No description provided for @judgeEndDiverged.
+  ///
+  /// In en, this message translates to:
+  /// **'Differs from the server'**
+  String get judgeEndDiverged;
+
+  /// No description provided for @judgeErrOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Work starts once the phone is online; ends you enter later are kept on the phone.'**
+  String get judgeErrOffline;
+
+  /// No description provided for @judgeErrWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends are entered in the Android app; the website only shows your targets.'**
+  String get judgeErrWeb;
+
+  /// No description provided for @judgeErrNotAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not assigned to these targets any more. Ask the head judge.'**
+  String get judgeErrNotAssigned;
+
+  /// No description provided for @judgeErrEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The tournament is over.'**
+  String get judgeErrEnded;
+
+  /// No description provided for @judgeErrUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app to judge in this tournament.'**
+  String get judgeErrUpdate;
+
+  /// No description provided for @judgeErrDeviceRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone was revoked by the head judge. Entry is closed.'**
+  String get judgeErrDeviceRevoked;
+
+  /// No description provided for @judgeErrLeaseRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'The head judge ended your work. Entry is closed.'**
+  String get judgeErrLeaseRevoked;
+
+  /// No description provided for @judgeErrSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again.'**
+  String get judgeErrSignedOut;
+
+  /// No description provided for @judgeErrOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start: {code}'**
+  String judgeErrOther(String code);
+
+  /// No description provided for @judgeNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This assignment is gone'**
+  String get judgeNotFound;
+
+  /// No description provided for @judgeMyTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'My targets'**
+  String get judgeMyTargets;
+
+  /// No description provided for @judgeSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get judgeSyncNow;
+
+  /// No description provided for @judgeEndsFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'{ends} ends × {arrows} arrows'**
+  String judgeEndsFormat(int ends, int arrows);
+
+  /// No description provided for @judgeUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 end waiting to be sent} other{{count} ends waiting to be sent}}'**
+  String judgeUnsent(int count);
+
+  /// No description provided for @judgeStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start work on this phone: it is registered as your device and the head judge sees who enters ends.'**
+  String get judgeStartHint;
+
+  /// No description provided for @judgeStartWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Start work'**
+  String get judgeStartWork;
+
+  /// No description provided for @judgeStageNotStartedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The head judge has not started the stage yet. Pull down to refresh.'**
+  String get judgeStageNotStartedHint;
+
+  /// No description provided for @judgeStageClosedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scoring of this stage is closed.'**
+  String get judgeStageClosedHint;
+
+  /// No description provided for @judgeTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target {no}'**
+  String judgeTarget(int no);
+
+  /// No description provided for @judgeTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total {total}'**
+  String judgeTotal(int total);
+
+  /// No description provided for @judgeTapToEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to enter end {end}'**
+  String judgeTapToEnter(int end);
+
+  /// No description provided for @judgeEndProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'End {end}: {status}'**
+  String judgeEndProblem(int end, String status);
+
+  /// No description provided for @judgeEndOf.
+  ///
+  /// In en, this message translates to:
+  /// **'End {end} of {ends}'**
+  String judgeEndOf(int end, int ends);
+
+  /// No description provided for @judgeArrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow {n}'**
+  String judgeArrow(int n);
+
+  /// No description provided for @judgeMiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Miss'**
+  String get judgeMiss;
+
+  /// No description provided for @judgeHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Hit'**
+  String get judgeHit;
+
+  /// No description provided for @judgeSaveEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Save end'**
+  String get judgeSaveEnd;
+
+  /// No description provided for @judgeProfileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tournament: your targets and end entry} other{{count} tournaments: your targets and end entry}}'**
+  String judgeProfileHint(int count);
+
+  /// No description provided for @judgeReasonRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'start work again and re-enter the end'**
+  String get judgeReasonRestart;
 }
 
 class _NysanaAppLocalizationsDelegate
