@@ -635,4 +635,48 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get shownToast => 'Есім қайта көрсетіледі';
+
+  @override
+  String get personAnonymize => 'Иесіздендіру';
+
+  @override
+  String personAnonymizedSince(String date, String email) {
+    return '$date иесіздендірілді · $email';
+  }
+
+  @override
+  String personAnonymizedReason(String reason) {
+    return 'Негіз: $reason';
+  }
+
+  @override
+  String anonymizeTitle(String name) {
+    return '$name иесіздендіру керек пе?';
+  }
+
+  @override
+  String get anonymizeMessage =>
+      'Мұны қайтару мүмкін емес. Аты-жөні, туған күні, елі, құжаттары мен QR-кодтары өшіріледі. Жаттығулары, клубтардағы мүшелігі және қосымшаға кіруі жойылады. Турнир нәтижелері қалады: кестелерде «Қатысушы № N» тұрады. Біріктірілген көшірмелерге де қатысты.';
+
+  @override
+  String get anonymizeReasonLabel => 'Негіз: өтініш қайдан келді, есімсіз';
+
+  @override
+  String anonymizeConfirmLabel(String no) {
+    return 'Растау үшін $no теріңіз';
+  }
+
+  @override
+  String get anonymizedToast => 'Адам иесіздендірілді';
+
+  @override
+  String get opErrorAnonymizeInvalid =>
+      'Негізді көрсетіңіз, 200 таңбаға дейін.';
+
+  @override
+  String get opErrorAnonymizeConfirm => 'Нөмір қате терілді.';
+
+  @override
+  String get opErrorAnonymizeStaff =>
+      'Бұл платформа қызметкері: алдымен оны операторлардан алып тастаңыз.';
 }

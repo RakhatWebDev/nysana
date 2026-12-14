@@ -54,4 +54,11 @@ final class UnconfiguredOperatorRepository implements OperatorRepository {
     required bool hidden,
     String? note,
   }) async => const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> anonymize(
+    String personId, {
+    required String reason,
+    required String confirmNo,
+  }) async => const OpFailed(_no);
 }

@@ -123,6 +123,22 @@ final class SupabaseOperatorRepository implements OperatorRepository {
     );
   }
 
+  @override
+  Future<OpResult<void>> anonymize(
+    String personId, {
+    required String reason,
+    required String confirmNo,
+  }) => _guard(
+    () => _client.rpc<void>(
+      'operator_anonymize_person',
+      params: {
+        'p_person': personId,
+        'p_reason': reason.trim(),
+        'p_confirm_no': confirmNo.trim(),
+      },
+    ),
+  );
+
   Future<OpResult<T>> _guard<T>(Future<T> Function() call) async {
     try {
       return OpOk(await call());
@@ -166,6 +182,9 @@ const _raised = <String, OpError>{
   'unknown_list': OpError.unknownList,
   'profile_owned': OpError.profileOwned,
   'hide_invalid': OpError.hideInvalid,
+  'anonymize_invalid': OpError.anonymizeInvalid,
+  'anonymize_confirm': OpError.anonymizeConfirm,
+  'anonymize_staff': OpError.anonymizeStaff,
 };
 
 /// The file row a list import failed on: the server puts it in `detail`.

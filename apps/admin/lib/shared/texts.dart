@@ -32,6 +32,9 @@ extension AdminTexts on AdminLocalizations {
     OpError.unknownList => opErrorUnknownList,
     OpError.profileOwned => opErrorProfileOwned,
     OpError.hideInvalid => opErrorHideInvalid,
+    OpError.anonymizeInvalid => opErrorAnonymizeInvalid,
+    OpError.anonymizeConfirm => opErrorAnonymizeConfirm,
+    OpError.anonymizeStaff => opErrorAnonymizeStaff,
     OpError.unknown => opErrorUnknown,
   };
 

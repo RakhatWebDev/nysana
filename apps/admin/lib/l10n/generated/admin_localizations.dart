@@ -1191,6 +1191,72 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Name shown again'**
   String get shownToast;
+
+  /// No description provided for @personAnonymize.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymize'**
+  String get personAnonymize;
+
+  /// No description provided for @personAnonymizedSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymized on {date} · {email}'**
+  String personAnonymizedSince(String date, String email);
+
+  /// No description provided for @personAnonymizedReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String personAnonymizedReason(String reason);
+
+  /// No description provided for @anonymizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymize {name}?'**
+  String anonymizeTitle(String name);
+
+  /// No description provided for @anonymizeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Name, birth date, country, documents and QR codes are wiped. Trainings, club memberships and the app login are deleted. Tournament results stay: tables show «Participant No. N». Merged duplicates are included.'**
+  String get anonymizeMessage;
+
+  /// No description provided for @anonymizeReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: where the request came from, no name'**
+  String get anonymizeReasonLabel;
+
+  /// No description provided for @anonymizeConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {no} to confirm'**
+  String anonymizeConfirmLabel(String no);
+
+  /// No description provided for @anonymizedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Person anonymized'**
+  String get anonymizedToast;
+
+  /// No description provided for @opErrorAnonymizeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a reason, up to 200 characters.'**
+  String get opErrorAnonymizeInvalid;
+
+  /// No description provided for @opErrorAnonymizeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The number does not match.'**
+  String get opErrorAnonymizeConfirm;
+
+  /// No description provided for @opErrorAnonymizeStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'This is platform staff: remove them from operators first.'**
+  String get opErrorAnonymizeStaff;
 }
 
 class _AdminLocalizationsDelegate

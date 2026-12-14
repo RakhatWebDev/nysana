@@ -89,4 +89,14 @@ final class FakeOperatorRepository implements OperatorRepository {
     calls.add('setNameHidden($personId, hidden: $hidden, note: $note)');
     return commandResult;
   }
+
+  @override
+  Future<OpResult<void>> anonymize(
+    String personId, {
+    required String reason,
+    required String confirmNo,
+  }) async {
+    calls.add('anonymize($personId, reason: $reason, confirm: $confirmNo)');
+    return commandResult;
+  }
 }
