@@ -126,6 +126,71 @@ void main() {
     },
   );
 
+  test(
+    'a match from the diary is accepted and reaches another phone',
+    () async {
+      final a = await sb.newUser('matcher');
+      final (ch1, store1) = await phone(a);
+      final (ch2, store2) = await phone(a);
+      final diary = TrainingDiary(
+        ownerId: a.id,
+        store: store1,
+        channel: ch1,
+        autoSync: false,
+      );
+      addTearDown(diary.close);
+      final s = await diary.startSession();
+      final virtual = await diary.addMatch(
+        s,
+        MatchSetup(
+          block: BlockSetup.forTarget(
+            'jamby',
+          ).copyWith(plannedEnds: () => null),
+          opponent: OpponentKind.virtual,
+          scenario: MatchScenario.catchUp,
+          level: 0.6123,
+          startDiff: -3,
+        ),
+      );
+      await diary.addMatchEnd(virtual, hits: 4, opponentHits: 3);
+      final person = await diary.addMatch(
+        s,
+        MatchSetup(
+          block: BlockSetup.forTarget('qalqan_tr'),
+          opponent: OpponentKind.person,
+          opponentName: 'Ерлан',
+          opponentPersonId: 'KZ-10001',
+        ),
+      );
+      await diary.addMatchEnd(
+        person,
+        scores: [2, 1, 0, 1, 1, 0, 0, 2, 1],
+        opponentScores: [1, 1, 1, 0, 2, 0, 0, 0, 1],
+      );
+      await diary.setShootoffWinner(person, MatchSide.opponent);
+      final r = await diary.sync();
+      expect(r!.rejected, isEmpty);
+      expect(r.offline, isFalse);
+
+      await ch2.sync();
+      final other = TrainingDiary(
+        ownerId: a.id,
+        store: store2,
+        channel: ch2,
+        autoSync: false,
+      );
+      addTearDown(other.close);
+      final blocks = (await other.session(s))!.blocks;
+      expect(blocks.map((b) => b.kind), [BlockKind.match, BlockKind.match]);
+      expect(blocks[0].scenario, MatchScenario.catchUp);
+      expect(blocks[0].level, 0.612);
+      expect(matchScore(blocks[0]).diff, -2);
+      expect(blocks[1].opponentPersonId, 'KZ-10001');
+      expect(blocks[1].shootoffWinner, MatchSide.opponent);
+      expect(blocks[1].ends.single.opponentScores, [1, 1, 1, 0, 2, 0, 0, 0, 1]);
+    },
+  );
+
   test('the server refuses bad rows one by one and keeps the rest', () async {
     final a = await sb.newUser('trainer');
     final (ch, store) = await phone(a);

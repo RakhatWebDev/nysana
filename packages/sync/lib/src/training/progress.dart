@@ -217,7 +217,7 @@ TrainingProgress computeTrainingProgress(
       continue;
     }
     for (final b in v.blocks) {
-      if (b.kind != BlockKind.ends || b.ends.isEmpty) continue;
+      if (!b.isScored || b.ends.isEmpty) continue;
       final key = ProgressKey(
         targetKey: b.target?.key,
         label: b.target == null ? (b.disciplineKey ?? b.disciplineLabel) : null,
