@@ -7,6 +7,7 @@ import 'channel.dart';
 import 'match.dart';
 import 'model.dart';
 import 'progress.dart';
+import 'routine.dart';
 import 'store.dart';
 import 'targets.dart';
 
@@ -924,6 +925,61 @@ final class TrainingDiary {
     await _channel.save(TrainingTable.ends, {
       ...e.data,
       'stance': stance?.name,
+    });
+    _changed();
+  }
+
+  /// Ритуал стрелка: последний по времени правки неудалённый; нет —
+  /// `null`.
+  Future<Routine?> routine() async {
+    TrainingRow? last;
+    for (final r in await _store.rows(ownerId, TrainingTable.routines)) {
+      if (r.deleted) continue;
+      if (last == null || r.clientUpdatedAt.isAfter(last.clientUpdatedAt)) {
+        last = r;
+      }
+    }
+    if (last == null) return null;
+    final steps = switch (last.data['steps']) {
+      final List<Object?> l => [
+        for (final x in l)
+          if (RoutineStep.fromWire(x) case final s?) s,
+      ],
+      _ => const <RoutineStep>[],
+    };
+    return Routine(
+      id: last.key,
+      steps: steps,
+      anchorPhrase: last.data['anchor_phrase'] as String?,
+    );
+  }
+
+  /// Сохраняет ритуал: [steps] (1–8, название 1–60 символов, секунды 1–60
+  /// или нет) и фразу-якорь [anchor] (пустая — нет). Ритуал один: правится
+  /// та же строка.
+  Future<void> saveRoutine(List<RoutineStep> steps, String? anchor) async {
+    if (steps.length < minRoutineSteps || steps.length > maxRoutineSteps) {
+      throw ArgumentError('routine: $minRoutineSteps..$maxRoutineSteps steps');
+    }
+    final clean = <Map<String, Object?>>[];
+    for (final s in steps) {
+      final title = s.title.trim();
+      if (title.isEmpty || title.length > maxRoutineStepTitleLength) {
+        throw ArgumentError(
+          'routine step title: 1..$maxRoutineStepTitleLength',
+        );
+      }
+      final sec = s.seconds;
+      if (sec != null && (sec < 1 || sec > maxRoutineStepSeconds)) {
+        throw ArgumentError('routine step seconds: 1..$maxRoutineStepSeconds');
+      }
+      clean.add(RoutineStep(title: title, seconds: sec).toWire());
+    }
+    final current = await routine();
+    await _channel.save(TrainingTable.routines, {
+      'id': current?.id ?? _newId(),
+      'steps': clean,
+      'anchor_phrase': _clip(anchor, maxAnchorPhraseLength),
     });
     _changed();
   }

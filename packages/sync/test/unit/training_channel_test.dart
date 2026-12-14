@@ -149,7 +149,7 @@ void channelContract(Future<TrainingStore> Function() open) {
   );
 
   test('pull skips rows of unknown tables and moves the cursor', () async {
-    server.putForeign(owner, 'routines', 'r1');
+    server.putForeign(owner, 'x_future', 'r1');
     await device(store).save(TrainingTable.sessions, session('s1'));
     await ch.sync();
     final r = await ch.sync();
@@ -191,7 +191,7 @@ void channelContract(Future<TrainingStore> Function() open) {
 
   test('push ignores rejections of unknown tables', () async {
     server.extraRejection = (
-      table: 'routines',
+      table: 'x_future',
       id: 'r1',
       reason: 'training_invalid',
     );

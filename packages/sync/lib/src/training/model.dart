@@ -6,7 +6,8 @@ enum TrainingTable {
   sessions,
   blocks,
   ends,
-  goals;
+  goals,
+  routines;
 
   /// Имя раздела в `p_changes` и в ответе `training_pull`.
   String get wire => name;

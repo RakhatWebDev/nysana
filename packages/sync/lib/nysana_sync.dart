@@ -27,6 +27,7 @@ export 'src/training/transport.dart';
 export 'src/training/channel.dart';
 export 'src/training/diary.dart';
 export 'src/training/match.dart';
+export 'src/training/routine.dart';
 export 'src/training/virtual_opponent.dart';
 export 'src/training/targets.dart';
 export 'src/training/progress.dart';

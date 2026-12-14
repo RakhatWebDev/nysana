@@ -191,6 +191,42 @@ void main() {
     },
   );
 
+  test(
+    'a routine from the diary is accepted and reaches another phone',
+    () async {
+      final a = await sb.newUser('ritual');
+      final (ch1, store1) = await phone(a);
+      final (ch2, store2) = await phone(a);
+      final diary = TrainingDiary(
+        ownerId: a.id,
+        store: store1,
+        channel: ch1,
+        autoSync: false,
+      );
+      addTearDown(diary.close);
+      await diary.saveRoutine(const [
+        RoutineStep(title: 'Стойка', seconds: 3),
+        RoutineStep(title: 'Хват'),
+      ], 'Одна стрела');
+      final r = await diary.sync();
+      expect(r!.rejected, isEmpty);
+      await ch2.sync();
+      final other = TrainingDiary(
+        ownerId: a.id,
+        store: store2,
+        channel: ch2,
+        autoSync: false,
+      );
+      addTearDown(other.close);
+      final got = (await other.routine())!;
+      expect(got.steps, const [
+        RoutineStep(title: 'Стойка', seconds: 3),
+        RoutineStep(title: 'Хват'),
+      ]);
+      expect(got.anchorPhrase, 'Одна стрела');
+    },
+  );
+
   test('the server refuses bad rows one by one and keeps the rest', () async {
     final a = await sb.newUser('trainer');
     final (ch, store) = await phone(a);
