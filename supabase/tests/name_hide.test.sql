@@ -96,7 +96,7 @@ select throws_ok(
 reset role;
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.10"'::jsonb, 'schema_version 4.10');
+  '"4.11"'::jsonb, 'schema_version 4.11');
 
 select * from finish();
 rollback;

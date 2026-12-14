@@ -880,4 +880,122 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String trainingProgressPoints(int points) {
     return 'points: $points';
   }
+
+  @override
+  String get trainingKindMatch => 'Match';
+
+  @override
+  String get trainingNewMatch => 'New match';
+
+  @override
+  String get trainingMatchStart => 'Start the match';
+
+  @override
+  String get trainingMatchEnds => 'Ends';
+
+  @override
+  String get trainingOpponent => 'Opponent';
+
+  @override
+  String get trainingOpponentPerson => 'Person';
+
+  @override
+  String get trainingOpponentVirtual => 'Virtual';
+
+  @override
+  String get trainingOpponentName => 'Name or Nysana ID';
+
+  @override
+  String get trainingScenario => 'Situation';
+
+  @override
+  String get trainingScenarioCatchUp => 'Catching up';
+
+  @override
+  String get trainingScenarioPressure => 'Opponent presses';
+
+  @override
+  String get trainingScenarioHold => 'Hold the lead';
+
+  @override
+  String get trainingScenarioEven => 'Even';
+
+  @override
+  String trainingStartDiff(String diff) {
+    return 'Start: $diff';
+  }
+
+  @override
+  String trainingLevelQuestion(int arrows) {
+    return 'How many of $arrows do you usually hit?';
+  }
+
+  @override
+  String get trainingMe => 'Me';
+
+  @override
+  String trainingVs(String name) {
+    return 'vs $name';
+  }
+
+  @override
+  String trainingVirtualVs(String scenario) {
+    return 'virtual: $scenario';
+  }
+
+  @override
+  String trainingMatchBehind(int n) {
+    return 'Behind by $n';
+  }
+
+  @override
+  String trainingMatchAhead(int n) {
+    return 'Ahead by $n';
+  }
+
+  @override
+  String get trainingMatchLevel => 'Level';
+
+  @override
+  String get trainingMatchMyEnd => 'My end';
+
+  @override
+  String get trainingMatchOpponentEnd => 'Opponent\'s end';
+
+  @override
+  String trainingMatchOpponentShot(String result) {
+    return 'Opponent: $result';
+  }
+
+  @override
+  String get trainingShootoffQuestion => 'Tie. Who is closer to the centre?';
+
+  @override
+  String get trainingMatchWon => 'Win';
+
+  @override
+  String get trainingMatchLost => 'Loss';
+
+  @override
+  String get trainingMatchUnfinished => 'Not finished';
+
+  @override
+  String trainingReset(int seconds) {
+    return 'Reset · $seconds s';
+  }
+
+  @override
+  String get trainingResetSkip => 'Skip';
+
+  @override
+  String get trainingBreathIn => 'Breathe in · 4';
+
+  @override
+  String get trainingBreathHold => 'Hold · 4';
+
+  @override
+  String get trainingBreathOut => 'Breathe out · 6';
+
+  @override
+  String get trainingResetDefaultAnchor => 'My routine. One arrow.';
 }

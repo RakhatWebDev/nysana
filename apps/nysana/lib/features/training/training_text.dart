@@ -35,6 +35,21 @@ String purposeName(NysanaAppLocalizations l10n, BlockPurpose p) => switch (p) {
   BlockPurpose.work => l10n.trainingPurposeWork,
 };
 
+String scenarioName(NysanaAppLocalizations l10n, MatchScenario s) =>
+    switch (s) {
+      MatchScenario.catchUp => l10n.trainingScenarioCatchUp,
+      MatchScenario.pressure => l10n.trainingScenarioPressure,
+      MatchScenario.hold => l10n.trainingScenarioHold,
+      MatchScenario.even => l10n.trainingScenarioEven,
+    };
+
+/// `+2`, `−3`, `0`.
+String signed(int n) => n > 0
+    ? '+$n'
+    : n < 0
+    ? '\u2212${-n}'
+    : '0';
+
 String moodName(NysanaAppLocalizations l10n, Mood m) => switch (m) {
   Mood.good => l10n.trainingMoodGood,
   Mood.ok => l10n.trainingMoodOk,
@@ -68,11 +83,14 @@ String sessionWhen(BuildContext context, DateTime startedAt) {
       '${m.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
 }
 
-/// «20/25» for an ends block, «48/63 · попаданий: 30» where points differ
+/// «12:10» for a match, «20/25» for an ends block, «48/63 · попаданий: 30» where points differ
 /// from hits, «12 стрел» for a count block.
 String blockResult(NysanaAppLocalizations l10n, TrainingBlockInfo b) =>
     switch (b) {
       _ when b.kind == BlockKind.count => l10n.trainingArrows(b.arrows),
+      _ when b.kind == BlockKind.match => switch (matchScore(b)) {
+        final m => '${m.me}:${m.opponent}',
+      },
       _ when b.scored =>
         '${b.points}/${b.maxPoints} · ${l10n.trainingHitsCount(b.hits)}',
       _ => '${b.points}/${b.maxPoints}',

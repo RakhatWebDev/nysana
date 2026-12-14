@@ -4,18 +4,27 @@ import 'package:uuid/uuid.dart';
 
 import '../clock.dart';
 import 'channel.dart';
+import 'match.dart';
 import 'model.dart';
 import 'progress.dart';
 import 'store.dart';
 import 'targets.dart';
 
-/// Вид блока: «только стрелы» (разминка, пристрелка, техника) или
-/// подходы с результатом.
+/// Вид блока: «только стрелы» (разминка, пристрелка, техника), подходы
+/// с результатом или матч один на один (подходы с результатом и соперник).
 enum BlockKind {
   count,
-  ends;
+  ends,
+  match;
 
-  static BlockKind fromWire(Object? s) => s == 'count' ? count : ends;
+  static BlockKind fromWire(Object? s) => switch (s) {
+    'count' => count,
+    'match' => match,
+    _ => ends,
+  };
+
+  /// Подходы с результатом (блок с подходами или матч).
+  bool get isScored => this != count;
 }
 
 /// Как отмечается подход: «попал или нет» (Жамбы, Қалқан қазақ, Пұта) —
@@ -141,7 +150,7 @@ final class BlockSetup {
     if (label != null && label.trim().length > maxDisciplineLabelLength) {
       return 'label';
     }
-    if (kind == BlockKind.ends) {
+    if (kind.isScored) {
       if (arrowsPerEnd < 1 || arrowsPerEnd > maxArrowsPerEnd) return 'arrows';
       final p = plannedEnds;
       if (p != null && (p < 1 || p > maxPlannedEnds)) return 'planned';
@@ -244,6 +253,17 @@ final class TrainingEndInfo {
   /// Положение, выбранное стрелком; `null` — по номеру подхода
   /// ([TrainingBlockInfo.stanceOf]).
   Stance? get stance => Stance.fromWire(row.data['stance']);
+
+  /// Результат соперника в подходе матча (в той же форме, что свой).
+  int? get opponentHits => _int(row.data['opponent_hits']);
+  List<int>? get opponentScores => switch (row.data['opponent_scores']) {
+    final List<Object?> l => [for (final x in l) _int(x) ?? 0],
+    _ => null,
+  };
+
+  /// Очки соперника в подходе (не матч — 0).
+  int get opponentPoints =>
+      opponentHits ?? opponentScores?.fold<int>(0, (a, b) => a + b) ?? 0;
 }
 
 /// Блок с его подходами.
@@ -266,6 +286,27 @@ final class TrainingBlockInfo {
   int get arrowsPerEnd => _int(row.data['arrows_per_end']) ?? 0;
   int? get plannedEnds => _int(row.data['planned_ends']);
   int get arrowCount => _int(row.data['arrow_count']) ?? 0;
+
+  /// Подходы с результатом (блок с подходами или матч).
+  bool get isScored => kind.isScored;
+
+  // ---- матч ----
+  OpponentKind? get opponentKind =>
+      OpponentKind.fromWire(row.data['opponent_kind']);
+  String? get opponentName => row.data['opponent_name'] as String?;
+  String? get opponentPersonId => row.data['opponent_person_id'] as String?;
+  MatchScenario? get scenario =>
+      MatchScenario.fromWire(row.data['virtual_scenario']);
+  double? get level => _double(row.data['virtual_level']);
+  int get startDiff => _int(row.data['start_diff']) ?? 0;
+  MatchSide? get shootoffWinner =>
+      MatchSide.fromWire(row.data['shootoff_winner']);
+  List<String> get reflectionTags => switch (row.data['reflection_tags']) {
+    final List<Object?> l => [for (final x in l) '$x'],
+    _ => const [],
+  };
+  RoutineHelped? get routineHelped =>
+      RoutineHelped.fromWire(row.data['routine_helped']);
 
   /// Стрел в блоке.
   int get arrows => kind == BlockKind.count
@@ -315,16 +356,15 @@ final class TrainingBlockInfo {
         stanceAt(ends.length + 1);
   }
 
-  /// Настройка, с которой этот блок начинали.
+  /// Настройка, с которой этот блок начинали. У матча — как у блока с
+  /// подходами на той же мишени: соперник у каждого матча свой.
   BlockSetup get setup => BlockSetup(
-    kind: kind,
+    kind: kind == BlockKind.match ? BlockKind.ends : kind,
     disciplineKey: disciplineKey,
     disciplineLabel: disciplineLabel,
     distanceM: distanceM,
     scoring: scoring ?? Scoring.hits,
-    arrowsPerEnd: kind == BlockKind.ends
-        ? arrowsPerEnd
-        : defaultArrowsPerEnd(disciplineKey),
+    arrowsPerEnd: isScored ? arrowsPerEnd : defaultArrowsPerEnd(disciplineKey),
     plannedEnds: plannedEnds,
     purpose: purpose,
   );
@@ -449,10 +489,12 @@ final class TrainingDiary {
   /// «Как в прошлый раз».
   Future<BlockSetup?> lastSetup() async {
     final all = await sessions();
-    for (final kind in [BlockKind.ends, BlockKind.count]) {
+    for (final scored in [true, false]) {
       for (final s in all) {
         for (final b in s.view.blocks.reversed) {
-          if (b.kind == kind) return b.setup.copyWith(plannedEnds: () => null);
+          if (b.isScored == scored) {
+            return b.setup.copyWith(plannedEnds: () => null);
+          }
         }
       }
     }
@@ -491,7 +533,7 @@ final class TrainingDiary {
     return null;
   }
 
-  static BlockSetup _planned(TrainingBlockInfo b) => b.kind == BlockKind.ends
+  static BlockSetup _planned(TrainingBlockInfo b) => b.isScored
       ? b.setup.copyWith(
           plannedEnds: () =>
               (b.plannedEnds ?? b.ends.length).clamp(1, maxPlannedEnds),
@@ -595,11 +637,73 @@ final class TrainingDiary {
     return id;
   }
 
-  Future<String> _addBlock(String sessionId, BlockSetup s, int position) async {
+  /// Новый матч в конце тренировки. Отвечает id блока.
+  Future<String> addMatch(String sessionId, MatchSetup m) async {
+    final view = await session(sessionId);
+    if (view == null) throw StateError('no training session $sessionId');
+    if (view.blocks.length >= maxBlocksPerSession) {
+      throw StateError('too many blocks');
+    }
+    final last = view.blocks.isEmpty ? 0 : view.blocks.last.position;
+    final id = await _addBlock(
+      sessionId,
+      m.block.copyWith(
+        kind: BlockKind.match,
+        plannedEnds: () => m.block.plannedEnds ?? defaultMatchEnds,
+      ),
+      last + 1,
+      match: m,
+    );
+    _changed();
+    return id;
+  }
+
+  static Map<String, Object?> _matchColumns(MatchSetup m) {
+    if (m.startDiff.abs() > maxStartDiff) {
+      throw RangeError.range(m.startDiff, -maxStartDiff, maxStartDiff);
+    }
+    final person = m.opponent == OpponentKind.person;
+    final name = _clip(m.opponentName, maxOpponentNameLength);
+    final personId = m.opponentPersonId?.trim();
+    if (personId != null && !RegExp(r'^KZ-[0-9]{4,}$').hasMatch(personId)) {
+      throw ArgumentError('opponent person id: $personId');
+    }
+    if (person && name == null && personId == null) {
+      throw ArgumentError('person opponent needs a name or an ID');
+    }
+    final level = m.level;
+    if (level != null && (level < 0 || level > 1)) {
+      throw RangeError('level: 0..1');
+    }
+    return {
+      'opponent_kind': m.opponent.name,
+      'opponent_name': name,
+      'opponent_person_id': personId,
+      'virtual_scenario': person
+          ? null
+          : (m.scenario ?? MatchScenario.even).wire,
+      'virtual_level': person || level == null
+          ? null
+          : (level * 1000).round() / 1000,
+      'start_diff': m.startDiff,
+      'shootoff_winner': null,
+    };
+  }
+
+  Future<String> _addBlock(
+    String sessionId,
+    BlockSetup s,
+    int position, {
+    MatchSetup? match,
+  }) async {
     final error = s.error;
     if (error != null) throw ArgumentError('block setup: $error');
+    if ((s.kind == BlockKind.match) != (match != null)) {
+      throw ArgumentError('a match block is added with addMatch');
+    }
+    final columns = match == null ? null : _matchColumns(match);
     final id = _newId();
-    final ends = s.kind == BlockKind.ends;
+    final ends = s.kind.isScored;
     final label = s.disciplineKey == null
         ? _clip(s.disciplineLabel, maxDisciplineLabelLength)
         : null;
@@ -619,6 +723,7 @@ final class TrainingDiary {
       'arrows_per_end': ends ? s.arrowsPerEnd : null,
       'planned_ends': ends ? s.plannedEnds : null,
       'arrow_count': ends ? null : 0,
+      ...?columns,
     });
     return id;
   }
@@ -648,6 +753,47 @@ final class TrainingDiary {
     Stance? stance,
   }) async {
     final b = await _row(TrainingTable.blocks, blockId);
+    if (BlockKind.fromWire(b.data['kind']) == BlockKind.match) {
+      throw StateError('a match end is added with addMatchEnd');
+    }
+    return _addEnd(
+      b,
+      _result(b, _int(b.data['arrows_per_end']) ?? 0, hits, scores),
+      stance,
+    );
+  }
+
+  /// Записывает подход матча: свой результат и результат соперника в
+  /// форме счёта блока ([hits]/[opponentHits] или [scores]/[opponentScores]).
+  Future<String> addMatchEnd(
+    String blockId, {
+    int? hits,
+    List<int>? scores,
+    int? opponentHits,
+    List<int>? opponentScores,
+  }) async {
+    final b = await _matchRow(blockId);
+    final mine = _result(b, _int(b.data['arrows_per_end']) ?? 0, hits, scores);
+    return _addEnd(b, {
+      ...mine,
+      ..._opponent(b, mine['arrows']! as int, opponentHits, opponentScores),
+    }, null);
+  }
+
+  Future<TrainingRow> _matchRow(String blockId) async {
+    final b = await _row(TrainingTable.blocks, blockId);
+    if (BlockKind.fromWire(b.data['kind']) != BlockKind.match) {
+      throw StateError('not a match block');
+    }
+    return b;
+  }
+
+  Future<String> _addEnd(
+    TrainingRow b,
+    Map<String, Object?> result,
+    Stance? stance,
+  ) async {
+    final blockId = b.key;
     final all = await _store.rows(ownerId, TrainingTable.ends);
     final positions = [
       for (final e in all)
@@ -656,7 +802,6 @@ final class TrainingDiary {
     if (positions.length >= maxEndsPerBlock) {
       throw StateError('too many ends');
     }
-    final arrows = _int(b.data['arrows_per_end']) ?? 0;
     final id = _newId();
     await _channel.save(TrainingTable.ends, {
       'id': id,
@@ -664,23 +809,82 @@ final class TrainingDiary {
       'position': positions.isEmpty
           ? 1
           : positions.reduce((a, c) => a > c ? a : c) + 1,
-      ..._result(b, arrows, hits, scores),
+      ...result,
       'stance': stance?.name,
     });
     _changed();
     return id;
   }
 
-  /// Исправляет результат подхода.
-  Future<void> updateEnd(String endId, {int? hits, List<int>? scores}) async {
+  /// Исправляет результат подхода; у матча — и результат соперника
+  /// ([opponentHits]/[opponentScores]; не заданы — остаётся прежний).
+  Future<void> updateEnd(
+    String endId, {
+    int? hits,
+    List<int>? scores,
+    int? opponentHits,
+    List<int>? opponentScores,
+  }) async {
     final e = await _row(TrainingTable.ends, endId);
     final b = await _row(TrainingTable.blocks, e.data['block_id']! as String);
     final arrows = scores?.length ?? _int(e.data['arrows']) ?? 0;
+    final mine = _result(b, arrows, hits, scores);
+    final match = BlockKind.fromWire(b.data['kind']) == BlockKind.match;
+    if (!match && (opponentHits != null || opponentScores != null)) {
+      throw StateError('not a match block');
+    }
+    final keep = opponentHits == null && opponentScores == null;
     await _channel.save(TrainingTable.ends, {
       ...e.data,
-      ..._result(b, arrows, hits, scores),
+      ...mine,
+      if (match)
+        ..._opponent(
+          b,
+          mine['arrows']! as int,
+          keep ? _int(e.data['opponent_hits']) : opponentHits,
+          keep ? TrainingEndInfo._(e).opponentScores : opponentScores,
+        ),
     });
     _changed();
+  }
+
+  Map<String, Object?> _opponent(
+    TrainingRow block,
+    int arrows,
+    int? hits,
+    List<int>? scores,
+  ) {
+    final r = _result(block, arrows, hits, scores);
+    if (r['arrows'] != arrows) {
+      throw ArgumentError('opponent shoots $arrows arrows');
+    }
+    return {'opponent_hits': r['hits'], 'opponent_scores': r['scores']};
+  }
+
+  /// Ничья после всех подходов: кто ближе к центру ([side]; `null` — снять).
+  Future<void> setShootoffWinner(String blockId, MatchSide? side) async {
+    final b = await _matchRow(blockId);
+    await _channel.save(TrainingTable.blocks, {
+      ...b.data,
+      'shootoff_winner': side?.name,
+    });
+    _changed();
+  }
+
+  /// Имена живых соперников прошлых матчей: новые первыми, без повторов,
+  /// до 10.
+  Future<List<String>> recentOpponents() async {
+    final names = <String>[];
+    final seen = <String>{};
+    for (final s in await sessions()) {
+      for (final b in s.view.blocks.reversed) {
+        final name = b.opponentName;
+        if (b.kind != BlockKind.match || name == null) continue;
+        if (seen.add(name.toLowerCase())) names.add(name);
+        if (names.length == 10) return names;
+      }
+    }
+    return names;
   }
 
   Map<String, Object?> _result(
