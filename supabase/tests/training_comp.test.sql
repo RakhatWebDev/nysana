@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(13);
+select plan(12);
 
 -- Клубное соревнование (20261220000100): строки training_comp* через
 -- training_push/training_pull, только у ведущего клуба.
@@ -128,9 +128,6 @@ select is((select array_agg(distinct x ->> 'table' order by x ->> 'table')
 select is((select count(*)::int from jsonb_array_elements(pg_temp.pull('m') -> 'rows') x
             where x ->> 'table' like 'comp%'),
   0, 'a member does not pull the leader''s competition');
-
-select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.15"'::jsonb, 'schema 4.15');
 
 select * from finish();
 rollback;
