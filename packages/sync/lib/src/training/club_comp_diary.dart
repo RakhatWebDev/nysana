@@ -473,11 +473,16 @@ extension ClubCompDiary on TrainingDiary {
   Future<void> finishComp(String compId) async {
     final c = await _row(TrainingTable.comps, compId);
     final view = await _compView(c);
-    if (view.places == null) throw const CompError.matchesOpen();
+    final places = view.places;
+    if (places == null) throw const CompError.matchesOpen();
     await _channel.save(TrainingTable.comps, {
       ...c.data,
       'status': CompStatus.finished.name,
       'finished_at': _iso(_clock.now()),
+      // Места — для страницы соревнования в клубе (сервер их не считает).
+      'results': [
+        for (final p in places) {'entry_id': p.entryId, 'place': p.place},
+      ],
     });
     _changed();
   }

@@ -59,6 +59,7 @@ MatchStats computeMatchStats(List<TrainingSessionView> sessions) {
   final live = _Tally();
   final virtual = _Tally();
   for (final s in sessions) {
+    if (s.session.statsHidden) continue;
     for (final b in s.blocks) {
       if (b.kind != BlockKind.match) continue;
       final score = matchScore(b);

@@ -2055,5 +2055,42 @@
   "compError": "Could not save. Try again",
   "@compError": {
     "description": "Club competition (training wave 3): Could not save. Try again"
+  },
+  "trainingClubComp": "Club competition",
+  "@trainingClubComp": {
+    "description": "Club competition (training wave 3): Club competition"
+  },
+  "trainingCopyHint": "A copy from the club competition: only the leader can change it.",
+  "@trainingCopyHint": {
+    "description": "Club competition (training wave 3): A copy from the club competition: only the leader can change it."
+  },
+  "trainingCopyReadOnly": "This is a club competition copy: it cannot be changed here",
+  "@trainingCopyReadOnly": {
+    "description": "Club competition (training wave 3): This is a club competition copy: it cannot be changed here"
+  },
+  "trainingStatsHidden": "Leave out of my statistics",
+  "@trainingStatsHidden": {
+    "description": "Club competition (training wave 3): Leave out of my statistics"
+  },
+  "compResults": "Club results",
+  "@compResults": {
+    "description": "Club competition (training wave 3): Club results"
+  },
+  "compResultsEmpty": "No finished competitions yet",
+  "@compResultsEmpty": {
+    "description": "Club competition (training wave 3): No finished competitions yet"
+  },
+  "compWinner": "Winner: {name}",
+  "@compWinner": {
+    "description": "Club competition (training wave 3): Winner: {name}",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compResultTitle": "Competition results",
+  "@compResultTitle": {
+    "description": "Club competition (training wave 3): Competition results"
   }
 }

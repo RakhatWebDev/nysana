@@ -1509,4 +1509,32 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get compError => 'Не получилось сохранить. Попробуйте ещё раз';
+
+  @override
+  String get trainingClubComp => 'Клубное соревнование';
+
+  @override
+  String get trainingCopyHint =>
+      'Копия из клубного соревнования: поправить может только ведущий.';
+
+  @override
+  String get trainingCopyReadOnly =>
+      'Это копия клубного соревнования: здесь её не поправить';
+
+  @override
+  String get trainingStatsHidden => 'Не учитывать в статистике';
+
+  @override
+  String get compResults => 'Результаты клуба';
+
+  @override
+  String get compResultsEmpty => 'Завершённых соревнований пока нет';
+
+  @override
+  String compWinner(String name) {
+    return 'Победитель: $name';
+  }
+
+  @override
+  String get compResultTitle => 'Итоги соревнования';
 }

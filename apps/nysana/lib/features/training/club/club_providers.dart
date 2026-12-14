@@ -64,3 +64,17 @@ final clubRosterProvider = FutureProvider.autoDispose.family<Roster, String>((
     return (members: saved, offline: true);
   }
 }, name: 'clubRosterProvider');
+
+/// Finished competitions of a club, newest first (every member sees them).
+final clubCompetitionsProvider = FutureProvider.autoDispose
+    .family<List<ClubCompetitionSummary>, String>(
+      (ref, clubId) => ref.watch(clubRepositoryProvider).competitions(clubId),
+      name: 'clubCompetitionsProvider',
+    );
+
+/// One finished competition: table, bracket, places.
+final clubCompetitionProvider = FutureProvider.autoDispose
+    .family<ClubCompetition, String>(
+      (ref, compId) => ref.watch(clubRepositoryProvider).competition(compId),
+      name: 'clubCompetitionProvider',
+    );

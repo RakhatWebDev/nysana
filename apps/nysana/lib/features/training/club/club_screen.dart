@@ -12,6 +12,7 @@ import '../../../l10n/generated/nysana_app_localizations.dart';
 import '../../../shared/config.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
+import 'club_comp_result_screen.dart';
 import 'club_providers.dart';
 import 'club_text.dart';
 
@@ -102,6 +103,8 @@ class ClubScreen extends ConsumerWidget {
               const SizedBox(height: NysanaSpacing.lg),
               _ClubComps(clubId: clubId),
             ],
+            if (!offline && club != null && club.status == MemberStatus.active)
+              _ClubResults(clubId: clubId),
             const SizedBox(height: NysanaSpacing.lg),
             Text(l10n.clubRoster, style: theme.textTheme.titleMedium),
             for (final m in members)
@@ -323,6 +326,58 @@ class _ClubComps extends ConsumerWidget {
           onPressed: () => context.push('/training/club/$clubId/comp'),
         ),
       ],
+    );
+  }
+}
+
+/// Finished competitions of the club from the server: every member sees
+/// them; a tap opens places, table and bracket.
+class _ClubResults extends ConsumerWidget {
+  const _ClubResults({required this.clubId});
+
+  final String clubId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final comps = ref.watch(clubCompetitionsProvider(clubId)).value;
+    if (comps == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: NysanaSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.compResults,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (comps.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: NysanaSpacing.xs),
+              child: Text(
+                l10n.compResultsEmpty,
+                key: const ValueKey('club-results-empty'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          for (final c in comps)
+            ListTile(
+              key: ValueKey('club-result-${c.compId}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(sessionWhen(context, c.startedAt)),
+              subtitle: Text(
+                [
+                  compDiscipline(l10n, c.disciplineKey, c.disciplineLabel),
+                  l10n.compShootoffPeople(c.entrants),
+                  if (c.winner case final w?) l10n.compWinner(w),
+                ].where((s) => s.isNotEmpty).join(' · '),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  context.push('/training/club/$clubId/result/${c.compId}'),
+            ),
+        ],
+      ),
     );
   }
 }

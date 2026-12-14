@@ -1488,4 +1488,32 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get compError => 'Сақталмады. Қайталап көріңіз';
+
+  @override
+  String get trainingClubComp => 'Клуб жарысы';
+
+  @override
+  String get trainingCopyHint =>
+      'Клуб жарысының көшірмесі: тек жүргізуші түзете алады.';
+
+  @override
+  String get trainingCopyReadOnly =>
+      'Бұл клуб жарысының көшірмесі: мұнда түзетуге болмайды';
+
+  @override
+  String get trainingStatsHidden => 'Статистикада есептемеу';
+
+  @override
+  String get compResults => 'Клуб нәтижелері';
+
+  @override
+  String get compResultsEmpty => 'Аяқталған жарыстар әлі жоқ';
+
+  @override
+  String compWinner(String name) {
+    return 'Жеңімпаз: $name';
+  }
+
+  @override
+  String get compResultTitle => 'Жарыс қорытындысы';
 }

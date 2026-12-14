@@ -199,6 +199,8 @@ TrainingProgress computeTrainingProgress(
   final acc = <ProgressKey, _Acc>{};
 
   for (final v in sessions) {
+    // «Не учитывать в статистике» (копия клубного соревнования и т. п.).
+    if (v.session.statsHidden) continue;
     final at = v.session.startedAt.toLocal();
     final inMonth = !at.isBefore(month);
     final inWeek = !at.isBefore(week);

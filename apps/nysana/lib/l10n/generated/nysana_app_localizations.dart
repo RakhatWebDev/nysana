@@ -2754,6 +2754,54 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save. Try again'**
   String get compError;
+
+  /// Club competition (training wave 3): Club competition
+  ///
+  /// In en, this message translates to:
+  /// **'Club competition'**
+  String get trainingClubComp;
+
+  /// Club competition (training wave 3): A copy from the club competition: only the leader can change it.
+  ///
+  /// In en, this message translates to:
+  /// **'A copy from the club competition: only the leader can change it.'**
+  String get trainingCopyHint;
+
+  /// Club competition (training wave 3): This is a club competition copy: it cannot be changed here
+  ///
+  /// In en, this message translates to:
+  /// **'This is a club competition copy: it cannot be changed here'**
+  String get trainingCopyReadOnly;
+
+  /// Club competition (training wave 3): Leave out of my statistics
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out of my statistics'**
+  String get trainingStatsHidden;
+
+  /// Club competition (training wave 3): Club results
+  ///
+  /// In en, this message translates to:
+  /// **'Club results'**
+  String get compResults;
+
+  /// Club competition (training wave 3): No finished competitions yet
+  ///
+  /// In en, this message translates to:
+  /// **'No finished competitions yet'**
+  String get compResultsEmpty;
+
+  /// Club competition (training wave 3): Winner: {name}
+  ///
+  /// In en, this message translates to:
+  /// **'Winner: {name}'**
+  String compWinner(String name);
+
+  /// Club competition (training wave 3): Competition results
+  ///
+  /// In en, this message translates to:
+  /// **'Competition results'**
+  String get compResultTitle;
 }
 
 class _NysanaAppLocalizationsDelegate

@@ -247,6 +247,26 @@ final class TrainingSessionInfo {
 
   /// Сервер отклонил последнюю правку (сама строка или её часть).
   String? get rejected => row.rejected;
+
+  /// Копия клубного соревнования (T34): id соревнования у ведущего.
+  String? get originCompId => row.data['origin_comp_id'] as String?;
+
+  /// Копия только для чтения.
+  bool get readOnly => originCompId != null;
+
+  /// «Не учитывать в статистике»: не идёт в «Мой прогресс» и «Матчи».
+  bool get statsHidden => row.data['stats_hidden'] == true;
+
+  /// Клуб копии (сервер пишет его в `place`).
+  String? get place => row.data['place'] as String?;
+}
+
+/// Правка копии клубного соревнования: она только для чтения.
+final class TrainingReadOnly implements Exception {
+  const TrainingReadOnly();
+
+  @override
+  String toString() => 'TrainingReadOnly';
 }
 
 /// Подход (строка `training_end`).
@@ -512,6 +532,7 @@ final class TrainingDiary {
     final all = await sessions();
     for (final scored in [true, false]) {
       for (final s in all) {
+        if (s.session.readOnly) continue;
         for (final b in s.view.blocks.reversed) {
           if (b.isScored == scored) {
             return b.setup.copyWith(plannedEnds: () => null);
@@ -527,7 +548,9 @@ final class TrainingDiary {
   /// [nextSetup]. План блока с подходами — сколько было (или его план).
   Future<List<BlockSetup>> lastPlan() async {
     for (final s in await sessions()) {
-      if (s.session.active || s.view.blocks.isEmpty) continue;
+      if (s.session.active || s.session.readOnly || s.view.blocks.isEmpty) {
+        continue;
+      }
       return [for (final b in s.view.blocks) _planned(b)];
     }
     return const [];
@@ -652,6 +675,7 @@ final class TrainingDiary {
 
   /// Самочувствие перед тренировкой; `null` — убрать ответ.
   Future<void> setMoodBefore(String sessionId, int? value) async {
+    await _guard(TrainingTable.sessions, sessionId);
     _checkMood(value, 'value');
     final s = await _row(TrainingTable.sessions, sessionId);
     await _channel.save(TrainingTable.sessions, {
@@ -667,6 +691,7 @@ final class TrainingDiary {
 
   /// Новый блок в конце тренировки («Сменить дистанцию»). Отвечает его id.
   Future<String> addBlock(String sessionId, BlockSetup setup) async {
+    await _guard(TrainingTable.sessions, sessionId);
     final view = await session(sessionId);
     if (view == null) throw StateError('no training session $sessionId');
     if (view.blocks.length >= maxBlocksPerSession) {
@@ -680,6 +705,7 @@ final class TrainingDiary {
 
   /// Новый матч в конце тренировки. Отвечает id блока.
   Future<String> addMatch(String sessionId, MatchSetup m) async {
+    await _guard(TrainingTable.sessions, sessionId);
     final view = await session(sessionId);
     if (view == null) throw StateError('no training session $sessionId');
     if (view.blocks.length >= maxBlocksPerSession) {
@@ -772,6 +798,7 @@ final class TrainingDiary {
   /// «+ стрелы» в блоке «только стрелы»: [delta] может быть отрицательной
   /// (исправить лишнее); итог — от 0 до [maxBlockArrowCount].
   Future<void> addArrows(String blockId, int delta) async {
+    await _guard(TrainingTable.blocks, blockId);
     final b = await _row(TrainingTable.blocks, blockId);
     if (BlockKind.fromWire(b.data['kind']) != BlockKind.count) {
       throw StateError('not a count block');
@@ -793,6 +820,7 @@ final class TrainingDiary {
     List<int>? scores,
     Stance? stance,
   }) async {
+    await _guard(TrainingTable.blocks, blockId);
     final b = await _row(TrainingTable.blocks, blockId);
     if (BlockKind.fromWire(b.data['kind']) == BlockKind.match) {
       throw StateError('a match end is added with addMatchEnd');
@@ -813,6 +841,7 @@ final class TrainingDiary {
     int? opponentHits,
     List<int>? opponentScores,
   }) async {
+    await _guard(TrainingTable.blocks, blockId);
     final b = await _matchRow(blockId);
     final mine = _result(b, _int(b.data['arrows_per_end']) ?? 0, hits, scores);
     return _addEnd(b, {
@@ -866,6 +895,7 @@ final class TrainingDiary {
     int? opponentHits,
     List<int>? opponentScores,
   }) async {
+    await _guard(TrainingTable.ends, endId);
     final e = await _row(TrainingTable.ends, endId);
     final b = await _row(TrainingTable.blocks, e.data['block_id']! as String);
     final arrows = scores?.length ?? _int(e.data['arrows']) ?? 0;
@@ -922,6 +952,7 @@ final class TrainingDiary {
 
   /// Ничья после всех подходов: кто ближе к центру ([side]; `null` — снять).
   Future<void> setShootoffWinner(String blockId, MatchSide? side) async {
+    await _guard(TrainingTable.blocks, blockId);
     final b = await _matchRow(blockId);
     await _channel.save(TrainingTable.blocks, {
       ...b.data,
@@ -938,6 +969,7 @@ final class TrainingDiary {
     RoutineHelped? routineHelped,
     String? note,
   }) async {
+    await _guard(TrainingTable.blocks, blockId);
     for (final t in tags) {
       if (!matchReflectionTags.contains(t)) {
         throw ArgumentError.value(t, 'tags', 'unknown reflection tag');
@@ -1006,6 +1038,7 @@ final class TrainingDiary {
   /// Положение подхода у «Орта Азия»: [stance] выбрал стрелок, `null` —
   /// снова по шаблону.
   Future<void> setEndStance(String endId, Stance? stance) async {
+    await _guard(TrainingTable.ends, endId);
     final e = await _row(TrainingTable.ends, endId);
     await _channel.save(TrainingTable.ends, {
       ...e.data,
@@ -1139,6 +1172,7 @@ final class TrainingDiary {
   }
 
   Future<void> deleteEnd(String endId) async {
+    await _guard(TrainingTable.ends, endId);
     final e = await _store.row(ownerId, TrainingTable.ends, endId);
     await _channel.delete(TrainingTable.ends, endId);
     final blockId = e?.data['block_id'];
@@ -1155,6 +1189,7 @@ final class TrainingDiary {
 
   /// Удаляет блок вместе с его подходами.
   Future<void> deleteBlock(String blockId) async {
+    await _guard(TrainingTable.blocks, blockId);
     await _deleteBlock(blockId);
     _changed();
   }
@@ -1171,6 +1206,7 @@ final class TrainingDiary {
 
   /// Удаляет тренировку целиком.
   Future<void> deleteSession(String sessionId) async {
+    await _guard(TrainingTable.sessions, sessionId);
     final view = await session(sessionId);
     if (view == null) return;
     for (final b in view.blocks) {
@@ -1190,6 +1226,7 @@ final class TrainingDiary {
     bool beforeCompetition = false,
     String? competitionLabel,
   }) async {
+    await _guard(TrainingTable.sessions, sessionId);
     _checkMood(moodAfter, 'moodAfter');
     final view = await session(sessionId);
     if (view == null) throw StateError('no training session $sessionId');
@@ -1213,6 +1250,25 @@ final class TrainingDiary {
       'competition_label': label,
     });
     _changed();
+  }
+
+  /// «Не учитывать в статистике» у тренировки — единственная правка,
+  /// которую принимает копия клубного соревнования.
+  Future<void> setStatsHidden(String sessionId, bool hidden) async {
+    final s = await _row(TrainingTable.sessions, sessionId);
+    await _channel.save(TrainingTable.sessions, {
+      ...s.data,
+      'stats_hidden': hidden,
+    });
+    _changed();
+  }
+
+  /// Копия клубного соревнования только для чтения.
+  Future<void> _guard(TrainingTable t, String key) async {
+    final r = await _store.row(ownerId, t, key);
+    if (r != null && r.data['origin_comp_id'] != null) {
+      throw const TrainingReadOnly();
+    }
   }
 
   Future<TrainingRow> _row(TrainingTable t, String key) async {
