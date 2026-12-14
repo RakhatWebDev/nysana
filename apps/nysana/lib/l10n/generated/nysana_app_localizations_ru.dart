@@ -1001,4 +1001,58 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get trainingResetDefaultAnchor => 'Свой ритуал. Одна стрела.';
+
+  @override
+  String get trainingRoutine => 'Мой ритуал';
+
+  @override
+  String get trainingRoutineHint => 'Шаги перед каждым выстрелом';
+
+  @override
+  String get trainingRoutineAddStep => 'Добавить шаг';
+
+  @override
+  String trainingRoutineStep(int n) {
+    return 'Шаг $n';
+  }
+
+  @override
+  String get trainingRoutineSeconds => 'с';
+
+  @override
+  String get trainingRoutineDeleteStep => 'Удалить шаг';
+
+  @override
+  String get trainingRoutineAnchor => 'Фраза-якорь';
+
+  @override
+  String get trainingRoutineAnchorHint =>
+      'Короткая фраза для сброса между подходами матча';
+
+  @override
+  String get trainingRoutineShowOnTimer => 'Показывать на таймере подхода';
+
+  @override
+  String get trainingRoutineSaved => 'Ритуал сохранён';
+
+  @override
+  String get trainingRoutineTpl1 => 'Стойка';
+
+  @override
+  String get trainingRoutineTpl2 => 'Стрела на тетиву';
+
+  @override
+  String get trainingRoutineTpl3 => 'Вдох, плечи вниз';
+
+  @override
+  String get trainingRoutineTpl4 => 'Натяжение до упора';
+
+  @override
+  String get trainingRoutineTpl5 => 'Прицел, взгляд в центр';
+
+  @override
+  String get trainingRoutineTpl6 => 'Выпуск';
+
+  @override
+  String get trainingRoutineTpl7 => 'Удержание до попадания';
 }

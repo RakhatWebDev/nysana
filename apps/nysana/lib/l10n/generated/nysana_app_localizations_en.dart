@@ -998,4 +998,58 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingResetDefaultAnchor => 'My routine. One arrow.';
+
+  @override
+  String get trainingRoutine => 'My routine';
+
+  @override
+  String get trainingRoutineHint => 'Steps before every shot';
+
+  @override
+  String get trainingRoutineAddStep => 'Add a step';
+
+  @override
+  String trainingRoutineStep(int n) {
+    return 'Step $n';
+  }
+
+  @override
+  String get trainingRoutineSeconds => 's';
+
+  @override
+  String get trainingRoutineDeleteStep => 'Delete the step';
+
+  @override
+  String get trainingRoutineAnchor => 'Anchor phrase';
+
+  @override
+  String get trainingRoutineAnchorHint =>
+      'A short line for the reset between match ends';
+
+  @override
+  String get trainingRoutineShowOnTimer => 'Show on the end timer';
+
+  @override
+  String get trainingRoutineSaved => 'Routine saved';
+
+  @override
+  String get trainingRoutineTpl1 => 'Stance';
+
+  @override
+  String get trainingRoutineTpl2 => 'Arrow on the string';
+
+  @override
+  String get trainingRoutineTpl3 => 'Breathe in, shoulders down';
+
+  @override
+  String get trainingRoutineTpl4 => 'Full draw';
+
+  @override
+  String get trainingRoutineTpl5 => 'Aim, eyes on the centre';
+
+  @override
+  String get trainingRoutineTpl6 => 'Release';
+
+  @override
+  String get trainingRoutineTpl7 => 'Hold until it hits';
 }

@@ -293,5 +293,22 @@
   "trainingBreathIn": "Дем ал · 4",
   "trainingBreathHold": "Кідір · 4",
   "trainingBreathOut": "Дем шығар · 6",
-  "trainingResetDefaultAnchor": "Өз ырғағың. Бір жебе."
+  "trainingResetDefaultAnchor": "Өз ырғағың. Бір жебе.",
+  "trainingRoutine": "Менің ырғағым",
+  "trainingRoutineHint": "Әр атыс алдындағы қадамдар",
+  "trainingRoutineAddStep": "Қадам қосу",
+  "trainingRoutineStep": "{n}-қадам",
+  "trainingRoutineSeconds": "с",
+  "trainingRoutineDeleteStep": "Қадамды өшіру",
+  "trainingRoutineAnchor": "Тірек сөз",
+  "trainingRoutineAnchorHint": "Матч сериялары арасындағы демалысқа қысқа сөз",
+  "trainingRoutineShowOnTimer": "Серия таймерінде көрсету",
+  "trainingRoutineSaved": "Ырғақ сақталды",
+  "trainingRoutineTpl1": "Тұрыс",
+  "trainingRoutineTpl2": "Жебені керішке сал",
+  "trainingRoutineTpl3": "Дем ал, иықты түсір",
+  "trainingRoutineTpl4": "Тірелгенше тарт",
+  "trainingRoutineTpl5": "Көздеу, көз ортада",
+  "trainingRoutineTpl6": "Жіберу",
+  "trainingRoutineTpl7": "Тигенше ұстап тұр"
 }

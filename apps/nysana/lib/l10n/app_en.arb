@@ -1327,5 +1327,79 @@
   "trainingResetDefaultAnchor": "My routine. One arrow.",
   "@trainingResetDefaultAnchor": {
     "description": "Anchor phrase on the reset strip until the archer writes their own routine."
+  },
+  "trainingRoutine": "My routine",
+  "@trainingRoutine": {
+    "description": "Entry and title: the archer's pre-shot routine."
+  },
+  "trainingRoutineHint": "Steps before every shot",
+  "@trainingRoutineHint": {
+    "description": "Subtitle of the routine entry."
+  },
+  "trainingRoutineAddStep": "Add a step",
+  "@trainingRoutineAddStep": {
+    "description": "Button: adds a routine step."
+  },
+  "trainingRoutineStep": "Step {n}",
+  "@trainingRoutineStep": {
+    "description": "Field label: the title of a routine step.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "trainingRoutineSeconds": "s",
+  "@trainingRoutineSeconds": {
+    "description": "Field label: optional seconds of a routine step."
+  },
+  "trainingRoutineDeleteStep": "Delete the step",
+  "@trainingRoutineDeleteStep": {
+    "description": "Tooltip: deletes a routine step."
+  },
+  "trainingRoutineAnchor": "Anchor phrase",
+  "@trainingRoutineAnchor": {
+    "description": "Field: the phrase shown in the reset between match ends."
+  },
+  "trainingRoutineAnchorHint": "A short line for the reset between match ends",
+  "@trainingRoutineAnchorHint": {
+    "description": "Helper text of the anchor phrase field."
+  },
+  "trainingRoutineShowOnTimer": "Show on the end timer",
+  "@trainingRoutineShowOnTimer": {
+    "description": "Switch: shows the routine steps on the end timer."
+  },
+  "trainingRoutineSaved": "Routine saved",
+  "@trainingRoutineSaved": {
+    "description": "Snackbar after saving the routine."
+  },
+  "trainingRoutineTpl1": "Stance",
+  "@trainingRoutineTpl1": {
+    "description": "Routine template step 1 (bow without a sight)."
+  },
+  "trainingRoutineTpl2": "Arrow on the string",
+  "@trainingRoutineTpl2": {
+    "description": "Routine template step 2."
+  },
+  "trainingRoutineTpl3": "Breathe in, shoulders down",
+  "@trainingRoutineTpl3": {
+    "description": "Routine template step 3."
+  },
+  "trainingRoutineTpl4": "Full draw",
+  "@trainingRoutineTpl4": {
+    "description": "Routine template step 4."
+  },
+  "trainingRoutineTpl5": "Aim, eyes on the centre",
+  "@trainingRoutineTpl5": {
+    "description": "Routine template step 5."
+  },
+  "trainingRoutineTpl6": "Release",
+  "@trainingRoutineTpl6": {
+    "description": "Routine template step 6."
+  },
+  "trainingRoutineTpl7": "Hold until it hits",
+  "@trainingRoutineTpl7": {
+    "description": "Routine template step 7."
   }
 }

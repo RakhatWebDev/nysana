@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/preferences.dart';
 import 'end_timer.dart';
 import 'end_timer_signals.dart';
+import 'training_providers.dart';
 
 /// The archer's own shooting time for an end of `arrows` arrows; the
 /// target's rule ([endSeconds]) until one is set. Kept on the device.
@@ -70,7 +72,16 @@ class EndTimerButton extends ConsumerWidget {
         onPressed: () {
           // Inside the tap: a browser lets a page sound only after one.
           ref.read(endTimerSignalsProvider).prepare();
-          showEndTimer(context, shootSeconds: seconds);
+          final routine = ref.read(trainingShowRoutineProvider)
+              ? ref.read(trainingRoutineProvider).value
+              : null;
+          showEndTimer(
+            context,
+            shootSeconds: seconds,
+            routine: [
+              for (final s in routine?.steps ?? const <RoutineStep>[]) s.title,
+            ],
+          );
         },
         onLongPress: () => _setTime(context, ref, seconds),
       ),
@@ -173,25 +184,38 @@ class _TimeSheetState extends State<_TimeSheet> {
 }
 
 /// Opens the end timer over the whole screen. It records nothing: the end
-/// is entered as usual after it.
-Future<void> showEndTimer(BuildContext context, {required int shootSeconds}) =>
-    Navigator.of(context, rootNavigator: true).push(
-      PageRouteBuilder<void>(
-        opaque: true,
-        pageBuilder: (_, _, _) =>
-            EndTimerScreen(timer: EndTimer(shootSeconds: shootSeconds)),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
-    );
+/// is entered as usual after it. [routine] — the titles of the archer's
+/// routine steps, shown in one line (none — no line).
+Future<void> showEndTimer(
+  BuildContext context, {
+  required int shootSeconds,
+  List<String> routine = const [],
+}) => Navigator.of(context, rootNavigator: true).push(
+  PageRouteBuilder<void>(
+    opaque: true,
+    pageBuilder: (_, _, _) => EndTimerScreen(
+      timer: EndTimer(shootSeconds: shootSeconds),
+      routine: routine,
+    ),
+    transitionsBuilder: (_, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
+  ),
+);
 
 /// The running timer: the whole screen in the phase's colour with the
 /// seconds left in big digits, so it reads from the shooting line. Any tap
 /// stops it and goes back.
 class EndTimerScreen extends ConsumerStatefulWidget {
-  const EndTimerScreen({super.key, required this.timer});
+  const EndTimerScreen({
+    super.key,
+    required this.timer,
+    this.routine = const [],
+  });
 
   final EndTimer timer;
+
+  /// Titles of the routine steps; empty — the line is not shown.
+  final List<String> routine;
 
   @override
   ConsumerState<EndTimerScreen> createState() => _EndTimerScreenState();
@@ -259,6 +283,7 @@ class _EndTimerScreenState extends ConsumerState<EndTimerScreen>
     };
     final ink = tone.onFill;
     final over = r.phase == EndTimerPhase.over;
+    final routine = widget.routine;
     return Scaffold(
       backgroundColor: tone.fill,
       body: GestureDetector(
@@ -310,6 +335,16 @@ class _EndTimerScreenState extends ConsumerState<EndTimerScreen>
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(color: ink),
                 ),
+                // The archer's routine, one thin line; it does not scroll.
+                if (routine.isNotEmpty) ...[
+                  const SizedBox(height: NysanaSpacing.sm),
+                  Text(
+                    routine.join(' · '),
+                    key: const ValueKey('training-timer-routine'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: ink),
+                  ),
+                ],
                 const SizedBox(height: NysanaSpacing.lg),
                 Text(
                   over

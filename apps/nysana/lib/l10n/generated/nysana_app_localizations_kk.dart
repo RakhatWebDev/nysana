@@ -996,4 +996,58 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get trainingResetDefaultAnchor => 'Өз ырғағың. Бір жебе.';
+
+  @override
+  String get trainingRoutine => 'Менің ырғағым';
+
+  @override
+  String get trainingRoutineHint => 'Әр атыс алдындағы қадамдар';
+
+  @override
+  String get trainingRoutineAddStep => 'Қадам қосу';
+
+  @override
+  String trainingRoutineStep(int n) {
+    return '$n-қадам';
+  }
+
+  @override
+  String get trainingRoutineSeconds => 'с';
+
+  @override
+  String get trainingRoutineDeleteStep => 'Қадамды өшіру';
+
+  @override
+  String get trainingRoutineAnchor => 'Тірек сөз';
+
+  @override
+  String get trainingRoutineAnchorHint =>
+      'Матч сериялары арасындағы демалысқа қысқа сөз';
+
+  @override
+  String get trainingRoutineShowOnTimer => 'Серия таймерінде көрсету';
+
+  @override
+  String get trainingRoutineSaved => 'Ырғақ сақталды';
+
+  @override
+  String get trainingRoutineTpl1 => 'Тұрыс';
+
+  @override
+  String get trainingRoutineTpl2 => 'Жебені керішке сал';
+
+  @override
+  String get trainingRoutineTpl3 => 'Дем ал, иықты түсір';
+
+  @override
+  String get trainingRoutineTpl4 => 'Тірелгенше тарт';
+
+  @override
+  String get trainingRoutineTpl5 => 'Көздеу, көз ортада';
+
+  @override
+  String get trainingRoutineTpl6 => 'Жіберу';
+
+  @override
+  String get trainingRoutineTpl7 => 'Тигенше ұстап тұр';
 }

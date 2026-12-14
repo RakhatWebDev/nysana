@@ -108,6 +108,7 @@ class _Diary extends ConsumerWidget {
       children: [
         const _SyncLine(),
         const _ProgressEntry(),
+        const _RoutineEntry(),
         for (final s in active) ...[
           NysanaCard(
             key: ValueKey('training-active-${s.session.id}'),
@@ -245,6 +246,51 @@ class _PastCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// «Мой ритуал»: the steps at a glance; opens the routine screen.
+class _RoutineEntry extends ConsumerWidget {
+  const _RoutineEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final routine = ref.watch(trainingRoutineProvider).value;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: NysanaCard(
+        key: const ValueKey('training-routine'),
+        onTap: () => context.go('/training/routine'),
+        child: Row(
+          children: [
+            const Icon(Icons.self_improvement_outlined),
+            const SizedBox(width: NysanaSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.trainingRoutine,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  Text(
+                    routine == null
+                        ? l10n.trainingRoutineHint
+                        : [for (final s in routine.steps) s.title].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }

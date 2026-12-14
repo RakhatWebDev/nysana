@@ -293,5 +293,22 @@
   "trainingBreathIn": "Вдох · 4",
   "trainingBreathHold": "Пауза · 4",
   "trainingBreathOut": "Выдох · 6",
-  "trainingResetDefaultAnchor": "Свой ритуал. Одна стрела."
+  "trainingResetDefaultAnchor": "Свой ритуал. Одна стрела.",
+  "trainingRoutine": "Мой ритуал",
+  "trainingRoutineHint": "Шаги перед каждым выстрелом",
+  "trainingRoutineAddStep": "Добавить шаг",
+  "trainingRoutineStep": "Шаг {n}",
+  "trainingRoutineSeconds": "с",
+  "trainingRoutineDeleteStep": "Удалить шаг",
+  "trainingRoutineAnchor": "Фраза-якорь",
+  "trainingRoutineAnchorHint": "Короткая фраза для сброса между подходами матча",
+  "trainingRoutineShowOnTimer": "Показывать на таймере подхода",
+  "trainingRoutineSaved": "Ритуал сохранён",
+  "trainingRoutineTpl1": "Стойка",
+  "trainingRoutineTpl2": "Стрела на тетиву",
+  "trainingRoutineTpl3": "Вдох, плечи вниз",
+  "trainingRoutineTpl4": "Натяжение до упора",
+  "trainingRoutineTpl5": "Прицел, взгляд в центр",
+  "trainingRoutineTpl6": "Выпуск",
+  "trainingRoutineTpl7": "Удержание до попадания"
 }

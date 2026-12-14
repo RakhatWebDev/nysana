@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_sync/nysana_sync.dart';
 
+import '../../shared/preferences.dart';
 import 'training_store_open.dart';
 
 /// The phone's training diary database, open for the whole app. Widget
@@ -143,3 +144,33 @@ final trainingProgressProvider = FutureProvider<TrainingProgress?>((ref) async {
   final diary = await ref.watch(trainingDiaryProvider.future);
   return diary?.progress(filter: filter);
 }, name: 'trainingProgressProvider');
+
+/// The archer's pre-shot routine (T29); null — none yet, or a guest.
+final trainingRoutineProvider = FutureProvider<Routine?>((ref) async {
+  ref.watch(_trainingTickProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary?.routine();
+}, name: 'trainingRoutineProvider');
+
+/// «Показывать на таймере подхода»: the routine strip on the end timer. On
+/// by default; kept on the device.
+final trainingShowRoutineProvider = NotifierProvider<TrainingShowRoutine, bool>(
+  TrainingShowRoutine.new,
+  name: 'trainingShowRoutineProvider',
+);
+
+class TrainingShowRoutine extends Notifier<bool> {
+  static const _key = 'nysana.training.showRoutine';
+
+  @override
+  bool build() => ref.watch(sharedPreferencesProvider).getBool(_key) ?? true;
+
+  Future<void> set(bool show) async {
+    state = show;
+    try {
+      await ref.read(sharedPreferencesProvider).setBool(_key, show);
+    } catch (_) {
+      // Kept for this session.
+    }
+  }
+}

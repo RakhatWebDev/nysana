@@ -1866,6 +1866,108 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'My routine. One arrow.'**
   String get trainingResetDefaultAnchor;
+
+  /// Entry and title: the archer's pre-shot routine.
+  ///
+  /// In en, this message translates to:
+  /// **'My routine'**
+  String get trainingRoutine;
+
+  /// Subtitle of the routine entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps before every shot'**
+  String get trainingRoutineHint;
+
+  /// Button: adds a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a step'**
+  String get trainingRoutineAddStep;
+
+  /// Field label: the title of a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {n}'**
+  String trainingRoutineStep(int n);
+
+  /// Field label: optional seconds of a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'s'**
+  String get trainingRoutineSeconds;
+
+  /// Tooltip: deletes a routine step.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the step'**
+  String get trainingRoutineDeleteStep;
+
+  /// Field: the phrase shown in the reset between match ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Anchor phrase'**
+  String get trainingRoutineAnchor;
+
+  /// Helper text of the anchor phrase field.
+  ///
+  /// In en, this message translates to:
+  /// **'A short line for the reset between match ends'**
+  String get trainingRoutineAnchorHint;
+
+  /// Switch: shows the routine steps on the end timer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on the end timer'**
+  String get trainingRoutineShowOnTimer;
+
+  /// Snackbar after saving the routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine saved'**
+  String get trainingRoutineSaved;
+
+  /// Routine template step 1 (bow without a sight).
+  ///
+  /// In en, this message translates to:
+  /// **'Stance'**
+  String get trainingRoutineTpl1;
+
+  /// Routine template step 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow on the string'**
+  String get trainingRoutineTpl2;
+
+  /// Routine template step 3.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe in, shoulders down'**
+  String get trainingRoutineTpl3;
+
+  /// Routine template step 4.
+  ///
+  /// In en, this message translates to:
+  /// **'Full draw'**
+  String get trainingRoutineTpl4;
+
+  /// Routine template step 5.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim, eyes on the centre'**
+  String get trainingRoutineTpl5;
+
+  /// Routine template step 6.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get trainingRoutineTpl6;
+
+  /// Routine template step 7.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold until it hits'**
+  String get trainingRoutineTpl7;
 }
 
 class _NysanaAppLocalizationsDelegate
