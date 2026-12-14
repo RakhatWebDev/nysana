@@ -878,4 +878,122 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String trainingProgressPoints(int points) {
     return 'ұпай: $points';
   }
+
+  @override
+  String get trainingKindMatch => 'Матч';
+
+  @override
+  String get trainingNewMatch => 'Жаңа матч';
+
+  @override
+  String get trainingMatchStart => 'Матчты бастау';
+
+  @override
+  String get trainingMatchEnds => 'Серия саны';
+
+  @override
+  String get trainingOpponent => 'Қарсылас';
+
+  @override
+  String get trainingOpponentPerson => 'Адам';
+
+  @override
+  String get trainingOpponentVirtual => 'Виртуалды';
+
+  @override
+  String get trainingOpponentName => 'Аты немесе Nysana ID';
+
+  @override
+  String get trainingScenario => 'Жағдай';
+
+  @override
+  String get trainingScenarioCatchUp => 'Қуып жетемін';
+
+  @override
+  String get trainingScenarioPressure => 'Қарсылас қысады';
+
+  @override
+  String get trainingScenarioHold => 'Алдыңды ұста';
+
+  @override
+  String get trainingScenarioEven => 'Тең';
+
+  @override
+  String trainingStartDiff(String diff) {
+    return 'Бастау: $diff';
+  }
+
+  @override
+  String trainingLevelQuestion(int arrows) {
+    return 'Әдетте $arrows жебенің нешеуі тиеді?';
+  }
+
+  @override
+  String get trainingMe => 'Мен';
+
+  @override
+  String trainingVs(String name) {
+    return 'қарсылас: $name';
+  }
+
+  @override
+  String trainingVirtualVs(String scenario) {
+    return 'виртуалды: $scenario';
+  }
+
+  @override
+  String trainingMatchBehind(int n) {
+    return '$n ұпайға артта';
+  }
+
+  @override
+  String trainingMatchAhead(int n) {
+    return '$n ұпайға алда';
+  }
+
+  @override
+  String get trainingMatchLevel => 'Тең';
+
+  @override
+  String get trainingMatchMyEnd => 'Менің сериям';
+
+  @override
+  String get trainingMatchOpponentEnd => 'Қарсыластың сериясы';
+
+  @override
+  String trainingMatchOpponentShot(String result) {
+    return 'Қарсылас: $result';
+  }
+
+  @override
+  String get trainingShootoffQuestion => 'Тең. Ортаға кім жақын?';
+
+  @override
+  String get trainingMatchWon => 'Жеңіс';
+
+  @override
+  String get trainingMatchLost => 'Жеңіліс';
+
+  @override
+  String get trainingMatchUnfinished => 'Аяқталмады';
+
+  @override
+  String trainingReset(int seconds) {
+    return 'Демалыс · $seconds с';
+  }
+
+  @override
+  String get trainingResetSkip => 'Өткізу';
+
+  @override
+  String get trainingBreathIn => 'Дем ал · 4';
+
+  @override
+  String get trainingBreathHold => 'Кідір · 4';
+
+  @override
+  String get trainingBreathOut => 'Дем шығар · 6';
+
+  @override
+  String get trainingResetDefaultAnchor => 'Өз ырғағың. Бір жебе.';
 }

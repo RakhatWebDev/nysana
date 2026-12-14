@@ -11,7 +11,8 @@ const _distances = <double>[18, 30, 40, 50, 60, 70];
 const _arrowChoices = [3, 5, 6, 7, 9, 10];
 const _planChoices = [3, 5, 6, 7, 9, 10];
 
-/// «Новый блок»: target, distance, «Подходы» or «Только стрелы». A target
+/// «Новый блок»: target, distance, «Подходы» or «Только стрелы»; «Матч»
+/// resolves at once to a setup of kind [BlockKind.match]. A target
 /// of the catalogue fills in its distance, arrows and plan (all can be
 /// changed) and decides how an end is entered; an own target has a name
 /// and is hit or miss.
@@ -129,17 +130,29 @@ class _BlockSheetState extends State<BlockSheet> {
                         value: BlockKind.count,
                         label: Text(l10n.trainingKindCount),
                       ),
+                      ButtonSegment(
+                        value: BlockKind.match,
+                        label: Text(
+                          l10n.trainingKindMatch,
+                          key: const ValueKey('training-kind-match'),
+                        ),
+                      ),
                     ],
                     selected: {_s.kind},
                     showSelectedIcon: false,
-                    onSelectionChanged: (v) => _set(
-                      _s.copyWith(
-                        kind: v.single,
-                        purpose: () => v.single == BlockKind.count
-                            ? BlockPurpose.warmup
-                            : BlockPurpose.work,
-                      ),
-                    ),
+                    // «Матч» goes on in the match sheet with this target.
+                    onSelectionChanged: (v) => v.single == BlockKind.match
+                        ? Navigator.of(
+                            context,
+                          ).pop(_s.copyWith(kind: BlockKind.match))
+                        : _set(
+                            _s.copyWith(
+                              kind: v.single,
+                              purpose: () => v.single == BlockKind.count
+                                  ? BlockPurpose.warmup
+                                  : BlockPurpose.work,
+                            ),
+                          ),
                   ),
                   label(l10n.trainingDiscipline),
                   chips([

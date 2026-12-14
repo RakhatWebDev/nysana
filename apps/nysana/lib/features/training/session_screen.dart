@@ -8,8 +8,12 @@ import '../../l10n/generated/nysana_app_localizations.dart';
 import 'block_sheet.dart';
 import 'end_timer_screen.dart';
 import 'finish_sheet.dart';
+import 'match_sheet.dart';
+import 'reset_strip.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
+
+part 'match_card.dart';
 
 /// A training (`/training/s/:id`): its blocks in order; the last one takes
 /// the next end with one tap. «Сменить дистанцию» starts a new block,
@@ -131,7 +135,31 @@ class _SessionViewState extends ConsumerState<_SessionView> {
     if (!mounted) return;
     final setup = await showBlockSheet(context, initial: initial);
     if (setup == null || !mounted) return;
+    if (setup.kind == BlockKind.match) return _newMatch(setup);
     await _write(context, ref, (d) => d.addBlock(view.session.id, setup));
+  }
+
+  /// «Матч» in the block sheet: the match sheet starts from its target.
+  Future<void> _newMatch(BlockSetup initial) async {
+    final diary = ref.read(trainingDiaryProvider).value;
+    if (diary == null) return;
+    final recent = await diary.recentOpponents();
+    final views = [for (final s in await diary.sessions()) s.view];
+    final now = DateTime.now();
+    if (!mounted) return;
+    final match = await showMatchSheet(
+      context,
+      recentOpponents: recent,
+      levelOf: (key, distance) =>
+          archerLevel(views, targetKey: key, distanceM: distance, now: now),
+      initial: initial,
+    );
+    if (match == null || !mounted) return;
+    await _write(
+      context,
+      ref,
+      (d) => d.addMatch(widget.view.session.id, match),
+    );
   }
 
   Future<void> _finish() async {
@@ -214,7 +242,17 @@ class _SessionViewState extends ConsumerState<_SessionView> {
             const SizedBox(height: NysanaSpacing.md),
           ],
           for (final b in view.blocks) ...[
-            _BlockCard(block: b, current: active && identical(b, view.current)),
+            if (b.kind == BlockKind.match)
+              _MatchCard(
+                key: ValueKey('match-${b.id}'),
+                block: b,
+                current: active && identical(b, view.current),
+              )
+            else
+              _BlockCard(
+                block: b,
+                current: active && identical(b, view.current),
+              ),
             const SizedBox(height: NysanaSpacing.md),
           ],
           if (view.blocks.isEmpty && active)
@@ -593,7 +631,12 @@ Widget _padGrid(int count, Widget Function(int i) button) => LayoutBuilder(
 
 /// «Сколько попал»: one button per possible count, one tap records it.
 class _HitsPad extends StatelessWidget {
-  const _HitsPad({required this.arrows, required this.onPick, this.selected});
+  const _HitsPad({
+    super.key,
+    required this.arrows,
+    required this.onPick,
+    this.selected,
+  });
 
   final int arrows;
   final int? selected;
