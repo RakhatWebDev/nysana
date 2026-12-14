@@ -984,6 +984,57 @@ final class TrainingDiary {
     _changed();
   }
 
+  /// «Сделал» упражнение [drillId] сегодня; [sessionId] — если на
+  /// тренировке. Отвечает id отметки.
+  Future<String> logDrill(String drillId, {String? sessionId}) async {
+    if (!RegExp(r'^[a-z0-9_]{1,64}$').hasMatch(drillId)) {
+      throw ArgumentError('drill id: $drillId');
+    }
+    final now = _clock.now().toLocal();
+    final id = _newId();
+    await _channel.save(TrainingTable.drillLog, {
+      'id': id,
+      'drill_id': drillId,
+      'done_on':
+          '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}',
+      'session_id': sessionId,
+    });
+    _changed();
+    return id;
+  }
+
+  /// Отметки «Сделал», новые первыми; с [since] — начиная с этого дня.
+  Future<List<DrillLogEntry>> drillLog({DateTime? since}) async {
+    final from = since == null
+        ? null
+        : DateTime(since.year, since.month, since.day);
+    final out = <(DrillLogEntry, DateTime)>[];
+    for (final r in await _store.rows(ownerId, TrainingTable.drillLog)) {
+      if (r.deleted) continue;
+      final day = DateTime.tryParse('${r.data['done_on']}');
+      final drill = r.data['drill_id'];
+      if (day == null || drill is! String) continue;
+      final doneOn = DateTime(day.year, day.month, day.day);
+      if (from != null && doneOn.isBefore(from)) continue;
+      out.add((
+        DrillLogEntry(
+          id: r.key,
+          drillId: drill,
+          doneOn: doneOn,
+          sessionId: r.data['session_id'] as String?,
+        ),
+        r.clientUpdatedAt,
+      ));
+    }
+    out.sort((a, b) {
+      final c = b.$1.doneOn.compareTo(a.$1.doneOn);
+      return c != 0 ? c : b.$2.compareTo(a.$2);
+    });
+    return [for (final e in out) e.$1];
+  }
+
   /// Ставит цель месяца [month] в стрелах; `null` — снимает.
   Future<void> setMonthGoal(DateTime month, int? arrows) async {
     final key = _monthKey(month);

@@ -7,10 +7,11 @@ enum TrainingTable {
   blocks,
   ends,
   goals,
-  routines;
+  routines,
+  drillLog;
 
   /// Имя раздела в `p_changes` и в ответе `training_pull`.
-  String get wire => name;
+  String get wire => this == drillLog ? 'drill_log' : name;
 
   /// Ключ строки: `id` (uuid клиента), у цели месяца — `month`
   /// (`yyyy-MM-01`): цель одна на месяц.

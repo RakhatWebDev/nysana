@@ -42,3 +42,24 @@ final class Routine {
   final List<RoutineStep> steps;
   final String? anchorPhrase;
 }
+
+/// Отметка «Сделал» упражнения библиотеки (строка `training_drill_log`).
+final class DrillLogEntry {
+  const DrillLogEntry({
+    required this.id,
+    required this.drillId,
+    required this.doneOn,
+    this.sessionId,
+  });
+
+  final String id;
+
+  /// Id карточки упражнения (`assets/training/drills.json`).
+  final String drillId;
+
+  /// День (местная полночь).
+  final DateTime doneOn;
+
+  /// Тренировка, на которой сделано, или `null`.
+  final String? sessionId;
+}
