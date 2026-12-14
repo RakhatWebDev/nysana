@@ -27,7 +27,6 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
-
   testWidgets('no club: create one, become its head, invite by QR and code', (
     tester,
   ) async {
