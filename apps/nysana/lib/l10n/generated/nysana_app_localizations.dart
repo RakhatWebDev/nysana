@@ -2496,6 +2496,264 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get clubRetry;
+
+  /// Club competition (training wave 3): Club competition
+  ///
+  /// In en, this message translates to:
+  /// **'Club competition'**
+  String get compTitle;
+
+  /// Club competition (training wave 3): Club competitions
+  ///
+  /// In en, this message translates to:
+  /// **'Club competitions'**
+  String get compClubComps;
+
+  /// Club competition (training wave 3): Who shoots
+  ///
+  /// In en, this message translates to:
+  /// **'Who shoots'**
+  String get compEntrants;
+
+  /// Club competition (training wave 3): Add a guest
+  ///
+  /// In en, this message translates to:
+  /// **'Add a guest'**
+  String get compGuestAdd;
+
+  /// Club competition (training wave 3): Guest name
+  ///
+  /// In en, this message translates to:
+  /// **'Guest name'**
+  String get compGuestName;
+
+  /// Club competition (training wave 3): guest
+  ///
+  /// In en, this message translates to:
+  /// **'guest'**
+  String get compGuest;
+
+  /// Club competition (training wave 3): Target
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get compTarget;
+
+  /// Club competition (training wave 3): Ends: {n}
+  ///
+  /// In en, this message translates to:
+  /// **'Ends: {n}'**
+  String compEnds(int n);
+
+  /// Club competition (training wave 3): Arrows per end: {n}
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows per end: {n}'**
+  String compArrows(int n);
+
+  /// Club competition (training wave 3): Bracket
+  ///
+  /// In en, this message translates to:
+  /// **'Bracket'**
+  String get compBracket;
+
+  /// Club competition (training wave 3): For {n} archers we suggest {size}
+  ///
+  /// In en, this message translates to:
+  /// **'For {n} archers we suggest {size}'**
+  String compBracketHint(int n, String size);
+
+  /// Club competition (training wave 3): Match for 3rd place
+  ///
+  /// In en, this message translates to:
+  /// **'Match for 3rd place'**
+  String get compBronze;
+
+  /// Club competition (training wave 3): Start
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get compStart;
+
+  /// Club competition (training wave 3): Pick at least two archers
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least two archers'**
+  String get compNeedTwo;
+
+  /// Club competition (training wave 3): End {n} of {count}
+  ///
+  /// In en, this message translates to:
+  /// **'End {n} of {count}'**
+  String compEndOf(int n, int count);
+
+  /// Club competition (training wave 3): Table
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get compTable;
+
+  /// Club competition (training wave 3): Cut: {n} go to the bracket
+  ///
+  /// In en, this message translates to:
+  /// **'Cut: {n} go to the bracket'**
+  String compCutLine(int n);
+
+  /// Club competition (training wave 3): Build the bracket
+  ///
+  /// In en, this message translates to:
+  /// **'Build the bracket'**
+  String get compBuildBracket;
+
+  /// Club competition (training wave 3): {n, plural, one{{n} archer} other{{n} archers}}
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} archer} other{{n} archers}}'**
+  String compShootoffPeople(int n);
+
+  /// Club competition (training wave 3): {n, plural, one{{n} place} other{{n} places}}
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} place} other{{n} places}}'**
+  String compShootoffPlaces(int n);
+
+  /// Club competition (training wave 3): Shoot-off: {people} for {places}
+  ///
+  /// In en, this message translates to:
+  /// **'Shoot-off: {people} for {places}'**
+  String compShootoffTitle(String people, String places);
+
+  /// Club competition (training wave 3): One arrow each. Equal arrows: mark who is closer to the centre.
+  ///
+  /// In en, this message translates to:
+  /// **'One arrow each. Equal arrows: mark who is closer to the centre.'**
+  String get compShootoffHint;
+
+  /// Club competition (training wave 3): Round {n}
+  ///
+  /// In en, this message translates to:
+  /// **'Round {n}'**
+  String compShootoffRound(int n);
+
+  /// Club competition (training wave 3): Closer to the centre
+  ///
+  /// In en, this message translates to:
+  /// **'Closer to the centre'**
+  String get compClosest;
+
+  /// Club competition (training wave 3): Save the round
+  ///
+  /// In en, this message translates to:
+  /// **'Save the round'**
+  String get compShootoffSave;
+
+  /// Club competition (training wave 3): Undo the last round
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the last round'**
+  String get compShootoffUndo;
+
+  /// Club competition (training wave 3): Final
+  ///
+  /// In en, this message translates to:
+  /// **'Final'**
+  String get compRoundFinal;
+
+  /// Club competition (training wave 3): For 3rd place
+  ///
+  /// In en, this message translates to:
+  /// **'For 3rd place'**
+  String get compRoundBronze;
+
+  /// Club competition (training wave 3): goes through without a match
+  ///
+  /// In en, this message translates to:
+  /// **'goes through without a match'**
+  String get compBye;
+
+  /// Club competition (training wave 3): waiting
+  ///
+  /// In en, this message translates to:
+  /// **'waiting'**
+  String get compWaiting;
+
+  /// Club competition (training wave 3): A tie. Who is closer to the centre?
+  ///
+  /// In en, this message translates to:
+  /// **'A tie. Who is closer to the centre?'**
+  String get compWhoCloser;
+
+  /// Club competition (training wave 3): Final places
+  ///
+  /// In en, this message translates to:
+  /// **'Final places'**
+  String get compPlaces;
+
+  /// Club competition (training wave 3): Finish
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get compFinish;
+
+  /// Club competition (training wave 3): Qualification
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification'**
+  String get compStatusQual;
+
+  /// Club competition (training wave 3): Shoot-off
+  ///
+  /// In en, this message translates to:
+  /// **'Shoot-off'**
+  String get compStatusShootoff;
+
+  /// Club competition (training wave 3): Bracket
+  ///
+  /// In en, this message translates to:
+  /// **'Bracket'**
+  String get compStatusBracket;
+
+  /// Club competition (training wave 3): Finished
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get compStatusFinished;
+
+  /// Club competition (training wave 3): The server did not accept the competition: you no longer lead the club. It stays on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept the competition: you no longer lead the club. It stays on this phone.'**
+  String get compRejected;
+
+  /// Club competition (training wave 3): Not sent yet — it will go when there is a connection
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent yet — it will go when there is a connection'**
+  String get compUnsent;
+
+  /// Club competition (training wave 3): The bracket already has ends — the qualification can no longer change
+  ///
+  /// In en, this message translates to:
+  /// **'The bracket already has ends — the qualification can no longer change'**
+  String get compBracketStarted;
+
+  /// Club competition (training wave 3): Not all matches are played
+  ///
+  /// In en, this message translates to:
+  /// **'Not all matches are played'**
+  String get compMatchesOpen;
+
+  /// Club competition (training wave 3): No competitions yet
+  ///
+  /// In en, this message translates to:
+  /// **'No competitions yet'**
+  String get compNone;
+
+  /// Club competition (training wave 3): Could not save. Try again
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again'**
+  String get compError;
 }
 
 class _NysanaAppLocalizationsDelegate

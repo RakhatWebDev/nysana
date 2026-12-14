@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_id/nysana_id.dart';
+import 'package:nysana_sync/nysana_sync.dart' show CompStatus;
 import 'package:nysana_ui/nysana_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../l10n/generated/nysana_app_localizations.dart';
 import '../../../shared/config.dart';
+import '../training_providers.dart';
+import '../training_text.dart';
 import 'club_providers.dart';
 import 'club_text.dart';
 
@@ -94,6 +97,10 @@ class ClubScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+            ],
+            if (club?.canLead ?? false) ...[
+              const SizedBox(height: NysanaSpacing.lg),
+              _ClubComps(clubId: clubId),
             ],
             const SizedBox(height: NysanaSpacing.lg),
             Text(l10n.clubRoster, style: theme.textTheme.titleMedium),
@@ -269,6 +276,53 @@ class ClubScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// «Соревнования клуба» run from this phone and «Клубное соревнование» to
+/// start one (head and leader, T33).
+class _ClubComps extends ConsumerWidget {
+  const _ClubComps({required this.clubId});
+
+  final String clubId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final comps = ref.watch(trainingClubCompsProvider(clubId)).value ?? [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.compClubComps,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        for (final c in comps)
+          ListTile(
+            key: ValueKey('club-comp-${c.id}'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(sessionWhen(context, c.startedAt)),
+            subtitle: Text(
+              [
+                disciplineName(l10n, c.targetKey) ?? c.targetLabel ?? '',
+                l10n.compShootoffPeople(c.entries.length),
+              ].join(' · '),
+            ),
+            trailing: c.status == CompStatus.finished
+                ? const Icon(Icons.flag)
+                : const Icon(Icons.chevron_right),
+            onTap: () => context.push('/training/comp/${c.id}'),
+          ),
+        const SizedBox(height: NysanaSpacing.sm),
+        NysanaButton(
+          key: const ValueKey('club-comp-new'),
+          label: l10n.compTitle,
+          icon: Icons.emoji_events_outlined,
+          variant: NysanaButtonVariant.secondary,
+          onPressed: () => context.push('/training/club/$clubId/comp'),
+        ),
+      ],
     );
   }
 }

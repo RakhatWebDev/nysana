@@ -196,3 +196,23 @@ final trainingJournalProvider = FutureProvider<List<JournalEntry>>((ref) async {
   final drills = await ref.watch(trainingDrillLogProvider.future);
   return journalEntries([for (final s in sessions) s.view], drills);
 }, name: 'trainingJournalProvider');
+
+/// A club competition run from this phone (T33); `null` — none or deleted.
+final trainingCompProvider = FutureProvider.family<CompView?, String>((
+  ref,
+  id,
+) async {
+  ref.watch(_trainingTickProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary?.comp(id);
+}, name: 'trainingCompProvider');
+
+/// The club's competitions run from this phone, newest first.
+final trainingClubCompsProvider = FutureProvider.family<List<CompView>, String>(
+  (ref, clubId) async {
+    ref.watch(_trainingTickProvider);
+    final diary = await ref.watch(trainingDiaryProvider.future);
+    return await diary?.comps(clubId: clubId) ?? const [];
+  },
+  name: 'trainingClubCompsProvider',
+);

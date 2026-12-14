@@ -1829,5 +1829,231 @@
   "clubRetry": "Retry",
   "@clubRetry": {
     "description": "Club (training wave 3): Retry"
+  },
+  "compTitle": "Club competition",
+  "@compTitle": {
+    "description": "Club competition (training wave 3): Club competition"
+  },
+  "compClubComps": "Club competitions",
+  "@compClubComps": {
+    "description": "Club competition (training wave 3): Club competitions"
+  },
+  "compEntrants": "Who shoots",
+  "@compEntrants": {
+    "description": "Club competition (training wave 3): Who shoots"
+  },
+  "compGuestAdd": "Add a guest",
+  "@compGuestAdd": {
+    "description": "Club competition (training wave 3): Add a guest"
+  },
+  "compGuestName": "Guest name",
+  "@compGuestName": {
+    "description": "Club competition (training wave 3): Guest name"
+  },
+  "compGuest": "guest",
+  "@compGuest": {
+    "description": "Club competition (training wave 3): guest"
+  },
+  "compTarget": "Target",
+  "@compTarget": {
+    "description": "Club competition (training wave 3): Target"
+  },
+  "compEnds": "Ends: {n}",
+  "@compEnds": {
+    "description": "Club competition (training wave 3): Ends: {n}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "compArrows": "Arrows per end: {n}",
+  "@compArrows": {
+    "description": "Club competition (training wave 3): Arrows per end: {n}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "compBracket": "Bracket",
+  "@compBracket": {
+    "description": "Club competition (training wave 3): Bracket"
+  },
+  "compBracketHint": "For {n} archers we suggest {size}",
+  "@compBracketHint": {
+    "description": "Club competition (training wave 3): For {n} archers we suggest {size}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "compBronze": "Match for 3rd place",
+  "@compBronze": {
+    "description": "Club competition (training wave 3): Match for 3rd place"
+  },
+  "compStart": "Start",
+  "@compStart": {
+    "description": "Club competition (training wave 3): Start"
+  },
+  "compNeedTwo": "Pick at least two archers",
+  "@compNeedTwo": {
+    "description": "Club competition (training wave 3): Pick at least two archers"
+  },
+  "compEndOf": "End {n} of {count}",
+  "@compEndOf": {
+    "description": "Club competition (training wave 3): End {n} of {count}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compTable": "Table",
+  "@compTable": {
+    "description": "Club competition (training wave 3): Table"
+  },
+  "compCutLine": "Cut: {n} go to the bracket",
+  "@compCutLine": {
+    "description": "Club competition (training wave 3): Cut: {n} go to the bracket",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "compBuildBracket": "Build the bracket",
+  "@compBuildBracket": {
+    "description": "Club competition (training wave 3): Build the bracket"
+  },
+  "compShootoffPeople": "{n, plural, one{{n} archer} other{{n} archers}}",
+  "@compShootoffPeople": {
+    "description": "Club competition (training wave 3): {n, plural, one{{n} archer} other{{n} archers}}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "compShootoffPlaces": "{n, plural, one{{n} place} other{{n} places}}",
+  "@compShootoffPlaces": {
+    "description": "Club competition (training wave 3): {n, plural, one{{n} place} other{{n} places}}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "compShootoffTitle": "Shoot-off: {people} for {places}",
+  "@compShootoffTitle": {
+    "description": "Club competition (training wave 3): Shoot-off: {people} for {places}",
+    "placeholders": {
+      "people": {
+        "type": "String"
+      },
+      "places": {
+        "type": "String"
+      }
+    }
+  },
+  "compShootoffHint": "One arrow each. Equal arrows: mark who is closer to the centre.",
+  "@compShootoffHint": {
+    "description": "Club competition (training wave 3): One arrow each. Equal arrows: mark who is closer to the centre."
+  },
+  "compShootoffRound": "Round {n}",
+  "@compShootoffRound": {
+    "description": "Club competition (training wave 3): Round {n}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "compClosest": "Closer to the centre",
+  "@compClosest": {
+    "description": "Club competition (training wave 3): Closer to the centre"
+  },
+  "compShootoffSave": "Save the round",
+  "@compShootoffSave": {
+    "description": "Club competition (training wave 3): Save the round"
+  },
+  "compShootoffUndo": "Undo the last round",
+  "@compShootoffUndo": {
+    "description": "Club competition (training wave 3): Undo the last round"
+  },
+  "compRoundFinal": "Final",
+  "@compRoundFinal": {
+    "description": "Club competition (training wave 3): Final"
+  },
+  "compRoundBronze": "For 3rd place",
+  "@compRoundBronze": {
+    "description": "Club competition (training wave 3): For 3rd place"
+  },
+  "compBye": "goes through without a match",
+  "@compBye": {
+    "description": "Club competition (training wave 3): goes through without a match"
+  },
+  "compWaiting": "waiting",
+  "@compWaiting": {
+    "description": "Club competition (training wave 3): waiting"
+  },
+  "compWhoCloser": "A tie. Who is closer to the centre?",
+  "@compWhoCloser": {
+    "description": "Club competition (training wave 3): A tie. Who is closer to the centre?"
+  },
+  "compPlaces": "Final places",
+  "@compPlaces": {
+    "description": "Club competition (training wave 3): Final places"
+  },
+  "compFinish": "Finish",
+  "@compFinish": {
+    "description": "Club competition (training wave 3): Finish"
+  },
+  "compStatusQual": "Qualification",
+  "@compStatusQual": {
+    "description": "Club competition (training wave 3): Qualification"
+  },
+  "compStatusShootoff": "Shoot-off",
+  "@compStatusShootoff": {
+    "description": "Club competition (training wave 3): Shoot-off"
+  },
+  "compStatusBracket": "Bracket",
+  "@compStatusBracket": {
+    "description": "Club competition (training wave 3): Bracket"
+  },
+  "compStatusFinished": "Finished",
+  "@compStatusFinished": {
+    "description": "Club competition (training wave 3): Finished"
+  },
+  "compRejected": "The server did not accept the competition: you no longer lead the club. It stays on this phone.",
+  "@compRejected": {
+    "description": "Club competition (training wave 3): The server did not accept the competition: you no longer lead the club. It stays on this phone."
+  },
+  "compUnsent": "Not sent yet — it will go when there is a connection",
+  "@compUnsent": {
+    "description": "Club competition (training wave 3): Not sent yet — it will go when there is a connection"
+  },
+  "compBracketStarted": "The bracket already has ends — the qualification can no longer change",
+  "@compBracketStarted": {
+    "description": "Club competition (training wave 3): The bracket already has ends — the qualification can no longer change"
+  },
+  "compMatchesOpen": "Not all matches are played",
+  "@compMatchesOpen": {
+    "description": "Club competition (training wave 3): Not all matches are played"
+  },
+  "compNone": "No competitions yet",
+  "@compNone": {
+    "description": "Club competition (training wave 3): No competitions yet"
+  },
+  "compError": "Could not save. Try again",
+  "@compError": {
+    "description": "Club competition (training wave 3): Could not save. Try again"
   }
 }
