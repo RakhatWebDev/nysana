@@ -322,6 +322,7 @@ extension ClubCompDiary on TrainingDiary {
         view.status == CompStatus.finished) {
       throw const CompError.bracketStarted();
     }
+    if (!view.qualDone) throw const CompError.qualOpen();
     await _channel.save(TrainingTable.comps, {
       ...c.data,
       'shootoffs': [
@@ -368,6 +369,7 @@ extension ClubCompDiary on TrainingDiary {
     if (view.bracket?.any((m) => m.started) ?? false) {
       throw const CompError.bracketStarted();
     }
+    if (!view.qualDone) throw const CompError.qualOpen();
     if (view.shootoff != null) {
       if (view.status != CompStatus.shootoff) {
         await _channel.save(TrainingTable.comps, {

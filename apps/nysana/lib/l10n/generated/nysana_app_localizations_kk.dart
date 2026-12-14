@@ -1484,6 +1484,9 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get compMatchesOpen => 'Барлық матч ойналған жоқ';
 
   @override
+  String get compQualOpen => 'Алдымен іріктеудің барлық келуін жазыңыз';
+
+  @override
   String get compNone => 'Әзірге жарыс жоқ';
 
   @override

@@ -51,9 +51,18 @@ class ClubCompResultScreen extends ConsumerWidget {
             ],
             const SizedBox(height: NysanaSpacing.lg),
             Text(l10n.compTable, style: theme.textTheme.titleMedium),
-            for (final (i, e) in ([
-              ...c.entries,
-            ]..sort((a, b) => b.total.compareTo(a.total))).indexed)
+            // Равные по сумме — в порядке итоговых мест (перестрелка на
+            // черте, сетка), чтобы таблица не спорила с местами.
+            for (final (i, e)
+                in ([...c.entries]..sort((a, b) {
+                      final d = b.total.compareTo(a.total);
+                      if (d != 0) return d;
+                      return _placeOf(
+                        c,
+                        a.entryId,
+                      ).compareTo(_placeOf(c, b.entryId));
+                    }))
+                    .indexed)
               ListTile(
                 key: ValueKey('result-row-${e.entryId}'),
                 contentPadding: EdgeInsets.zero,
@@ -142,3 +151,11 @@ String compDiscipline(
   String? key,
   String? label,
 ) => (key == null ? null : disciplineName(l10n, key)) ?? label ?? '';
+
+/// Итоговое место участника; без места — в конец.
+int _placeOf(ClubCompetition c, String entryId) {
+  for (final p in c.places) {
+    if (p.entryId == entryId) return p.place;
+  }
+  return 1 << 20;
+}

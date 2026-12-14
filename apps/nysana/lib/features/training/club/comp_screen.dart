@@ -36,6 +36,7 @@ class _CompScreenState extends ConsumerState<CompScreen> {
       if (e.kind == CompErrorKind.shootoffNeeded) return true;
       _say(switch (e.kind) {
         CompErrorKind.bracketStarted => (l10n) => l10n.compBracketStarted,
+        CompErrorKind.qualOpen => (l10n) => l10n.compQualOpen,
         _ => (l10n) => l10n.compMatchesOpen,
       });
       return false;
@@ -75,6 +76,11 @@ class _CompScreenState extends ConsumerState<CompScreen> {
         ? v.bracketSize.slots
         : v.entries.length;
     final finished = v.status == CompStatus.finished;
+    // После перестрелки победитель — над чертой (тестовый вечер).
+    final table = switch (v.cut) {
+      final cut? when v.qualDone => tableAfterCut(v.table, cut),
+      _ => v.table,
+    };
     final bracketStarted = v.bracket?.any((m) => m.started) ?? false;
     final canEditQual = !finished && !bracketStarted;
     return Scaffold(
@@ -124,8 +130,8 @@ class _CompScreenState extends ConsumerState<CompScreen> {
           ],
           const SizedBox(height: NysanaSpacing.lg),
           Text(l10n.compTable, style: theme.textTheme.titleMedium),
-          for (var i = 0; i < v.table.length; i++) ...[
-            if (i == cutN && cutN < v.table.length)
+          for (var i = 0; i < table.length; i++) ...[
+            if (i == cutN && cutN < table.length)
               Padding(
                 key: const ValueKey('comp-cut-line'),
                 padding: const EdgeInsets.symmetric(vertical: NysanaSpacing.xs),
@@ -145,9 +151,9 @@ class _CompScreenState extends ConsumerState<CompScreen> {
                   ],
                 ),
               ),
-            _TableRow(view: v, s: v.table[i]),
+            _TableRow(view: v, s: table[i]),
           ],
-          if (v.shootoff case final so? when !finished) ...[
+          if (v.shootoff case final so? when !finished && v.qualDone) ...[
             const SizedBox(height: NysanaSpacing.md),
             NysanaButton(
               key: const ValueKey('comp-shootoff'),
@@ -166,7 +172,10 @@ class _CompScreenState extends ConsumerState<CompScreen> {
                   _write((d) => d.undoShootoffRound(widget.compId)),
               child: Text(l10n.compShootoffUndo),
             ),
-          if (v.bracket == null && v.shootoff == null && !finished) ...[
+          if (v.bracket == null &&
+              v.shootoff == null &&
+              !finished &&
+              v.qualDone) ...[
             const SizedBox(height: NysanaSpacing.md),
             NysanaButton(
               key: const ValueKey('comp-build'),
@@ -361,6 +370,9 @@ class _TableRow extends StatelessWidget {
   }
 }
 
+String _so(BracketMatch m, String side) =>
+    m.result?.shootoffWinner == side ? '*' : '';
+
 class _MatchTile extends StatelessWidget {
   const _MatchTile({required this.view, required this.match, this.onTap});
 
@@ -380,7 +392,9 @@ class _MatchTile extends StatelessWidget {
     final score = m.isBye
         ? l10n.compBye
         : m.started
-        ? '${m.sumA} : ${m.sumB}'
+        // Победитель перестрелки при равном счёте — «*», как на странице
+        // итогов клуба.
+        ? '${m.sumA}${_so(m, 'a')} : ${m.sumB}${_so(m, 'b')}'
         : '';
     return ListTile(
       key: ValueKey('comp-match-${m.round}-${m.slot}'),

@@ -1505,6 +1505,9 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get compMatchesOpen => 'Не все матчи сыграны';
 
   @override
+  String get compQualOpen => 'Сначала запишите все подходы квалификации';
+
+  @override
   String get compNone => 'Соревнований пока нет';
 
   @override

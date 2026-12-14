@@ -51,6 +51,9 @@ enum CompErrorKind {
 
   /// Не все матчи сетки сыграны.
   matchesOpen,
+
+  /// Квалификация не дописана: сетку и перестрелку рано.
+  qualOpen,
 }
 
 final class CompError implements Exception {
@@ -64,6 +67,11 @@ final class CompError implements Exception {
 
   const CompError.matchesOpen()
     : kind = CompErrorKind.matchesOpen,
+      group = const [],
+      places = 0;
+
+  const CompError.qualOpen()
+    : kind = CompErrorKind.qualOpen,
       group = const [],
       places = 0;
 
@@ -269,7 +277,9 @@ CutResult resolveCut(
     final next = <String>[];
     final roundDropped = <List<String>>[];
     for (final t in tiers) {
-      if (need <= 0) {
+      // Пока выше идёт перестрелка за оставшиеся места, нижние стрелы
+      // не проходят, даже если мест хватает: они выбыли в этом круге.
+      if (need <= 0 || next.isNotEmpty) {
         roundDropped.add(t);
       } else if (t.length <= need) {
         passed.addAll(drawOrder(t, drawSeed));
@@ -291,6 +301,47 @@ CutResult resolveCut(
     open = [];
   }
   return (passed, [if (open.isNotEmpty) open, ...dropped]);
+}
+
+/// Таблица после перестрелки: прошедшие над чертой (в порядке таблицы,
+/// равные выше черты делят место), под чертой — выбывшие в порядке
+/// перестрелки, места по группам [CutResult.outGroup]. Без этого
+/// победитель перестрелки оставался под чертой, а проигравший — над ней.
+List<Standing> tableAfterCut(List<Standing> table, CutResult cut) {
+  final byId = {for (final s in table) s.entryId: s};
+  final seeds = cut.seeds.toSet();
+  final above = [
+    for (final s in table)
+      if (seeds.contains(s.entryId))
+        Standing(
+          entryId: s.entryId,
+          place: s.place,
+          total: s.total,
+          centre: s.centre,
+          tiedAtCut: s.tiedAtCut,
+        ),
+  ];
+  final below = <Standing>[];
+  int? group;
+  var place = 0;
+  for (var i = 0; i < cut.out.length; i++) {
+    final id = cut.out[i];
+    final s = byId[id];
+    if (s == null) continue;
+    final g = cut.outGroup[id];
+    if (g != group) place = above.length + i + 1;
+    group = g;
+    below.add(
+      Standing(
+        entryId: id,
+        place: place,
+        total: s.total,
+        centre: s.centre,
+        tiedAtCut: s.tiedAtCut,
+      ),
+    );
+  }
+  return [...above, ...below];
 }
 
 /// Жребий: повторяемый порядок от [seed] (id соревнования), не зависит
