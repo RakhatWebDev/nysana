@@ -36,6 +36,7 @@ class _CompScreenState extends ConsumerState<CompScreen> {
       if (e.kind == CompErrorKind.shootoffNeeded) return true;
       _say(switch (e.kind) {
         CompErrorKind.bracketStarted => (l10n) => l10n.compBracketStarted,
+        CompErrorKind.qualOpen => (l10n) => l10n.compQualOpen,
         _ => (l10n) => l10n.compMatchesOpen,
       });
       return false;
@@ -147,7 +148,7 @@ class _CompScreenState extends ConsumerState<CompScreen> {
               ),
             _TableRow(view: v, s: v.table[i]),
           ],
-          if (v.shootoff case final so? when !finished) ...[
+          if (v.shootoff case final so? when !finished && v.qualDone) ...[
             const SizedBox(height: NysanaSpacing.md),
             NysanaButton(
               key: const ValueKey('comp-shootoff'),
@@ -166,7 +167,10 @@ class _CompScreenState extends ConsumerState<CompScreen> {
                   _write((d) => d.undoShootoffRound(widget.compId)),
               child: Text(l10n.compShootoffUndo),
             ),
-          if (v.bracket == null && v.shootoff == null && !finished) ...[
+          if (v.bracket == null &&
+              v.shootoff == null &&
+              !finished &&
+              v.qualDone) ...[
             const SizedBox(height: NysanaSpacing.md),
             NysanaButton(
               key: const ValueKey('comp-build'),

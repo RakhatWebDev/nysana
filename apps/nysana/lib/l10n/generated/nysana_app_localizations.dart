@@ -2743,6 +2743,12 @@ abstract class NysanaAppLocalizations {
   /// **'Not all matches are played'**
   String get compMatchesOpen;
 
+  /// Club competition (training wave 3): Enter every qualification end first
+  ///
+  /// In en, this message translates to:
+  /// **'Enter every qualification end first'**
+  String get compQualOpen;
+
   /// Club competition (training wave 3): No competitions yet
   ///
   /// In en, this message translates to:

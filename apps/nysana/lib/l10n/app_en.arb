@@ -2048,6 +2048,10 @@
   "@compMatchesOpen": {
     "description": "Club competition (training wave 3): Not all matches are played"
   },
+  "compQualOpen": "Enter every qualification end first",
+  "@compQualOpen": {
+    "description": "Club competition (training wave 3): Enter every qualification end first"
+  },
   "compNone": "No competitions yet",
   "@compNone": {
     "description": "Club competition (training wave 3): No competitions yet"

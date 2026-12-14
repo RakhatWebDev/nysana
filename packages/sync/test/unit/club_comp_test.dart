@@ -100,6 +100,64 @@ void main() {
       );
     });
 
+    final three = standings([
+      r('x', 20),
+      r('a', 10),
+      r('b', 10),
+      r('c', 10),
+    ], cut: 2);
+
+    test('a lower arrow never passes while a higher tie is open', () {
+      // Найдено на тестовом вечере: 3 на 1 место, a и b попали, c
+      // промахнулся — c не может пройти, a и b стреляют ещё круг.
+      expect(
+        () => resolveCut(three, 2, const [
+          ShootoffRound(arrows: {'a': 1, 'b': 1, 'c': 0}),
+        ], drawSeed: 's'),
+        throwsA(
+          isA<CompError>()
+              .having((e) => e.group, 'group', unorderedEquals(['a', 'b']))
+              .having((e) => e.places, 'places', 1),
+        ),
+      );
+      final cut = resolveCut(three, 2, const [
+        ShootoffRound(arrows: {'a': 1, 'b': 1, 'c': 0}),
+        ShootoffRound(arrows: {'a': 0, 'b': 1}),
+      ], drawSeed: 's');
+      expect(cut.seeds, ['x', 'b']);
+      expect(cut.out, ['a', 'c']);
+      expect(cut.outGroup['a'] == cut.outGroup['c'], isFalse);
+    });
+
+    test(
+      'zones: top arrow passes, the next tie shoots again, the lowest is out',
+      () {
+        final s = standings([
+          r('a', 10),
+          r('b', 10),
+          r('c', 10),
+          r('d', 10),
+          r('z', 1),
+        ], cut: 2);
+        expect(
+          () => resolveCut(s, 2, const [
+            ShootoffRound(arrows: {'a': 3, 'b': 2, 'c': 2, 'd': 0}),
+          ], drawSeed: 's'),
+          throwsA(
+            isA<CompError>()
+                .having((e) => e.group, 'group', unorderedEquals(['b', 'c']))
+                .having((e) => e.places, 'places', 1),
+          ),
+        );
+        final cut = resolveCut(s, 2, const [
+          ShootoffRound(arrows: {'a': 3, 'b': 2, 'c': 2, 'd': 0}),
+          ShootoffRound(arrows: {'b': 1, 'c': 2}),
+        ], drawSeed: 's');
+        expect(cut.seeds, ['a', 'c']);
+        expect(cut.out, ['b', 'd', 'z']);
+      },
+    );
+
     final two = standings([r('a', 9), r('b', 9), r('c', 1)], cut: 1);
 
     test('zones: the higher arrow wins', () {

@@ -51,6 +51,9 @@ enum CompErrorKind {
 
   /// Не все матчи сетки сыграны.
   matchesOpen,
+
+  /// Квалификация не дописана: сетку и перестрелку рано.
+  qualOpen,
 }
 
 final class CompError implements Exception {
@@ -64,6 +67,11 @@ final class CompError implements Exception {
 
   const CompError.matchesOpen()
     : kind = CompErrorKind.matchesOpen,
+      group = const [],
+      places = 0;
+
+  const CompError.qualOpen()
+    : kind = CompErrorKind.qualOpen,
       group = const [],
       places = 0;
 
@@ -269,7 +277,9 @@ CutResult resolveCut(
     final next = <String>[];
     final roundDropped = <List<String>>[];
     for (final t in tiers) {
-      if (need <= 0) {
+      // Пока выше идёт перестрелка за оставшиеся места, нижние стрелы
+      // не проходят, даже если мест хватает: они выбыли в этом круге.
+      if (need <= 0 || next.isNotEmpty) {
         roundDropped.add(t);
       } else if (t.length <= need) {
         passed.addAll(drawOrder(t, drawSeed));

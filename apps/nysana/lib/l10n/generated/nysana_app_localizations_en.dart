@@ -1498,6 +1498,9 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get compMatchesOpen => 'Not all matches are played';
 
   @override
+  String get compQualOpen => 'Enter every qualification end first';
+
+  @override
   String get compNone => 'No competitions yet';
 
   @override

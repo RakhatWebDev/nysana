@@ -186,6 +186,40 @@ void main() {
         },
       );
 
+      test('no bracket or shootoff until every end is entered', () async {
+        // Тестовый вечер: после 2-го подхода из 5 приложение уже звало на
+        // перестрелку, а её круг сразу строил сетку.
+        final c = await diary.startComp(six());
+        final id = await ids(c);
+        await diary.setCompEnd(id['Ерлан']!, 1, hits: 5);
+        var v = (await diary.comp(c))!;
+        expect(v.qualDone, isFalse);
+        await expectLater(
+          diary.buildCompBracket(c),
+          throwsA(
+            isA<CompError>().having(
+              (e) => e.kind,
+              'kind',
+              CompErrorKind.qualOpen,
+            ),
+          ),
+        );
+        await expectLater(
+          diary.addShootoffRound(c, ShootoffRound(arrows: {id['Арман']!: 1})),
+          throwsA(
+            isA<CompError>().having(
+              (e) => e.kind,
+              'kind',
+              CompErrorKind.qualOpen,
+            ),
+          ),
+        );
+        v = (await diary.comp(c))!;
+        expect(v.status, CompStatus.qual);
+        expect(v.shootoffRounds, isEmpty);
+        expect(v.bracket, isNull);
+      });
+
       test('a tie at the cut: shootoff rounds, kept across a reopen', () async {
         final c = await diary.startComp(six());
         await qualify(c, {
