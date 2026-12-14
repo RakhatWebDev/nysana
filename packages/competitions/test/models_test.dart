@@ -169,4 +169,38 @@ void main() {
       TournamentStatus.entriesOpen,
     );
   });
+
+  group('Trophy', () {
+    test('a medal and a badge parse', () {
+      final medal = Trophy.fromJson({
+        'kind': 'medal',
+        'tournament_id': 't1',
+        'tournament_slug': 'altyn-orda',
+        'tournament_name': {'ru': 'Алтын Орда', 'kk': 'Алтын Орда'},
+        'starts_on': '2026-11-20',
+        'competition_id': 'c1',
+        'discipline_name': {'ru': 'Пута'},
+        'category_name': {'ru': 'Мужчины'},
+        'place': 2,
+      });
+      expect(medal.kind, TrophyKind.medal);
+      expect(medal.place, 2);
+      expect(medal.disciplineName.resolve('ru'), 'Пута');
+      expect(medal.startsOn.year, 2026);
+      final badge = Trophy.fromJson({
+        'kind': 'major',
+        'tournament_id': 't1',
+        'tournament_slug': 'altyn-orda',
+        'tournament_name': {'ru': 'Алтын Орда'},
+        'starts_on': '2026-11-20',
+        'competition_id': null,
+        'discipline_name': null,
+        'category_name': null,
+        'place': null,
+      });
+      expect(badge.kind, TrophyKind.major);
+      expect(badge.place, isNull);
+      expect(badge.competitionId, isNull);
+    });
+  });
 }

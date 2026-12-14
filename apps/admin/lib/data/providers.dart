@@ -44,6 +44,12 @@ final personCardProvider = FutureProvider.autoDispose
       name: 'personCardProvider',
     );
 
+/// Every tournament with its «major» mark (T17).
+final operatorTournamentsProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(operatorRepositoryProvider).tournaments(),
+  name: 'operatorTournamentsProvider',
+);
+
 /// After a change: every list and card is read again.
 void invalidateOperatorData(WidgetRef ref) {
   ref
@@ -51,6 +57,7 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(pendingCountProvider)
     ..invalidate(peopleSearchProvider)
     ..invalidate(personCardProvider)
+    ..invalidate(operatorTournamentsProvider)
     ..invalidate(participantListsProvider)
     ..invalidate(participantListProvider);
 }

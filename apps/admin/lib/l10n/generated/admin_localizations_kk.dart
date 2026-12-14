@@ -679,4 +679,32 @@ class AdminLocalizationsKk extends AdminLocalizations {
   @override
   String get opErrorAnonymizeStaff =>
       'Бұл платформа қызметкері: алдымен оны операторлардан алып тастаңыз.';
+
+  @override
+  String get navTournaments => 'Турнирлер';
+
+  @override
+  String get tournamentsTitle => 'Турнирлер';
+
+  @override
+  String get tournamentsIntro =>
+      '«Үлкен турнир» белгісі онда атқан әрбір адамға профильде белгі береді. 1–3 орындардың медальдары бағдарлама қорытындысы бойынша өздігінен беріледі.';
+
+  @override
+  String get tournamentsMajor => 'Үлкен турнир';
+
+  @override
+  String get tournamentsEmpty => 'Әзірге турнир жоқ.';
+
+  @override
+  String get tournamentsPrivate => 'жасырын';
+
+  @override
+  String get majorOnToast => 'Турнир үлкен деп белгіленді';
+
+  @override
+  String get majorOffToast => 'Белгі алынды';
+
+  @override
+  String get opErrorUnknownTournament => 'Мұндай турнир жоқ.';
 }

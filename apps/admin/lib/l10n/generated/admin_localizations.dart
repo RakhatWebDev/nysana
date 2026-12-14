@@ -1257,6 +1257,60 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'This is platform staff: remove them from operators first.'**
   String get opErrorAnonymizeStaff;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments'**
+  String get navTournaments;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments'**
+  String get tournamentsTitle;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'The «Major tournament» mark gives everyone who shot in it a badge in their profile. Medals for places 1–3 come by themselves from the programs\' results.'**
+  String get tournamentsIntro;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Major tournament'**
+  String get tournamentsMajor;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'No tournaments yet.'**
+  String get tournamentsEmpty;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'private'**
+  String get tournamentsPrivate;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as a major tournament'**
+  String get majorOnToast;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark removed'**
+  String get majorOffToast;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'No such tournament.'**
+  String get opErrorUnknownTournament;
 }
 
 class _AdminLocalizationsDelegate

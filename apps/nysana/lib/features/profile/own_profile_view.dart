@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nysana_competitions/nysana_competitions.dart' show TrophiesCard;
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
@@ -71,6 +72,10 @@ class _OwnProfileViewState extends ConsumerState<OwnProfileView> {
             profile: profile,
             onEdit: () =>
                 unawaited(context.push('/me/person/${profile.personId}/edit')),
+          ),
+          gap,
+          TrophiesCard(
+            onOpenTournament: (slug) => context.go('/tournaments/$slug'),
           ),
           gap,
           HistoryBlock(

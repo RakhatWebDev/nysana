@@ -35,6 +35,7 @@ extension AdminTexts on AdminLocalizations {
     OpError.anonymizeInvalid => opErrorAnonymizeInvalid,
     OpError.anonymizeConfirm => opErrorAnonymizeConfirm,
     OpError.anonymizeStaff => opErrorAnonymizeStaff,
+    OpError.unknownTournament => opErrorUnknownTournament,
     OpError.unknown => opErrorUnknown,
   };
 

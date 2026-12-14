@@ -14,3 +14,4 @@ export 'src/view/program_view.dart';
 export 'src/widgets/labels.dart';
 export 'src/widgets/my_program_card.dart';
 export 'src/widgets/program_widgets.dart';
+export 'src/widgets/trophies_card.dart';

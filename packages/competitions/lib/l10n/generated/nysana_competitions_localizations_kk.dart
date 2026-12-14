@@ -233,4 +233,19 @@ class NysanaCompetitionsLocalizationsKk
 
   @override
   String get competitionsStatRoundsWon => 'Жеңген раундтар';
+
+  @override
+  String get trophiesTitle => 'Жүлделер';
+
+  @override
+  String get trophiesEmpty =>
+      'Әзірге медаль жоқ. Мұнда турнирлердегі 1–3 орындар мен үлкен турнир белгілері шығады.';
+
+  @override
+  String trophiesPlace(int place) {
+    return '$place орын';
+  }
+
+  @override
+  String get trophiesMajor => 'Үлкен турнирдің қатысушысы';
 }
