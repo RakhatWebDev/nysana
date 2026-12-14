@@ -21,6 +21,7 @@ import '../features/training/progress_screen.dart';
 import '../features/training/routine_screen.dart';
 import '../features/training/drill_screen.dart';
 import '../features/training/drills_screen.dart';
+import '../features/training/journal_screen.dart';
 import '../features/training/session_screen.dart';
 import '../features/training/training_screen.dart';
 import 'not_found_screen.dart';
@@ -35,7 +36,8 @@ import 'shell_scaffold.dart';
 ///   `/tournaments/:slug/me` (the athlete in it).
 /// * Inside the Training tab: `/training/s/:id` (one training, T15) and
 ///   `/training/progress` («Мой прогресс», T16), `/training/routine`
-///   («Мой ритуал», T29), `/training/drills[/:id]` («Упражнения», T30).
+///   («Мой ритуал», T29), `/training/drills[/:id]` («Упражнения», T30), `/training/journal`
+///   («Журнал», T31).
 /// * Outside the shell, without the bottom bar: `/sign-in`, `/p/:no`
 ///   (a person's public page by Nysana ID number) and `/c/:code` (taking a
 ///   profile with the claim code of an accreditation card).
@@ -100,6 +102,11 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                 GoRoute(
                   path: 'routine',
                   builder: (_, _) => const RoutineScreen(),
+                ),
+                // «Журнал» (T31).
+                GoRoute(
+                  path: 'journal',
+                  builder: (_, _) => const JournalScreen(),
                 ),
                 // «Упражнения» and one drill (T30).
                 GoRoute(

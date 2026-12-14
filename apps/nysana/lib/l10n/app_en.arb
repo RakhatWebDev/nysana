@@ -1521,5 +1521,173 @@
   "trainingBreathExhale": "Breathe out",
   "@trainingBreathExhale": {
     "description": "Breathing phase without seconds."
+  },
+  "trainingMoodBeforeQuestion": "How do you feel now?",
+  "@trainingMoodBeforeQuestion": {
+    "description": "Asked once at the start of a training, 1 to 5."
+  },
+  "trainingMoodAfterQuestion": "How do you feel after?",
+  "@trainingMoodAfterQuestion": {
+    "description": "The 1-5 scale on the finish sheet."
+  },
+  "trainingMoodScaleHint": "1 — hard, 5 — great",
+  "@trainingMoodScaleHint": {
+    "description": "Explains the 1-5 mood scale."
+  },
+  "trainingMoodSkip": "Skip",
+  "@trainingMoodSkip": {
+    "description": "Dismisses the mood question."
+  },
+  "trainingMoodBeforeAfter": "Mood {before} → {after}",
+  "@trainingMoodBeforeAfter": {
+    "description": "Mood before and after a training; a dash when not answered.",
+    "placeholders": {
+      "before": {
+        "type": "String",
+        "example": "3"
+      },
+      "after": {
+        "type": "String",
+        "example": "5"
+      }
+    }
+  },
+  "trainingReflect": "Review the match",
+  "@trainingReflect": {
+    "description": "Button under a finished match."
+  },
+  "trainingReflectWhere": "Where did it slip?",
+  "@trainingReflectWhere": {
+    "description": "Reflection question with tags."
+  },
+  "trainingTagTrailing": "I was behind",
+  "@trainingTagTrailing": {
+    "description": "Reflection tag."
+  },
+  "trainingTagPressure": "The opponent pressed",
+  "@trainingTagPressure": {
+    "description": "Reflection tag."
+  },
+  "trainingTagLedRelaxed": "Led and relaxed",
+  "@trainingTagLedRelaxed": {
+    "description": "Reflection tag."
+  },
+  "trainingTagTargetPanic": "Target panic",
+  "@trainingTagTargetPanic": {
+    "description": "Reflection tag."
+  },
+  "trainingTagSteady": "All steady",
+  "@trainingTagSteady": {
+    "description": "Reflection tag."
+  },
+  "trainingReflectRoutine": "Did the routine help?",
+  "@trainingReflectRoutine": {
+    "description": "Reflection question."
+  },
+  "trainingRoutineHelpedYes": "Yes",
+  "@trainingRoutineHelpedYes": {
+    "description": "Answer."
+  },
+  "trainingRoutineHelpedNo": "No",
+  "@trainingRoutineHelpedNo": {
+    "description": "Answer."
+  },
+  "trainingRoutineHelpedSkipped": "Didn't do it",
+  "@trainingRoutineHelpedSkipped": {
+    "description": "Answer: the routine was not done."
+  },
+  "trainingReflectNote": "Note",
+  "@trainingReflectNote": {
+    "description": "Reflection note field."
+  },
+  "trainingReflectSaved": "Review saved",
+  "@trainingReflectSaved": {
+    "description": "Snackbar."
+  },
+  "trainingJournal": "Journal",
+  "@trainingJournal": {
+    "description": "Journal screen title."
+  },
+  "trainingJournalHint": "Trainings, matches and drills by day",
+  "@trainingJournalHint": {
+    "description": "Journal entry card hint."
+  },
+  "trainingJournalEmpty": "Nothing here yet",
+  "@trainingJournalEmpty": {
+    "description": "Empty journal."
+  },
+  "trainingJournalDrill": "Drill: {title}",
+  "@trainingJournalDrill": {
+    "description": "A drill marked done.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Box breathing"
+      }
+    }
+  },
+  "trainingMatches": "Matches",
+  "@trainingMatches": {
+    "description": "Match stats card title."
+  },
+  "trainingMatchesRecord": "Won {wins} · lost {losses}",
+  "@trainingMatchesRecord": {
+    "description": "Wins and losses.",
+    "placeholders": {
+      "wins": {
+        "type": "int",
+        "example": "3"
+      },
+      "losses": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "trainingMatchesComebacks": "Came back {n} of {of}",
+  "@trainingMatchesComebacks": {
+    "description": "Won after being behind after the first end.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "2"
+      },
+      "of": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "trainingMatchesHeld": "Held the lead {n} of {of}",
+  "@trainingMatchesHeld": {
+    "description": "Won after leading after the first end.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "1"
+      },
+      "of": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "trainingMatchesTopTag": "Most often: {tag}",
+  "@trainingMatchesTopTag": {
+    "description": "The most frequent reflection tag.",
+    "placeholders": {
+      "tag": {
+        "type": "String",
+        "example": "I was behind"
+      }
+    }
+  },
+  "trainingMatchesLive": "Real opponent",
+  "@trainingMatchesLive": {
+    "description": "Stats for real opponents."
+  },
+  "trainingMatchesVirtual": "Virtual opponent",
+  "@trainingMatchesVirtual": {
+    "description": "Stats for the virtual opponent."
   }
 }

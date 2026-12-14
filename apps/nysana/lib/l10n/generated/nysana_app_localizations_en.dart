@@ -1133,4 +1133,103 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingBreathExhale => 'Breathe out';
+
+  @override
+  String get trainingMoodBeforeQuestion => 'How do you feel now?';
+
+  @override
+  String get trainingMoodAfterQuestion => 'How do you feel after?';
+
+  @override
+  String get trainingMoodScaleHint => '1 — hard, 5 — great';
+
+  @override
+  String get trainingMoodSkip => 'Skip';
+
+  @override
+  String trainingMoodBeforeAfter(String before, String after) {
+    return 'Mood $before → $after';
+  }
+
+  @override
+  String get trainingReflect => 'Review the match';
+
+  @override
+  String get trainingReflectWhere => 'Where did it slip?';
+
+  @override
+  String get trainingTagTrailing => 'I was behind';
+
+  @override
+  String get trainingTagPressure => 'The opponent pressed';
+
+  @override
+  String get trainingTagLedRelaxed => 'Led and relaxed';
+
+  @override
+  String get trainingTagTargetPanic => 'Target panic';
+
+  @override
+  String get trainingTagSteady => 'All steady';
+
+  @override
+  String get trainingReflectRoutine => 'Did the routine help?';
+
+  @override
+  String get trainingRoutineHelpedYes => 'Yes';
+
+  @override
+  String get trainingRoutineHelpedNo => 'No';
+
+  @override
+  String get trainingRoutineHelpedSkipped => 'Didn\'t do it';
+
+  @override
+  String get trainingReflectNote => 'Note';
+
+  @override
+  String get trainingReflectSaved => 'Review saved';
+
+  @override
+  String get trainingJournal => 'Journal';
+
+  @override
+  String get trainingJournalHint => 'Trainings, matches and drills by day';
+
+  @override
+  String get trainingJournalEmpty => 'Nothing here yet';
+
+  @override
+  String trainingJournalDrill(String title) {
+    return 'Drill: $title';
+  }
+
+  @override
+  String get trainingMatches => 'Matches';
+
+  @override
+  String trainingMatchesRecord(int wins, int losses) {
+    return 'Won $wins · lost $losses';
+  }
+
+  @override
+  String trainingMatchesComebacks(int n, int of) {
+    return 'Came back $n of $of';
+  }
+
+  @override
+  String trainingMatchesHeld(int n, int of) {
+    return 'Held the lead $n of $of';
+  }
+
+  @override
+  String trainingMatchesTopTag(String tag) {
+    return 'Most often: $tag';
+  }
+
+  @override
+  String get trainingMatchesLive => 'Real opponent';
+
+  @override
+  String get trainingMatchesVirtual => 'Virtual opponent';
 }

@@ -64,6 +64,20 @@ enum RoutineHelped {
   }
 }
 
+/// Теги разбора «Где поплыл?», порядок — как на экране (миграция
+/// 20261215000100: отставал, соперник давил, вёл и расслабился,
+/// таргет-паника, всё ровно).
+const matchReflectionTags = [
+  'trailing',
+  'pressure',
+  'led_relaxed',
+  'target_panic',
+  'steady',
+];
+
+/// Предел заметки разбора матча.
+const maxReflectionNoteLength = 500;
+
 /// Подходов в матче по умолчанию (как в сетке турнира).
 const defaultMatchEnds = 3;
 

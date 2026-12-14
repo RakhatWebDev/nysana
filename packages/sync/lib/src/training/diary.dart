@@ -221,7 +221,23 @@ final class TrainingSessionInfo {
   DateTime get startedAt => _time(row.data['started_at'])!;
   DateTime? get endedAt => _time(row.data['ended_at']);
   bool get active => endedAt == null;
+
+  /// Старая отметка (смайлы до волны 2); новые тренировки её не пишут.
   Mood? get mood => Mood.fromWire(row.data['mood']);
+
+  /// Самочувствие 1–5 перед тренировкой.
+  int? get moodBefore => _int(row.data['mood_before']);
+
+  /// Самочувствие 1–5 после; у старых тренировок — из [mood]
+  /// (хорошо 4, нормально 3, плохо 2).
+  int? get moodAfter =>
+      _int(row.data['mood_after']) ??
+      switch (mood) {
+        Mood.good => 4,
+        Mood.ok => 3,
+        Mood.bad => 2,
+        null => null,
+      };
   String? get note => row.data['note'] as String?;
   bool get beforeCompetition => row.data['before_competition'] == true;
   String? get competitionLabel => row.data['competition_label'] as String?;
@@ -308,6 +324,7 @@ final class TrainingBlockInfo {
   };
   RoutineHelped? get routineHelped =>
       RoutineHelped.fromWire(row.data['routine_helped']);
+  String? get reflectionNote => row.data['reflection_note'] as String?;
 
   /// Стрел в блоке.
   int get arrows => kind == BlockKind.count
@@ -611,18 +628,38 @@ final class TrainingDiary {
 
   /// Начинает тренировку; с [first] — сразу и первый блок. Отвечает id
   /// тренировки.
-  Future<String> startSession({BlockSetup? first}) async {
+  Future<String> startSession({BlockSetup? first, int? moodBefore}) async {
     final error = first?.error;
     if (error != null) throw ArgumentError('block setup: $error');
+    if (first?.kind == BlockKind.match) {
+      throw ArgumentError('a match is added with addMatch');
+    }
+    _checkMood(moodBefore, 'moodBefore');
     final id = _newId();
     await _channel.save(TrainingTable.sessions, {
       'id': id,
       'started_at': _iso(_clock.now()),
       'before_competition': false,
+      if (moodBefore != null) 'mood_before': moodBefore,
     });
     if (first != null) await _addBlock(id, first, 1);
     _changed();
     return id;
+  }
+
+  /// Самочувствие перед тренировкой; `null` — убрать ответ.
+  Future<void> setMoodBefore(String sessionId, int? value) async {
+    _checkMood(value, 'value');
+    final s = await _row(TrainingTable.sessions, sessionId);
+    await _channel.save(TrainingTable.sessions, {
+      ...s.data,
+      'mood_before': value,
+    });
+    _changed();
+  }
+
+  static void _checkMood(int? v, String name) {
+    if (v != null) RangeError.checkValueInInterval(v, 1, 5, name);
   }
 
   /// Новый блок в конце тренировки («Сменить дистанцию»). Отвечает его id.
@@ -846,7 +883,25 @@ final class TrainingDiary {
           keep ? TrainingEndInfo._(e).opponentScores : opponentScores,
         ),
     });
+    if (match) await _dropStaleShootoff(b);
     _changed();
+  }
+
+  /// «Кто ближе к центру?» answers only the tie it was asked for: once an
+  /// edit breaks the tie (or removes an end) the answer goes, so a tie
+  /// that comes back is asked again.
+  Future<void> _dropStaleShootoff(TrainingRow block) async {
+    final b = await _row(TrainingTable.blocks, block.key);
+    if (b.data['shootoff_winner'] == null) return;
+    final view = await session(b.data['session_id']! as String);
+    final info = view?.blocks.where((x) => x.id == b.key).firstOrNull;
+    if (info == null) return;
+    final score = matchScore(info);
+    if (score.diff == 0 && score.endsShot >= score.endsPlanned) return;
+    await _channel.save(TrainingTable.blocks, {
+      ...b.data,
+      'shootoff_winner': null,
+    });
   }
 
   Map<String, Object?> _opponent(
@@ -868,6 +923,33 @@ final class TrainingDiary {
     await _channel.save(TrainingTable.blocks, {
       ...b.data,
       'shootoff_winner': side?.name,
+    });
+    _changed();
+  }
+
+  /// Разбор матча: где поплыл ([matchReflectionTags]), помог ли ритуал,
+  /// заметка. Всё необязательно; повтор заменяет прошлый разбор.
+  Future<void> setMatchReflection(
+    String blockId, {
+    List<String> tags = const [],
+    RoutineHelped? routineHelped,
+    String? note,
+  }) async {
+    for (final t in tags) {
+      if (!matchReflectionTags.contains(t)) {
+        throw ArgumentError.value(t, 'tags', 'unknown reflection tag');
+      }
+    }
+    final b = await _matchRow(blockId);
+    final unique = [
+      for (final t in matchReflectionTags)
+        if (tags.contains(t)) t,
+    ];
+    await _channel.save(TrainingTable.blocks, {
+      ...b.data,
+      'reflection_tags': unique.isEmpty ? null : unique,
+      'routine_helped': routineHelped?.name,
+      'reflection_note': _clip(note, maxReflectionNoteLength),
     });
     _changed();
   }
@@ -1054,7 +1136,17 @@ final class TrainingDiary {
   }
 
   Future<void> deleteEnd(String endId) async {
+    final e = await _store.row(ownerId, TrainingTable.ends, endId);
     await _channel.delete(TrainingTable.ends, endId);
+    final blockId = e?.data['block_id'];
+    if (blockId is String) {
+      final b = await _store.row(ownerId, TrainingTable.blocks, blockId);
+      if (b != null &&
+          !b.deleted &&
+          BlockKind.fromWire(b.data['kind']) == BlockKind.match) {
+        await _dropStaleShootoff(b);
+      }
+    }
     _changed();
   }
 
@@ -1090,11 +1182,12 @@ final class TrainingDiary {
   /// записано. Уже законченную — правит, время конца не меняет.
   Future<void> finish(
     String sessionId, {
-    Mood? mood,
+    int? moodAfter,
     String? note,
     bool beforeCompetition = false,
     String? competitionLabel,
   }) async {
+    _checkMood(moodAfter, 'moodAfter');
     final view = await session(sessionId);
     if (view == null) throw StateError('no training session $sessionId');
     for (final b in view.blocks) {
@@ -1111,7 +1204,7 @@ final class TrainingDiary {
     await _channel.save(TrainingTable.sessions, {
       ...s.data,
       'ended_at': s.data['ended_at'] ?? _iso(ended),
-      'mood': mood?.name,
+      'mood_after': moodAfter,
       'note': cleanNote,
       'before_competition': beforeCompetition,
       'competition_label': label,

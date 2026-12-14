@@ -3,24 +3,25 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
-import 'training_text.dart';
+import 'mood_scale.dart';
 
 /// What «Закончить» asks: every field can be skipped.
 final class FinishInput {
   const FinishInput({
-    this.mood,
+    this.moodAfter,
     this.note,
     this.beforeCompetition = false,
     this.competitionLabel,
   });
 
-  final Mood? mood;
+  /// 1–5; `null` — not answered.
+  final int? moodAfter;
   final String? note;
   final bool beforeCompetition;
   final String? competitionLabel;
 }
 
-/// The end-of-training sheet: «как прошло», a note, «перед стартом».
+/// The end-of-training sheet: mood 1–5, a note, «перед стартом».
 /// Starts from [session] (a finished training is edited the same way).
 Future<FinishInput?> showFinishSheet(
   BuildContext context, {
@@ -42,7 +43,7 @@ class FinishSheet extends StatefulWidget {
 }
 
 class _FinishSheetState extends State<FinishSheet> {
-  late Mood? _mood = widget.session.mood;
+  late int? _mood = widget.session.moodAfter;
   late bool _before = widget.session.beforeCompetition;
   late final _note = TextEditingController(text: widget.session.note ?? '');
   late final _label = TextEditingController(
@@ -60,14 +61,7 @@ class _FinishSheetState extends State<FinishSheet> {
   Widget build(BuildContext context) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
-    final colors = NysanaColors.of(context);
     final active = widget.session.active;
-
-    NysanaSemanticColor moodColor(Mood m) => switch (m) {
-      Mood.good => colors.success,
-      Mood.ok => colors.warning,
-      Mood.bad => colors.error,
-    };
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -79,37 +73,14 @@ class _FinishSheetState extends State<FinishSheet> {
           children: [
             Text(l10n.trainingFinishTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: NysanaSpacing.lg),
-            Row(
-              children: [
-                for (final m in Mood.values) ...[
-                  if (m != Mood.values.first)
-                    const SizedBox(width: NysanaSpacing.sm),
-                  Expanded(
-                    child: ChoiceChip(
-                      key: ValueKey('training-mood-${m.name}'),
-                      label: SizedBox(
-                        width: double.infinity,
-                        child: Text(
-                          moodName(l10n, m),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      showCheckmark: false,
-                      selected: _mood == m,
-                      selectedColor: moodColor(m).container,
-                      labelStyle: _mood == m
-                          ? TextStyle(color: moodColor(m).onContainer)
-                          : null,
-                      avatar: Icon(
-                        Icons.circle,
-                        size: NysanaSizes.iconSm,
-                        color: moodColor(m).fill,
-                      ),
-                      onSelected: (on) => setState(() => _mood = on ? m : null),
-                    ),
-                  ),
-                ],
-              ],
+            Text(
+              l10n.trainingMoodAfterQuestion,
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: NysanaSpacing.sm),
+            MoodScale(
+              value: _mood,
+              onChanged: (v) => setState(() => _mood = v),
             ),
             const SizedBox(height: NysanaSpacing.lg),
             TextField(
@@ -147,7 +118,7 @@ class _FinishSheetState extends State<FinishSheet> {
               label: active ? l10n.trainingFinish : l10n.trainingSave,
               onPressed: () => Navigator.of(context).pop(
                 FinishInput(
-                  mood: _mood,
+                  moodAfter: _mood,
                   note: _note.text,
                   beforeCompetition: _before,
                   competitionLabel: _label.text,

@@ -39,6 +39,48 @@ double? archerLevel(
   return hits / arrows;
 }
 
+/// Сколько стрел стрелка попало в каждую зону (> 0) мишени [targetKey] на
+/// дистанции [distanceM] за последние [progressWindowDays] дней: по ним
+/// виртуальный соперник выбирает, куда попасть. Стрелы соперника и
+/// мишени «попал или нет» не считаются.
+Map<int, int> archerZones(
+  List<TrainingSessionView> sessions, {
+  required String? targetKey,
+  required double? distanceM,
+  required DateTime now,
+}) {
+  final from = now.subtract(const Duration(days: progressWindowDays));
+  final counts = <int, int>{};
+  for (final v in sessions) {
+    if (v.session.startedAt.isBefore(from)) continue;
+    for (final b in v.blocks) {
+      if (!b.isScored ||
+          b.disciplineKey != targetKey ||
+          b.distanceM != distanceM) {
+        continue;
+      }
+      for (final e in b.ends) {
+        for (final x in e.scores ?? const <int>[]) {
+          if (x > 0) counts[x] = (counts[x] ?? 0) + 1;
+        }
+      }
+    }
+  }
+  return counts;
+}
+
+/// Зерно случайности подхода [end] матча [blockId]: подход виртуального
+/// соперника вытягивается один раз — вернувшись на экран, стрелок видит
+/// тот же, а не перетягивает до удобного. FNV-1a, одинаково на всех
+/// платформах.
+int virtualSeed(String blockId, int end) {
+  var h = 0x811c9dc5;
+  for (final c in '$blockId#$end'.codeUnits) {
+    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+  }
+  return h;
+}
+
 /// Виртуальный соперник матча: стреляет на уровне стрелка с поправкой
 /// ситуации.
 final class VirtualOpponent {
@@ -47,8 +89,10 @@ final class VirtualOpponent {
     required this.level,
     required List<int> zones,
     required this.arrows,
+    Map<int, int> zoneCounts = const {},
     Random? random,
   }) : zones = List.unmodifiable(zones),
+       zoneCounts = Map.unmodifiable(zoneCounts),
        _random = random ?? Random();
 
   final MatchScenario scenario;
@@ -59,6 +103,9 @@ final class VirtualOpponent {
   /// Зоны мишени блока (`[0, 1]` — «попал или нет»).
   final List<int> zones;
   final int arrows;
+
+  /// Куда попадает стрелок ([archerZones]); пусто — во все зоны поровну.
+  final Map<int, int> zoneCounts;
   final Random _random;
 
   /// Стартовая разница по ситуации: «догоняю» −3 (−2 задаётся явно в
@@ -96,17 +143,31 @@ final class VirtualOpponent {
       for (final z in zones)
         if (z > 0) z,
     ];
-    final half = (scoring.length + 1) ~/ 2;
+    // Зона попадания — как у стрелка; «давит» и «удержи» берут лучшую из
+    // двух, то есть целят выше его обычного.
+    final weights = [
+      for (final z in scoring) zoneCounts.isEmpty ? 1 : (zoneCounts[z] ?? 0),
+    ];
+    final total = weights.fold(0, (a, b) => a + b);
+    int zone() {
+      if (total == 0) return scoring[_random.nextInt(scoring.length)];
+      var r = _random.nextInt(total);
+      for (var i = 0; i < scoring.length; i++) {
+        r -= weights[i];
+        if (r < 0) return scoring[i];
+      }
+      return scoring.last;
+    }
+
     final strong =
         scenario == MatchScenario.pressure || scenario == MatchScenario.hold;
-    final pool = strong
-        ? scoring.sublist(scoring.length - half)
-        : scoring.sublist(0, half);
     return (
       hits: null,
       scores: [
         for (var i = 0; i < arrows; i++)
-          _random.nextDouble() < p ? pool[_random.nextInt(pool.length)] : 0,
+          _random.nextDouble() < p
+              ? (strong ? max(zone(), zone()) : zone())
+              : 0,
       ],
     );
   }

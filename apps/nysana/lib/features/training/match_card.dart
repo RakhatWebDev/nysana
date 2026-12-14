@@ -25,7 +25,6 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
 
   /// The virtual opponent's next end, drawn before the archer shoots.
   ({int? hits, List<int>? scores})? _virtual;
-  VirtualOpponent? _opponent;
 
   /// The reset strip shows after this many ends.
   int? _resetAfter;
@@ -83,13 +82,23 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
       _mine = null;
       _virtual = null;
     }
-    if (open && virtual) {
-      _virtual ??= (_opponent ??= VirtualOpponent(
+    final history = ref.watch(trainingSessionsProvider).value;
+    if (open && virtual && history != null) {
+      // Drawn from the block and the end number: the same end every time
+      // the card is built, and it hits the rings the archer hits.
+      _virtual ??= VirtualOpponent(
         scenario: b.scenario ?? MatchScenario.even,
         level: b.level ?? 0.5,
         zones: b.zones,
         arrows: b.arrowsPerEnd,
-      )).nextEnd();
+        zoneCounts: archerZones(
+          [for (final s in history) s.view],
+          targetKey: b.disciplineKey,
+          distanceM: b.distanceM,
+          now: DateTime.now(),
+        ),
+        random: Random(virtualSeed(b.id, next)),
+      ).nextEnd();
     }
     final diff = score.diff;
     final opponent = virtual
@@ -197,7 +206,11 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: NysanaSpacing.sm),
-            if (_mine == null)
+            if (virtual && _virtual == null)
+              // The archer's history is still loading: no end to shoot
+              // against yet.
+              const Center(child: CircularProgressIndicator())
+            else if (_mine == null)
               _pad(
                 b,
                 'match-mine-${b.id}-$next',
@@ -206,7 +219,9 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
               )
             else
               _pad(b, 'match-theirs-${b.id}-$next', (r) => _record(_mine!, r)),
-          ] else if (score.needsShootoff && widget.current) ...[
+            // A tie is decided whenever it shows: also in a finished training
+            // or after an edit.
+          ] else if (score.needsShootoff) ...[
             const SizedBox(height: NysanaSpacing.md),
             Text(
               l10n.trainingShootoffQuestion,
@@ -259,10 +274,60 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
                 },
               ),
             ),
+            if (score.finished) ...[
+              if (b.reflectionTags.isNotEmpty || b.reflectionNote != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: NysanaSpacing.sm),
+                  child: Text(
+                    [
+                      for (final t in b.reflectionTags)
+                        reflectionTagName(l10n, t),
+                      ?b.reflectionNote,
+                    ].join(' · '),
+                    key: const ValueKey('match-reflection'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('match-reflect'),
+                  icon: const Icon(Icons.rate_review_outlined),
+                  label: Text(l10n.trainingReflect),
+                  onPressed: () => _reflect(b),
+                ),
+              ),
+            ],
           ],
         ],
       ),
     );
+  }
+
+  Future<void> _reflect(TrainingBlockInfo b) async {
+    final l10n = NysanaAppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final r = await showModalBottomSheet<_Reflection>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _ReflectionSheet(block: b),
+    );
+    if (r == null || !mounted) return;
+    final ok = await _write(context, ref, (d) async {
+      await d.setMatchReflection(
+        b.id,
+        tags: r.tags,
+        routineHelped: r.helped,
+        note: r.note,
+      );
+      return true;
+    });
+    if (ok == true) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.trainingReflectSaved)),
+      );
+    }
   }
 
   Future<void> _editEnd(
@@ -397,6 +462,120 @@ class _MatchEndSheetState extends State<_MatchEndSheet> {
                 Navigator.of(context).pop(const _MatchEndEdit(delete: true)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+final class _Reflection {
+  const _Reflection({required this.tags, this.helped, this.note});
+
+  final List<String> tags;
+  final RoutineHelped? helped;
+  final String? note;
+}
+
+/// «Разобрать матч»: «Где поплыл?», «Ритуал помог?», a note; all optional.
+class _ReflectionSheet extends StatefulWidget {
+  const _ReflectionSheet({required this.block});
+
+  final TrainingBlockInfo block;
+
+  @override
+  State<_ReflectionSheet> createState() => _ReflectionSheetState();
+}
+
+class _ReflectionSheetState extends State<_ReflectionSheet> {
+  late final _tags = {...widget.block.reflectionTags};
+  late RoutineHelped? _helped = widget.block.routineHelped;
+  late final _note = TextEditingController(
+    text: widget.block.reflectionNote ?? '',
+  );
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(NysanaSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.trainingReflect, style: theme.textTheme.titleLarge),
+            const SizedBox(height: NysanaSpacing.lg),
+            Text(l10n.trainingReflectWhere, style: theme.textTheme.titleSmall),
+            const SizedBox(height: NysanaSpacing.sm),
+            Wrap(
+              spacing: NysanaSpacing.sm,
+              runSpacing: NysanaSpacing.sm,
+              children: [
+                for (final t in matchReflectionTags)
+                  FilterChip(
+                    key: ValueKey('match-tag-$t'),
+                    label: Text(reflectionTagName(l10n, t)),
+                    selected: _tags.contains(t),
+                    onSelected: (on) =>
+                        setState(() => on ? _tags.add(t) : _tags.remove(t)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: NysanaSpacing.lg),
+            Text(
+              l10n.trainingReflectRoutine,
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: NysanaSpacing.sm),
+            Wrap(
+              spacing: NysanaSpacing.sm,
+              children: [
+                for (final r in RoutineHelped.values)
+                  ChoiceChip(
+                    key: ValueKey('match-routine-${r.name}'),
+                    label: Text(routineHelpedName(l10n, r)),
+                    selected: _helped == r,
+                    onSelected: (on) => setState(() => _helped = on ? r : null),
+                  ),
+              ],
+            ),
+            const SizedBox(height: NysanaSpacing.lg),
+            TextField(
+              key: const ValueKey('match-reflection-note'),
+              controller: _note,
+              maxLength: maxReflectionNoteLength,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: l10n.trainingReflectNote,
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: NysanaSpacing.xl),
+            NysanaButton(
+              key: const ValueKey('match-reflection-save'),
+              label: l10n.trainingSave,
+              onPressed: () => Navigator.of(context).pop(
+                _Reflection(
+                  tags: [
+                    for (final t in matchReflectionTags)
+                      if (_tags.contains(t)) t,
+                  ],
+                  helped: _helped,
+                  note: _note.text,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

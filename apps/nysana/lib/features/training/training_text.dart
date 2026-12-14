@@ -50,12 +50,6 @@ String signed(int n) => n > 0
     ? '\u2212${-n}'
     : '0';
 
-String moodName(NysanaAppLocalizations l10n, Mood m) => switch (m) {
-  Mood.good => l10n.trainingMoodGood,
-  Mood.ok => l10n.trainingMoodOk,
-  Mood.bad => l10n.trainingMoodBad,
-};
-
 /// «Жамбы · 30 м · 5 стрел» — what a setup is, for a block's title and
 /// «Как в прошлый раз».
 String setupTitle(NysanaAppLocalizations l10n, BlockSetup s) {
@@ -94,4 +88,22 @@ String blockResult(NysanaAppLocalizations l10n, TrainingBlockInfo b) =>
       _ when b.scored =>
         '${b.points}/${b.maxPoints} · ${l10n.trainingHitsCount(b.hits)}',
       _ => '${b.points}/${b.maxPoints}',
+    };
+
+/// A tag of «Где поплыл?» (wave 2, match review).
+String reflectionTagName(NysanaAppLocalizations l10n, String tag) =>
+    switch (tag) {
+      'trailing' => l10n.trainingTagTrailing,
+      'pressure' => l10n.trainingTagPressure,
+      'led_relaxed' => l10n.trainingTagLedRelaxed,
+      'target_panic' => l10n.trainingTagTargetPanic,
+      'steady' => l10n.trainingTagSteady,
+      _ => tag,
+    };
+
+String routineHelpedName(NysanaAppLocalizations l10n, RoutineHelped r) =>
+    switch (r) {
+      RoutineHelped.yes => l10n.trainingRoutineHelpedYes,
+      RoutineHelped.no => l10n.trainingRoutineHelpedNo,
+      RoutineHelped.skipped => l10n.trainingRoutineHelpedSkipped,
     };

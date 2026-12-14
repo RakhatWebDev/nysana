@@ -71,27 +71,90 @@ void main() {
       }
     });
 
-    test('pressing on Turkish Қалқан aims at the centre', () {
-      final o = VirtualOpponent(
-        scenario: MatchScenario.pressure,
-        level: 0.8,
-        zones: const [0, 1, 2],
-        arrows: 9,
-        random: Random(1),
-      );
-      final scores = [for (var i = 0; i < 50; i++) ...o.nextEnd().scores!];
-      expect(scores.toSet(), {0, 2});
-      final even = VirtualOpponent(
-        scenario: MatchScenario.even,
-        level: 0.8,
-        zones: const [0, 1, 2],
-        arrows: 9,
-        random: Random(1),
-      );
-      final evenScores = [
-        for (var i = 0; i < 50; i++) ...even.nextEnd().scores!,
+    /// Points per hit over many ends.
+    double perHit(VirtualOpponent o) {
+      var sum = 0;
+      var hits = 0;
+      for (var i = 0; i < 400; i++) {
+        for (final x in o.nextEnd().scores!) {
+          if (x > 0) {
+            sum += x;
+            hits++;
+          }
+        }
+      }
+      return sum / hits;
+    }
+
+    VirtualOpponent zoned(
+      MatchScenario scenario,
+      List<int> zones,
+      Map<int, int> counts,
+    ) => VirtualOpponent(
+      scenario: scenario,
+      level: 0.8,
+      zones: zones,
+      arrows: 9,
+      zoneCounts: counts,
+      random: Random(1),
+    );
+
+    test('on Turkish Қалқан it hits the rings the archer hits', () {
+      final centre = [
+        for (var i = 0; i < 30; i++)
+          ...zoned(
+            MatchScenario.even,
+            const [0, 1, 2],
+            const {2: 40},
+          ).nextEnd().scores!,
       ];
-      expect(evenScores.toSet(), {0, 1});
+      expect(centre.toSet(), {0, 2});
+      final ring = zoned(
+        MatchScenario.pressure,
+        const [0, 1, 2],
+        const {1: 40},
+      );
+      final ringSet = {for (var i = 0; i < 30; i++) ...ring.nextEnd().scores!};
+      expect(ringSet, {0, 1});
+    });
+
+    test('on «Орта Азия» an even opponent scores like the archer per hit', () {
+      final zones = targetOf('orta_asia')!.zones;
+      const counts = {3: 50, 4: 50};
+      expect(
+        perHit(zoned(MatchScenario.even, zones, counts)),
+        closeTo(3.5, 0.15),
+      );
+      expect(
+        perHit(zoned(MatchScenario.pressure, zones, counts)),
+        greaterThan(perHit(zoned(MatchScenario.even, zones, counts)) + 0.15),
+      );
+    });
+
+    test('with no history every ring can come; pressure aims higher', () {
+      final even = zoned(MatchScenario.even, const [0, 1, 2], const {});
+      final evenSet = {for (var i = 0; i < 30; i++) ...even.nextEnd().scores!};
+      expect(evenSet, {0, 1, 2});
+      expect(
+        perHit(zoned(MatchScenario.pressure, const [0, 1, 2], const {})),
+        greaterThan(
+          perHit(zoned(MatchScenario.even, const [0, 1, 2], const {})) + 0.2,
+        ),
+      );
+    });
+
+    test('one end of one match is drawn the same every time', () {
+      ({int? hits, List<int>? scores}) draw(String block, int end) =>
+          VirtualOpponent(
+            scenario: MatchScenario.even,
+            level: 0.6,
+            zones: targetOf('orta_asia')!.zones,
+            arrows: 7,
+            random: Random(virtualSeed(block, end)),
+          ).nextEnd();
+      expect(draw('b-1', 2).scores, draw('b-1', 2).scores);
+      expect(virtualSeed('b-1', 2), isNot(virtualSeed('b-1', 3)));
+      expect(virtualSeed('b-1', 2), isNot(virtualSeed('b-2', 2)));
     });
 
     test('the starting difference comes from the scenario', () {
@@ -186,6 +249,21 @@ void main() {
         await diary.addMatchEnd(m, hits: 3, opponentHits: 5);
       }
       expect(await level(), 0.6);
+    });
+
+    test('archerZones counts the rings of the archer\'s arrows', () async {
+      final s = await diary.startSession(
+        first: BlockSetup.forTarget('qalqan_tr'),
+      );
+      final b = (await diary.session(s))!.current!.id;
+      await diary.addEnd(b, scores: [2, 2, 1, 0, 2, 1, 0, 2, 2]);
+      final counts = archerZones(
+        [for (final x in await diary.sessions()) x.view],
+        targetKey: 'qalqan_tr',
+        distanceM: BlockSetup.forTarget('qalqan_tr').distanceM,
+        now: clock.now(),
+      );
+      expect(counts, {2: 5, 1: 2});
     });
 
     test('arrows older than 28 days do not count', () async {

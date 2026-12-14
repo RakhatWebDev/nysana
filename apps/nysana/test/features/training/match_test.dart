@@ -37,11 +37,11 @@ final _reset = find.byKey(const ValueKey('training-reset'));
 
 /// Starts a training with a Jamby block and opens «Матч» from «Сменить
 /// дистанцию».
-Future<void> _openMatch(WidgetTester tester) async {
+Future<AppHarness> _openMatch(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
-  await pumpApp(
+  final app = await pumpApp(
     tester,
     id: _signedIn(),
     training: MemoryTrainingStore(),
@@ -54,6 +54,7 @@ Future<void> _openMatch(WidgetTester tester) async {
   await _tapKey(tester, 'training-new-block');
   await _tapKey(tester, 'training-kind-match');
   expect(find.text('Новый матч'), findsOneWidget);
+  return app;
 }
 
 void main() {
@@ -112,10 +113,59 @@ void main() {
     expect(_chip(tester, 'match-diff'), 'Веду на 2');
   });
 
+  testWidgets('«Начать» → «Матч» starts a training with the match', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    final app = await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapKey(tester, 'training-kind-match');
+    expect(find.text('Новый матч'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('match-opponent-name')),
+      'Ерлан',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'match-start');
+    expect(app.location, startsWith('/training/s/'));
+    expect(find.text('против Ерлан'), findsOneWidget);
+    expect(await store.rows('u1', TrainingTable.sessions), hasLength(1));
+  });
+
+  testWidgets('«Начать» → «Матч», then back: no empty training', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapKey(tester, 'training-kind-match');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(await store.rows('u1', TrainingTable.sessions), isEmpty);
+  });
+
   testWidgets('a virtual opponent: catching up from −3, its end first', (
     tester,
   ) async {
-    await _openMatch(tester);
+    final app = await _openMatch(tester);
     await _tapKey(tester, 'match-virtual');
     await _tapKey(tester, 'match-scenario-catch_up');
     // No history: the level is asked.
@@ -126,9 +176,17 @@ void main() {
     expect(_chip(tester, 'match-diff'), 'Отстаю на 3');
     // The opponent's end is on screen before the archer shoots.
     expect(_text(tester, 'match-virtual-end'), startsWith('Соперник: '));
-    final theirs = int.parse(
-      _text(tester, 'match-virtual-end').substring('Соперник: '.length),
-    );
+    final drawn = _text(tester, 'match-virtual-end');
+    final theirs = int.parse(drawn.substring('Соперник: '.length));
+    // Leaving and coming back does not draw the end again.
+    final here = app.location;
+    for (var i = 0; i < 5; i++) {
+      app.router.go('/training');
+      await tester.pumpAndSettle();
+      app.router.go(here);
+      await tester.pumpAndSettle();
+      expect(_text(tester, 'match-virtual-end'), drawn);
+    }
     await _tapNow(tester, 'training-hits-5');
     expect(_reset, findsOneWidget);
     expect(find.widgetWithText(ActionChip, '5:$theirs'), findsOneWidget);
