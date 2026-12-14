@@ -158,6 +158,9 @@ begin
         left join public.target_assignment ta on ta.entry_id = e.id and ta.stage_id = v_q
         left join public.proj_standing st on st.entry_id = e.id and st.stage_id = v_q
         where e.competition_id = c.id), '[]'::jsonb)),
+    -- Проверку этапа сервер принимает только после окон протестов (§2.5).
+    'protest_deadline', (
+      select max(ru.protest_deadline) from public.result_unit ru where ru.stage_id = v_q),
     'quarantined', (
       select count(*) from public.event_log ev
       join public.stage s on s.id = ev.stage_id and s.competition_id = c.id
