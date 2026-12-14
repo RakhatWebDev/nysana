@@ -6,6 +6,7 @@ import '../clock.dart';
 import 'channel.dart';
 import 'model.dart';
 import 'store.dart';
+import 'targets.dart';
 
 /// Вид блока: «только стрелы» (разминка, пристрелка, техника) или
 /// подходы с результатом.
@@ -16,8 +17,9 @@ enum BlockKind {
   static BlockKind fromWire(Object? s) => s == 'count' ? count : ends;
 }
 
-/// Как отмечается подход: «попал или нет» (Жамбы, Қалқан, Пұта) — число
-/// попаданий; зоны 1–10 — очки каждой стрелы.
+/// Как отмечается подход: «попал или нет» (Жамбы, Қалқан қазақ, Пұта) —
+/// число попаданий; зоны — очки каждой стрелы (Қалқан түрік, «Орта Азия»;
+/// у старых блоков без мишени каталога — 0–10).
 enum Scoring {
   hits,
   zones;
@@ -58,14 +60,23 @@ enum Mood {
   }
 }
 
-/// Ключи дисциплин каталога, для которых есть подписи в приложении.
-const trainingDisciplines = ['jamby', 'qalqan', 'puta'];
+/// Ключи мишеней каталога ([trainingTargets]) в порядке показа.
+final trainingDisciplines = [for (final t in trainingTargets) t.key];
 
-/// Сколько стрел в подходе обычно у дисциплины (Жамбы 5, Қалқан 9).
-int defaultArrowsPerEnd(String? disciplineKey) => switch (disciplineKey) {
-  'qalqan' => 9,
-  _ => 5,
-};
+/// Сколько стрел в подходе обычно у мишени (Жамбы 5, Қалқан 9 …); своя — 5.
+int defaultArrowsPerEnd(String? disciplineKey) =>
+    targetOf(disciplineKey)?.arrowsPerEnd ?? 5;
+
+/// Зоны старых блоков «очки по стрелам» без мишени каталога.
+const legacyZones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+/// Способ ввода у мишени: «мимо или 1» — попадания, иначе — зоны. Своя
+/// мишень — [fallback].
+Scoring scoringFor(String? disciplineKey, {Scoring fallback = Scoring.hits}) {
+  final t = targetOf(disciplineKey);
+  if (t == null) return fallback;
+  return t.hitsOnly ? Scoring.hits : Scoring.zones;
+}
 
 /// Пределы схемы `training_*` (миграция 20261211001000).
 const maxArrowsPerEnd = 36;
@@ -76,6 +87,7 @@ const maxBlocksPerSession = 200;
 const maxNoteLength = 2000;
 const maxCompetitionLabelLength = 200;
 const maxDistanceM = 150;
+const maxDisciplineLabelLength = 100;
 
 /// Настройка нового блока: что выбирают в листе «Новый блок» и что
 /// предлагает «Как в прошлый раз».
@@ -83,6 +95,7 @@ final class BlockSetup {
   const BlockSetup({
     required this.kind,
     this.disciplineKey,
+    this.disciplineLabel,
     this.distanceM,
     this.scoring = Scoring.hits,
     this.arrowsPerEnd = 5,
@@ -90,8 +103,28 @@ final class BlockSetup {
     this.purpose,
   });
 
+  /// Блок на мишени [key] каталога с подсказками регламента: дистанция,
+  /// стрел в подходе, план подходов и способ ввода. Своя мишень (`null`) —
+  /// попадания, 5 стрел.
+  factory BlockSetup.forTarget(String? key) {
+    final t = targetOf(key);
+    return BlockSetup(
+      kind: BlockKind.ends,
+      disciplineKey: t?.key,
+      distanceM: t?.distanceM,
+      scoring: scoringFor(key),
+      arrowsPerEnd: t?.arrowsPerEnd ?? 5,
+      plannedEnds: t?.ends,
+    );
+  }
+
   final BlockKind kind;
+
+  /// Ключ мишени каталога; `null` — своя мишень.
   final String? disciplineKey;
+
+  /// Название своей мишени (только при [disciplineKey] `null`).
+  final String? disciplineLabel;
   final double? distanceM;
   final Scoring scoring;
   final int arrowsPerEnd;
@@ -102,6 +135,10 @@ final class BlockSetup {
   String? get error {
     final d = distanceM;
     if (d != null && (d <= 0 || d > maxDistanceM)) return 'distance';
+    final label = disciplineLabel;
+    if (label != null && label.trim().length > maxDisciplineLabelLength) {
+      return 'label';
+    }
     if (kind == BlockKind.ends) {
       if (arrowsPerEnd < 1 || arrowsPerEnd > maxArrowsPerEnd) return 'arrows';
       final p = plannedEnds;
@@ -113,6 +150,7 @@ final class BlockSetup {
   BlockSetup copyWith({
     BlockKind? kind,
     String? Function()? disciplineKey,
+    String? Function()? disciplineLabel,
     double? Function()? distanceM,
     Scoring? scoring,
     int? arrowsPerEnd,
@@ -121,6 +159,9 @@ final class BlockSetup {
   }) => BlockSetup(
     kind: kind ?? this.kind,
     disciplineKey: disciplineKey == null ? this.disciplineKey : disciplineKey(),
+    disciplineLabel: disciplineLabel == null
+        ? this.disciplineLabel
+        : disciplineLabel(),
     distanceM: distanceM == null ? this.distanceM : distanceM(),
     scoring: scoring ?? this.scoring,
     arrowsPerEnd: arrowsPerEnd ?? this.arrowsPerEnd,
@@ -133,6 +174,7 @@ final class BlockSetup {
       other is BlockSetup &&
       other.kind == kind &&
       other.disciplineKey == disciplineKey &&
+      other.disciplineLabel == disciplineLabel &&
       other.distanceM == distanceM &&
       other.scoring == scoring &&
       other.arrowsPerEnd == arrowsPerEnd &&
@@ -143,6 +185,7 @@ final class BlockSetup {
   int get hashCode => Object.hash(
     kind,
     disciplineKey,
+    disciplineLabel,
     distanceM,
     scoring,
     arrowsPerEnd,
@@ -152,7 +195,7 @@ final class BlockSetup {
 
   @override
   String toString() =>
-      'BlockSetup($kind, $disciplineKey, $distanceM м, $scoring, '
+      'BlockSetup($kind, ${disciplineKey ?? disciplineLabel}, $distanceM м, $scoring, '
       '$arrowsPerEnd, plan $plannedEnds, $purpose)';
 }
 
@@ -192,6 +235,9 @@ final class TrainingEndInfo {
 
   /// Попадания или сумма очков.
   int get points => hits ?? scores?.fold<int>(0, (a, b) => a + b) ?? 0;
+
+  /// Стрел, попавших в мишень: попадания или стрелы с очками больше 0.
+  int get hitCount => hits ?? scores?.where((s) => s > 0).length ?? 0;
 }
 
 /// Блок с его подходами.
@@ -223,14 +269,37 @@ final class TrainingBlockInfo {
   /// Попадания или очки за блок (у «только стрел» — 0).
   int get points => ends.fold(0, (a, e) => a + e.points);
 
-  /// Наибольшее возможное за отстрелянные подходы: стрелы при «попал или
-  /// нет», стрелы × 10 при зонах.
-  int get maxPoints => scoring == Scoring.zones ? arrows * 10 : arrows;
+  /// Мишень каталога; своя или неизвестная — `null`.
+  TrainingTarget? get target => targetOf(disciplineKey);
+
+  /// Очки, которыми вводится стрела: зоны мишени; у старых блоков с
+  /// зонами без мишени каталога (или с мишенью «мимо или 1») — 0–10;
+  /// при попаданиях — 0 и 1.
+  List<int> get zones {
+    if (scoring != Scoring.zones) return const [0, 1];
+    final t = target;
+    return t != null && !t.hitsOnly ? t.zones : legacyZones;
+  }
+
+  /// Наибольшее возможное за отстрелянные подходы: стрелы × наибольшая
+  /// зона (при «попал или нет» — стрелы).
+  int get maxPoints => arrows * zones.last;
+
+  /// Попавших стрел в блоке (у «только стрел» — 0).
+  int get hits => ends.fold(0, (a, e) => a + e.hitCount);
+
+  /// Очки в блоке отличаются от попаданий (мишень с зонами).
+  bool get scored => zones.last > 1;
+
+  /// Положение подхода номер [number] (с 1, по порядку в блоке) у мишени
+  /// с положениями («Орта Азия»); иначе `null`.
+  Stance? stanceAt(int number) => target?.stanceAt(number);
 
   /// Настройка, с которой этот блок начинали.
   BlockSetup get setup => BlockSetup(
     kind: kind,
     disciplineKey: disciplineKey,
+    disciplineLabel: disciplineLabel,
     distanceM: distanceM,
     scoring: scoring ?? Scoring.hits,
     arrowsPerEnd: kind == BlockKind.ends
@@ -442,6 +511,9 @@ final class TrainingDiary {
     if (error != null) throw ArgumentError('block setup: $error');
     final id = _newId();
     final ends = s.kind == BlockKind.ends;
+    final label = s.disciplineKey == null
+        ? _clip(s.disciplineLabel, maxDisciplineLabelLength)
+        : null;
     await _channel.save(TrainingTable.blocks, {
       'id': id,
       'session_id': sessionId,
@@ -449,9 +521,12 @@ final class TrainingDiary {
       'kind': s.kind.name,
       'purpose': (s.purpose ?? (ends ? BlockPurpose.work : null))?.name,
       'discipline_key': s.disciplineKey,
-      'discipline_label': null,
+      'discipline_label': label,
       'distance_m': s.distanceM,
-      'scoring': ends ? s.scoring.name : null,
+      // У мишени каталога способ ввода — её, а не выбранный.
+      'scoring': ends
+          ? scoringFor(s.disciplineKey, fallback: s.scoring).name
+          : null,
       'arrows_per_end': ends ? s.arrowsPerEnd : null,
       'planned_ends': ends ? s.plannedEnds : null,
       'arrow_count': ends ? null : 0,
@@ -534,8 +609,9 @@ final class TrainingDiary {
         if (scores.isEmpty || scores.length > maxArrowsPerEnd) {
           throw ArgumentError('scores: 1..$maxArrowsPerEnd arrows');
         }
-        if (scores.any((s) => s < 0 || s > 10)) {
-          throw ArgumentError('scores: 0..10');
+        final zones = TrainingBlockInfo._(block, const []).zones;
+        if (scores.any((s) => !zones.contains(s))) {
+          throw ArgumentError('scores: $zones');
         }
         return {'arrows': scores.length, 'hits': null, 'scores': scores};
     }

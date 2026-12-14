@@ -591,16 +591,16 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get trainingKindCount => 'Arrows only';
 
   @override
-  String get trainingDiscipline => 'Discipline';
+  String get trainingDiscipline => 'Target';
 
   @override
-  String get trainingDisciplineNone => 'No discipline';
+  String get trainingDisciplineNone => 'Own target';
 
   @override
   String get trainingDisciplineJamby => 'Jamby';
 
   @override
-  String get trainingDisciplineQalqan => 'Qalqan';
+  String get trainingDisciplineQalqan => 'Kazakh Qalqan';
 
   @override
   String get trainingDisciplinePuta => 'Puta';
@@ -624,12 +624,6 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingDistanceError => 'From 1 to 150 metres';
-
-  @override
-  String get trainingScoring => 'Result';
-
-  @override
-  String get trainingScoringHits => 'Hit or miss';
 
   @override
   String get trainingScoringZones => 'Points 1–10';
@@ -725,4 +719,37 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingSyncLogin => 'Sign in again to send your entries';
+
+  @override
+  String get trainingDisciplineQalqanTr => 'Turkish Qalqan';
+
+  @override
+  String get trainingDisciplineOrtaAsia => 'Orta Asia';
+
+  @override
+  String get trainingTargetName => 'Target name';
+
+  @override
+  String get trainingStanceStanding => 'Standing';
+
+  @override
+  String get trainingStanceTurning => 'Turning';
+
+  @override
+  String get trainingStanceKneeling => 'Kneeling';
+
+  @override
+  String trainingArrowOf(int n, int count) {
+    return 'Arrow $n of $count';
+  }
+
+  @override
+  String trainingEndSum(int sum) {
+    return 'Total: $sum';
+  }
+
+  @override
+  String trainingHitsCount(int count) {
+    return 'hits: $count';
+  }
 }

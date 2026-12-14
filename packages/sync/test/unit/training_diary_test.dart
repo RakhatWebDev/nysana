@@ -134,6 +134,129 @@ void main() {
         expect(() => diary.addEnd(block, scores: [11]), throwsArgumentError);
       });
 
+      test(
+        'Turkish Qalqan: the setup comes from the target, zones 0-2',
+        () async {
+          final id = await diary.startSession(
+            first: BlockSetup.forTarget('qalqan_tr'),
+          );
+          final b0 = (await diary.session(id))!.current!;
+          expect(b0.scoring, Scoring.zones);
+          expect(b0.arrowsPerEnd, 9);
+          expect(b0.distanceM, 50);
+          expect(b0.plannedEnds, 7);
+          expect(b0.zones, [0, 1, 2]);
+          await diary.addEnd(b0.id, scores: [2, 1, 0, 2, 2, 1, 1, 0, 2]);
+          final b = (await diary.session(id))!.current!;
+          expect(b.points, 11);
+          expect(b.hits, 7);
+          expect(b.maxPoints, 18);
+          expect(b.scored, isTrue);
+          expect(
+            () => diary.addEnd(b.id, scores: [3, 1, 0, 2, 2, 1, 1, 0, 2]),
+            throwsArgumentError,
+          );
+        },
+      );
+
+      test('Orta Asia: zones 0-5, stances by three ends', () async {
+        final id = await diary.startSession(
+          first: BlockSetup.forTarget('orta_asia'),
+        );
+        final b0 = (await diary.session(id))!.current!;
+        expect(b0.arrowsPerEnd, 7);
+        expect(b0.distanceM, 40);
+        expect(b0.plannedEnds, 9);
+        expect(b0.maxPoints, 0);
+        await diary.addEnd(b0.id, scores: [5, 5, 4, 0, 3, 2, 1]);
+        final b = (await diary.session(id))!.current!;
+        expect(b.points, 20);
+        expect(b.hits, 6);
+        expect(b.maxPoints, 35);
+        expect(
+          [for (var i = 1; i <= 10; i++) b.stanceAt(i)],
+          [
+            Stance.standing,
+            Stance.standing,
+            Stance.standing,
+            Stance.turning,
+            Stance.turning,
+            Stance.turning,
+            Stance.kneeling,
+            Stance.kneeling,
+            Stance.kneeling,
+            Stance.standing,
+          ],
+        );
+        expect(() => diary.addEnd(b.id, scores: [6]), throwsArgumentError);
+      });
+
+      test('a catalogue target overrides the chosen scoring', () async {
+        final id = await diary.startSession(
+          first: const BlockSetup(
+            kind: BlockKind.ends,
+            disciplineKey: 'puta',
+            scoring: Scoring.zones,
+            arrowsPerEnd: 9,
+          ),
+        );
+        final b = (await diary.session(id))!.current!;
+        expect(b.scoring, Scoring.hits);
+        expect(b.stanceAt(1), isNull);
+      });
+
+      test('own target: a name, hits only by default', () async {
+        final id = await diary.startSession(
+          first: const BlockSetup(
+            kind: BlockKind.ends,
+            disciplineLabel: '  Щит 1 м  ',
+            distanceM: 20,
+          ),
+        );
+        final b = (await diary.session(id))!.current!;
+        expect(b.disciplineKey, isNull);
+        expect(b.disciplineLabel, 'Щит 1 м');
+        expect(b.setup.disciplineLabel, 'Щит 1 м');
+        expect(b.scoring, Scoring.hits);
+        expect(
+          BlockSetup(kind: BlockKind.ends, disciplineLabel: 'x' * 101).error,
+          'label',
+        );
+      });
+
+      test('old zones blocks on a hits target keep scores 0-10', () async {
+        // Как писал T15: Жамбы со счётом «очки 1–10».
+        final id = await diary.startSession();
+        await store.writeLocal(
+          owner,
+          TrainingRow(
+            table: TrainingTable.blocks,
+            data: {
+              'id': 'old-block',
+              'session_id': id,
+              'position': 1,
+              'kind': 'ends',
+              'purpose': 'work',
+              'discipline_key': 'jamby',
+              'scoring': 'zones',
+              'arrows_per_end': 3,
+              'client_updated_at': '2026-12-12T05:00:00.000Z',
+            },
+          ),
+        );
+        await diary.addEnd('old-block', scores: [10, 7, 0]);
+        final b = (await diary.session(id))!.current!;
+        expect(b.zones, legacyZones);
+        expect(b.points, 17);
+        expect(b.maxPoints, 30);
+        // «Как в прошлый раз» с такого блока даёт уже попадания.
+        final next = await diary.addBlock(id, b.setup);
+        final nb = (await diary.session(
+          id,
+        ))!.blocks.firstWhere((x) => x.id == next);
+        expect(nb.scoring, Scoring.hits);
+      });
+
       test('hits are bounded by the arrows of the end', () async {
         final id = await diary.startSession(
           first: const BlockSetup(kind: BlockKind.ends, arrowsPerEnd: 5),

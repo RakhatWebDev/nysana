@@ -694,11 +694,11 @@
   "@trainingKindCount": {
     "description": "Block kind: count arrows only (warm-up, sighting, technique)."
   },
-  "trainingDiscipline": "Discipline",
+  "trainingDiscipline": "Target",
   "@trainingDiscipline": {
     "description": "Block setup label."
   },
-  "trainingDisciplineNone": "No discipline",
+  "trainingDisciplineNone": "Own target",
   "@trainingDisciplineNone": {
     "description": "Block without a discipline."
   },
@@ -706,7 +706,7 @@
   "@trainingDisciplineJamby": {
     "description": "Discipline name."
   },
-  "trainingDisciplineQalqan": "Qalqan",
+  "trainingDisciplineQalqan": "Kazakh Qalqan",
   "@trainingDisciplineQalqan": {
     "description": "Discipline name."
   },
@@ -743,14 +743,6 @@
   "trainingDistanceError": "From 1 to 150 metres",
   "@trainingDistanceError": {
     "description": "Error under the distance field."
-  },
-  "trainingScoring": "Result",
-  "@trainingScoring": {
-    "description": "Block setup label: how an end is scored."
-  },
-  "trainingScoringHits": "Hit or miss",
-  "@trainingScoringHits": {
-    "description": "Scoring: number of hits (Jamby, Qalqan)."
   },
   "trainingScoringZones": "Points 1–10",
   "@trainingScoringZones": {
@@ -889,5 +881,63 @@
   "trainingSyncLogin": "Sign in again to send your entries",
   "@trainingSyncLogin": {
     "description": "The session expired; data on the phone is safe."
+  },
+  "trainingDisciplineQalqanTr": "Turkish Qalqan",
+  "@trainingDisciplineQalqanTr": {
+    "description": "Catalogue target: Turkish Qalqan, centre scores 2."
+  },
+  "trainingDisciplineOrtaAsia": "Orta Asia",
+  "@trainingDisciplineOrtaAsia": {
+    "description": "Catalogue target «Орта Азия»: zones 1–5, three stances."
+  },
+  "trainingTargetName": "Target name",
+  "@trainingTargetName": {
+    "description": "Field: the name of an own (non-catalogue) target."
+  },
+  "trainingStanceStanding": "Standing",
+  "@trainingStanceStanding": {
+    "description": "Orta Asia stance of an end."
+  },
+  "trainingStanceTurning": "Turning",
+  "@trainingStanceTurning": {
+    "description": "Orta Asia stance: back to the target, turns to shoot."
+  },
+  "trainingStanceKneeling": "Kneeling",
+  "@trainingStanceKneeling": {
+    "description": "Orta Asia stance: from one or both knees."
+  },
+  "trainingArrowOf": "Arrow {n} of {count}",
+  "@trainingArrowOf": {
+    "description": "Which arrow of the end is being scored.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "4"
+      },
+      "count": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "trainingEndSum": "Total: {sum}",
+  "@trainingEndSum": {
+    "description": "Running total of the end being scored.",
+    "placeholders": {
+      "sum": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "trainingHitsCount": "hits: {count}",
+  "@trainingHitsCount": {
+    "description": "Hits of a block on a target where points differ from hits.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "30"
+      }
+    }
   }
 }

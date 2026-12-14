@@ -374,9 +374,13 @@ class _BlockCard extends ConsumerWidget {
               _CountPad(block: b)
             else ...[
               Text(
-                plan == null
-                    ? l10n.trainingEndNumber(next)
-                    : l10n.trainingEndOfPlan(next, plan),
+                [
+                  plan == null
+                      ? l10n.trainingEndNumber(next)
+                      : l10n.trainingEndOfPlan(next, plan),
+                  if (b.stanceAt(next) case final st?) stanceName(l10n, st),
+                ].join(' · '),
+                key: const ValueKey('training-next-end'),
                 style: theme.textTheme.labelLarge,
               ),
               const SizedBox(height: NysanaSpacing.sm),
@@ -384,6 +388,7 @@ class _BlockCard extends ConsumerWidget {
                 _ZonesPad(
                   key: ValueKey('zones-${b.id}-$next'),
                   arrows: b.arrowsPerEnd,
+                  zones: b.zones,
                   onDone: (scores) => _write(
                     context,
                     ref,
@@ -429,6 +434,7 @@ class _BlockCard extends ConsumerWidget {
             if (b.scoring == Scoring.zones)
               _ZonesPad(
                 arrows: e.arrows,
+                zones: b.zones,
                 initial: e.scores,
                 onDone: (s) => Navigator.of(sheet).pop(_EndEdit(scores: s)),
               )
@@ -525,17 +531,22 @@ class _HitsPad extends StatelessWidget {
   }
 }
 
-/// Zones 1–10: a score per arrow on a row of buttons; the end is recorded
-/// by itself when every arrow has a score.
+/// The zones of the target («М 1 2», «М 1 2 3 4 5»; old blocks 10…1 М):
+/// a score per arrow, the end is recorded by itself when every arrow has a
+/// score. Shows which arrow is next and the running total.
 class _ZonesPad extends StatefulWidget {
   const _ZonesPad({
     super.key,
     required this.arrows,
+    required this.zones,
     required this.onDone,
     this.initial,
   });
 
   final int arrows;
+
+  /// Scores from 0 (miss) up.
+  final List<int> zones;
   final List<int>? initial;
   final ValueChanged<List<int>> onDone;
 
@@ -584,6 +595,25 @@ class _ZonesPadState extends State<_ZonesPad> {
           children: [
             Expanded(
               child: Text(
+                l10n.trainingArrowOf(
+                  (_scores.length + 1).clamp(1, widget.arrows),
+                  widget.arrows,
+                ),
+                key: const ValueKey('training-arrow-of'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            Text(
+              l10n.trainingEndSum(_scores.fold(0, (a, b) => a + b)),
+              key: const ValueKey('training-end-sum'),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
                 [
                   for (var i = 0; i < widget.arrows; i++)
                     i < _scores.length
@@ -606,11 +636,13 @@ class _ZonesPadState extends State<_ZonesPad> {
           ],
         ),
         const SizedBox(height: NysanaSpacing.sm),
-        // 10 9 8 7 6 5 / 4 3 2 1 М: the high zones first.
-        _padGrid(
-          11,
-          (i) => i < 10 ? key(10 - i) : key(0, label: l10n.trainingMissShort),
-        ),
+        // Few zones go М 1 2 …, the way the target is read; the old 0–10
+        // scale keeps 10 9 … 1 М, the high zones first.
+        _padGrid(widget.zones.length, (i) {
+          final few = widget.zones.length <= 6;
+          final s = few ? widget.zones[i] : widget.zones.reversed.elementAt(i);
+          return s == 0 ? key(0, label: l10n.trainingMissShort) : key(s);
+        }),
       ],
     );
   }

@@ -7,11 +7,14 @@ import '../../l10n/generated/nysana_app_localizations.dart';
 import 'training_text.dart';
 
 /// Distances offered as chips; any other is typed in.
-const _distances = <double>[18, 30, 50, 60, 70];
-const _arrowChoices = [3, 5, 6, 9, 10];
-const _planChoices = [3, 5, 6, 10];
+const _distances = <double>[18, 30, 40, 50, 60, 70];
+const _arrowChoices = [3, 5, 6, 7, 9, 10];
+const _planChoices = [3, 5, 6, 7, 9, 10];
 
-/// «Новый блок»: discipline, distance, «Подходы» or «Только стрелы».
+/// «Новый блок»: target, distance, «Подходы» or «Только стрелы». A target
+/// of the catalogue fills in its distance, arrows and plan (all can be
+/// changed) and decides how an end is entered; an own target has a name
+/// and is hit or miss.
 /// Starts from [initial] (the current or the last block). Resolves to the
 /// setup, or null when dismissed.
 Future<BlockSetup?> showBlockSheet(
@@ -34,12 +37,15 @@ class BlockSheet extends StatefulWidget {
 }
 
 class _BlockSheetState extends State<BlockSheet> {
-  late BlockSetup _s = widget.initial;
+  late BlockSetup _s = widget.initial.copyWith(
+    scoring: scoringFor(widget.initial.disciplineKey),
+  );
   late bool _otherDistance =
       _s.distanceM != null && !_distances.contains(_s.distanceM);
   late final _distance = TextEditingController(
     text: _otherDistance ? _fmt(_s.distanceM!) : '',
   );
+  late final _label = TextEditingController(text: _s.disciplineLabel ?? '');
 
   static String _fmt(double d) =>
       d == d.roundToDouble() ? d.toStringAsFixed(0) : d.toString();
@@ -47,10 +53,27 @@ class _BlockSheetState extends State<BlockSheet> {
   @override
   void dispose() {
     _distance.dispose();
+    _label.dispose();
     super.dispose();
   }
 
   void _set(BlockSetup s) => setState(() => _s = s);
+
+  /// Picks a target: its hints replace the distance, arrows and plan.
+  void _pickTarget(String? key) {
+    final t = BlockSetup.forTarget(key);
+    _otherDistance = false;
+    _set(
+      _s.copyWith(
+        disciplineKey: () => key,
+        disciplineLabel: () => key == null ? _label.text : null,
+        distanceM: key == null ? null : () => t.distanceM,
+        scoring: t.scoring,
+        arrowsPerEnd: t.arrowsPerEnd,
+        plannedEnds: key == null ? null : () => t.plannedEnds,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -122,19 +145,28 @@ class _BlockSheetState extends State<BlockSheet> {
                   chips([
                     for (final key in [...trainingDisciplines, null])
                       ChoiceChip(
+                        key: ValueKey('training-target-${key ?? 'own'}'),
                         label: Text(
                           disciplineName(l10n, key) ??
                               l10n.trainingDisciplineNone,
                         ),
                         selected: _s.disciplineKey == key,
-                        onSelected: (_) => _set(
-                          _s.copyWith(
-                            disciplineKey: () => key,
-                            arrowsPerEnd: defaultArrowsPerEnd(key),
-                          ),
-                        ),
+                        onSelected: (_) => _pickTarget(key),
                       ),
                   ]),
+                  if (_s.disciplineKey == null) ...[
+                    const SizedBox(height: NysanaSpacing.sm),
+                    TextField(
+                      key: const ValueKey('training-target-name'),
+                      controller: _label,
+                      maxLength: maxDisciplineLabelLength,
+                      decoration: InputDecoration(
+                        labelText: l10n.trainingTargetName,
+                      ),
+                      onChanged: (t) =>
+                          _set(_s.copyWith(disciplineLabel: () => t)),
+                    ),
+                  ],
                   label(l10n.trainingDistance),
                   chips([
                     for (final d in _distances)
@@ -196,23 +228,6 @@ class _BlockSheetState extends State<BlockSheet> {
                     ),
                   ],
                   if (ends) ...[
-                    label(l10n.trainingScoring),
-                    SegmentedButton<Scoring>(
-                      segments: [
-                        ButtonSegment(
-                          value: Scoring.hits,
-                          label: Text(l10n.trainingScoringHits),
-                        ),
-                        ButtonSegment(
-                          value: Scoring.zones,
-                          label: Text(l10n.trainingScoringZones),
-                        ),
-                      ],
-                      selected: {_s.scoring},
-                      showSelectedIcon: false,
-                      onSelectionChanged: (v) =>
-                          _set(_s.copyWith(scoring: v.single)),
-                    ),
                     label(l10n.trainingArrowsPerEnd),
                     Row(
                       children: [
