@@ -1,7 +1,7 @@
 {
   "title": "Карта экранов Nysana",
   "app": "Приложение лучника (apps/nysana)",
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "how": "Скриншоты сняты с веб-сборки на локальной базе с тестовыми лучниками (телефон 390×844, русский). Пунктир — экрана ещё нет, он есть в роадмапе. PR, который добавляет или меняет экран, обновляет этот файл и скриншот.",
   "lanes": [
     {"id": "profile", "name": "Вход и профиль"},
@@ -78,8 +78,11 @@
     {"id": "club_news", "lane": "club", "col": 9, "title": "Анонсы и события клуба", "status": "planned", "note": "Волна 3, часть 3."},
 
     {"id": "league", "lane": "league", "col": 1, "title": "Лига", "route": "/league", "status": "stub", "shot": "g_league", "note": "Заглушка: «Здесь появятся регулярные круговые турниры»."},
-    {"id": "league_table", "lane": "league", "col": 2, "title": "Таблица лиги", "status": "planned", "task": "T23", "note": "Круговые туры на новом движке, эталоны archers_league_kz."},
-    {"id": "league_tour", "lane": "league", "col": 3, "title": "Тур лиги: матчи", "status": "planned", "task": "T23"},
+    {"id": "league_table", "lane": "league", "col": 2, "title": "Таблица лиги", "route": "/tournaments/:slug", "kind": "state", "status": "built", "task": "T23", "shot": "l_table", "note": "Программа-лига на странице турнира: вкладки «Таблица · Туры · Итоги». Очки 3/1/0, затем выигранные подходы, попадания, В-Н-П."},
+    {"id": "league_tour", "lane": "league", "col": 3, "title": "Тур лиги: матчи", "route": "/tournaments/:slug", "kind": "state", "status": "built", "task": "T23", "shot": "l_tours", "note": "Туры по расписанию Бергера; матчи по мишеням, счёт по подходам и сумма."},
+    {"id": "league_judge_list", "lane": "league", "col": 4, "title": "Судья лиги: матчи", "route": "/judge/:assignment/:competition", "status": "built", "task": "T23", "shot": "l_judge_list", "note": "Судья всей программы видит все матчи лиги «Тур N · Мишень T» и их статус."},
+    {"id": "league_judge_match", "lane": "league", "col": 5, "title": "Матч лиги: ввод", "route": "/judge/:assignment/:competition/match/:match", "status": "built", "task": "T23", "shot": "l_judge_match", "note": "Подходы обеих сторон, выиграно подходов, сумма; без перестрелки, ровный счёт — ничья. «Завершить матч» вносит его в таблицу."},
+    {"id": "league_console", "lane": "league", "col": 6, "title": "Пульт лиги", "status": "built", "task": "T23", "shot": "l_console", "note": "Админка: «Начать лигу» (участники + всё расписание), туры, таблица, «Завершить матч», затем закрытие ввода, проверка, утверждение, публикация."},
 
     {"id": "coach_students", "lane": "coach", "col": 2, "title": "Мои ученики", "status": "planned", "task": "T21", "note": "Перед этой частью — перенос данных в Казахстан (T12)."},
     {"id": "coach_student", "lane": "coach", "col": 3, "title": "Ученик: тренировки и прогресс", "status": "planned", "task": "T21", "note": "Только то, что ученик отметил «показывать тренеру»."},
@@ -104,7 +107,7 @@
     ["block_sheet", "match_setup", "Матч"], ["match_setup", "match"], ["match", "match_end"], ["match_end", "reflect"], ["training", "routine"], ["routine", "timer"], ["training", "drills"], ["drills", "drill"],
     ["training", "myclub"], ["myclub", "club"], ["myclub", "signin"], ["club", "club_invite"], ["club", "club_requests"], ["club_invite", "clubjoin", "QR"], ["clubjoin", "signin"], ["clubjoin", "find_self"],
     ["club", "comp_setup"], ["comp_setup", "comp"], ["comp", "comp_score"], ["comp", "comp_shootoff"], ["comp", "comp_finished"], ["club", "comp_result"], ["comp_finished", "member_copy"], ["club", "club_news"],
-    ["league", "league_table"], ["league_table", "league_tour"],
+    ["league", "league_table"], ["league_table", "league_tour"], ["league_tour", "league_judge_list"], ["league_judge_list", "league_judge_match"], ["league_judge_match", "league_console", "таблица"],
     ["club", "coach_students"], ["coach_students", "coach_student"], ["coach_student", "coach_task"], ["coach_task", "my_tasks"],
     ["me", "judge_login"], ["judge_login", "judge_target"], ["judge_target", "judge_match"], ["judge_match", "constructor"], ["constructor", "hj_console"]
   ]
