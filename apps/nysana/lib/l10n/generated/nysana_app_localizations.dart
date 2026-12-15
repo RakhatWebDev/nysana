@@ -3432,6 +3432,24 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Draw'**
   String get judgeMatchDraw;
+
+  /// No description provided for @judgeLeagueMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 league match} other{{count} league matches}}'**
+  String judgeLeagueMatches(int count);
+
+  /// No description provided for @judgeEndN.
+  ///
+  /// In en, this message translates to:
+  /// **'End {n}'**
+  String judgeEndN(int n);
+
+  /// No description provided for @judgeCompleteHintLeague.
+  ///
+  /// In en, this message translates to:
+  /// **'All ends are in. Finish the match so it counts in the table.'**
+  String get judgeCompleteHintLeague;
 }
 
 class _NysanaAppLocalizationsDelegate

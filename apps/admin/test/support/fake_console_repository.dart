@@ -229,7 +229,7 @@ Map<String, Object?> leagueJson({
     for (var n = 1; n <= 4; n++)
       {
         'entry_id': 'le$n',
-        'nysana_no': 'KZ-1100$n',
+        'nysana_no': 11000 + n,
         'bib': '$n',
         'name': 'Лучник $n',
         'in_field': started,

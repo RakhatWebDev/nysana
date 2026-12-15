@@ -156,7 +156,9 @@ class _LeagueToursViewState extends State<LeagueToursView> {
                 own: widget.own,
                 title: [
                   l10n.competitionsTarget(m.target ?? m.position),
-                  if (m.sets1 != null && m.sets2 != null)
+                  if (m.status != MatchStatus.pending &&
+                      m.sets1 != null &&
+                      m.sets2 != null)
                     '${m.sets1}:${m.sets2}',
                 ].join(' · '),
               ),

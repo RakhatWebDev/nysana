@@ -1414,5 +1414,6 @@
   "leagueStatusDraw": "draw",
   "@leagueStatusDraw": {
     "description": "T23: league in the constructor and the head judge console."
-  }
+  },
+  "leagueStatusUnconfirmed": "to confirm"
 }

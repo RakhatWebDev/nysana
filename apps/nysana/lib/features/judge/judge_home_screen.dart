@@ -82,7 +82,11 @@ class _AssignmentCard extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(p.titleIn(language)),
-              subtitle: Text(l10n.judgeArchersCount(p.archers.length)),
+              subtitle: Text(
+                (p.bracket?.isLeague ?? false)
+                    ? l10n.judgeLeagueMatches(p.bracket!.playable.length)
+                    : l10n.judgeArchersCount(p.archers.length),
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [stageChip(l10n, p), const Icon(Icons.chevron_right)],

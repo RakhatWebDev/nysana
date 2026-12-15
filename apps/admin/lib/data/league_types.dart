@@ -25,13 +25,13 @@ class LeagueEntryView {
       LeagueEntryView(
         entryId: json['entry_id'] as String,
         name: json['name'] as String? ?? '?',
-        nysanaNo: json['nysana_no'] as String?,
+        nysanaNo: (json['nysana_no'] as num?)?.toInt(),
         inField: json['in_field'] == true,
       );
 
   final String entryId;
   final String name;
-  final String? nysanaNo;
+  final int? nysanaNo;
   final bool inField;
 }
 

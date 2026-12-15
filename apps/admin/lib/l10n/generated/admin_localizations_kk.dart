@@ -1381,4 +1381,7 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get leagueStatusDraw => 'тең';
+
+  @override
+  String get leagueStatusUnconfirmed => 'растауды күтеді';
 }

@@ -149,7 +149,12 @@ ProgramView buildProgramView(TournamentData data, String competitionId) {
   );
   final tours = [
     for (var t = 1; t <= tourCount; t++)
-      LeagueTour(t, _byPosition(leagueMatches.where((m) => m.round == t))),
+      LeagueTour(
+        t,
+        leagueMatches.where((m) => m.round == t).toList()..sort(
+          (a, b) => (a.target ?? a.position).compareTo(b.target ?? b.position),
+        ),
+      ),
   ];
 
   final qualification = [

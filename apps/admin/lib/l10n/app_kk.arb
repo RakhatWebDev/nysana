@@ -391,5 +391,6 @@
   "leagueColSets": "ЖПС",
   "leagueColHits": "ТОС",
   "leagueColWdl": "Ж-Т-Ұ",
-  "leagueStatusDraw": "тең"
+  "leagueStatusDraw": "тең",
+  "leagueStatusUnconfirmed": "растауды күтеді"
 }

@@ -1388,4 +1388,7 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get leagueStatusDraw => 'draw';
+
+  @override
+  String get leagueStatusUnconfirmed => 'to confirm';
 }

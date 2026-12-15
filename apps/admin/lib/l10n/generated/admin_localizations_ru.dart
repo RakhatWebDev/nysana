@@ -1380,4 +1380,7 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get leagueStatusDraw => 'ничья';
+
+  @override
+  String get leagueStatusUnconfirmed => 'ждёт подтверждения';
 }

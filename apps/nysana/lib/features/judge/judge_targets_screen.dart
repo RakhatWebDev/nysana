@@ -193,7 +193,7 @@ class _DeskState extends ConsumerState<_Desk> {
                 Expanded(
                   child: Text(
                     '${p.titleIn(language)} · '
-                    '${l10n.judgeEndsFormat(p.ends, p.arrowsPerEnd)}',
+                    '${(p.bracket?.isLeague ?? false) ? l10n.judgeEndsFormat(p.bracket!.rounds, p.bracket!.arrowsPerRound) : l10n.judgeEndsFormat(p.ends, p.arrowsPerEnd)}',
                   ),
                 ),
                 stageChip(l10n, p),

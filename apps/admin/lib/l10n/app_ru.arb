@@ -391,5 +391,6 @@
   "leagueColSets": "ЖПС",
   "leagueColHits": "ТОС",
   "leagueColWdl": "В-Н-П",
-  "leagueStatusDraw": "ничья"
+  "leagueStatusDraw": "ничья",
+  "leagueStatusUnconfirmed": "ждёт подтверждения"
 }

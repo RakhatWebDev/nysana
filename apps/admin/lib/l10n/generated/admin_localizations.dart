@@ -2451,6 +2451,12 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'draw'**
   String get leagueStatusDraw;
+
+  /// No description provided for @leagueStatusUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'to confirm'**
+  String get leagueStatusUnconfirmed;
 }
 
 class _AdminLocalizationsDelegate

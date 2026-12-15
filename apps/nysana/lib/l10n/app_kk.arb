@@ -554,5 +554,8 @@
   "judgeLeague": "Лига",
   "judgeTour": "{no}-тур",
   "judgeSets": "Ұтқан сериялар",
-  "judgeMatchDraw": "Тең"
+  "judgeMatchDraw": "Тең",
+  "judgeLeagueMatches": "{count, plural, other{Лиганың {count} матчы}}",
+  "judgeEndN": "{n}-серия",
+  "judgeCompleteHintLeague": "Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз."
 }

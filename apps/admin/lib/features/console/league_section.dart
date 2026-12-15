@@ -124,7 +124,9 @@ class _LeagueSectionState extends State<LeagueSection> {
         if (l.startedAt == null) ...[
           const SizedBox(height: NysanaSpacing.sm),
           for (final (i, e) in l.entries.indexed)
-            Text('${i + 1}. ${e.name}  ${e.nysanaNo ?? ''}'),
+            Text(
+              '${i + 1}. ${e.name}  ${e.nysanaNo == null ? '' : 'KZ-${e.nysanaNo}'}',
+            ),
         ] else ...[
           const SizedBox(height: NysanaSpacing.sm),
           if (!l.computed)
@@ -134,7 +136,10 @@ class _LeagueSectionState extends State<LeagueSection> {
               l10n.consoleWorkerError(l.error!),
               style: TextStyle(color: theme.colorScheme.error),
             ),
-          for (final f in l.flags) Text(l10n.consoleFlag(f)),
+          // A match waiting for «Подтвердить матч» has its button below.
+          for (final f in l.flags)
+            if (!f.startsWith('match_completion_missing'))
+              Text(l10n.consoleFlag(f)),
           const SizedBox(height: NysanaSpacing.md),
           Text(l10n.leagueTable, style: theme.textTheme.titleMedium),
           SingleChildScrollView(

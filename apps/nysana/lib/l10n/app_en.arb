@@ -2466,5 +2466,22 @@
     }
   },
   "judgeSets": "Ends won",
-  "judgeMatchDraw": "Draw"
+  "judgeMatchDraw": "Draw",
+  "judgeLeagueMatches": "{count, plural, =1{1 league match} other{{count} league matches}}",
+  "@judgeLeagueMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeEndN": "End {n}",
+  "@judgeEndN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeCompleteHintLeague": "All ends are in. Finish the match so it counts in the table."
 }

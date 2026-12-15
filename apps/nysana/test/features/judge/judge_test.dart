@@ -584,7 +584,7 @@ void main() {
     expect(find.byKey(const Key('judge-match-l2')), findsNothing);
     await tester.tap(find.text('Тур 1 · Мишень 1 · ждёт'));
     await tester.pumpAndSettle();
-    expect(find.text('Раунд 5'), findsOneWidget);
+    expect(find.text('Подход 5'), findsOneWidget);
     expect(find.text('Выиграно подходов'), findsOneWidget);
   });
 

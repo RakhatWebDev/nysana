@@ -1936,4 +1936,25 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get judgeMatchDraw => 'Ничья';
+
+  @override
+  String judgeLeagueMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count матчей лиги',
+      few: '$count матча лиги',
+      one: '$count матч лиги',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String judgeEndN(int n) {
+    return 'Подход $n';
+  }
+
+  @override
+  String get judgeCompleteHintLeague =>
+      'Все подходы введены. Завершите матч, чтобы он вошёл в таблицу.';
 }

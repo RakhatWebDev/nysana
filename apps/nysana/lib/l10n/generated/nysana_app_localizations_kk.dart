@@ -1899,4 +1899,23 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get judgeMatchDraw => 'Тең';
+
+  @override
+  String judgeLeagueMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Лиганың $count матчы',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String judgeEndN(int n) {
+    return '$n-серия';
+  }
+
+  @override
+  String get judgeCompleteHintLeague =>
+      'Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз.';
 }

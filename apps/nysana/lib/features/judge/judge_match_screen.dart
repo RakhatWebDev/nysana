@@ -152,7 +152,7 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
     final value = await showJudgeScoreSheet(
       context,
       title: _name(side),
-      subtitle: l10n.judgeRoundN(round),
+      subtitle: _roundLabel(l10n, round),
       perArrow: _b.input == JudgeInput.perArrow,
       arrows: _b.arrowsPerRound,
       values: _b.arrowValues,
@@ -231,10 +231,14 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
   );
 
   /// `round:2:1` → «Раунд 2 · Имя», `so:1:2` → «Перестрелка 1 · Имя».
+  /// «Подход N» in a league (a set), «Раунд N» in a bracket.
+  String _roundLabel(NysanaAppLocalizations l10n, int n) =>
+      _b.isLeague ? l10n.judgeEndN(n) : l10n.judgeRoundN(n);
+
   String _problemLabel(NysanaAppLocalizations l10n, String key) {
     final [kind, n, side] = key.split(':');
     final what = kind == 'round'
-        ? l10n.judgeRoundN(int.parse(n))
+        ? _roundLabel(l10n, int.parse(n))
         : l10n.judgeShootoffPhase(int.parse(n));
     return '$what · ${_name(int.parse(side))}';
   }
@@ -346,7 +350,11 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${l10n.judgeMatch} · ${judgeRoundName(l10n, _b, _m)}'),
+        title: Text(
+          _b.isLeague
+              ? judgeRoundName(l10n, _b, _m)
+              : '${l10n.judgeMatch} · ${judgeRoundName(l10n, _b, _m)}',
+        ),
         actions: [
           if (_working == true)
             IconButton(
@@ -409,7 +417,7 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
                 const Divider(),
                 for (var r = 1; r <= _b.rounds; r++)
                   _ScoreRow(
-                    label: l10n.judgeRoundN(r),
+                    label: _roundLabel(l10n, r),
                     left: board.round(r, 1),
                     right: board.round(r, 2),
                     onLeft: canEnter
@@ -458,7 +466,11 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
             Text(l10n.judgeMatchCompleted)
           else if (board.decided && canEnter) ...[
             const SizedBox(height: NysanaSpacing.sm),
-            Text(l10n.judgeCompleteHint),
+            Text(
+              _b.isLeague
+                  ? l10n.judgeCompleteHintLeague
+                  : l10n.judgeCompleteHint,
+            ),
             const SizedBox(height: NysanaSpacing.sm),
             NysanaButton(
               key: const Key('judge-complete'),

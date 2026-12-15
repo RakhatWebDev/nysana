@@ -329,11 +329,14 @@ extension LeagueTexts on AdminLocalizations {
     ),
   };
 
-  String leagueStatus(LeagueMatchView m) => switch (m.status) {
-    'in_progress' => bracketStatusInProgress,
-    'decided' when m.winnerEntry == null => leagueStatusDraw,
-    'decided' => bracketStatusDecided,
-    'void' => bracketStatusVoid,
-    _ => bracketStatusPending,
-  };
+  String leagueStatus(LeagueMatchView m) {
+    final base = switch (m.status) {
+      'in_progress' => bracketStatusInProgress,
+      'decided' when m.winnerEntry == null => leagueStatusDraw,
+      'decided' => bracketStatusDecided,
+      'void' => bracketStatusVoid,
+      _ => bracketStatusPending,
+    };
+    return m.needsCompletion ? '$base · $leagueStatusUnconfirmed' : base;
+  }
 }

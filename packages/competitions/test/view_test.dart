@@ -210,8 +210,9 @@ void main() {
       expect([for (final l in v.league) l.standing.entryId], ['a', 'b']);
       expect(v.league.last.standing.tiebreak['hits'], 20);
       expect([for (final t in v.tours) t.tour], [1, 2]);
-      expect(v.tours.first.matches.map((m) => m.id), ['m1', 'm2']);
-      final m = v.tours.first.matches.first;
+      // By target, not by pair: m2 shoots on target 1.
+      expect(v.tours.first.matches.map((m) => m.id), ['m2', 'm1']);
+      final m = v.tours.first.matches.last;
       expect((m.target, m.sets1), (2, 1));
       expect(m.rounds1, [3, 2]);
     });
