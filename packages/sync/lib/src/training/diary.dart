@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
 import '../clock.dart';
 import 'channel.dart';
 import 'club_comp.dart';
+import 'marks.dart';
 import 'match.dart';
 import 'model.dart';
+import 'photos.dart';
 import 'progress.dart';
 import 'routine.dart';
 import 'store.dart';
@@ -294,6 +297,15 @@ final class TrainingEndInfo {
   /// ([TrainingBlockInfo.stanceOf]).
   Stance? get stance => Stance.fromWire(row.data['stance']);
 
+  /// Отметки стрел на мишени (T20) по порядку; `null` — подход без отметок.
+  List<ArrowMark?>? get marks => marksFromWire(row.data['marks']);
+
+  /// Путь фото мишени (T20); `null` — без фото.
+  String? get photo => switch (row.data['photo']) {
+    final String p when p.isNotEmpty => p,
+    _ => null,
+  };
+
   /// Результат соперника в подходе матча (в той же форме, что свой).
   int? get opponentHits => _int(row.data['opponent_hits']);
   List<int>? get opponentScores => switch (row.data['opponent_scores']) {
@@ -468,14 +480,21 @@ final class TrainingDiary {
     this.syncDelay = const Duration(seconds: 2),
     Clock clock = const SystemClock(),
     String Function()? newId,
+    TrainingPhotoTransport? photos,
   }) : _store = store,
+       _photos = photos,
        _channel = channel,
        _clock = clock,
        _newId = newId ?? const Uuid().v4;
 
   final String ownerId;
   final TrainingStore _store;
+  final TrainingPhotoTransport? _photos;
   final TrainingChannel _channel;
+
+  /// Скачанные снимки: путь → байты (последние [_photoCacheSize]).
+  final _photoCache = <String, Uint8List>{};
+  static const _photoCacheSize = 24;
   final Clock _clock;
   final String Function() _newId;
 
@@ -819,17 +838,27 @@ final class TrainingDiary {
     int? hits,
     List<int>? scores,
     Stance? stance,
+    List<ArrowMark?>? marks,
+    Uint8List? photo,
   }) async {
     await _guard(TrainingTable.blocks, blockId);
     final b = await _row(TrainingTable.blocks, blockId);
     if (BlockKind.fromWire(b.data['kind']) == BlockKind.match) {
       throw StateError('a match end is added with addMatchEnd');
     }
-    return _addEnd(
+    final result = _result(
       b,
-      _result(b, _int(b.data['arrows_per_end']) ?? 0, hits, scores),
-      stance,
+      _int(b.data['arrows_per_end']) ?? 0,
+      hits,
+      scores,
     );
+    final id = await _addEnd(b, {
+      ...result,
+      if (marks != null && marks.isNotEmpty)
+        'marks': marksToWire(_fit(marks, result['arrows']! as int)),
+    }, stance);
+    if (photo != null) await setEndPhoto(id, photo);
+    return id;
   }
 
   /// Записывает подход матча: свой результат и результат соперника в
@@ -905,9 +934,13 @@ final class TrainingDiary {
       throw StateError('not a match block');
     }
     final keep = opponentHits == null && opponentScores == null;
+    final marks = TrainingEndInfo._(e).marks;
     await _channel.save(TrainingTable.ends, {
       ...e.data,
       ...mine,
+      // Стрел стало меньше — лишние отметки уходят.
+      if (marks != null)
+        'marks': marksToWire(_fit(marks, mine['arrows']! as int)),
       if (match)
         ..._opponent(
           b,
@@ -1037,6 +1070,110 @@ final class TrainingDiary {
 
   /// Положение подхода у «Орта Азия»: [stance] выбрал стрелок, `null` —
   /// снова по шаблону.
+  /// Отметки стрел подхода (T20); `null` или пусто — снять отметки.
+  /// Лишние сверх числа стрел отбрасываются.
+  Future<void> setEndMarks(String endId, List<ArrowMark?>? marks) async {
+    await _guard(TrainingTable.ends, endId);
+    final e = await _row(TrainingTable.ends, endId);
+    await _channel.save(TrainingTable.ends, {
+      ...e.data,
+      'marks': marksToWire(
+        marks == null ? null : _fit(marks, _int(e.data['arrows']) ?? 0),
+      ),
+    });
+    _changed();
+  }
+
+  /// Фото мишени подхода (T20): снимок ложится на телефон и уходит на
+  /// сервер при следующей синхронизации; прежний снимок сервер удалит.
+  Future<void> setEndPhoto(String endId, Uint8List jpeg) async {
+    if (jpeg.isEmpty || jpeg.length > trainingPhotoMaxBytes) {
+      throw ArgumentError.value(jpeg.length, 'jpeg', 'size');
+    }
+    await _guard(TrainingTable.ends, endId);
+    final e = await _row(TrainingTable.ends, endId);
+    final path = trainingPhotoPath(ownerId, endId, _clock.now());
+    await _store.putPhoto(ownerId, path, jpeg);
+    await _dropLocalPhoto(e.data['photo']);
+    await _channel.save(TrainingTable.ends, {...e.data, 'photo': path});
+    _changed();
+  }
+
+  /// Убирает фото мишени подхода.
+  Future<void> removeEndPhoto(String endId) async {
+    await _guard(TrainingTable.ends, endId);
+    final e = await _row(TrainingTable.ends, endId);
+    await _dropLocalPhoto(e.data['photo']);
+    await _channel.save(TrainingTable.ends, {...e.data, 'photo': null});
+    _changed();
+  }
+
+  Future<void> _dropLocalPhoto(Object? path) async {
+    if (path is String) await _store.dropPhoto(ownerId, path);
+  }
+
+  /// Байты фото [path]: с телефона, иначе с сервера; нет — `null`.
+  Future<Uint8List?> endPhoto(String path) async {
+    final local = await _store.photo(ownerId, path);
+    if (local != null) return local;
+    final cached = _photoCache.remove(path);
+    if (cached != null) return _photoCache[path] = cached;
+    final photos = _photos;
+    if (photos == null) return null;
+    try {
+      final bytes = await photos.downloadPhoto(ownerId, path);
+      _remember(path, bytes);
+      return bytes;
+    } catch (_) {
+      // Нет связи или файл ещё не дошёл с другого телефона.
+      return null;
+    }
+  }
+
+  void _remember(String path, Uint8List bytes) {
+    _photoCache[path] = bytes;
+    while (_photoCache.length > _photoCacheSize) {
+      _photoCache.remove(_photoCache.keys.first);
+    }
+  }
+
+  /// Снимков ждут отправки.
+  Future<int> pendingPhotos() async =>
+      (await _store.photoPaths(ownerId)).length;
+
+  /// Отправляет снимки и удаляет файлы, которые просит сервер. Отвечает,
+  /// всё ли получилось (без связи — нет).
+  Future<bool> _syncPhotos() async {
+    final photos = _photos;
+    if (photos == null) return true;
+    try {
+      for (final path in await _store.photoPaths(ownerId)) {
+        final endId = trainingPhotoEnd(path);
+        final e = endId == null
+            ? null
+            : await _store.row(ownerId, TrainingTable.ends, endId);
+        // Подход удалён или фото уже другое — снимок больше не нужен.
+        if (e == null || e.deleted || e.data['photo'] != path) {
+          await _store.dropPhoto(ownerId, path);
+          continue;
+        }
+        final bytes = await _store.photo(ownerId, path);
+        if (bytes == null) continue;
+        await photos.uploadPhoto(ownerId, path, bytes);
+        _remember(path, bytes);
+        await _store.dropPhoto(ownerId, path);
+      }
+      final purge = await photos.photoPurgeList(ownerId);
+      if (purge.isNotEmpty) await photos.removePhotos(ownerId, purge);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static List<ArrowMark?> _fit(List<ArrowMark?> marks, int arrows) =>
+      marks.length > arrows ? marks.sublist(0, arrows) : marks;
+
   Future<void> setEndStance(String endId, Stance? stance) async {
     await _guard(TrainingTable.ends, endId);
     final e = await _row(TrainingTable.ends, endId);
@@ -1338,8 +1475,19 @@ final class TrainingDiary {
     }
     if (_closed) return report;
     if (report.pulled > 0) _changes.add(null);
+    final photosDone = report.offline || report.needsLogin
+        ? false
+        : await _syncPhotos();
+    if (_closed) return report;
     await _refreshState(offline: report.offline, needsLogin: report.needsLogin);
-    if (autoSync && report.offline && _syncState.pending > 0) {
+    if (autoSync && !photosDone && !report.offline && !report.needsLogin) {
+      // Снимки не ушли, хотя строки ушли: ещё раз через 30 с.
+      _schedule(const Duration(seconds: 30));
+    }
+    if (autoSync &&
+        report.offline &&
+        (_syncState.pending > 0 ||
+            (await _store.photoPaths(ownerId)).isNotEmpty)) {
       final wait = _channel.notBefore;
       final now = _clock.now();
       var delay = wait == null

@@ -222,4 +222,34 @@ void main() {
     await diary.addBlock(other, BlockSetup.forTarget('puta'));
     expect(await diary.nextSetup(other), isNull);
   });
+
+  test('grouping from the marked ends of a line', () async {
+    clock.time = now.subtract(const Duration(days: 1));
+    final id = await diary.startSession(first: BlockSetup.forTarget('jamby'));
+    final block = (await diary.session(id))!.current!.id;
+    for (var i = 0; i < 3; i++) {
+      await diary.addEnd(
+        block,
+        hits: 4,
+        marks: const [
+          ArrowMark(-300, -300),
+          ArrowMark(-400, -200),
+          ArrowMark(-200, -400),
+          ArrowMark(-300, -300),
+          null,
+        ],
+      );
+    }
+    await diary.addEnd(block, hits: 5);
+    await diary.finish(id);
+    clock.time = now;
+    final p = await diary.progress();
+    final g = p.lines.single.grouping!;
+    expect(g.points, hasLength(12));
+    expect(g.misses, 3);
+    expect(g.direction, GroupingDirection.downLeft);
+
+    await training(0, 'qalqan', [5]);
+    expect((await diary.progress()).lines.first.grouping, isNull);
+  });
 }

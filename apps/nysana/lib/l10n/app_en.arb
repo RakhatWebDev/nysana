@@ -492,6 +492,23 @@
   "@wardTransferHelp": {
     "description": "How a managed profile is handed over."
   },
+  "wardHandoverHelp": "{name} is 18 now. Hand the profile over: they sign in to Nysana Live on their own phone and scan the code. The number, results and history stay; the profile becomes theirs and you no longer manage it.",
+  "@wardHandoverHelp": {
+    "description": "T19: handing an adult ward's profile over by a one-time code.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wardHandoverShowCode": "Show the code",
+  "@wardHandoverShowCode": {
+    "description": "T19: handing an adult ward's profile over by a one-time code."
+  },
+  "wardHandoverCodeHelp": "The code works once. A new code cancels the previous one.",
+  "@wardHandoverCodeHelp": {
+    "description": "T19: handing an adult ward's profile over by a one-time code."
+  },
   "addWardTitle": "New profile",
   "@addWardTitle": {
     "description": "Title of the add-a-person screen."
@@ -2096,5 +2113,347 @@
   "compResultTitle": "Competition results",
   "@compResultTitle": {
     "description": "Club competition (training wave 3): Competition results"
-  }
+  },
+  "trainingMarksButton": "Mark on the target",
+  "@trainingMarksButton": {
+    "description": "Opens the target drawing to mark where each arrow landed."
+  },
+  "trainingMarksCount": "Marked {n} of {total}",
+  "@trainingMarksCount": {
+    "description": "How many arrows of the end are marked.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "2"
+      },
+      "total": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "trainingMarksTitle": "Where the arrows landed",
+  "@trainingMarksTitle": {
+    "description": "Title of the marking screen."
+  },
+  "trainingMarksHelp": "Tap where each arrow landed. «Miss» — if you can't see where.",
+  "@trainingMarksHelp": {
+    "description": "Hint on the marking screen."
+  },
+  "trainingMarksMiss": "Miss",
+  "@trainingMarksMiss": {
+    "description": "A missed arrow with no place."
+  },
+  "trainingMarksUndo": "Undo",
+  "@trainingMarksUndo": {
+    "description": "Removes the last mark."
+  },
+  "trainingMarksDone": "Done",
+  "@trainingMarksDone": {
+    "description": "Saves the marks."
+  },
+  "trainingMarksClear": "Remove the marks",
+  "@trainingMarksClear": {
+    "description": "Removes all marks of the end."
+  },
+  "trainingGroupingTitle": "Grouping",
+  "@trainingGroupingTitle": {
+    "description": "Section with the marks of recent ends on one target."
+  },
+  "trainingGroupingFew": "Few marks yet: {n} of {min}. Mark arrows in your ends.",
+  "@trainingGroupingFew": {
+    "description": "Not enough marks for a conclusion.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "4"
+      },
+      "min": {
+        "type": "int",
+        "example": "10"
+      }
+    }
+  },
+  "trainingGroupingCentre": "Tight around the centre",
+  "@trainingGroupingCentre": {
+    "description": "The group is centred."
+  },
+  "trainingGroupingOff": "Arrows tend to go {direction}",
+  "@trainingGroupingOff": {
+    "description": "Where the group is off.",
+    "placeholders": {
+      "direction": {
+        "type": "String",
+        "example": "down and left"
+      }
+    }
+  },
+  "trainingGroupingStats": "Marks: {points} · misses without a place: {misses}",
+  "@trainingGroupingStats": {
+    "description": "Counts under the grouping.",
+    "placeholders": {
+      "points": {
+        "type": "int",
+        "example": "40"
+      },
+      "misses": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "trainingDirUp": "up",
+  "@trainingDirUp": {
+    "description": "Direction."
+  },
+  "trainingDirUpRight": "up and right",
+  "@trainingDirUpRight": {
+    "description": "Direction."
+  },
+  "trainingDirRight": "right",
+  "@trainingDirRight": {
+    "description": "Direction."
+  },
+  "trainingDirDownRight": "down and right",
+  "@trainingDirDownRight": {
+    "description": "Direction."
+  },
+  "trainingDirDown": "down",
+  "@trainingDirDown": {
+    "description": "Direction."
+  },
+  "trainingDirDownLeft": "down and left",
+  "@trainingDirDownLeft": {
+    "description": "Direction."
+  },
+  "trainingDirLeft": "left",
+  "@trainingDirLeft": {
+    "description": "Direction."
+  },
+  "trainingDirUpLeft": "up and left",
+  "@trainingDirUpLeft": {
+    "description": "Direction."
+  },
+  "trainingPhotoButton": "Target photo",
+  "@trainingPhotoButton": {
+    "description": "Takes a photo of the target for the end."
+  },
+  "trainingPhotoTaken": "Photo taken · retake",
+  "@trainingPhotoTaken": {
+    "description": "The next end has a photo; a tap retakes it."
+  },
+  "trainingPhotoRetake": "Retake",
+  "@trainingPhotoRetake": {
+    "description": "Takes the photo again."
+  },
+  "trainingPhotoRemove": "Delete the photo",
+  "@trainingPhotoRemove": {
+    "description": "Removes the photo of the end."
+  },
+  "trainingPhotoTooBig": "The photo is too large, try again",
+  "@trainingPhotoTooBig": {
+    "description": "A photo over 1 MB."
+  },
+  "trainingPhotoNotYet": "The photo hasn't arrived yet",
+  "@trainingPhotoNotYet": {
+    "description": "The file is not on this phone and the server can't be reached or doesn't have it yet."
+  },
+  "judgeTitle": "Judging",
+  "judgeEmpty": "No judge assignments",
+  "judgeEmptyHint": "The organiser assigns judges to targets in the tournament constructor.",
+  "judgeTargets": "Targets: {targets}",
+  "@judgeTargets": {
+    "placeholders": {
+      "targets": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeNoPrograms": "No programmes in this assignment yet.",
+  "judgeArchersCount": "{count, plural, =0{No archers on your targets} =1{1 archer on your targets} other{{count} archers on your targets}}",
+  "@judgeArchersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeStageStarted": "Running",
+  "judgeStageWaiting": "Not started",
+  "judgeStageClosed": "Closed",
+  "judgeEndNotSent": "Not sent",
+  "judgeEndSent": "Sent, not official",
+  "judgeEndConfirmed": "Accepted by the server",
+  "judgeEndPublished": "Published",
+  "judgeEndQuarantined": "With the head judge for review",
+  "judgeEndRejected": "Rejected",
+  "judgeEndConflict": "Conflict with another entry",
+  "judgeEndHeadJudge": "Needs the head judge",
+  "judgeEndDiverged": "Differs from the server",
+  "judgeErrOffline": "No connection. Work starts once the phone is online; ends you enter later are kept on the phone.",
+  "judgeErrWeb": "Ends are entered in the Android app; the website only shows your targets.",
+  "judgeErrNotAssigned": "You are not assigned to these targets any more. Ask the head judge.",
+  "judgeErrEnded": "The tournament is over.",
+  "judgeErrUpdate": "Update the app to judge in this tournament.",
+  "judgeErrDeviceRevoked": "This phone was revoked by the head judge. Entry is closed.",
+  "judgeErrLeaseRevoked": "The head judge ended your work. Entry is closed.",
+  "judgeErrSignedOut": "Sign in again.",
+  "judgeErrOther": "Could not start: {code}",
+  "@judgeErrOther": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeNotFound": "This assignment is gone",
+  "judgeMyTargets": "My targets",
+  "judgeSyncNow": "Send now",
+  "judgeEndsFormat": "{ends} ends × {arrows} arrows",
+  "@judgeEndsFormat": {
+    "placeholders": {
+      "ends": {
+        "type": "int"
+      },
+      "arrows": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeUnsent": "{count, plural, =1{1 end waiting to be sent} other{{count} ends waiting to be sent}}",
+  "@judgeUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeStartHint": "Start work on this phone: it is registered as your device and the head judge sees who enters ends.",
+  "judgeStartWork": "Start work",
+  "judgeStageNotStartedHint": "The head judge has not started the stage yet. Pull down to refresh.",
+  "judgeStageClosedHint": "Scoring of this stage is closed.",
+  "judgeTarget": "Target {no}",
+  "@judgeTarget": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeTotal": "Total {total}",
+  "@judgeTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeTapToEnter": "Tap to enter end {end}",
+  "@judgeTapToEnter": {
+    "placeholders": {
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeEndProblem": "End {end}: {status}",
+  "@judgeEndProblem": {
+    "placeholders": {
+      "end": {
+        "type": "int"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeEndOf": "End {end} of {ends}",
+  "@judgeEndOf": {
+    "placeholders": {
+      "end": {
+        "type": "int"
+      },
+      "ends": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeArrow": "Arrow {n}",
+  "@judgeArrow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeMiss": "Miss",
+  "judgeHit": "Hit",
+  "judgeSaveEnd": "Save end",
+  "judgeProfileHint": "{count, plural, =1{1 tournament: your targets and end entry} other{{count} tournaments: your targets and end entry}}",
+  "@judgeProfileHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeReasonRestart": "start work again and re-enter the end",
+  "judgeBracket": "Bracket",
+  "judgeBracketWaiting": "The head judge hasn't built the bracket yet.",
+  "judgeBracketEmpty": "No match with two archers yet. Pull down to refresh.",
+  "judgeRoundFinal": "Final",
+  "judgeRoundThird": "Third place",
+  "judgeRoundOf": "1/{n}",
+  "@judgeRoundOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeMatchPending": "waiting",
+  "judgeMatchInProgress": "in progress",
+  "judgeMatchDecided": "finished",
+  "judgeMatch": "Match",
+  "judgeRoundN": "Round {n}",
+  "@judgeRoundN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeShootoffPhase": "Shoot-off {n}",
+  "@judgeShootoffPhase": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeClosestJudged": "Level: the head judge decides who is closest to centre, on the console.",
+  "judgeClosestMm": "Closest to centre: enter each archer's distance to centre in mm.",
+  "judgeMm": "{mm} mm",
+  "@judgeMm": {
+    "placeholders": {
+      "mm": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeMmLabel": "Distance to centre, mm",
+  "judgeSave": "Save",
+  "judgeCompleteMatch": "Finish the match",
+  "judgeCompleteHint": "The winner is known. Finish the match so it goes into the bracket.",
+  "judgeMatchWinner": "Winner: {name}",
+  "@judgeMatchWinner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeMatchCompleted": "The match is finished.",
+  "judgeWholeProgram": "Whole programme",
+  "judgeSum": "Total"
 }

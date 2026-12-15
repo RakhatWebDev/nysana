@@ -64,5 +64,9 @@
   "competitionsStatMatches": "Сайыстар: жеңіс / жеңіліс",
   "competitionsStatAverageRound": "Раундтағы орташа",
   "competitionsStatBestRound": "Үздік раунд",
-  "competitionsStatRoundsWon": "Жеңген раундтар"
+  "competitionsStatRoundsWon": "Жеңген раундтар",
+  "trophiesTitle": "Жүлделер",
+  "trophiesEmpty": "Әзірге медаль жоқ. Мұнда турнирлердегі 1–3 орындар мен үлкен турнир белгілері шығады.",
+  "trophiesPlace": "{place} орын",
+  "trophiesMajor": "Үлкен турнирдің қатысушысы"
 }

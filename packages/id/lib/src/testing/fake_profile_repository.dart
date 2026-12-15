@@ -110,6 +110,15 @@ final class FakeProfileRepository implements ProfileRepository {
     return await onUpdatePerson?.call(personId) ?? const RegistryOk<void>(null);
   }
 
+  /// What [issueHandoverCode] answers; null — a fixed test code.
+  RegistryResult<String>? handoverCodeResult;
+
+  @override
+  Future<RegistryResult<String>> issueHandoverCode(String personId) async {
+    calls.add('issueHandoverCode($personId)');
+    return handoverCodeResult ?? const RegistryOk<String>('ABCDE-FGHJK');
+  }
+
   @override
   Future<RegistryResult<void>> setPublic(
     String personId,

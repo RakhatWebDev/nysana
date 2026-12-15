@@ -250,6 +250,7 @@ class PersonCard {
     this.mergedFrom = const [],
     this.requests = const [],
     this.nameHide,
+    this.anonymization,
   });
 
   factory PersonCard.fromJson(Map<String, dynamic> json) {
@@ -257,6 +258,7 @@ class PersonCard {
     final into = json['merged_into_person'];
     final names = json['names'] as Map<String, dynamic>? ?? const {};
     final hide = json['name_hide'];
+    final anon = json['anonymization'];
     return PersonCard(
       brief: PersonBrief.fromJson(json),
       familyName: json['family_name'] as String,
@@ -291,6 +293,9 @@ class PersonCard {
           ProfileRequest.fromJson(r as Map<String, dynamic>),
       ],
       nameHide: hide is Map<String, dynamic> ? NameHide.fromJson(hide) : null,
+      anonymization: anon is Map<String, dynamic>
+          ? Anonymization.fromJson(anon)
+          : null,
     );
   }
 
@@ -316,6 +321,31 @@ class PersonCard {
   /// Set when the operator hid the person's name on request (for a merged
   /// duplicate: the hide of its merge tree). Null — the usual rules apply.
   final NameHide? nameHide;
+
+  /// The journal entry when the person (or, for a merged duplicate, its
+  /// merge tree) was anonymized. Null — not anonymized.
+  final Anonymization? anonymization;
+}
+
+/// The operator anonymized a person on request: personal data wiped,
+/// trainings, clubs and the login deleted; results stay as «Участник № N».
+@immutable
+class Anonymization {
+  const Anonymization({required this.at, required this.reason, this.email});
+
+  factory Anonymization.fromJson(Map<String, dynamic> json) => Anonymization(
+    at: DateTime.parse(json['at'] as String),
+    reason: json['reason'] as String,
+    email: json['email'] as String?,
+  );
+
+  final DateTime at;
+
+  /// Where the request came from, as the operator wrote it.
+  final String reason;
+
+  /// The operator who did it.
+  final String? email;
 }
 
 /// The operator hid a person's name on request: in tables the person is
@@ -351,3 +381,56 @@ DateTime? _time(Object? value) =>
 
 DateTime? _date(Object? value) =>
     value is String ? DateTime.parse(value) : null;
+
+/// A tournament in the operator's list (`operator_tournaments`) with its
+/// «major tournament» mark (T17): everyone who shot in a major tournament
+/// gets its badge in their profile.
+@immutable
+class OperatorTournament {
+  const OperatorTournament({
+    required this.id,
+    required this.slug,
+    required this.names,
+    required this.startsOn,
+    required this.status,
+    required this.isPublic,
+    required this.major,
+  });
+
+  factory OperatorTournament.fromJson(Map<String, dynamic> json) =>
+      OperatorTournament(
+        id: json['id'] as String,
+        slug: json['slug'] as String,
+        names: switch (json['name']) {
+          final Map<String, dynamic> m => {
+            for (final e in m.entries)
+              if (e.value is String) e.key: e.value as String,
+          },
+          final String s => {'': s},
+          _ => const {},
+        },
+        startsOn: DateTime.parse(json['starts_on'] as String),
+        status: json['status'] as String,
+        isPublic: json['visibility'] == 'public',
+        major: json['major'] == true,
+      );
+
+  final String id;
+  final String slug;
+
+  /// Name by language code.
+  final Map<String, String> names;
+  final DateTime startsOn;
+
+  /// `draft`, `entries_open`, `running`, `closed` or `archived`.
+  final String status;
+  final bool isPublic;
+  final bool major;
+
+  /// The name in [languageCode], else Russian, Kazakh, any, the slug.
+  String name(String languageCode) =>
+      names[languageCode] ??
+      names['ru'] ??
+      names['kk'] ??
+      (names.values.isEmpty ? slug : names.values.first);
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana/app/app.dart';
@@ -67,6 +68,7 @@ Future<AppHarness> pumpApp(
   Map<String, Object> saved = const {},
   bool relaunch = false,
   Duration? Function(int retryCount, Object error)? retry,
+  List<Override> overrides = const [],
 }) async {
   if (relaunch) {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -82,6 +84,7 @@ Future<AppHarness> pumpApp(
       key: UniqueKey(),
       retry: retry,
       overrides: [
+        ...overrides,
         sharedPreferencesProvider.overrideWithValue(prefs),
         idRepositoryProvider.overrideWithValue(id),
         profileRepositoryProvider.overrideWithValue(

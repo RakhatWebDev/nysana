@@ -634,4 +634,689 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get shownToast => 'Имя снова показывается';
+
+  @override
+  String get personAnonymize => 'Обезличить';
+
+  @override
+  String personAnonymizedSince(String date, String email) {
+    return 'Обезличен $date · $email';
+  }
+
+  @override
+  String personAnonymizedReason(String reason) {
+    return 'Основание: $reason';
+  }
+
+  @override
+  String anonymizeTitle(String name) {
+    return 'Обезличить $name?';
+  }
+
+  @override
+  String get anonymizeMessage =>
+      'Это нельзя отменить. Сотрутся имя, дата рождения, страна, документы и QR-коды. Удалятся тренировки, членство в клубах и вход в приложение. Результаты турниров останутся: в таблицах будет «Участник № N». Касается и слитых дублей.';
+
+  @override
+  String get anonymizeReasonLabel => 'Основание: откуда просьба, без имени';
+
+  @override
+  String anonymizeConfirmLabel(String no) {
+    return 'Наберите $no для подтверждения';
+  }
+
+  @override
+  String get anonymizedToast => 'Человек обезличен';
+
+  @override
+  String get opErrorAnonymizeInvalid => 'Укажите основание, до 200 знаков.';
+
+  @override
+  String get opErrorAnonymizeConfirm => 'Номер набран неверно.';
+
+  @override
+  String get opErrorAnonymizeStaff =>
+      'Это сотрудник платформы: сначала уберите его из операторов.';
+
+  @override
+  String get navTournaments => 'Турниры';
+
+  @override
+  String get tournamentsTitle => 'Турниры';
+
+  @override
+  String get tournamentsIntro =>
+      'Отметка «Большой турнир» даёт каждому, кто в нём стрелял, значок в профиле. Медали за 1–3 места выдаются сами по итогам программ.';
+
+  @override
+  String get tournamentsMajor => 'Большой турнир';
+
+  @override
+  String get tournamentsEmpty => 'Турниров пока нет.';
+
+  @override
+  String get tournamentsPrivate => 'скрыт';
+
+  @override
+  String get majorOnToast => 'Турнир отмечен большим';
+
+  @override
+  String get majorOffToast => 'Отметка снята';
+
+  @override
+  String get opErrorUnknownTournament => 'Такого турнира нет.';
+
+  @override
+  String get setupNewTitle => 'Новый турнир';
+
+  @override
+  String get setupNewOrg => 'Организатор';
+
+  @override
+  String get setupNewNameRu => 'Название (рус.)';
+
+  @override
+  String get setupNewNameKk => 'Название (каз.)';
+
+  @override
+  String get setupNewSlug => 'Имя в ссылке: a-z, 0-9, дефис';
+
+  @override
+  String get setupNewStarts => 'Начало (ГГГГ-ММ-ДД)';
+
+  @override
+  String get setupNewEnds => 'Конец (ГГГГ-ММ-ДД)';
+
+  @override
+  String get setupNewVenue => 'Место';
+
+  @override
+  String get setupNewCreate => 'Создать';
+
+  @override
+  String get setupNewIncomplete => 'Заполни название, имя в ссылке и обе даты.';
+
+  @override
+  String get setupTabPrograms => 'Программы';
+
+  @override
+  String get setupTabEntries => 'Участники';
+
+  @override
+  String get setupTabTargets => 'Мишени';
+
+  @override
+  String get setupTabStaff => 'Судьи';
+
+  @override
+  String get setupAddProgram => 'Добавить программу';
+
+  @override
+  String get setupAdd => 'Добавить';
+
+  @override
+  String get setupSave => 'Сохранить';
+
+  @override
+  String get setupRemove => 'Убрать';
+
+  @override
+  String get setupNoPrograms => 'Программ пока нет. Добавь из пресета.';
+
+  @override
+  String get setupStarted => 'началась';
+
+  @override
+  String get setupStartedReadOnly =>
+      'Квалификация началась: программу менять нельзя.';
+
+  @override
+  String setupEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count участников',
+      few: '$count участника',
+      one: '$count участник',
+      zero: 'нет участников',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupFromList => 'Из списка участников';
+
+  @override
+  String get setupAddPerson => 'Добавить по Nysana ID';
+
+  @override
+  String get setupNoEntries => 'Участников пока нет.';
+
+  @override
+  String get setupNoLists => 'Списков нет. Загрузи список в «Списки».';
+
+  @override
+  String setupListResult(int added, int existing, int wrongSex, int noSex) {
+    return 'Добавлено $added, уже были $existing, другой пол $wrongSex, без пола в списке $noSex.';
+  }
+
+  @override
+  String setupPlaceInOrder(int count) {
+    return 'Расставить по порядку, по $count на мишень';
+  }
+
+  @override
+  String setupTarget(int number) {
+    return 'Мишень $number';
+  }
+
+  @override
+  String get setupTargetLabel => 'Номер мишени';
+
+  @override
+  String get setupUnplaced => 'Без мишени';
+
+  @override
+  String get setupAddStaff => 'Назначить судью';
+
+  @override
+  String get setupNoStaff => 'Пока никто не назначен.';
+
+  @override
+  String setupTargets(String list) {
+    return 'мишени $list';
+  }
+
+  @override
+  String get setupTargetsLabel => 'Мишени этого судьи';
+
+  @override
+  String get setupPlaceFirst => 'Сначала расставь участников по мишеням.';
+
+  @override
+  String get setupFindPerson => 'Найти человека';
+
+  @override
+  String get setupFindPersonHint => 'Nysana ID или имя';
+
+  @override
+  String get setupNobodyFound => 'Никого не нашли.';
+
+  @override
+  String get setupCategoryMen => 'Мужчины';
+
+  @override
+  String get setupCategoryWomen => 'Женщины';
+
+  @override
+  String get setupRoleDirector => 'Директор';
+
+  @override
+  String get setupRoleHeadJudge => 'Главный судья';
+
+  @override
+  String get setupRoleJudge => 'Судья';
+
+  @override
+  String get setupRoleSecretary => 'Секретарь';
+
+  @override
+  String get setupStatusDraft => 'черновик';
+
+  @override
+  String get setupStatusEntriesOpen => 'заявки открыты';
+
+  @override
+  String get setupStatusRunning => 'идёт';
+
+  @override
+  String get setupStatusClosed => 'закрыт';
+
+  @override
+  String get setupStatusArchived => 'в архиве';
+
+  @override
+  String get opErrorSlugTaken => 'Это имя в ссылке уже занято.';
+
+  @override
+  String get opErrorBadSlug => 'Имя в ссылке: 3–64 знака a-z, 0-9, дефис.';
+
+  @override
+  String get opErrorBadDates => 'Конец раньше начала.';
+
+  @override
+  String get opErrorBadProgram => 'Из этого пресета программу не собрать.';
+
+  @override
+  String get opErrorProgramExists => 'Такая программа уже есть в турнире.';
+
+  @override
+  String get opErrorHasEntries =>
+      'В программе есть участники: сначала убери их.';
+
+  @override
+  String get opErrorEntryExists => 'Этот человек уже в программе.';
+
+  @override
+  String get opErrorAlreadyStarted => 'Квалификация началась: менять нельзя.';
+
+  @override
+  String get opErrorBadTargets => 'Неверная мишень или позиция.';
+
+  @override
+  String get opErrorBadRole => 'Неизвестная роль.';
+
+  @override
+  String get opErrorJudgeScopeRequired => 'Судье нужны программа и мишени.';
+
+  @override
+  String get opErrorNotFound => 'Не найдено: возможно, уже удалено.';
+
+  @override
+  String get navConsole => 'Пульт';
+
+  @override
+  String get consoleTitle => 'Пульт главного судьи';
+
+  @override
+  String get consoleIntro =>
+      'Квалификация программы по шагам: правила, старт, ввод, закрытие, проверка, утверждение, публикация. Каждый шаг — событие журнала с твоей подписью.';
+
+  @override
+  String get consoleEmpty => 'Нет турниров, где у тебя роль пульта.';
+
+  @override
+  String get consoleReadOnly => 'только просмотр';
+
+  @override
+  String get consoleQualification => 'квалификация';
+
+  @override
+  String get consolePublished => 'Итоги опубликованы';
+
+  @override
+  String get consoleStepRules => 'Правила';
+
+  @override
+  String get consoleStepStart => 'Старт';
+
+  @override
+  String get consoleStepClose => 'Закрыть ввод';
+
+  @override
+  String get consoleStepValidate => 'Проверка';
+
+  @override
+  String get consoleStepCertify => 'Утверждение';
+
+  @override
+  String get consoleStepPublish => 'Публикация';
+
+  @override
+  String get consoleHintRules =>
+      'Воркер проверил правила программы; технический делегат их утверждает. После этого их не поменять.';
+
+  @override
+  String get consoleHintStart =>
+      'Старт фиксирует, кто и на какой мишени стреляет. После него судьи вводят подходы.';
+
+  @override
+  String get consoleHintClose =>
+      'Судьи вводят подходы. Закрой ввод, когда у всех сданы все подходы.';
+
+  @override
+  String get consoleHintValidate =>
+      'Ввод закрыт. Проверь таблицу и отметки воркера, затем отметь этап проверенным.';
+
+  @override
+  String get consoleHintCertify =>
+      'Утверждение делает итоги официальными. После него итоги меняются только через отзыв.';
+
+  @override
+  String get consoleHintPublish =>
+      'Публикация показывает утверждённые итоги на открытой странице турнира.';
+
+  @override
+  String get consoleHintDone => 'Квалификация завершена.';
+
+  @override
+  String get consoleActionRules => 'Утвердить правила';
+
+  @override
+  String get consoleActionStart => 'Начать квалификацию';
+
+  @override
+  String get consoleActionClose => 'Закрыть ввод';
+
+  @override
+  String get consoleActionValidate => 'Отметить проверенным';
+
+  @override
+  String get consoleActionCertify => 'Утвердить итоги';
+
+  @override
+  String get consoleActionPublish => 'Опубликовать итоги';
+
+  @override
+  String get consoleConfirmPlain => 'Это запишется в журнал с твоей подписью.';
+
+  @override
+  String get consoleConfirmStart =>
+      'Места фиксируются как в таблице. Поменять их потом — отдельное решение.';
+
+  @override
+  String get consoleConfirmClose =>
+      'Судьи больше не смогут вводить подходы этого этапа.';
+
+  @override
+  String get consoleConfirmCertify => 'Итоги станут официальными.';
+
+  @override
+  String get consoleConfirmPublish => 'Итоги увидят все на странице турнира.';
+
+  @override
+  String consoleSent(String step) {
+    return 'Готово: $step';
+  }
+
+  @override
+  String get consoleQuarantined =>
+      'Сервер отправил решение в карантин: оно ждёт разбора.';
+
+  @override
+  String consoleOnlyRole(String role) {
+    return 'Этот шаг делает: $role';
+  }
+
+  @override
+  String get consoleBlockRulesNotChecked =>
+      'Воркер ещё не проверил правила. Он запущен?';
+
+  @override
+  String get consoleBlockRulesInvalid =>
+      'Воркер нашёл ошибки в правилах: поправь программу в конструкторе.';
+
+  @override
+  String get consoleBlockNoEntries => 'В программе нет участников.';
+
+  @override
+  String get consoleBlockUnplaced =>
+      'Сначала расставь всех по мишеням (конструктор, «Мишени»).';
+
+  @override
+  String get consoleReasonNotAuthorized =>
+      'Отклонено: у тебя нет права на этот шаг.';
+
+  @override
+  String get consoleReasonRulesNotApproved =>
+      'Отклонено: правила ещё не утверждены.';
+
+  @override
+  String get consoleReasonPreviousStage =>
+      'Отклонено: предыдущий этап не утверждён.';
+
+  @override
+  String get consoleReasonSnapshot =>
+      'Отклонено: список мест неверен (кто-то дважды или на занятом месте).';
+
+  @override
+  String get consoleReasonAlreadyStarted => 'Этап уже начат.';
+
+  @override
+  String get consoleReasonNotOpen => 'Отклонено: этап уже не открыт.';
+
+  @override
+  String get consoleReasonStale =>
+      'Отклонено: воркер ещё не догнал журнал. Повтори через минуту.';
+
+  @override
+  String consoleReasonOther(String reason) {
+    return 'Сервер отклонил: $reason';
+  }
+
+  @override
+  String get consoleWorkerNotYet =>
+      'Воркер ещё не обработал этап: суммы и места появятся после него.';
+
+  @override
+  String consoleWorkerError(String error) {
+    return 'Ошибка воркера: $error';
+  }
+
+  @override
+  String get consoleFlagTie => 'Равенство на границе выхода: нужен жребий.';
+
+  @override
+  String consoleFlagOther(String flag) {
+    return 'Отметка воркера: $flag';
+  }
+
+  @override
+  String consoleQuarantineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count событий в карантине',
+      few: '$count события в карантине',
+      one: '$count событие в карантине',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get consoleColTarget => 'Мишень';
+
+  @override
+  String get consoleColArcher => 'Лучник';
+
+  @override
+  String get consoleColEnds => 'Подходов сдано/введено';
+
+  @override
+  String get consoleColTotal => 'Сумма';
+
+  @override
+  String get consoleColRank => 'Место';
+
+  @override
+  String get setupRoleTechnicalDelegate => 'Технический делегат';
+
+  @override
+  String get consoleRoleChiefSecretary => 'Главный секретарь';
+
+  @override
+  String get consoleDrawLots => 'Провести жребий';
+
+  @override
+  String get consoleLotsDrawn => 'Жребий проведён: воркер обновит места.';
+
+  @override
+  String get consoleReasonProtestWindow =>
+      'Отклонено: окно протестов ещё открыто.';
+
+  @override
+  String consoleProtestWindow(String time) {
+    return 'Окно протестов открыто до $time: проверка возможна после него.';
+  }
+
+  @override
+  String get consoleBracket => 'Сетка';
+
+  @override
+  String get bracketStepStart => 'Построить сетку';
+
+  @override
+  String get bracketHintStart =>
+      'Сетка строится по посеву квалификации и сразу стартует. После этого судьи вводят матчи.';
+
+  @override
+  String get bracketHintClose =>
+      'Судьи вводят матчи. Закрой ввод, когда все матчи завершены.';
+
+  @override
+  String bracketConfirmStart(int size) {
+    return 'Построить сетку на $size мест по посеву квалификации и начать? Перестроить её будет нельзя.';
+  }
+
+  @override
+  String get bracketBlockQualification => 'Сначала утверди квалификацию.';
+
+  @override
+  String get bracketBlockSeeds => 'Воркер ещё не посеял лучников. Он запущен?';
+
+  @override
+  String bracketBlockOpen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не завершено $count матчей.',
+      few: 'Не завершены $count матча.',
+      one: 'Не завершён $count матч.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bracketFinal => 'Финал';
+
+  @override
+  String get bracketThird => 'За 3 место';
+
+  @override
+  String bracketRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get bracketNoMatches => 'Пока нет матчей с двумя лучниками.';
+
+  @override
+  String get bracketStatusPending => 'ждёт';
+
+  @override
+  String get bracketStatusInProgress => 'идёт';
+
+  @override
+  String get bracketStatusDecided => 'завершён';
+
+  @override
+  String get bracketStatusVoid => 'пустой';
+
+  @override
+  String get bracketByShootoff => 'перестрелка';
+
+  @override
+  String get bracketByJudged => 'ближе к центру';
+
+  @override
+  String get bracketJudgedHint =>
+      'Ничья после раундов. Когда и стрелы перестрелки равны, выбери, кто ближе к центру:';
+
+  @override
+  String bracketJudgedConfirm(String name) {
+    return '$name выигрывает матч: ближе к центру. Записать?';
+  }
+
+  @override
+  String get bracketJudgedDone => 'Решение записано.';
+
+  @override
+  String get bracketComplete => 'Завершить матч';
+
+  @override
+  String bracketCompleteConfirm(String a, String b) {
+    return 'Завершить матч $a — $b? После этого его меняет только исправление.';
+  }
+
+  @override
+  String get bracketCompleteDone => 'Матч завершён.';
+
+  @override
+  String get setupWholeProgram => 'вся программа (сетка)';
+
+  @override
+  String get setupTargetsNone =>
+      'Мишени не выбраны: судья работает на всю программу и сам выбирает матчи сетки.';
+
+  @override
+  String get consoleQueue => 'Спорное';
+
+  @override
+  String get queueQuarantine => 'Карантин';
+
+  @override
+  String get queueConflicts => 'Разные значения';
+
+  @override
+  String queueEnd(int n) {
+    return 'подход $n';
+  }
+
+  @override
+  String queueRound(int n) {
+    return 'раунд $n';
+  }
+
+  @override
+  String queueShootoff(int n) {
+    return 'перестрелка $n';
+  }
+
+  @override
+  String queueBy(String name) {
+    return 'ввёл $name';
+  }
+
+  @override
+  String get queueReasonOutsideAssignment => 'вне назначения судьи';
+
+  @override
+  String get queueReasonAuthority =>
+      'исправление после подтверждения, нужно основание';
+
+  @override
+  String get queueReasonDevice => 'с отозванного телефона';
+
+  @override
+  String get queueAccept => 'Принять';
+
+  @override
+  String get queueReject => 'Отклонить';
+
+  @override
+  String get queueAcceptConfirm => 'Принять событие? Оно войдёт в счёт.';
+
+  @override
+  String get queueRejectConfirm => 'Отклонить событие? В счёт оно не войдёт.';
+
+  @override
+  String get queueResolved => 'Решение записано.';
+
+  @override
+  String queueTake(String value) {
+    return 'Взять $value';
+  }
+
+  @override
+  String get queueOther => 'Другое значение';
+
+  @override
+  String queueCorrectConfirm(String value, String name, String what) {
+    return 'Записать $value за $name, $what?';
+  }
+
+  @override
+  String get queueCorrect => 'Записать';
+
+  @override
+  String get queueCorrected => 'Исправлено.';
+
+  @override
+  String get queueValueLabel => 'Значение';
+
+  @override
+  String get queueInvalid => 'недопустимое значение';
+
+  @override
+  String get queueOnlyHeadJudge => 'Решает главный судья.';
 }

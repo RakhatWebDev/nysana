@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nysana_competitions/nysana_competitions.dart' show TrophiesCard;
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/judge_work.dart';
 import 'person_details.dart';
 import 'person_text.dart';
 import 'profile_card.dart';
@@ -73,6 +75,10 @@ class _OwnProfileViewState extends ConsumerState<OwnProfileView> {
                 unawaited(context.push('/me/person/${profile.personId}/edit')),
           ),
           gap,
+          TrophiesCard(
+            onOpenTournament: (slug) => context.go('/tournaments/$slug'),
+          ),
+          gap,
           HistoryBlock(
             icon: Icons.emoji_events_outlined,
             title: l10n.shellTabTournaments,
@@ -91,6 +97,39 @@ class _OwnProfileViewState extends ConsumerState<OwnProfileView> {
             message: l10n.profileTrainingEmpty,
           ),
           gap,
+          // «Судейство» only for a person with a judge assignment (T22).
+          if (ref.watch(judgeWorkProvider).value case final work?
+              when work.isNotEmpty) ...[
+            NysanaCard(
+              onTap: () => unawaited(context.push('/judge')),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.sports_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: NysanaSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.judgeTitle,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        Text(
+                          l10n.judgeProfileHint(work.length),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+            gap,
+          ],
           NysanaCard(
             onTap: () => unawaited(context.push('/me/wards')),
             child: Row(

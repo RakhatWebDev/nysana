@@ -635,4 +635,689 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get shownToast => 'Есім қайта көрсетіледі';
+
+  @override
+  String get personAnonymize => 'Иесіздендіру';
+
+  @override
+  String personAnonymizedSince(String date, String email) {
+    return '$date иесіздендірілді · $email';
+  }
+
+  @override
+  String personAnonymizedReason(String reason) {
+    return 'Негіз: $reason';
+  }
+
+  @override
+  String anonymizeTitle(String name) {
+    return '$name иесіздендіру керек пе?';
+  }
+
+  @override
+  String get anonymizeMessage =>
+      'Мұны қайтару мүмкін емес. Аты-жөні, туған күні, елі, құжаттары мен QR-кодтары өшіріледі. Жаттығулары, клубтардағы мүшелігі және қосымшаға кіруі жойылады. Турнир нәтижелері қалады: кестелерде «Қатысушы № N» тұрады. Біріктірілген көшірмелерге де қатысты.';
+
+  @override
+  String get anonymizeReasonLabel => 'Негіз: өтініш қайдан келді, есімсіз';
+
+  @override
+  String anonymizeConfirmLabel(String no) {
+    return 'Растау үшін $no теріңіз';
+  }
+
+  @override
+  String get anonymizedToast => 'Адам иесіздендірілді';
+
+  @override
+  String get opErrorAnonymizeInvalid =>
+      'Негізді көрсетіңіз, 200 таңбаға дейін.';
+
+  @override
+  String get opErrorAnonymizeConfirm => 'Нөмір қате терілді.';
+
+  @override
+  String get opErrorAnonymizeStaff =>
+      'Бұл платформа қызметкері: алдымен оны операторлардан алып тастаңыз.';
+
+  @override
+  String get navTournaments => 'Турнирлер';
+
+  @override
+  String get tournamentsTitle => 'Турнирлер';
+
+  @override
+  String get tournamentsIntro =>
+      '«Үлкен турнир» белгісі онда атқан әрбір адамға профильде белгі береді. 1–3 орындардың медальдары бағдарлама қорытындысы бойынша өздігінен беріледі.';
+
+  @override
+  String get tournamentsMajor => 'Үлкен турнир';
+
+  @override
+  String get tournamentsEmpty => 'Әзірге турнир жоқ.';
+
+  @override
+  String get tournamentsPrivate => 'жасырын';
+
+  @override
+  String get majorOnToast => 'Турнир үлкен деп белгіленді';
+
+  @override
+  String get majorOffToast => 'Белгі алынды';
+
+  @override
+  String get opErrorUnknownTournament => 'Мұндай турнир жоқ.';
+
+  @override
+  String get setupNewTitle => 'Жаңа турнир';
+
+  @override
+  String get setupNewOrg => 'Ұйымдастырушы';
+
+  @override
+  String get setupNewNameRu => 'Атауы (орыс.)';
+
+  @override
+  String get setupNewNameKk => 'Атауы (қаз.)';
+
+  @override
+  String get setupNewSlug => 'Сілтемедегі атау: a-z, 0-9, сызықша';
+
+  @override
+  String get setupNewStarts => 'Басталуы (ЖЖЖЖ-АА-КК)';
+
+  @override
+  String get setupNewEnds => 'Аяқталуы (ЖЖЖЖ-АА-КК)';
+
+  @override
+  String get setupNewVenue => 'Өтетін орны';
+
+  @override
+  String get setupNewCreate => 'Құру';
+
+  @override
+  String get setupNewIncomplete =>
+      'Атауын, сілтемедегі атауды және екі күнді толтырыңыз.';
+
+  @override
+  String get setupTabPrograms => 'Бағдарламалар';
+
+  @override
+  String get setupTabEntries => 'Қатысушылар';
+
+  @override
+  String get setupTabTargets => 'Нысаналар';
+
+  @override
+  String get setupTabStaff => 'Төрешілер';
+
+  @override
+  String get setupAddProgram => 'Бағдарлама қосу';
+
+  @override
+  String get setupAdd => 'Қосу';
+
+  @override
+  String get setupSave => 'Сақтау';
+
+  @override
+  String get setupRemove => 'Алып тастау';
+
+  @override
+  String get setupNoPrograms => 'Әзірге бағдарлама жоқ. Үлгіден қосыңыз.';
+
+  @override
+  String get setupStarted => 'басталды';
+
+  @override
+  String get setupStartedReadOnly =>
+      'Іріктеу басталды: бағдарламаны өзгертуге болмайды.';
+
+  @override
+  String setupEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count қатысушы',
+      zero: 'қатысушы жоқ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupFromList => 'Қатысушылар тізімінен';
+
+  @override
+  String get setupAddPerson => 'Nysana ID бойынша қосу';
+
+  @override
+  String get setupNoEntries => 'Әзірге қатысушы жоқ.';
+
+  @override
+  String get setupNoLists => 'Тізім жоқ. «Тізімдер» бөлімінде жүктеңіз.';
+
+  @override
+  String setupListResult(int added, int existing, int wrongSex, int noSex) {
+    return 'Қосылды $added, бұрыннан бар $existing, басқа жыныс $wrongSex, тізімде жынысы жоқ $noSex.';
+  }
+
+  @override
+  String setupPlaceInOrder(int count) {
+    return 'Ретімен орналастыру, нысанаға $count';
+  }
+
+  @override
+  String setupTarget(int number) {
+    return 'Нысана $number';
+  }
+
+  @override
+  String get setupTargetLabel => 'Нысана нөмірі';
+
+  @override
+  String get setupUnplaced => 'Нысанасыз';
+
+  @override
+  String get setupAddStaff => 'Төреші тағайындау';
+
+  @override
+  String get setupNoStaff => 'Әзірге ешкім тағайындалмаған.';
+
+  @override
+  String setupTargets(String list) {
+    return 'нысаналар $list';
+  }
+
+  @override
+  String get setupTargetsLabel => 'Осы төрешінің нысаналары';
+
+  @override
+  String get setupPlaceFirst =>
+      'Алдымен қатысушыларды нысаналарға орналастырыңыз.';
+
+  @override
+  String get setupFindPerson => 'Адамды табу';
+
+  @override
+  String get setupFindPersonHint => 'Nysana ID немесе аты';
+
+  @override
+  String get setupNobodyFound => 'Ешкім табылмады.';
+
+  @override
+  String get setupCategoryMen => 'Ерлер';
+
+  @override
+  String get setupCategoryWomen => 'Әйелдер';
+
+  @override
+  String get setupRoleDirector => 'Директор';
+
+  @override
+  String get setupRoleHeadJudge => 'Бас төреші';
+
+  @override
+  String get setupRoleJudge => 'Төреші';
+
+  @override
+  String get setupRoleSecretary => 'Хатшы';
+
+  @override
+  String get setupStatusDraft => 'жоба';
+
+  @override
+  String get setupStatusEntriesOpen => 'өтінімдер ашық';
+
+  @override
+  String get setupStatusRunning => 'өтуде';
+
+  @override
+  String get setupStatusClosed => 'жабылды';
+
+  @override
+  String get setupStatusArchived => 'мұрағатта';
+
+  @override
+  String get opErrorSlugTaken => 'Бұл сілтеме атауы бос емес.';
+
+  @override
+  String get opErrorBadSlug => 'Сілтеме атауы: 3–64 таңба a-z, 0-9, сызықша.';
+
+  @override
+  String get opErrorBadDates => 'Аяқталуы басталуынан ерте.';
+
+  @override
+  String get opErrorBadProgram =>
+      'Бұл үлгіден бағдарлама құрастыру мүмкін емес.';
+
+  @override
+  String get opErrorProgramExists => 'Мұндай бағдарлама турнирде бар.';
+
+  @override
+  String get opErrorHasEntries =>
+      'Бағдарламада қатысушылар бар: алдымен оларды алып тастаңыз.';
+
+  @override
+  String get opErrorEntryExists => 'Бұл адам бағдарламада бар.';
+
+  @override
+  String get opErrorAlreadyStarted => 'Іріктеу басталды: өзгертуге болмайды.';
+
+  @override
+  String get opErrorBadTargets => 'Нысана немесе орын қате.';
+
+  @override
+  String get opErrorBadRole => 'Белгісіз рөл.';
+
+  @override
+  String get opErrorJudgeScopeRequired =>
+      'Төрешіге бағдарлама мен нысаналар керек.';
+
+  @override
+  String get opErrorNotFound => 'Табылмады: мүмкін, бұрын жойылған.';
+
+  @override
+  String get navConsole => 'Пульт';
+
+  @override
+  String get consoleTitle => 'Бас төреші пульті';
+
+  @override
+  String get consoleIntro =>
+      'Бағдарлама іріктеуі қадаммен: ережелер, бастау, енгізу, жабу, тексеру, бекіту, жариялау. Әр қадам — сіздің қолыңыз қойылған журнал оқиғасы.';
+
+  @override
+  String get consoleEmpty => 'Пульт рөлі бар турнир жоқ.';
+
+  @override
+  String get consoleReadOnly => 'тек қарау';
+
+  @override
+  String get consoleQualification => 'іріктеу';
+
+  @override
+  String get consolePublished => 'Қорытынды жарияланды';
+
+  @override
+  String get consoleStepRules => 'Ережелер';
+
+  @override
+  String get consoleStepStart => 'Бастау';
+
+  @override
+  String get consoleStepClose => 'Енгізуді жабу';
+
+  @override
+  String get consoleStepValidate => 'Тексеру';
+
+  @override
+  String get consoleStepCertify => 'Бекіту';
+
+  @override
+  String get consoleStepPublish => 'Жариялау';
+
+  @override
+  String get consoleHintRules =>
+      'Воркер бағдарлама ережелерін тексерді; техникалық делегат бекітеді. Содан кейін өзгертуге болмайды.';
+
+  @override
+  String get consoleHintStart =>
+      'Бастау кім қай нысанада ататынын бекітеді. Содан кейін төрешілер сериялар енгізеді.';
+
+  @override
+  String get consoleHintClose =>
+      'Төрешілер сериялар енгізуде. Барлығының сериялары тапсырылғанда енгізуді жабыңыз.';
+
+  @override
+  String get consoleHintValidate =>
+      'Енгізу жабық. Кестені және воркер белгілерін тексеріп, кезеңді тексерілді деп белгілеңіз.';
+
+  @override
+  String get consoleHintCertify =>
+      'Бекіту қорытындыны ресми етеді. Содан кейін тек кері қайтару арқылы өзгереді.';
+
+  @override
+  String get consoleHintPublish =>
+      'Жариялау бекітілген қорытындыны турнирдің ашық бетінде көрсетеді.';
+
+  @override
+  String get consoleHintDone => 'Іріктеу аяқталды.';
+
+  @override
+  String get consoleActionRules => 'Ережелерді бекіту';
+
+  @override
+  String get consoleActionStart => 'Іріктеуді бастау';
+
+  @override
+  String get consoleActionClose => 'Енгізуді жабу';
+
+  @override
+  String get consoleActionValidate => 'Тексерілді деп белгілеу';
+
+  @override
+  String get consoleActionCertify => 'Қорытындыны бекіту';
+
+  @override
+  String get consoleActionPublish => 'Қорытындыны жариялау';
+
+  @override
+  String get consoleConfirmPlain => 'Бұл журналға сіздің қолыңызбен жазылады.';
+
+  @override
+  String get consoleConfirmStart =>
+      'Орындар кестедегідей бекітіледі. Кейін өзгерту — бөлек шешім.';
+
+  @override
+  String get consoleConfirmClose =>
+      'Төрешілер бұл кезеңнің серияларын енді енгізе алмайды.';
+
+  @override
+  String get consoleConfirmCertify => 'Қорытынды ресми болады.';
+
+  @override
+  String get consoleConfirmPublish => 'Қорытындыны турнир бетінде бәрі көреді.';
+
+  @override
+  String consoleSent(String step) {
+    return 'Дайын: $step';
+  }
+
+  @override
+  String get consoleQuarantined =>
+      'Сервер шешімді карантинге жіберді: қаралуды күтеді.';
+
+  @override
+  String consoleOnlyRole(String role) {
+    return 'Бұл қадамды жасайды: $role';
+  }
+
+  @override
+  String get consoleBlockRulesNotChecked =>
+      'Воркер ережелерді әлі тексермеді. Ол іске қосылған ба?';
+
+  @override
+  String get consoleBlockRulesInvalid =>
+      'Воркер ережелерден қате тапты: бағдарламаны конструкторда түзетіңіз.';
+
+  @override
+  String get consoleBlockNoEntries => 'Бағдарламада қатысушы жоқ.';
+
+  @override
+  String get consoleBlockUnplaced =>
+      'Алдымен барлығын нысаналарға орналастырыңыз (конструктор, «Нысаналар»).';
+
+  @override
+  String get consoleReasonNotAuthorized =>
+      'Қабылданбады: бұл қадамға құқығыңыз жоқ.';
+
+  @override
+  String get consoleReasonRulesNotApproved =>
+      'Қабылданбады: ережелер әлі бекітілмеген.';
+
+  @override
+  String get consoleReasonPreviousStage =>
+      'Қабылданбады: алдыңғы кезең бекітілмеген.';
+
+  @override
+  String get consoleReasonSnapshot => 'Қабылданбады: орындар тізімі қате.';
+
+  @override
+  String get consoleReasonAlreadyStarted => 'Кезең басталып қойған.';
+
+  @override
+  String get consoleReasonNotOpen => 'Қабылданбады: кезең енді ашық емес.';
+
+  @override
+  String get consoleReasonStale =>
+      'Қабылданбады: воркер журналды әлі қуып жетпеді. Бір минуттан кейін қайталаңыз.';
+
+  @override
+  String consoleReasonOther(String reason) {
+    return 'Сервер қабылдамады: $reason';
+  }
+
+  @override
+  String get consoleWorkerNotYet =>
+      'Воркер кезеңді әлі өңдемеді: қосындылар мен орындар кейін шығады.';
+
+  @override
+  String consoleWorkerError(String error) {
+    return 'Воркер қатесі: $error';
+  }
+
+  @override
+  String get consoleFlagTie => 'Шекарада теңдік: жеребе керек.';
+
+  @override
+  String consoleFlagOther(String flag) {
+    return 'Воркер белгісі: $flag';
+  }
+
+  @override
+  String consoleQuarantineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Карантинде $count оқиға',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get consoleColTarget => 'Нысана';
+
+  @override
+  String get consoleColArcher => 'Садақшы';
+
+  @override
+  String get consoleColEnds => 'Серия тапсырылды/енгізілді';
+
+  @override
+  String get consoleColTotal => 'Қосынды';
+
+  @override
+  String get consoleColRank => 'Орын';
+
+  @override
+  String get setupRoleTechnicalDelegate => 'Техникалық делегат';
+
+  @override
+  String get consoleRoleChiefSecretary => 'Бас хатшы';
+
+  @override
+  String get consoleDrawLots => 'Жеребе тарту';
+
+  @override
+  String get consoleLotsDrawn => 'Жеребе тартылды: воркер орындарды жаңартады.';
+
+  @override
+  String get consoleReasonProtestWindow =>
+      'Қабылданбады: наразылық терезесі әлі ашық.';
+
+  @override
+  String consoleProtestWindow(String time) {
+    return 'Наразылық терезесі $time дейін ашық: тексеру одан кейін.';
+  }
+
+  @override
+  String get consoleBracket => 'Тор';
+
+  @override
+  String get bracketStepStart => 'Торды құру';
+
+  @override
+  String get bracketHintStart =>
+      'Тор іріктеу орындары бойынша құрылып, бірден басталады. Содан кейін төрешілер сайыстарды енгізеді.';
+
+  @override
+  String get bracketHintClose =>
+      'Төрешілер сайыстарды енгізеді. Барлық сайыс аяқталғанда енгізуді жап.';
+
+  @override
+  String bracketConfirmStart(int size) {
+    return 'Іріктеу орындары бойынша $size орындық торды құрып, бастау керек пе? Оны қайта құру мүмкін емес.';
+  }
+
+  @override
+  String get bracketBlockQualification => 'Алдымен іріктеуді бекіт.';
+
+  @override
+  String get bracketBlockSeeds =>
+      'Воркер садақшыларды әлі орналастырмады. Ол іске қосылған ба?';
+
+  @override
+  String bracketBlockOpen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сайыс әлі аяқталмаған.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bracketFinal => 'Финал';
+
+  @override
+  String get bracketThird => '3-орын үшін';
+
+  @override
+  String bracketRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get bracketNoMatches => 'Екі садақшысы бар сайыс әлі жоқ.';
+
+  @override
+  String get bracketStatusPending => 'күтуде';
+
+  @override
+  String get bracketStatusInProgress => 'жүріп жатыр';
+
+  @override
+  String get bracketStatusDecided => 'аяқталды';
+
+  @override
+  String get bracketStatusVoid => 'бос';
+
+  @override
+  String get bracketByShootoff => 'қайта ату';
+
+  @override
+  String get bracketByJudged => 'ортаға жақын';
+
+  @override
+  String get bracketJudgedHint =>
+      'Раундтардан кейін тең. Қайта ату жебелері де тең болса, ортаға кім жақын екенін таңда:';
+
+  @override
+  String bracketJudgedConfirm(String name) {
+    return '$name сайыста жеңеді: ортаға жақын. Жазу керек пе?';
+  }
+
+  @override
+  String get bracketJudgedDone => 'Шешім жазылды.';
+
+  @override
+  String get bracketComplete => 'Сайысты аяқтау';
+
+  @override
+  String bracketCompleteConfirm(String a, String b) {
+    return '$a — $b сайысын аяқтау керек пе? Одан кейін тек түзету өзгертеді.';
+  }
+
+  @override
+  String get bracketCompleteDone => 'Сайыс аяқталды.';
+
+  @override
+  String get setupWholeProgram => 'бүкіл бағдарлама (тор)';
+
+  @override
+  String get setupTargetsNone =>
+      'Нысана таңдалмаған: төреші бүкіл бағдарламада жұмыс істеп, тор сайыстарын өзі таңдайды.';
+
+  @override
+  String get consoleQueue => 'Даулы';
+
+  @override
+  String get queueQuarantine => 'Карантин';
+
+  @override
+  String get queueConflicts => 'Әртүрлі мәндер';
+
+  @override
+  String queueEnd(int n) {
+    return '$n-сериясы';
+  }
+
+  @override
+  String queueRound(int n) {
+    return '$n-раунд';
+  }
+
+  @override
+  String queueShootoff(int n) {
+    return '$n-қайта ату';
+  }
+
+  @override
+  String queueBy(String name) {
+    return 'енгізген: $name';
+  }
+
+  @override
+  String get queueReasonOutsideAssignment => 'төрешінің тағайындауынан тыс';
+
+  @override
+  String get queueReasonAuthority => 'растаудан кейінгі түзетуге негіз керек';
+
+  @override
+  String get queueReasonDevice => 'қайтарылған телефоннан';
+
+  @override
+  String get queueAccept => 'Қабылдау';
+
+  @override
+  String get queueReject => 'Қабылдамау';
+
+  @override
+  String get queueAcceptConfirm =>
+      'Оқиғаны қабылдау керек пе? Ол есепке кіреді.';
+
+  @override
+  String get queueRejectConfirm =>
+      'Оқиғаны қабылдамау керек пе? Ол есепке кірмейді.';
+
+  @override
+  String get queueResolved => 'Шешім жазылды.';
+
+  @override
+  String queueTake(String value) {
+    return '$value алу';
+  }
+
+  @override
+  String get queueOther => 'Басқа мән';
+
+  @override
+  String queueCorrectConfirm(String value, String name, String what) {
+    return '$name, $what: $value жазу керек пе?';
+  }
+
+  @override
+  String get queueCorrect => 'Жазу';
+
+  @override
+  String get queueCorrected => 'Түзетілді.';
+
+  @override
+  String get queueValueLabel => 'Мән';
+
+  @override
+  String get queueInvalid => 'рұқсат етілмеген мән';
+
+  @override
+  String get queueOnlyHeadJudge => 'Бас төреші шешеді.';
 }

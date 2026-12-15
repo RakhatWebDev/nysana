@@ -32,6 +32,22 @@ enum OpError {
   unknownList,
   profileOwned,
   hideInvalid,
+  anonymizeInvalid,
+  anonymizeConfirm,
+  anonymizeStaff,
+  unknownTournament,
+  slugTaken,
+  badSlug,
+  badDates,
+  badProgram,
+  programExists,
+  hasEntries,
+  entryExists,
+  alreadyStarted,
+  badTargets,
+  badRole,
+  judgeScopeRequired,
+  notFound,
   unknown,
 }
 
@@ -98,6 +114,25 @@ abstract interface class OperatorRepository {
     String personId, {
     required bool hidden,
     String? note,
+  });
+
+  /// Anonymizes the person and their merge tree on request: wipes personal
+  /// data, deletes trainings, clubs and the login; results stay. Cannot be
+  /// undone. [reason] — where the request came from, without a name
+  /// (≤ 200); [confirmNo] — the Nysana ID the operator typed.
+  /// Every tournament, newest first, with its «major» mark.
+  Future<OpResult<List<OperatorTournament>>> tournaments();
+
+  /// Marks the tournament major ([major]) or takes the mark off.
+  Future<OpResult<void>> setTournamentMajor(
+    String tournamentId, {
+    required bool major,
+  });
+
+  Future<OpResult<void>> anonymize(
+    String personId, {
+    required String reason,
+    required String confirmNo,
   });
 }
 

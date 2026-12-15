@@ -68,7 +68,16 @@ class AppConfig {
   /// The public page of Nysana ID [number] as a full address, or null when
   /// this build knows no web address to point to. [webOrigin] is the
   /// running web app's origin (null off the web).
-  Uri? publicProfileUri(String numberText, {String? webOrigin}) {
+  Uri? publicProfileUri(String numberText, {String? webOrigin}) =>
+      _publicPage('p/$numberText', webOrigin: webOrigin);
+
+  /// The address that takes a profile by its one-time [code]
+  /// (`<publicUrl>/c/ABCDEFGHJK`, the dash dropped), or null as for
+  /// [publicProfileUri].
+  Uri? claimUri(String code, {String? webOrigin}) =>
+      _publicPage('c/${code.replaceAll('-', '')}', webOrigin: webOrigin);
+
+  Uri? _publicPage(String page, {String? webOrigin}) {
     final base = Uri.tryParse(
       publicUrl.isNotEmpty ? publicUrl : webOrigin ?? '',
     );
@@ -80,11 +89,7 @@ class AppConfig {
     final path = base.path.endsWith('/')
         ? base.path.substring(0, base.path.length - 1)
         : base.path;
-    return base.replace(
-      path: '$path/p/$numberText',
-      query: null,
-      fragment: null,
-    );
+    return base.replace(path: '$path/$page', query: null, fragment: null);
   }
 
   /// Whether the build can reach a server: an absolute `http`/`https`

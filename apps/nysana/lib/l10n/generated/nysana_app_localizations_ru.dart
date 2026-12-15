@@ -400,6 +400,18 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
       'Когда человек сможет вести профиль сам, пусть войдёт в Nysana Live, найдёт себя по имени и нажмёт «Это я». Администратор платформы проверит заявку и передаст профиль — тогда он исчезнет из вашего списка.';
 
   @override
+  String wardHandoverHelp(String name) {
+    return '$name уже 18. Передайте профиль: пусть войдёт в Nysana Live на своём телефоне и отсканирует код. Номер, результаты и история останутся, профиль станет его, а вы перестанете им управлять.';
+  }
+
+  @override
+  String get wardHandoverShowCode => 'Показать код';
+
+  @override
+  String get wardHandoverCodeHelp =>
+      'Код одноразовый. Новый код отменяет прежний.';
+
+  @override
   String get addWardTitle => 'Новый профиль';
 
   @override
@@ -1540,4 +1552,374 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get compResultTitle => 'Итоги соревнования';
+
+  @override
+  String get trainingMarksButton => 'Отметить на мишени';
+
+  @override
+  String trainingMarksCount(int n, int total) {
+    return 'Отмечено $n из $total';
+  }
+
+  @override
+  String get trainingMarksTitle => 'Где легли стрелы';
+
+  @override
+  String get trainingMarksHelp =>
+      'Нажмите, куда легла каждая стрела. «Мимо» — если места не видно.';
+
+  @override
+  String get trainingMarksMiss => 'Мимо';
+
+  @override
+  String get trainingMarksUndo => 'Отменить';
+
+  @override
+  String get trainingMarksDone => 'Готово';
+
+  @override
+  String get trainingMarksClear => 'Убрать отметки';
+
+  @override
+  String get trainingGroupingTitle => 'Кучность';
+
+  @override
+  String trainingGroupingFew(int n, int min) {
+    return 'Пока мало отметок: $n из $min. Отмечайте стрелы в подходах.';
+  }
+
+  @override
+  String get trainingGroupingCentre => 'Кучно по центру';
+
+  @override
+  String trainingGroupingOff(String direction) {
+    return 'Чаще уходит $direction';
+  }
+
+  @override
+  String trainingGroupingStats(int points, int misses) {
+    return 'Отметок: $points · мимо без места: $misses';
+  }
+
+  @override
+  String get trainingDirUp => 'вверх';
+
+  @override
+  String get trainingDirUpRight => 'вверх и вправо';
+
+  @override
+  String get trainingDirRight => 'вправо';
+
+  @override
+  String get trainingDirDownRight => 'вниз и вправо';
+
+  @override
+  String get trainingDirDown => 'вниз';
+
+  @override
+  String get trainingDirDownLeft => 'вниз и влево';
+
+  @override
+  String get trainingDirLeft => 'влево';
+
+  @override
+  String get trainingDirUpLeft => 'вверх и влево';
+
+  @override
+  String get trainingPhotoButton => 'Фото мишени';
+
+  @override
+  String get trainingPhotoTaken => 'Фото снято · переснять';
+
+  @override
+  String get trainingPhotoRetake => 'Переснять';
+
+  @override
+  String get trainingPhotoRemove => 'Удалить фото';
+
+  @override
+  String get trainingPhotoTooBig => 'Фото слишком большое, попробуйте ещё раз';
+
+  @override
+  String get trainingPhotoNotYet => 'Фото ещё не загрузилось';
+
+  @override
+  String get judgeTitle => 'Судейство';
+
+  @override
+  String get judgeEmpty => 'Нет судейских назначений';
+
+  @override
+  String get judgeEmptyHint =>
+      'Судей на мишени назначает организатор в конструкторе турнира.';
+
+  @override
+  String judgeTargets(String targets) {
+    return 'Мишени: $targets';
+  }
+
+  @override
+  String get judgeNoPrograms => 'В назначении пока нет программ.';
+
+  @override
+  String judgeArchersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count лучников на ваших мишенях',
+      few: '$count лучника на ваших мишенях',
+      one: '$count лучник на ваших мишенях',
+      zero: 'На ваших мишенях никого',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeStageStarted => 'Идёт';
+
+  @override
+  String get judgeStageWaiting => 'Не начат';
+
+  @override
+  String get judgeStageClosed => 'Закрыт';
+
+  @override
+  String get judgeEndNotSent => 'Не отправлен';
+
+  @override
+  String get judgeEndSent => 'Отправлен, неофициально';
+
+  @override
+  String get judgeEndConfirmed => 'Принят сервером';
+
+  @override
+  String get judgeEndPublished => 'Опубликован';
+
+  @override
+  String get judgeEndQuarantined => 'На проверке у главного судьи';
+
+  @override
+  String get judgeEndRejected => 'Отклонён';
+
+  @override
+  String get judgeEndConflict => 'Конфликт с другой записью';
+
+  @override
+  String get judgeEndHeadJudge => 'Нужен главный судья';
+
+  @override
+  String get judgeEndDiverged => 'Расходится с сервером';
+
+  @override
+  String get judgeErrOffline =>
+      'Нет связи. Работа начинается, когда телефон в сети; подходы потом хранятся на телефоне.';
+
+  @override
+  String get judgeErrWeb =>
+      'Подходы вводятся в приложении на Android; на сайте видны только мишени.';
+
+  @override
+  String get judgeErrNotAssigned =>
+      'Вы больше не назначены на эти мишени. Обратитесь к главному судье.';
+
+  @override
+  String get judgeErrEnded => 'Турнир окончен.';
+
+  @override
+  String get judgeErrUpdate =>
+      'Обновите приложение, чтобы судить в этом турнире.';
+
+  @override
+  String get judgeErrDeviceRevoked =>
+      'Главный судья отозвал этот телефон. Ввод закрыт.';
+
+  @override
+  String get judgeErrLeaseRevoked =>
+      'Главный судья завершил вашу работу. Ввод закрыт.';
+
+  @override
+  String get judgeErrSignedOut => 'Войдите снова.';
+
+  @override
+  String judgeErrOther(String code) {
+    return 'Не получилось начать: $code';
+  }
+
+  @override
+  String get judgeNotFound => 'Этого назначения больше нет';
+
+  @override
+  String get judgeMyTargets => 'Мои мишени';
+
+  @override
+  String get judgeSyncNow => 'Отправить сейчас';
+
+  @override
+  String judgeEndsFormat(int ends, int arrows) {
+    return '$ends подходов × $arrows стрел';
+  }
+
+  @override
+  String judgeUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count подходов ждут отправки',
+      few: '$count подхода ждут отправки',
+      one: '$count подход ждёт отправки',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeStartHint =>
+      'Начните работу на этом телефоне: он станет вашим устройством, и главный судья видит, кто вводит подходы.';
+
+  @override
+  String get judgeStartWork => 'Начать работу';
+
+  @override
+  String get judgeStageNotStartedHint =>
+      'Главный судья ещё не начал этап. Потяните вниз, чтобы обновить.';
+
+  @override
+  String get judgeStageClosedHint => 'Ввод на этом этапе закрыт.';
+
+  @override
+  String judgeTarget(int no) {
+    return 'Мишень $no';
+  }
+
+  @override
+  String judgeTotal(int total) {
+    return 'Сумма $total';
+  }
+
+  @override
+  String judgeTapToEnter(int end) {
+    return 'Нажмите, чтобы ввести подход $end';
+  }
+
+  @override
+  String judgeEndProblem(int end, String status) {
+    return 'Подход $end: $status';
+  }
+
+  @override
+  String judgeEndOf(int end, int ends) {
+    return 'Подход $end из $ends';
+  }
+
+  @override
+  String judgeArrow(int n) {
+    return 'Стрела $n';
+  }
+
+  @override
+  String get judgeMiss => 'Мимо';
+
+  @override
+  String get judgeHit => 'Попал';
+
+  @override
+  String get judgeSaveEnd => 'Записать подход';
+
+  @override
+  String judgeProfileHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count турниров: ваши мишени и ввод подходов',
+      few: '$count турнира: ваши мишени и ввод подходов',
+      one: '$count турнир: ваши мишени и ввод подходов',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeReasonRestart =>
+      'начните работу снова и введите подход ещё раз';
+
+  @override
+  String get judgeBracket => 'Сетка';
+
+  @override
+  String get judgeBracketWaiting => 'Главный судья ещё не построил сетку.';
+
+  @override
+  String get judgeBracketEmpty =>
+      'Пока нет матчей с двумя лучниками. Потяните вниз, чтобы обновить.';
+
+  @override
+  String get judgeRoundFinal => 'Финал';
+
+  @override
+  String get judgeRoundThird => 'За 3 место';
+
+  @override
+  String judgeRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get judgeMatchPending => 'ждёт';
+
+  @override
+  String get judgeMatchInProgress => 'идёт';
+
+  @override
+  String get judgeMatchDecided => 'завершён';
+
+  @override
+  String get judgeMatch => 'Матч';
+
+  @override
+  String judgeRoundN(int n) {
+    return 'Раунд $n';
+  }
+
+  @override
+  String judgeShootoffPhase(int n) {
+    return 'Перестрелка $n';
+  }
+
+  @override
+  String get judgeClosestJudged =>
+      'Ничья: кто ближе к центру, решает главный судья на пульте.';
+
+  @override
+  String get judgeClosestMm =>
+      'Ближе к центру: введите расстояние до центра у каждого в мм.';
+
+  @override
+  String judgeMm(int mm) {
+    return '$mm мм';
+  }
+
+  @override
+  String get judgeMmLabel => 'Расстояние до центра, мм';
+
+  @override
+  String get judgeSave => 'Записать';
+
+  @override
+  String get judgeCompleteMatch => 'Завершить матч';
+
+  @override
+  String get judgeCompleteHint =>
+      'Победитель определён. Завершите матч, чтобы он ушёл в сетку.';
+
+  @override
+  String judgeMatchWinner(String name) {
+    return 'Победитель: $name';
+  }
+
+  @override
+  String get judgeMatchCompleted => 'Матч завершён.';
+
+  @override
+  String get judgeWholeProgram => 'Вся программа';
+
+  @override
+  String get judgeSum => 'Сумма';
 }

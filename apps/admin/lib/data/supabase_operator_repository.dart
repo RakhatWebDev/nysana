@@ -123,6 +123,62 @@ final class SupabaseOperatorRepository implements OperatorRepository {
     );
   }
 
+  @override
+  Future<OpResult<List<OperatorTournament>>> tournaments() => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>('operator_tournaments');
+    return [
+      for (final r in rows)
+        OperatorTournament.fromJson(r as Map<String, dynamic>),
+    ];
+  });
+
+  @override
+  Future<OpResult<void>> setTournamentMajor(
+    String tournamentId, {
+    required bool major,
+  }) => _guard(
+    () => _client.rpc<void>(
+      'operator_set_tournament_major',
+      params: {'p_tournament': tournamentId, 'p_major': major},
+    ),
+  );
+
+  @override
+  Future<OpResult<void>> anonymize(
+    String personId, {
+    required String reason,
+    required String confirmNo,
+  }) => _guard(() async {
+    await _client.rpc<void>(
+      'operator_anonymize_person',
+      params: {
+        'p_person': personId,
+        'p_reason': reason.trim(),
+        'p_confirm_no': confirmNo.trim(),
+      },
+    );
+    await _purgeTrainingPhotos();
+  });
+
+  /// Target photos (T20) of people who can no longer sign in: anonymized
+  /// or deleted. Only the storage API deletes files, so the server queues
+  /// them and the operator's console removes them. Best effort: what is
+  /// left goes with the next anonymization.
+  Future<void> _purgeTrainingPhotos() async {
+    try {
+      final r = await _client.rpc<Object?>('operator_photo_purge_list');
+      final paths = [for (final x in (r as List?) ?? const []) x as String];
+      if (paths.isEmpty) return;
+      await _client.storage.from('training-photos').remove(paths);
+      await _client.rpc<void>(
+        'operator_photo_purged',
+        params: {'p_paths': paths},
+      );
+    } on Object catch (e, st) {
+      _onError?.call(e, st);
+    }
+  }
+
   Future<OpResult<T>> _guard<T>(Future<T> Function() call) async {
     try {
       return OpOk(await call());
@@ -166,6 +222,22 @@ const _raised = <String, OpError>{
   'unknown_list': OpError.unknownList,
   'profile_owned': OpError.profileOwned,
   'hide_invalid': OpError.hideInvalid,
+  'anonymize_invalid': OpError.anonymizeInvalid,
+  'anonymize_confirm': OpError.anonymizeConfirm,
+  'anonymize_staff': OpError.anonymizeStaff,
+  'unknown_tournament': OpError.unknownTournament,
+  'slug_taken': OpError.slugTaken,
+  'bad_slug': OpError.badSlug,
+  'bad_dates': OpError.badDates,
+  'bad_program': OpError.badProgram,
+  'program_exists': OpError.programExists,
+  'has_entries': OpError.hasEntries,
+  'entry_exists': OpError.entryExists,
+  'already_started': OpError.alreadyStarted,
+  'bad_targets': OpError.badTargets,
+  'bad_role': OpError.badRole,
+  'judge_scope_required': OpError.judgeScopeRequired,
+  'not_found': OpError.notFound,
 };
 
 /// The file row a list import failed on: the server puts it in `detail`.

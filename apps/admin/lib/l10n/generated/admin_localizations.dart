@@ -1191,6 +1191,1164 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Name shown again'**
   String get shownToast;
+
+  /// No description provided for @personAnonymize.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymize'**
+  String get personAnonymize;
+
+  /// No description provided for @personAnonymizedSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymized on {date} · {email}'**
+  String personAnonymizedSince(String date, String email);
+
+  /// No description provided for @personAnonymizedReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String personAnonymizedReason(String reason);
+
+  /// No description provided for @anonymizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymize {name}?'**
+  String anonymizeTitle(String name);
+
+  /// No description provided for @anonymizeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Name, birth date, country, documents and QR codes are wiped. Trainings, club memberships and the app login are deleted. Tournament results stay: tables show «Participant No. N». Merged duplicates are included.'**
+  String get anonymizeMessage;
+
+  /// No description provided for @anonymizeReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: where the request came from, no name'**
+  String get anonymizeReasonLabel;
+
+  /// No description provided for @anonymizeConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {no} to confirm'**
+  String anonymizeConfirmLabel(String no);
+
+  /// No description provided for @anonymizedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Person anonymized'**
+  String get anonymizedToast;
+
+  /// No description provided for @opErrorAnonymizeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a reason, up to 200 characters.'**
+  String get opErrorAnonymizeInvalid;
+
+  /// No description provided for @opErrorAnonymizeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The number does not match.'**
+  String get opErrorAnonymizeConfirm;
+
+  /// No description provided for @opErrorAnonymizeStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'This is platform staff: remove them from operators first.'**
+  String get opErrorAnonymizeStaff;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments'**
+  String get navTournaments;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments'**
+  String get tournamentsTitle;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'The «Major tournament» mark gives everyone who shot in it a badge in their profile. Medals for places 1–3 come by themselves from the programs\' results.'**
+  String get tournamentsIntro;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Major tournament'**
+  String get tournamentsMajor;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'No tournaments yet.'**
+  String get tournamentsEmpty;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'private'**
+  String get tournamentsPrivate;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as a major tournament'**
+  String get majorOnToast;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark removed'**
+  String get majorOffToast;
+
+  /// T17: tournaments and the major mark.
+  ///
+  /// In en, this message translates to:
+  /// **'No such tournament.'**
+  String get opErrorUnknownTournament;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'New tournament'**
+  String get setupNewTitle;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Organizer'**
+  String get setupNewOrg;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (Russian)'**
+  String get setupNewNameRu;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (Kazakh)'**
+  String get setupNewNameKk;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Link name: a-z, 0-9, dash'**
+  String get setupNewSlug;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts (YYYY-MM-DD)'**
+  String get setupNewStarts;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends (YYYY-MM-DD)'**
+  String get setupNewEnds;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Venue'**
+  String get setupNewVenue;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get setupNewCreate;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in a name, the link name and both dates.'**
+  String get setupNewIncomplete;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs'**
+  String get setupTabPrograms;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Participants'**
+  String get setupTabEntries;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Targets'**
+  String get setupTabTargets;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges'**
+  String get setupTabStaff;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add program'**
+  String get setupAddProgram;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get setupAdd;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get setupSave;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get setupRemove;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'No programs yet. Add one from a preset.'**
+  String get setupNoPrograms;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'started'**
+  String get setupStarted;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The qualification has started: this program can\'t be changed.'**
+  String get setupStartedReadOnly;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no participants} =1{1 participant} other{{count} participants}}'**
+  String setupEntriesCount(int count);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'From a participant list'**
+  String get setupFromList;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add by Nysana ID'**
+  String get setupAddPerson;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'No participants yet.'**
+  String get setupNoEntries;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'No participant lists. Load one in «Lists».'**
+  String get setupNoLists;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {added}, already in {existing}, other sex {wrongSex}, no sex in the list {noSex}.'**
+  String setupListResult(int added, int existing, int wrongSex, int noSex);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Place in order, {count} per target'**
+  String setupPlaceInOrder(int count);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Target {number}'**
+  String setupTarget(int number);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Target number'**
+  String get setupTargetLabel;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Not placed'**
+  String get setupUnplaced;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign a judge'**
+  String get setupAddStaff;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody assigned yet.'**
+  String get setupNoStaff;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'targets {list}'**
+  String setupTargets(String list);
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Targets of this judge'**
+  String get setupTargetsLabel;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Place the participants on targets first.'**
+  String get setupPlaceFirst;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a person'**
+  String get setupFindPerson;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana ID or name'**
+  String get setupFindPersonHint;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody found.'**
+  String get setupNobodyFound;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Men'**
+  String get setupCategoryMen;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Women'**
+  String get setupCategoryWomen;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Director'**
+  String get setupRoleDirector;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Head judge'**
+  String get setupRoleHeadJudge;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Judge'**
+  String get setupRoleJudge;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Secretary'**
+  String get setupRoleSecretary;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'draft'**
+  String get setupStatusDraft;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'entries open'**
+  String get setupStatusEntriesOpen;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'running'**
+  String get setupStatusRunning;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'closed'**
+  String get setupStatusClosed;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'archived'**
+  String get setupStatusArchived;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This link name is taken.'**
+  String get opErrorSlugTaken;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Link name: 3–64 characters a-z, 0-9, dash.'**
+  String get opErrorBadSlug;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The end is before the start.'**
+  String get opErrorBadDates;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This preset can\'t make a program.'**
+  String get opErrorBadProgram;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This program is already in the tournament.'**
+  String get opErrorProgramExists;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The program has participants: remove them first.'**
+  String get opErrorHasEntries;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'This person is already in the program.'**
+  String get opErrorEntryExists;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'The qualification has started: nothing can be changed.'**
+  String get opErrorAlreadyStarted;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong target or position.'**
+  String get opErrorBadTargets;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown role.'**
+  String get opErrorBadRole;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'A judge needs a program and targets.'**
+  String get opErrorJudgeScopeRequired;
+
+  /// T22: tournament constructor.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found: maybe it was already removed.'**
+  String get opErrorNotFound;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Console'**
+  String get navConsole;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Head judge console'**
+  String get consoleTitle;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification of a programme step by step: rules, start, entry, closing, check, certification, publication. Each step is a journal event signed by you.'**
+  String get consoleIntro;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no tournament with a console role.'**
+  String get consoleEmpty;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'view only'**
+  String get consoleReadOnly;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'qualification'**
+  String get consoleQualification;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Results published'**
+  String get consolePublished;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get consoleStepRules;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get consoleStepStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Close entry'**
+  String get consoleStepClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get consoleStepValidate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Certify'**
+  String get consoleStepCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get consoleStepPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker has checked the programme\'s rules; the technical delegate approves them. After that they can\'t be changed.'**
+  String get consoleHintRules;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start fixes who shoots and on which target. Judges can enter ends after that.'**
+  String get consoleHintStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges are entering ends. Close entry when every archer has all ends submitted.'**
+  String get consoleHintClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry is closed. Check the table and the worker\'s flags, then mark the stage as checked.'**
+  String get consoleHintValidate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Certification makes the results official. After it the results only change through revocation.'**
+  String get consoleHintCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Publication shows the certified results on the public tournament page.'**
+  String get consoleHintPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The qualification is complete.'**
+  String get consoleHintDone;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve rules'**
+  String get consoleActionRules;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start qualification'**
+  String get consoleActionStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Close entry'**
+  String get consoleActionClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as checked'**
+  String get consoleActionValidate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Certify results'**
+  String get consoleActionCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish results'**
+  String get consoleActionPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'This is recorded in the journal with your signature.'**
+  String get consoleConfirmPlain;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Places are fixed as in the table. Changing them later is a separate decision.'**
+  String get consoleConfirmStart;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges can no longer enter ends in this stage.'**
+  String get consoleConfirmClose;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The results become official.'**
+  String get consoleConfirmCertify;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone will see the results on the tournament page.'**
+  String get consoleConfirmPublish;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {step}'**
+  String consoleSent(String step);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The server put the decision in quarantine: it waits for a review.'**
+  String get consoleQuarantined;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'This step is done by: {role}'**
+  String consoleOnlyRole(String role);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker hasn\'t checked the rules yet. Is it running?'**
+  String get consoleBlockRulesNotChecked;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker found errors in the rules: fix the programme in the constructor.'**
+  String get consoleBlockRulesInvalid;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'No participants in the programme.'**
+  String get consoleBlockNoEntries;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Place everyone on targets first (constructor, «Targets»).'**
+  String get consoleBlockUnplaced;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: you have no right for this step.'**
+  String get consoleReasonNotAuthorized;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the rules are not approved yet.'**
+  String get consoleReasonRulesNotApproved;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the previous stage is not certified.'**
+  String get consoleReasonPreviousStage;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the list of places is wrong (someone twice or on a taken place).'**
+  String get consoleReasonSnapshot;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The stage has already started.'**
+  String get consoleReasonAlreadyStarted;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the stage is no longer open.'**
+  String get consoleReasonNotOpen;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the worker hasn\'t caught up yet. Try again in a minute.'**
+  String get consoleReasonStale;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused by the server: {reason}'**
+  String consoleReasonOther(String reason);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker hasn\'t processed this stage yet: totals and places appear after it does.'**
+  String get consoleWorkerNotYet;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker error: {error}'**
+  String consoleWorkerError(String error);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Tie on the qualification line: draw lots.'**
+  String get consoleFlagTie;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker flag: {flag}'**
+  String consoleFlagOther(String flag);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 event in quarantine} other{{count} events in quarantine}}'**
+  String consoleQuarantineCount(int count);
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get consoleColTarget;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Archer'**
+  String get consoleColArcher;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends submitted/entered'**
+  String get consoleColEnds;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get consoleColTotal;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get consoleColRank;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical delegate'**
+  String get setupRoleTechnicalDelegate;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Chief secretary'**
+  String get consoleRoleChiefSecretary;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw lots'**
+  String get consoleDrawLots;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Lots drawn: the worker will update the places.'**
+  String get consoleLotsDrawn;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the protest window is still open.'**
+  String get consoleReasonProtestWindow;
+
+  /// T22 part 2: head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The protest window is open until {time}: the check is possible after it.'**
+  String consoleProtestWindow(String time);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Bracket'**
+  String get consoleBracket;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Build the bracket'**
+  String get bracketStepStart;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The bracket is built from the qualification seeds and started at once. After that judges enter matches.'**
+  String get bracketHintStart;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges enter matches. Close entry when every match is finished.'**
+  String get bracketHintClose;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a bracket of {size} places from the qualification seeds and start it? It can\'t be rebuilt.'**
+  String bracketConfirmStart(int size);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'First certify the qualification.'**
+  String get bracketBlockQualification;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker hasn\'t seeded the archers yet. Is it running?'**
+  String get bracketBlockSeeds;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 match is not finished yet.} other{{count} matches are not finished yet.}}'**
+  String bracketBlockOpen(int count);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Final'**
+  String get bracketFinal;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Third place'**
+  String get bracketThird;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'1/{n}'**
+  String bracketRoundOf(int n);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'No match with two archers yet.'**
+  String get bracketNoMatches;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting'**
+  String get bracketStatusPending;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'in progress'**
+  String get bracketStatusInProgress;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'finished'**
+  String get bracketStatusDecided;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'empty'**
+  String get bracketStatusVoid;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'shoot-off'**
+  String get bracketByShootoff;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'closest to centre'**
+  String get bracketByJudged;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Level after the rounds. When the shoot-off arrows are also level, pick who is closest to centre:'**
+  String get bracketJudgedHint;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wins the match: closest to centre. Record it?'**
+  String bracketJudgedConfirm(String name);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The decision is recorded.'**
+  String get bracketJudgedDone;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the match'**
+  String get bracketComplete;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the match {a} — {b}? After that only a correction changes it.'**
+  String bracketCompleteConfirm(String a, String b);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The match is finished.'**
+  String get bracketCompleteDone;
+
+  /// T22 part 4: a judge of the whole programme.
+  ///
+  /// In en, this message translates to:
+  /// **'whole programme (bracket)'**
+  String get setupWholeProgram;
+
+  /// T22 part 4: a judge of the whole programme.
+  ///
+  /// In en, this message translates to:
+  /// **'No target chosen: the judge works the whole programme and picks bracket matches.'**
+  String get setupTargetsNone;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed'**
+  String get consoleQueue;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarantine'**
+  String get queueQuarantine;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Different values'**
+  String get queueConflicts;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'end {n}'**
+  String queueEnd(int n);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'round {n}'**
+  String queueRound(int n);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'shoot-off {n}'**
+  String queueShootoff(int n);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'by {name}'**
+  String queueBy(String name);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'outside the judge\'s assignment'**
+  String get queueReasonOutsideAssignment;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'a change after confirmation needs grounds'**
+  String get queueReasonAuthority;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'from a revoked phone'**
+  String get queueReasonDevice;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get queueAccept;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get queueReject;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the event? It goes into the score.'**
+  String get queueAcceptConfirm;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the event? It stays out of the score.'**
+  String get queueRejectConfirm;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The decision is recorded.'**
+  String get queueResolved;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Take {value}'**
+  String queueTake(String value);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Other value'**
+  String get queueOther;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Record {value} for {name}, {what}?'**
+  String queueCorrectConfirm(String value, String name, String what);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get queueCorrect;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrected.'**
+  String get queueCorrected;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get queueValueLabel;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'value not allowed'**
+  String get queueInvalid;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the head judge decides.'**
+  String get queueOnlyHeadJudge;
 }
 
 class _AdminLocalizationsDelegate

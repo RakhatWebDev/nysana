@@ -327,5 +327,26 @@
   "competitionsStatRoundsWon": "Rounds won",
   "@competitionsStatRoundsWon": {
     "description": "Stat: rounds where the athlete outscored the opponent."
+  },
+  "trophiesTitle": "Trophies",
+  "@trophiesTitle": {
+    "description": "T17: trophies block in a profile."
+  },
+  "trophiesEmpty": "No medals yet. Places 1–3 in tournaments and badges of major tournaments appear here.",
+  "@trophiesEmpty": {
+    "description": "T17: trophies block in a profile."
+  },
+  "trophiesPlace": "{place} place",
+  "@trophiesPlace": {
+    "description": "T17: trophies block in a profile.",
+    "placeholders": {
+      "place": {
+        "type": "int"
+      }
+    }
+  },
+  "trophiesMajor": "Major tournament participant",
+  "@trophiesMajor": {
+    "description": "T17: trophies block in a profile."
   }
 }

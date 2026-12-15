@@ -351,6 +351,51 @@ void main() {
       );
     });
 
+    testWidgets('a child ward shows how to hand over later, no code', (
+      tester,
+    ) async {
+      _tall(tester);
+      final profiles = FakeProfileRepository()..people['w1'] = _child;
+      await pumpApp(
+        tester,
+        id: FakeIdRepository(_signedIn(_me(), wards: [_ward])),
+        profile: profiles,
+        location: '/me/person/w1',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Показать код'), findsNothing);
+      expect(find.textContaining('нажмёт «Это я»'), findsOneWidget);
+    });
+
+    testWidgets('an adult ward: Show the code issues a one-time code', (
+      tester,
+    ) async {
+      _tall(tester);
+      final grown = Profile(
+        personId: 'w1',
+        nysanaNo: 10050,
+        names: const PersonNames(
+          base: NameForm(familyName: 'Тестов', givenName: 'Бала'),
+          ru: NameForm(familyName: 'Тестов', givenName: 'Бала'),
+        ),
+        birthDate: DateTime.utc(DateTime.now().year - 19, 3, 2),
+      );
+      final profiles = FakeProfileRepository()..people['w1'] = grown;
+      await pumpApp(
+        tester,
+        id: FakeIdRepository(_signedIn(_me(), wards: [_ward])),
+        profile: profiles,
+        location: '/me/person/w1',
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('уже 18'), findsOneWidget);
+      await tester.tap(find.text('Показать код'));
+      await tester.pumpAndSettle();
+      expect(profiles.calls, contains('issueHandoverCode(w1)'));
+      expect(find.text('ABCDE-FGHJK'), findsOneWidget);
+      expect(find.text('Показать код'), findsNothing);
+    });
+
     testWidgets("someone else's profile is refused", (tester) async {
       _tall(tester);
       await pumpApp(

@@ -12,9 +12,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'features/judge/judge.dart';
 import 'features/training/club/club_providers.dart';
 import 'features/training/training_providers.dart';
 import 'shared/config.dart';
+import 'shared/judge_work.dart';
 import 'shared/preferences.dart';
 
 Future<void> main() async {
@@ -127,6 +129,19 @@ Future<void> main() async {
           trainingTransportProvider.overrideWithValue(
             SupabaseTrainingTransport(Supabase.instance.client),
           ),
+        // Judge mode (T22): assignments and the sync engine's server.
+        if (config.isConfigured) ...[
+          judgeWorkRepositoryProvider.overrideWithValue(
+            SupabaseJudgeWorkRepository(Supabase.instance.client),
+          ),
+          judgeServerProvider.overrideWithValue(
+            JudgeServer(
+              url: config.apiUrl,
+              anonKey: config.anonKey,
+              client: Supabase.instance.client,
+            ),
+          ),
+        ],
         // Google's UI only when the build has a Google client id; the same
         // adapter the backend uses.
         if (config.isConfigured && config.googleWebClientId.isNotEmpty)

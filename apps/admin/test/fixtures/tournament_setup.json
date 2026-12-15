@@ -1,0 +1,115 @@
+{
+    "staff": [
+        {
+            "name": "\u0421\u0443\u0434\u044c\u044f\u0435\u0432 \u041c\u0430\u0440\u0430\u0442",
+            "role": "judge",
+            "targets": [
+                2
+            ],
+            "nysana_no": 11053,
+            "person_id": "01a27631-b930-7cb5-96ad-5039eaeb24e4",
+            "assignment_id": "01a27634-e9e2-7caf-a07f-440cce2c2f55",
+            "competition_id": "01a27634-9b23-72a7-b4ae-281c2b29e963"
+        }
+    ],
+    "programs": [
+        {
+            "entries": [
+                {
+                    "name": "\u0410\u0445\u043c\u0435\u0442\u043e\u0432 \u0415\u0440\u043b\u0430\u043d",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af91-726c-ad4e-de541fa91e02",
+                    "position": "A",
+                    "nysana_no": 11044,
+                    "person_id": "01a27631-b927-70e4-a68c-023477a0551b",
+                    "target_no": 1
+                },
+                {
+                    "name": "\u0421\u0435\u0440\u0456\u043a\u0431\u0430\u0435\u0432 \u0414\u0430\u043d\u0438\u044f\u0440",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af94-78e1-aed4-8177256e3428",
+                    "position": "B",
+                    "nysana_no": 11045,
+                    "person_id": "01a27631-b92b-78b3-9e3e-26e3283750f0",
+                    "target_no": 1
+                },
+                {
+                    "name": "\u0416\u0443\u043c\u0430\u0431\u0435\u043a\u043e\u0432 \u0410\u0440\u043c\u0430\u043d",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af95-74a0-8f1d-72a4518e2011",
+                    "position": "C",
+                    "nysana_no": 11046,
+                    "person_id": "01a27631-b92c-7789-a1e0-0ae0da47d570",
+                    "target_no": 1
+                },
+                {
+                    "name": "\u041d\u04b1\u0440\u043b\u0430\u043d\u043e\u0432 \u0410\u0439\u0431\u0435\u043a",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af96-78c2-a78f-cbe643a64294",
+                    "position": "D",
+                    "nysana_no": 11047,
+                    "person_id": "01a27631-b92d-7466-8de7-cea4f0c77e47",
+                    "target_no": 1
+                },
+                {
+                    "name": "\u041a\u0438\u043c \u0412\u0438\u043a\u0442\u043e\u0440",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af98-78fe-b475-7c60359ccfeb",
+                    "position": "A",
+                    "nysana_no": 11048,
+                    "person_id": "01a27631-b92d-7fb5-ba7f-57646aaf5585",
+                    "target_no": 2
+                },
+                {
+                    "name": "\u041e\u0441\u043f\u0430\u043d\u043e\u0432 \u0411\u0430\u0443\u044b\u0440\u0436\u0430\u043d",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af99-79db-b6e1-4fd684774d6d",
+                    "position": "B",
+                    "nysana_no": 11049,
+                    "person_id": "01a27631-b92e-7ba6-b1fc-dce1f5f05a6d",
+                    "target_no": 2
+                },
+                {
+                    "name": "\u0422\u0430\u0441\u0431\u0443\u043b\u0430\u0442\u043e\u0432 \u0421\u0430\u043d\u0436\u0430\u0440",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af9b-7872-8e95-34e94231405f",
+                    "position": "C",
+                    "nysana_no": 11050,
+                    "person_id": "01a27631-b92f-727d-ac8a-8be52671150f",
+                    "target_no": 2
+                },
+                {
+                    "name": "\u0418\u0432\u0430\u043d\u043e\u0432 \u041e\u043b\u0435\u0433",
+                    "country": "KZ",
+                    "entry_id": "01a27634-af9b-7979-bcc1-06f62910888a",
+                    "position": "D",
+                    "nysana_no": 11051,
+                    "person_id": "01a27631-b92f-7b19-a2f7-cf3a8751d754",
+                    "target_no": 2
+                }
+            ],
+            "started": false,
+            "category": "men",
+            "preset_key": "puta",
+            "preset_name": {
+                "en": "Puta",
+                "kk": "\u041f\u0443\u0442\u0430",
+                "ru": "\u041f\u0443\u0442\u0430"
+            },
+            "competition_id": "01a27634-9b23-72a7-b4ae-281c2b29e963"
+        }
+    ],
+    "tournament": {
+        "id": "01a27634-8972-7c3b-b523-59fe873e3cde",
+        "name": {
+            "ru": "\u041a\u0443\u0431\u043e\u043a \u0410\u043b\u043c\u0430\u0442\u044b 2027"
+        },
+        "slug": "kubok-almaty-2027",
+        "venue": "\u0410\u043b\u043c\u0430\u0442\u044b, \u0441\u0442\u0440\u0435\u043b\u044c\u0431\u0438\u0449\u0435",
+        "status": "draft",
+        "ends_on": "2027-03-07",
+        "timezone": "Asia/Almaty",
+        "starts_on": "2027-03-06",
+        "visibility": "private"
+    }
+}

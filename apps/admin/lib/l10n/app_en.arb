@@ -420,5 +420,908 @@
     }
   },
   "showNameMessage": "The name will be visible by the usual rules again: the person's consent or the tournament organizer's basis. Do this only if the person asked.",
-  "shownToast": "Name shown again"
+  "shownToast": "Name shown again",
+  "personAnonymize": "Anonymize",
+  "personAnonymizedSince": "Anonymized on {date} · {email}",
+  "@personAnonymizedSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "personAnonymizedReason": "Reason: {reason}",
+  "@personAnonymizedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "anonymizeTitle": "Anonymize {name}?",
+  "@anonymizeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "anonymizeMessage": "This cannot be undone. Name, birth date, country, documents and QR codes are wiped. Trainings, club memberships and the app login are deleted. Tournament results stay: tables show «Participant No. N». Merged duplicates are included.",
+  "anonymizeReasonLabel": "Reason: where the request came from, no name",
+  "anonymizeConfirmLabel": "Type {no} to confirm",
+  "@anonymizeConfirmLabel": {
+    "placeholders": {
+      "no": {
+        "type": "String"
+      }
+    }
+  },
+  "anonymizedToast": "Person anonymized",
+  "opErrorAnonymizeInvalid": "Give a reason, up to 200 characters.",
+  "opErrorAnonymizeConfirm": "The number does not match.",
+  "opErrorAnonymizeStaff": "This is platform staff: remove them from operators first.",
+  "navTournaments": "Tournaments",
+  "@navTournaments": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsTitle": "Tournaments",
+  "@tournamentsTitle": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsIntro": "The «Major tournament» mark gives everyone who shot in it a badge in their profile. Medals for places 1–3 come by themselves from the programs' results.",
+  "@tournamentsIntro": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsMajor": "Major tournament",
+  "@tournamentsMajor": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsEmpty": "No tournaments yet.",
+  "@tournamentsEmpty": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "tournamentsPrivate": "private",
+  "@tournamentsPrivate": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "majorOnToast": "Marked as a major tournament",
+  "@majorOnToast": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "majorOffToast": "Mark removed",
+  "@majorOffToast": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "opErrorUnknownTournament": "No such tournament.",
+  "@opErrorUnknownTournament": {
+    "description": "T17: tournaments and the major mark."
+  },
+  "setupNewTitle": "New tournament",
+  "@setupNewTitle": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewOrg": "Organizer",
+  "@setupNewOrg": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewNameRu": "Name (Russian)",
+  "@setupNewNameRu": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewNameKk": "Name (Kazakh)",
+  "@setupNewNameKk": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewSlug": "Link name: a-z, 0-9, dash",
+  "@setupNewSlug": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewStarts": "Starts (YYYY-MM-DD)",
+  "@setupNewStarts": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewEnds": "Ends (YYYY-MM-DD)",
+  "@setupNewEnds": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewVenue": "Venue",
+  "@setupNewVenue": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewCreate": "Create",
+  "@setupNewCreate": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNewIncomplete": "Fill in a name, the link name and both dates.",
+  "@setupNewIncomplete": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabPrograms": "Programs",
+  "@setupTabPrograms": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabEntries": "Participants",
+  "@setupTabEntries": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabTargets": "Targets",
+  "@setupTabTargets": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTabStaff": "Judges",
+  "@setupTabStaff": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAddProgram": "Add program",
+  "@setupAddProgram": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAdd": "Add",
+  "@setupAdd": {
+    "description": "T22: tournament constructor."
+  },
+  "setupSave": "Save",
+  "@setupSave": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRemove": "Remove",
+  "@setupRemove": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoPrograms": "No programs yet. Add one from a preset.",
+  "@setupNoPrograms": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStarted": "started",
+  "@setupStarted": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStartedReadOnly": "The qualification has started: this program can't be changed.",
+  "@setupStartedReadOnly": {
+    "description": "T22: tournament constructor."
+  },
+  "setupEntriesCount": "{count, plural, =0{no participants} =1{1 participant} other{{count} participants}}",
+  "@setupEntriesCount": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setupFromList": "From a participant list",
+  "@setupFromList": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAddPerson": "Add by Nysana ID",
+  "@setupAddPerson": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoEntries": "No participants yet.",
+  "@setupNoEntries": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoLists": "No participant lists. Load one in «Lists».",
+  "@setupNoLists": {
+    "description": "T22: tournament constructor."
+  },
+  "setupListResult": "Added {added}, already in {existing}, other sex {wrongSex}, no sex in the list {noSex}.",
+  "@setupListResult": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "existing": {
+        "type": "int"
+      },
+      "wrongSex": {
+        "type": "int"
+      },
+      "noSex": {
+        "type": "int"
+      }
+    }
+  },
+  "setupPlaceInOrder": "Place in order, {count} per target",
+  "@setupPlaceInOrder": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setupTarget": "Target {number}",
+  "@setupTarget": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "setupTargetLabel": "Target number",
+  "@setupTargetLabel": {
+    "description": "T22: tournament constructor."
+  },
+  "setupUnplaced": "Not placed",
+  "@setupUnplaced": {
+    "description": "T22: tournament constructor."
+  },
+  "setupAddStaff": "Assign a judge",
+  "@setupAddStaff": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNoStaff": "Nobody assigned yet.",
+  "@setupNoStaff": {
+    "description": "T22: tournament constructor."
+  },
+  "setupTargets": "targets {list}",
+  "@setupTargets": {
+    "description": "T22: tournament constructor.",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "setupTargetsLabel": "Targets of this judge",
+  "@setupTargetsLabel": {
+    "description": "T22: tournament constructor."
+  },
+  "setupPlaceFirst": "Place the participants on targets first.",
+  "@setupPlaceFirst": {
+    "description": "T22: tournament constructor."
+  },
+  "setupFindPerson": "Find a person",
+  "@setupFindPerson": {
+    "description": "T22: tournament constructor."
+  },
+  "setupFindPersonHint": "Nysana ID or name",
+  "@setupFindPersonHint": {
+    "description": "T22: tournament constructor."
+  },
+  "setupNobodyFound": "Nobody found.",
+  "@setupNobodyFound": {
+    "description": "T22: tournament constructor."
+  },
+  "setupCategoryMen": "Men",
+  "@setupCategoryMen": {
+    "description": "T22: tournament constructor."
+  },
+  "setupCategoryWomen": "Women",
+  "@setupCategoryWomen": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleDirector": "Director",
+  "@setupRoleDirector": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleHeadJudge": "Head judge",
+  "@setupRoleHeadJudge": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleJudge": "Judge",
+  "@setupRoleJudge": {
+    "description": "T22: tournament constructor."
+  },
+  "setupRoleSecretary": "Secretary",
+  "@setupRoleSecretary": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusDraft": "draft",
+  "@setupStatusDraft": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusEntriesOpen": "entries open",
+  "@setupStatusEntriesOpen": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusRunning": "running",
+  "@setupStatusRunning": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusClosed": "closed",
+  "@setupStatusClosed": {
+    "description": "T22: tournament constructor."
+  },
+  "setupStatusArchived": "archived",
+  "@setupStatusArchived": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorSlugTaken": "This link name is taken.",
+  "@opErrorSlugTaken": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadSlug": "Link name: 3–64 characters a-z, 0-9, dash.",
+  "@opErrorBadSlug": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadDates": "The end is before the start.",
+  "@opErrorBadDates": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadProgram": "This preset can't make a program.",
+  "@opErrorBadProgram": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorProgramExists": "This program is already in the tournament.",
+  "@opErrorProgramExists": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorHasEntries": "The program has participants: remove them first.",
+  "@opErrorHasEntries": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorEntryExists": "This person is already in the program.",
+  "@opErrorEntryExists": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorAlreadyStarted": "The qualification has started: nothing can be changed.",
+  "@opErrorAlreadyStarted": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadTargets": "Wrong target or position.",
+  "@opErrorBadTargets": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorBadRole": "Unknown role.",
+  "@opErrorBadRole": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorJudgeScopeRequired": "A judge needs a program and targets.",
+  "@opErrorJudgeScopeRequired": {
+    "description": "T22: tournament constructor."
+  },
+  "opErrorNotFound": "Not found: maybe it was already removed.",
+  "@opErrorNotFound": {
+    "description": "T22: tournament constructor."
+  },
+  "navConsole": "Console",
+  "@navConsole": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleTitle": "Head judge console",
+  "@consoleTitle": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleIntro": "Qualification of a programme step by step: rules, start, entry, closing, check, certification, publication. Each step is a journal event signed by you.",
+  "@consoleIntro": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleEmpty": "You have no tournament with a console role.",
+  "@consoleEmpty": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReadOnly": "view only",
+  "@consoleReadOnly": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleQualification": "qualification",
+  "@consoleQualification": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consolePublished": "Results published",
+  "@consolePublished": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepRules": "Rules",
+  "@consoleStepRules": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepStart": "Start",
+  "@consoleStepStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepClose": "Close entry",
+  "@consoleStepClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepValidate": "Check",
+  "@consoleStepValidate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepCertify": "Certify",
+  "@consoleStepCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleStepPublish": "Publish",
+  "@consoleStepPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintRules": "The worker has checked the programme's rules; the technical delegate approves them. After that they can't be changed.",
+  "@consoleHintRules": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintStart": "Start fixes who shoots and on which target. Judges can enter ends after that.",
+  "@consoleHintStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintClose": "Judges are entering ends. Close entry when every archer has all ends submitted.",
+  "@consoleHintClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintValidate": "Entry is closed. Check the table and the worker's flags, then mark the stage as checked.",
+  "@consoleHintValidate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintCertify": "Certification makes the results official. After it the results only change through revocation.",
+  "@consoleHintCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintPublish": "Publication shows the certified results on the public tournament page.",
+  "@consoleHintPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleHintDone": "The qualification is complete.",
+  "@consoleHintDone": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionRules": "Approve rules",
+  "@consoleActionRules": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionStart": "Start qualification",
+  "@consoleActionStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionClose": "Close entry",
+  "@consoleActionClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionValidate": "Mark as checked",
+  "@consoleActionValidate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionCertify": "Certify results",
+  "@consoleActionCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleActionPublish": "Publish results",
+  "@consoleActionPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmPlain": "This is recorded in the journal with your signature.",
+  "@consoleConfirmPlain": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmStart": "Places are fixed as in the table. Changing them later is a separate decision.",
+  "@consoleConfirmStart": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmClose": "Judges can no longer enter ends in this stage.",
+  "@consoleConfirmClose": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmCertify": "The results become official.",
+  "@consoleConfirmCertify": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleConfirmPublish": "Everyone will see the results on the tournament page.",
+  "@consoleConfirmPublish": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleSent": "Done: {step}",
+  "@consoleSent": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleQuarantined": "The server put the decision in quarantine: it waits for a review.",
+  "@consoleQuarantined": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleOnlyRole": "This step is done by: {role}",
+  "@consoleOnlyRole": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleBlockRulesNotChecked": "The worker hasn't checked the rules yet. Is it running?",
+  "@consoleBlockRulesNotChecked": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleBlockRulesInvalid": "The worker found errors in the rules: fix the programme in the constructor.",
+  "@consoleBlockRulesInvalid": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleBlockNoEntries": "No participants in the programme.",
+  "@consoleBlockNoEntries": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleBlockUnplaced": "Place everyone on targets first (constructor, «Targets»).",
+  "@consoleBlockUnplaced": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonNotAuthorized": "Refused: you have no right for this step.",
+  "@consoleReasonNotAuthorized": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonRulesNotApproved": "Refused: the rules are not approved yet.",
+  "@consoleReasonRulesNotApproved": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonPreviousStage": "Refused: the previous stage is not certified.",
+  "@consoleReasonPreviousStage": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonSnapshot": "Refused: the list of places is wrong (someone twice or on a taken place).",
+  "@consoleReasonSnapshot": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonAlreadyStarted": "The stage has already started.",
+  "@consoleReasonAlreadyStarted": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonNotOpen": "Refused: the stage is no longer open.",
+  "@consoleReasonNotOpen": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonStale": "Refused: the worker hasn't caught up yet. Try again in a minute.",
+  "@consoleReasonStale": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonOther": "Refused by the server: {reason}",
+  "@consoleReasonOther": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleWorkerNotYet": "The worker hasn't processed this stage yet: totals and places appear after it does.",
+  "@consoleWorkerNotYet": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleWorkerError": "Worker error: {error}",
+  "@consoleWorkerError": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleFlagTie": "Tie on the qualification line: draw lots.",
+  "@consoleFlagTie": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleFlagOther": "Worker flag: {flag}",
+  "@consoleFlagOther": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleQuarantineCount": "{count, plural, =1{1 event in quarantine} other{{count} events in quarantine}}",
+  "@consoleQuarantineCount": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "consoleColTarget": "Target",
+  "@consoleColTarget": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColArcher": "Archer",
+  "@consoleColArcher": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColEnds": "Ends submitted/entered",
+  "@consoleColEnds": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColTotal": "Total",
+  "@consoleColTotal": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleColRank": "Place",
+  "@consoleColRank": {
+    "description": "T22 part 2: head judge console."
+  },
+  "setupRoleTechnicalDelegate": "Technical delegate",
+  "@setupRoleTechnicalDelegate": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleRoleChiefSecretary": "Chief secretary",
+  "@consoleRoleChiefSecretary": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleDrawLots": "Draw lots",
+  "@consoleDrawLots": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleLotsDrawn": "Lots drawn: the worker will update the places.",
+  "@consoleLotsDrawn": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleReasonProtestWindow": "Refused: the protest window is still open.",
+  "@consoleReasonProtestWindow": {
+    "description": "T22 part 2: head judge console."
+  },
+  "consoleProtestWindow": "The protest window is open until {time}: the check is possible after it.",
+  "@consoleProtestWindow": {
+    "description": "T22 part 2: head judge console.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleBracket": "Bracket",
+  "@consoleBracket": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStepStart": "Build the bracket",
+  "@bracketStepStart": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketHintStart": "The bracket is built from the qualification seeds and started at once. After that judges enter matches.",
+  "@bracketHintStart": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketHintClose": "Judges enter matches. Close entry when every match is finished.",
+  "@bracketHintClose": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketConfirmStart": "Build a bracket of {size} places from the qualification seeds and start it? It can't be rebuilt.",
+  "@bracketConfirmStart": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "bracketBlockQualification": "First certify the qualification.",
+  "@bracketBlockQualification": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketBlockSeeds": "The worker hasn't seeded the archers yet. Is it running?",
+  "@bracketBlockSeeds": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketBlockOpen": "{count, plural, =1{1 match is not finished yet.} other{{count} matches are not finished yet.}}",
+  "@bracketBlockOpen": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bracketFinal": "Final",
+  "@bracketFinal": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketThird": "Third place",
+  "@bracketThird": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketRoundOf": "1/{n}",
+  "@bracketRoundOf": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bracketNoMatches": "No match with two archers yet.",
+  "@bracketNoMatches": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusPending": "waiting",
+  "@bracketStatusPending": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusInProgress": "in progress",
+  "@bracketStatusInProgress": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusDecided": "finished",
+  "@bracketStatusDecided": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusVoid": "empty",
+  "@bracketStatusVoid": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketByShootoff": "shoot-off",
+  "@bracketByShootoff": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketByJudged": "closest to centre",
+  "@bracketByJudged": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketJudgedHint": "Level after the rounds. When the shoot-off arrows are also level, pick who is closest to centre:",
+  "@bracketJudgedHint": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketJudgedConfirm": "{name} wins the match: closest to centre. Record it?",
+  "@bracketJudgedConfirm": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bracketJudgedDone": "The decision is recorded.",
+  "@bracketJudgedDone": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketComplete": "Finish the match",
+  "@bracketComplete": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketCompleteConfirm": "Finish the match {a} — {b}? After that only a correction changes it.",
+  "@bracketCompleteConfirm": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "bracketCompleteDone": "The match is finished.",
+  "@bracketCompleteDone": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "setupWholeProgram": "whole programme (bracket)",
+  "@setupWholeProgram": {
+    "description": "T22 part 4: a judge of the whole programme."
+  },
+  "setupTargetsNone": "No target chosen: the judge works the whole programme and picks bracket matches.",
+  "@setupTargetsNone": {
+    "description": "T22 part 4: a judge of the whole programme."
+  },
+  "consoleQueue": "Disputed",
+  "@consoleQueue": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueQuarantine": "Quarantine",
+  "@queueQuarantine": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueConflicts": "Different values",
+  "@queueConflicts": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueEnd": "end {n}",
+  "@queueEnd": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "queueRound": "round {n}",
+  "@queueRound": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "queueShootoff": "shoot-off {n}",
+  "@queueShootoff": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "queueBy": "by {name}",
+  "@queueBy": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "queueReasonOutsideAssignment": "outside the judge's assignment",
+  "@queueReasonOutsideAssignment": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueReasonAuthority": "a change after confirmation needs grounds",
+  "@queueReasonAuthority": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueReasonDevice": "from a revoked phone",
+  "@queueReasonDevice": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueAccept": "Accept",
+  "@queueAccept": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueReject": "Reject",
+  "@queueReject": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueAcceptConfirm": "Accept the event? It goes into the score.",
+  "@queueAcceptConfirm": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueRejectConfirm": "Reject the event? It stays out of the score.",
+  "@queueRejectConfirm": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueResolved": "The decision is recorded.",
+  "@queueResolved": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueTake": "Take {value}",
+  "@queueTake": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "queueOther": "Other value",
+  "@queueOther": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueCorrectConfirm": "Record {value} for {name}, {what}?",
+  "@queueCorrectConfirm": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "queueCorrect": "Record",
+  "@queueCorrect": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueCorrected": "Corrected.",
+  "@queueCorrected": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueValueLabel": "Value",
+  "@queueValueLabel": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueInvalid": "value not allowed",
+  "@queueInvalid": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueOnlyHeadJudge": "Only the head judge decides.",
+  "@queueOnlyHeadJudge": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  }
 }

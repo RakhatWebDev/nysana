@@ -240,4 +240,78 @@ void main() {
     expect(find.text('Скрыть имя'), findsNothing);
     expect(find.text('Показать имя'), findsNothing);
   });
+
+  testWidgets('anonymize: reason, typed number, then anonymize', (
+    tester,
+  ) async {
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/${card.brief.id}',
+    );
+    await tester.ensureVisible(find.text('Обезличить'));
+    await tester.tap(find.text('Обезличить'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    expect(
+      find.descendant(of: dialog, matching: find.textContaining('нельзя')),
+      findsOneWidget,
+    );
+    final fields = find.descendant(
+      of: dialog,
+      matching: find.byType(TextField),
+    );
+    final button = find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(NysanaButton, 'Обезличить'),
+    );
+    await tester.enterText(fields.at(0), ' WhatsApp 14.12 ');
+    await tester.enterText(fields.at(1), 'KZ-1');
+    await tester.pump();
+    expect(tester.widget<NysanaButton>(button).onPressed, isNull);
+    await tester.enterText(fields.at(1), card.brief.nysanaNo.toLowerCase());
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(
+      ops.calls,
+      contains(
+        'anonymize(${card.brief.id}, reason: WhatsApp 14.12, '
+        'confirm: ${card.brief.nysanaNo.toLowerCase()})',
+      ),
+    );
+    expect(find.text('Человек обезличен'), findsOneWidget);
+  });
+
+  testWidgets('an anonymized person shows the journal and no actions', (
+    tester,
+  ) async {
+    ops.cards[card.brief.id] = PersonCard(
+      brief: PersonBrief(
+        id: card.brief.id,
+        nysanaNo: card.brief.nysanaNo,
+        displayName: '— —',
+        anonymized: true,
+      ),
+      familyName: '—',
+      givenName: '—',
+      createdAt: card.createdAt,
+      anonymization: Anonymization(
+        at: DateTime(2026, 12, 14),
+        reason: 'WhatsApp 14.12',
+        email: 'op@example.kz',
+      ),
+    );
+    await pumpAdmin(
+      tester,
+      id: FakeIdRepository(operatorSession),
+      operator: ops,
+      location: '/people/${card.brief.id}',
+    );
+    expect(find.text('Обезличен 14.12.2026 · op@example.kz'), findsOneWidget);
+    expect(find.text('Основание: WhatsApp 14.12'), findsOneWidget);
+    expect(find.text('Обезличить'), findsNothing);
+    expect(find.text('Скрыть имя'), findsNothing);
+  });
 }

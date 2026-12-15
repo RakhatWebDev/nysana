@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nysana_competitions/nysana_competitions.dart' show TrophiesCard;
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
@@ -110,6 +111,12 @@ class _Page extends StatelessWidget {
               ),
             ),
           ],
+          const SizedBox(height: NysanaSpacing.md),
+          TrophiesCard(
+            nysanaNo: person.nysanaNo,
+            showEmpty: false,
+            onOpenTournament: (slug) => context.go('/tournaments/$slug'),
+          ),
           const SizedBox(height: NysanaSpacing.md),
           HistoryBlock(
             icon: Icons.emoji_events_outlined,

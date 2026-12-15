@@ -30,6 +30,10 @@ final class UnconfiguredProfileRepository implements ProfileRepository {
   }) async => const RegistryFailed(RegistryError.unknown);
 
   @override
+  Future<RegistryResult<String>> issueHandoverCode(String personId) async =>
+      const RegistryFailed(RegistryError.unknown);
+
+  @override
   Future<RegistryResult<void>> setPublic(
     String personId,
     bool published,

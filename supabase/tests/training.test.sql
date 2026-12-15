@@ -106,8 +106,10 @@ reset role;
 select is((pg_temp.pull('b') -> 'rows'), '[]'::jsonb, 'another user pulls nothing');
 select is((select count(*)::int from pg_tables t
             where t.schemaname = 'public' and t.tablename like 'training\_%'
-              and (has_table_privilege('nysana_worker', 'public.' || t.tablename, 'select')
-                or has_table_privilege('nysana_import', 'public.' || t.tablename, 'select'))),
+              -- The schema with the name: the planner may test rows of other
+              -- schemas (nysana_private.training_photo_purge) before the filter.
+              and (has_table_privilege('nysana_worker', format('%I.%I', t.schemaname, t.tablename), 'select')
+                or has_table_privilege('nysana_import', format('%I.%I', t.schemaname, t.tablename), 'select'))),
   0, 'service roles (worker, import) do not read trainings');
 
 -- 3. Чужая строка: b не может ни перезаписать, ни повиснуть на тренировке a.

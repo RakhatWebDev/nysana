@@ -635,4 +635,696 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get shownToast => 'Name shown again';
+
+  @override
+  String get personAnonymize => 'Anonymize';
+
+  @override
+  String personAnonymizedSince(String date, String email) {
+    return 'Anonymized on $date · $email';
+  }
+
+  @override
+  String personAnonymizedReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String anonymizeTitle(String name) {
+    return 'Anonymize $name?';
+  }
+
+  @override
+  String get anonymizeMessage =>
+      'This cannot be undone. Name, birth date, country, documents and QR codes are wiped. Trainings, club memberships and the app login are deleted. Tournament results stay: tables show «Participant No. N». Merged duplicates are included.';
+
+  @override
+  String get anonymizeReasonLabel =>
+      'Reason: where the request came from, no name';
+
+  @override
+  String anonymizeConfirmLabel(String no) {
+    return 'Type $no to confirm';
+  }
+
+  @override
+  String get anonymizedToast => 'Person anonymized';
+
+  @override
+  String get opErrorAnonymizeInvalid => 'Give a reason, up to 200 characters.';
+
+  @override
+  String get opErrorAnonymizeConfirm => 'The number does not match.';
+
+  @override
+  String get opErrorAnonymizeStaff =>
+      'This is platform staff: remove them from operators first.';
+
+  @override
+  String get navTournaments => 'Tournaments';
+
+  @override
+  String get tournamentsTitle => 'Tournaments';
+
+  @override
+  String get tournamentsIntro =>
+      'The «Major tournament» mark gives everyone who shot in it a badge in their profile. Medals for places 1–3 come by themselves from the programs\' results.';
+
+  @override
+  String get tournamentsMajor => 'Major tournament';
+
+  @override
+  String get tournamentsEmpty => 'No tournaments yet.';
+
+  @override
+  String get tournamentsPrivate => 'private';
+
+  @override
+  String get majorOnToast => 'Marked as a major tournament';
+
+  @override
+  String get majorOffToast => 'Mark removed';
+
+  @override
+  String get opErrorUnknownTournament => 'No such tournament.';
+
+  @override
+  String get setupNewTitle => 'New tournament';
+
+  @override
+  String get setupNewOrg => 'Organizer';
+
+  @override
+  String get setupNewNameRu => 'Name (Russian)';
+
+  @override
+  String get setupNewNameKk => 'Name (Kazakh)';
+
+  @override
+  String get setupNewSlug => 'Link name: a-z, 0-9, dash';
+
+  @override
+  String get setupNewStarts => 'Starts (YYYY-MM-DD)';
+
+  @override
+  String get setupNewEnds => 'Ends (YYYY-MM-DD)';
+
+  @override
+  String get setupNewVenue => 'Venue';
+
+  @override
+  String get setupNewCreate => 'Create';
+
+  @override
+  String get setupNewIncomplete =>
+      'Fill in a name, the link name and both dates.';
+
+  @override
+  String get setupTabPrograms => 'Programs';
+
+  @override
+  String get setupTabEntries => 'Participants';
+
+  @override
+  String get setupTabTargets => 'Targets';
+
+  @override
+  String get setupTabStaff => 'Judges';
+
+  @override
+  String get setupAddProgram => 'Add program';
+
+  @override
+  String get setupAdd => 'Add';
+
+  @override
+  String get setupSave => 'Save';
+
+  @override
+  String get setupRemove => 'Remove';
+
+  @override
+  String get setupNoPrograms => 'No programs yet. Add one from a preset.';
+
+  @override
+  String get setupStarted => 'started';
+
+  @override
+  String get setupStartedReadOnly =>
+      'The qualification has started: this program can\'t be changed.';
+
+  @override
+  String setupEntriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count participants',
+      one: '1 participant',
+      zero: 'no participants',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupFromList => 'From a participant list';
+
+  @override
+  String get setupAddPerson => 'Add by Nysana ID';
+
+  @override
+  String get setupNoEntries => 'No participants yet.';
+
+  @override
+  String get setupNoLists => 'No participant lists. Load one in «Lists».';
+
+  @override
+  String setupListResult(int added, int existing, int wrongSex, int noSex) {
+    return 'Added $added, already in $existing, other sex $wrongSex, no sex in the list $noSex.';
+  }
+
+  @override
+  String setupPlaceInOrder(int count) {
+    return 'Place in order, $count per target';
+  }
+
+  @override
+  String setupTarget(int number) {
+    return 'Target $number';
+  }
+
+  @override
+  String get setupTargetLabel => 'Target number';
+
+  @override
+  String get setupUnplaced => 'Not placed';
+
+  @override
+  String get setupAddStaff => 'Assign a judge';
+
+  @override
+  String get setupNoStaff => 'Nobody assigned yet.';
+
+  @override
+  String setupTargets(String list) {
+    return 'targets $list';
+  }
+
+  @override
+  String get setupTargetsLabel => 'Targets of this judge';
+
+  @override
+  String get setupPlaceFirst => 'Place the participants on targets first.';
+
+  @override
+  String get setupFindPerson => 'Find a person';
+
+  @override
+  String get setupFindPersonHint => 'Nysana ID or name';
+
+  @override
+  String get setupNobodyFound => 'Nobody found.';
+
+  @override
+  String get setupCategoryMen => 'Men';
+
+  @override
+  String get setupCategoryWomen => 'Women';
+
+  @override
+  String get setupRoleDirector => 'Director';
+
+  @override
+  String get setupRoleHeadJudge => 'Head judge';
+
+  @override
+  String get setupRoleJudge => 'Judge';
+
+  @override
+  String get setupRoleSecretary => 'Secretary';
+
+  @override
+  String get setupStatusDraft => 'draft';
+
+  @override
+  String get setupStatusEntriesOpen => 'entries open';
+
+  @override
+  String get setupStatusRunning => 'running';
+
+  @override
+  String get setupStatusClosed => 'closed';
+
+  @override
+  String get setupStatusArchived => 'archived';
+
+  @override
+  String get opErrorSlugTaken => 'This link name is taken.';
+
+  @override
+  String get opErrorBadSlug => 'Link name: 3–64 characters a-z, 0-9, dash.';
+
+  @override
+  String get opErrorBadDates => 'The end is before the start.';
+
+  @override
+  String get opErrorBadProgram => 'This preset can\'t make a program.';
+
+  @override
+  String get opErrorProgramExists =>
+      'This program is already in the tournament.';
+
+  @override
+  String get opErrorHasEntries =>
+      'The program has participants: remove them first.';
+
+  @override
+  String get opErrorEntryExists => 'This person is already in the program.';
+
+  @override
+  String get opErrorAlreadyStarted =>
+      'The qualification has started: nothing can be changed.';
+
+  @override
+  String get opErrorBadTargets => 'Wrong target or position.';
+
+  @override
+  String get opErrorBadRole => 'Unknown role.';
+
+  @override
+  String get opErrorJudgeScopeRequired =>
+      'A judge needs a program and targets.';
+
+  @override
+  String get opErrorNotFound => 'Not found: maybe it was already removed.';
+
+  @override
+  String get navConsole => 'Console';
+
+  @override
+  String get consoleTitle => 'Head judge console';
+
+  @override
+  String get consoleIntro =>
+      'Qualification of a programme step by step: rules, start, entry, closing, check, certification, publication. Each step is a journal event signed by you.';
+
+  @override
+  String get consoleEmpty => 'You have no tournament with a console role.';
+
+  @override
+  String get consoleReadOnly => 'view only';
+
+  @override
+  String get consoleQualification => 'qualification';
+
+  @override
+  String get consolePublished => 'Results published';
+
+  @override
+  String get consoleStepRules => 'Rules';
+
+  @override
+  String get consoleStepStart => 'Start';
+
+  @override
+  String get consoleStepClose => 'Close entry';
+
+  @override
+  String get consoleStepValidate => 'Check';
+
+  @override
+  String get consoleStepCertify => 'Certify';
+
+  @override
+  String get consoleStepPublish => 'Publish';
+
+  @override
+  String get consoleHintRules =>
+      'The worker has checked the programme\'s rules; the technical delegate approves them. After that they can\'t be changed.';
+
+  @override
+  String get consoleHintStart =>
+      'Start fixes who shoots and on which target. Judges can enter ends after that.';
+
+  @override
+  String get consoleHintClose =>
+      'Judges are entering ends. Close entry when every archer has all ends submitted.';
+
+  @override
+  String get consoleHintValidate =>
+      'Entry is closed. Check the table and the worker\'s flags, then mark the stage as checked.';
+
+  @override
+  String get consoleHintCertify =>
+      'Certification makes the results official. After it the results only change through revocation.';
+
+  @override
+  String get consoleHintPublish =>
+      'Publication shows the certified results on the public tournament page.';
+
+  @override
+  String get consoleHintDone => 'The qualification is complete.';
+
+  @override
+  String get consoleActionRules => 'Approve rules';
+
+  @override
+  String get consoleActionStart => 'Start qualification';
+
+  @override
+  String get consoleActionClose => 'Close entry';
+
+  @override
+  String get consoleActionValidate => 'Mark as checked';
+
+  @override
+  String get consoleActionCertify => 'Certify results';
+
+  @override
+  String get consoleActionPublish => 'Publish results';
+
+  @override
+  String get consoleConfirmPlain =>
+      'This is recorded in the journal with your signature.';
+
+  @override
+  String get consoleConfirmStart =>
+      'Places are fixed as in the table. Changing them later is a separate decision.';
+
+  @override
+  String get consoleConfirmClose =>
+      'Judges can no longer enter ends in this stage.';
+
+  @override
+  String get consoleConfirmCertify => 'The results become official.';
+
+  @override
+  String get consoleConfirmPublish =>
+      'Everyone will see the results on the tournament page.';
+
+  @override
+  String consoleSent(String step) {
+    return 'Done: $step';
+  }
+
+  @override
+  String get consoleQuarantined =>
+      'The server put the decision in quarantine: it waits for a review.';
+
+  @override
+  String consoleOnlyRole(String role) {
+    return 'This step is done by: $role';
+  }
+
+  @override
+  String get consoleBlockRulesNotChecked =>
+      'The worker hasn\'t checked the rules yet. Is it running?';
+
+  @override
+  String get consoleBlockRulesInvalid =>
+      'The worker found errors in the rules: fix the programme in the constructor.';
+
+  @override
+  String get consoleBlockNoEntries => 'No participants in the programme.';
+
+  @override
+  String get consoleBlockUnplaced =>
+      'Place everyone on targets first (constructor, «Targets»).';
+
+  @override
+  String get consoleReasonNotAuthorized =>
+      'Refused: you have no right for this step.';
+
+  @override
+  String get consoleReasonRulesNotApproved =>
+      'Refused: the rules are not approved yet.';
+
+  @override
+  String get consoleReasonPreviousStage =>
+      'Refused: the previous stage is not certified.';
+
+  @override
+  String get consoleReasonSnapshot =>
+      'Refused: the list of places is wrong (someone twice or on a taken place).';
+
+  @override
+  String get consoleReasonAlreadyStarted => 'The stage has already started.';
+
+  @override
+  String get consoleReasonNotOpen => 'Refused: the stage is no longer open.';
+
+  @override
+  String get consoleReasonStale =>
+      'Refused: the worker hasn\'t caught up yet. Try again in a minute.';
+
+  @override
+  String consoleReasonOther(String reason) {
+    return 'Refused by the server: $reason';
+  }
+
+  @override
+  String get consoleWorkerNotYet =>
+      'The worker hasn\'t processed this stage yet: totals and places appear after it does.';
+
+  @override
+  String consoleWorkerError(String error) {
+    return 'Worker error: $error';
+  }
+
+  @override
+  String get consoleFlagTie => 'Tie on the qualification line: draw lots.';
+
+  @override
+  String consoleFlagOther(String flag) {
+    return 'Worker flag: $flag';
+  }
+
+  @override
+  String consoleQuarantineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events in quarantine',
+      one: '1 event in quarantine',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get consoleColTarget => 'Target';
+
+  @override
+  String get consoleColArcher => 'Archer';
+
+  @override
+  String get consoleColEnds => 'Ends submitted/entered';
+
+  @override
+  String get consoleColTotal => 'Total';
+
+  @override
+  String get consoleColRank => 'Place';
+
+  @override
+  String get setupRoleTechnicalDelegate => 'Technical delegate';
+
+  @override
+  String get consoleRoleChiefSecretary => 'Chief secretary';
+
+  @override
+  String get consoleDrawLots => 'Draw lots';
+
+  @override
+  String get consoleLotsDrawn =>
+      'Lots drawn: the worker will update the places.';
+
+  @override
+  String get consoleReasonProtestWindow =>
+      'Refused: the protest window is still open.';
+
+  @override
+  String consoleProtestWindow(String time) {
+    return 'The protest window is open until $time: the check is possible after it.';
+  }
+
+  @override
+  String get consoleBracket => 'Bracket';
+
+  @override
+  String get bracketStepStart => 'Build the bracket';
+
+  @override
+  String get bracketHintStart =>
+      'The bracket is built from the qualification seeds and started at once. After that judges enter matches.';
+
+  @override
+  String get bracketHintClose =>
+      'Judges enter matches. Close entry when every match is finished.';
+
+  @override
+  String bracketConfirmStart(int size) {
+    return 'Build a bracket of $size places from the qualification seeds and start it? It can\'t be rebuilt.';
+  }
+
+  @override
+  String get bracketBlockQualification => 'First certify the qualification.';
+
+  @override
+  String get bracketBlockSeeds =>
+      'The worker hasn\'t seeded the archers yet. Is it running?';
+
+  @override
+  String bracketBlockOpen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches are not finished yet.',
+      one: '1 match is not finished yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bracketFinal => 'Final';
+
+  @override
+  String get bracketThird => 'Third place';
+
+  @override
+  String bracketRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get bracketNoMatches => 'No match with two archers yet.';
+
+  @override
+  String get bracketStatusPending => 'waiting';
+
+  @override
+  String get bracketStatusInProgress => 'in progress';
+
+  @override
+  String get bracketStatusDecided => 'finished';
+
+  @override
+  String get bracketStatusVoid => 'empty';
+
+  @override
+  String get bracketByShootoff => 'shoot-off';
+
+  @override
+  String get bracketByJudged => 'closest to centre';
+
+  @override
+  String get bracketJudgedHint =>
+      'Level after the rounds. When the shoot-off arrows are also level, pick who is closest to centre:';
+
+  @override
+  String bracketJudgedConfirm(String name) {
+    return '$name wins the match: closest to centre. Record it?';
+  }
+
+  @override
+  String get bracketJudgedDone => 'The decision is recorded.';
+
+  @override
+  String get bracketComplete => 'Finish the match';
+
+  @override
+  String bracketCompleteConfirm(String a, String b) {
+    return 'Finish the match $a — $b? After that only a correction changes it.';
+  }
+
+  @override
+  String get bracketCompleteDone => 'The match is finished.';
+
+  @override
+  String get setupWholeProgram => 'whole programme (bracket)';
+
+  @override
+  String get setupTargetsNone =>
+      'No target chosen: the judge works the whole programme and picks bracket matches.';
+
+  @override
+  String get consoleQueue => 'Disputed';
+
+  @override
+  String get queueQuarantine => 'Quarantine';
+
+  @override
+  String get queueConflicts => 'Different values';
+
+  @override
+  String queueEnd(int n) {
+    return 'end $n';
+  }
+
+  @override
+  String queueRound(int n) {
+    return 'round $n';
+  }
+
+  @override
+  String queueShootoff(int n) {
+    return 'shoot-off $n';
+  }
+
+  @override
+  String queueBy(String name) {
+    return 'by $name';
+  }
+
+  @override
+  String get queueReasonOutsideAssignment => 'outside the judge\'s assignment';
+
+  @override
+  String get queueReasonAuthority =>
+      'a change after confirmation needs grounds';
+
+  @override
+  String get queueReasonDevice => 'from a revoked phone';
+
+  @override
+  String get queueAccept => 'Accept';
+
+  @override
+  String get queueReject => 'Reject';
+
+  @override
+  String get queueAcceptConfirm => 'Accept the event? It goes into the score.';
+
+  @override
+  String get queueRejectConfirm =>
+      'Reject the event? It stays out of the score.';
+
+  @override
+  String get queueResolved => 'The decision is recorded.';
+
+  @override
+  String queueTake(String value) {
+    return 'Take $value';
+  }
+
+  @override
+  String get queueOther => 'Other value';
+
+  @override
+  String queueCorrectConfirm(String value, String name, String what) {
+    return 'Record $value for $name, $what?';
+  }
+
+  @override
+  String get queueCorrect => 'Record';
+
+  @override
+  String get queueCorrected => 'Corrected.';
+
+  @override
+  String get queueValueLabel => 'Value';
+
+  @override
+  String get queueInvalid => 'value not allowed';
+
+  @override
+  String get queueOnlyHeadJudge => 'Only the head judge decides.';
 }

@@ -8,7 +8,11 @@ import '../shared/preferences.dart';
 import 'operator_repository.dart';
 import 'operator_types.dart';
 import 'participant_list_types.dart';
+import 'console_repository.dart';
+import 'console_types.dart';
 import 'participant_lists_repository.dart';
+import 'setup_repository.dart';
+import 'setup_types.dart';
 
 String _language(Ref ref) => ref.watch(appLocaleProvider).languageCode;
 
@@ -44,6 +48,12 @@ final personCardProvider = FutureProvider.autoDispose
       name: 'personCardProvider',
     );
 
+/// Every tournament with its «major» mark (T17).
+final operatorTournamentsProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(operatorRepositoryProvider).tournaments(),
+  name: 'operatorTournamentsProvider',
+);
+
 /// After a change: every list and card is read again.
 void invalidateOperatorData(WidgetRef ref) {
   ref
@@ -51,9 +61,49 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(pendingCountProvider)
     ..invalidate(peopleSearchProvider)
     ..invalidate(personCardProvider)
+    ..invalidate(operatorTournamentsProvider)
     ..invalidate(participantListsProvider)
-    ..invalidate(participantListProvider);
+    ..invalidate(participantListProvider)
+    ..invalidate(tournamentSetupProvider)
+    ..invalidate(consoleTournamentsProvider)
+    ..invalidate(consoleCompetitionProvider)
+    ..invalidate(consoleQueueProvider);
 }
+
+/// Tournaments whose console the signed-in person may open (T22 part 2).
+final consoleTournamentsProvider =
+    FutureProvider.autoDispose<OpResult<List<ConsoleTournament>>>(
+      (ref) => ref
+          .watch(consoleRepositoryProvider)
+          .tournaments(languageCode: _language(ref)),
+      name: 'consoleTournamentsProvider',
+    );
+
+final consoleCompetitionProvider = FutureProvider.autoDispose
+    .family<OpResult<ConsoleCompetition>, String>(
+      (ref, id) => ref
+          .watch(consoleRepositoryProvider)
+          .competition(id, languageCode: _language(ref)),
+      name: 'consoleCompetitionProvider',
+    );
+
+/// What waits for the head judge in one programme (T22 part 5).
+final consoleQueueProvider = FutureProvider.autoDispose
+    .family<OpResult<ConsoleQueue>, String>(
+      (ref, id) => ref
+          .watch(consoleRepositoryProvider)
+          .queue(id, languageCode: _language(ref)),
+      name: 'consoleQueueProvider',
+    );
+
+/// The constructor's view of one tournament (T22).
+final tournamentSetupProvider = FutureProvider.autoDispose
+    .family<OpResult<TournamentSetup>, String>(
+      (ref, id) => ref
+          .watch(setupRepositoryProvider)
+          .setup(id, languageCode: _language(ref)),
+      name: 'tournamentSetupProvider',
+    );
 
 final participantListsProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(participantListsRepositoryProvider).lists(),

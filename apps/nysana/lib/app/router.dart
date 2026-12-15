@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nysana_id/nysana_id.dart';
 
 import '../features/home/home_screen.dart';
+import '../features/judge/judge.dart';
 import '../features/league/league_screen.dart';
 import '../features/profile/add_ward_screen.dart';
 import '../features/profile/claim_screen.dart';
@@ -48,8 +49,12 @@ import 'shell_scaffold.dart';
 ///   (a person's public page by Nysana ID number) and `/c/:code` (taking a
 ///   profile with the claim code of an accreditation card).
 ///
+/// * Judge mode (T22), outside the shell: `/judge` («Судейство») and
+///   `/judge/:assignment/:competition` («Мои мишени», with the bracket)
+///   and `/judge/:assignment/:competition/match/:match` (one match).
+///
 /// Every route is open to a guest; nothing routes on the session. Reserved,
-/// not used yet: `/t`, `/a`, `/judge`, and the `/me` children of later
+/// not used yet: `/t`, `/a`, and the `/me` children of later
 /// tasks. App routes never use the auth callback's query names (`code`,
 /// `access_token`, `error`, …).
 GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
@@ -223,6 +228,29 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       ],
     ),
     GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+    GoRoute(
+      path: '/judge',
+      builder: (_, _) => const JudgeHomeScreen(),
+      routes: [
+        GoRoute(
+          path: ':assignment/:competition',
+          builder: (_, state) => JudgeTargetsScreen(
+            assignmentId: state.pathParameters['assignment']!,
+            competitionId: state.pathParameters['competition']!,
+          ),
+          routes: [
+            GoRoute(
+              path: 'match/:match',
+              builder: (_, state) => JudgeMatchScreen(
+                assignmentId: state.pathParameters['assignment']!,
+                competitionId: state.pathParameters['competition']!,
+                matchId: state.pathParameters['match']!,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
     // The QR or code of a club: ask to join it (T32).
     GoRoute(
       path: '/club/join/:code',

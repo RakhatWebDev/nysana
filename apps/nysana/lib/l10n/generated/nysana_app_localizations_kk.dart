@@ -400,6 +400,18 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
       'Адам профилін өзі жүргізе алатын кезде, Nysana Live-қа кіріп, өзін аты бойынша тауып, «Бұл мен» түймесін бассын. Платформа әкімшісі өтінімді тексеріп, профильді береді — сонда ол сіздің тізіміңізден жоғалады.';
 
   @override
+  String wardHandoverHelp(String name) {
+    return '$name 18-ге толды. Профильді беріңіз: өз телефонында Nysana Live-қа кіріп, кодты сканерлесін. Нөмірі, нәтижелері мен тарихы сақталады, профиль оның өзінікі болады, ал сіз оны басқармайсыз.';
+  }
+
+  @override
+  String get wardHandoverShowCode => 'Кодты көрсету';
+
+  @override
+  String get wardHandoverCodeHelp =>
+      'Код бір рет қолданылады. Жаңа код бұрынғысын жояды.';
+
+  @override
   String get addWardTitle => 'Жаңа профиль';
 
   @override
@@ -1519,4 +1531,358 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get compResultTitle => 'Жарыс қорытындысы';
+
+  @override
+  String get trainingMarksButton => 'Нысанада белгілеу';
+
+  @override
+  String trainingMarksCount(int n, int total) {
+    return '$total ішінен $n белгіленді';
+  }
+
+  @override
+  String get trainingMarksTitle => 'Жебелер қайда тиді';
+
+  @override
+  String get trainingMarksHelp =>
+      'Әр жебе тиген жерді басыңыз. «Тимеді» — орны көрінбесе.';
+
+  @override
+  String get trainingMarksMiss => 'Тимеді';
+
+  @override
+  String get trainingMarksUndo => 'Болдырмау';
+
+  @override
+  String get trainingMarksDone => 'Дайын';
+
+  @override
+  String get trainingMarksClear => 'Белгілерді өшіру';
+
+  @override
+  String get trainingGroupingTitle => 'Топтау';
+
+  @override
+  String trainingGroupingFew(int n, int min) {
+    return 'Белгі әзірге аз: $min ішінен $n. Сериялардағы жебелерді белгілеңіз.';
+  }
+
+  @override
+  String get trainingGroupingCentre => 'Ортасына жинақы';
+
+  @override
+  String trainingGroupingOff(String direction) {
+    return 'Жебе жиі $direction кетеді';
+  }
+
+  @override
+  String trainingGroupingStats(int points, int misses) {
+    return 'Белгі: $points · орны жоқ тимеген: $misses';
+  }
+
+  @override
+  String get trainingDirUp => 'жоғары';
+
+  @override
+  String get trainingDirUpRight => 'жоғары және оңға';
+
+  @override
+  String get trainingDirRight => 'оңға';
+
+  @override
+  String get trainingDirDownRight => 'төмен және оңға';
+
+  @override
+  String get trainingDirDown => 'төмен';
+
+  @override
+  String get trainingDirDownLeft => 'төмен және солға';
+
+  @override
+  String get trainingDirLeft => 'солға';
+
+  @override
+  String get trainingDirUpLeft => 'жоғары және солға';
+
+  @override
+  String get trainingPhotoButton => 'Нысана суреті';
+
+  @override
+  String get trainingPhotoTaken => 'Сурет түсірілді · қайта түсіру';
+
+  @override
+  String get trainingPhotoRetake => 'Қайта түсіру';
+
+  @override
+  String get trainingPhotoRemove => 'Суретті өшіру';
+
+  @override
+  String get trainingPhotoTooBig => 'Сурет тым үлкен, қайталап көріңіз';
+
+  @override
+  String get trainingPhotoNotYet => 'Сурет әлі жүктелген жоқ';
+
+  @override
+  String get judgeTitle => 'Төрешілік';
+
+  @override
+  String get judgeEmpty => 'Төрешілік тағайындаулары жоқ';
+
+  @override
+  String get judgeEmptyHint =>
+      'Төрешілерді нысаналарға ұйымдастырушы турнир конструкторында тағайындайды.';
+
+  @override
+  String judgeTargets(String targets) {
+    return 'Нысаналар: $targets';
+  }
+
+  @override
+  String get judgeNoPrograms => 'Тағайындауда әзірге бағдарлама жоқ.';
+
+  @override
+  String judgeArchersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Нысаналарыңызда $count мерген',
+      zero: 'Нысаналарыңызда ешкім жоқ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get judgeStageStarted => 'Жүріп жатыр';
+
+  @override
+  String get judgeStageWaiting => 'Басталмаған';
+
+  @override
+  String get judgeStageClosed => 'Жабық';
+
+  @override
+  String get judgeEndNotSent => 'Жіберілмеген';
+
+  @override
+  String get judgeEndSent => 'Жіберілді, ресми емес';
+
+  @override
+  String get judgeEndConfirmed => 'Сервер қабылдады';
+
+  @override
+  String get judgeEndPublished => 'Жарияланды';
+
+  @override
+  String get judgeEndQuarantined => 'Бас төрешінің тексеруінде';
+
+  @override
+  String get judgeEndRejected => 'Қабылданбады';
+
+  @override
+  String get judgeEndConflict => 'Басқа жазбамен қайшылық';
+
+  @override
+  String get judgeEndHeadJudge => 'Бас төреші керек';
+
+  @override
+  String get judgeEndDiverged => 'Сервермен сәйкес емес';
+
+  @override
+  String get judgeErrOffline =>
+      'Байланыс жоқ. Жұмыс телефон желіде болғанда басталады; кейін енгізілген айналымдар телефонда сақталады.';
+
+  @override
+  String get judgeErrWeb =>
+      'Айналымдар Android қосымшасында енгізіледі; сайтта тек нысаналар көрінеді.';
+
+  @override
+  String get judgeErrNotAssigned =>
+      'Сіз енді бұл нысаналарға тағайындалмағансыз. Бас төрешіге хабарласыңыз.';
+
+  @override
+  String get judgeErrEnded => 'Турнир аяқталды.';
+
+  @override
+  String get judgeErrUpdate =>
+      'Бұл турнирде төрешілік ету үшін қосымшаны жаңартыңыз.';
+
+  @override
+  String get judgeErrDeviceRevoked =>
+      'Бас төреші бұл телефонды кері шақырды. Енгізу жабық.';
+
+  @override
+  String get judgeErrLeaseRevoked =>
+      'Бас төреші жұмысыңызды аяқтады. Енгізу жабық.';
+
+  @override
+  String get judgeErrSignedOut => 'Қайта кіріңіз.';
+
+  @override
+  String judgeErrOther(String code) {
+    return 'Бастау мүмкін болмады: $code';
+  }
+
+  @override
+  String get judgeNotFound => 'Бұл тағайындау енді жоқ';
+
+  @override
+  String get judgeMyTargets => 'Менің нысаналарым';
+
+  @override
+  String get judgeSyncNow => 'Қазір жіберу';
+
+  @override
+  String judgeEndsFormat(int ends, int arrows) {
+    return '$ends айналым × $arrows жебе';
+  }
+
+  @override
+  String judgeUnsent(int count) {
+    return '$count айналым жіберуді күтуде';
+  }
+
+  @override
+  String get judgeStartHint =>
+      'Осы телефонда жұмысты бастаңыз: ол сіздің құрылғыңыз болады, бас төреші айналымдарды кім енгізетінін көреді.';
+
+  @override
+  String get judgeStartWork => 'Жұмысты бастау';
+
+  @override
+  String get judgeStageNotStartedHint =>
+      'Бас төреші кезеңді әлі бастамады. Жаңарту үшін төмен тартыңыз.';
+
+  @override
+  String get judgeStageClosedHint => 'Бұл кезеңде енгізу жабық.';
+
+  @override
+  String judgeTarget(int no) {
+    return 'Нысана $no';
+  }
+
+  @override
+  String judgeTotal(int total) {
+    return 'Барлығы $total';
+  }
+
+  @override
+  String judgeTapToEnter(int end) {
+    return '$end-айналымды енгізу үшін басыңыз';
+  }
+
+  @override
+  String judgeEndProblem(int end, String status) {
+    return '$end-айналым: $status';
+  }
+
+  @override
+  String judgeEndOf(int end, int ends) {
+    return '$ends айналымның $end-і';
+  }
+
+  @override
+  String judgeArrow(int n) {
+    return '$n-жебе';
+  }
+
+  @override
+  String get judgeMiss => 'Тимеді';
+
+  @override
+  String get judgeHit => 'Тиді';
+
+  @override
+  String get judgeSaveEnd => 'Айналымды жазу';
+
+  @override
+  String judgeProfileHint(int count) {
+    return '$count турнир: нысаналарыңыз және айналымдарды енгізу';
+  }
+
+  @override
+  String get judgeReasonRestart =>
+      'жұмысты қайта бастап, айналымды қайта енгізіңіз';
+
+  @override
+  String get judgeBracket => 'Тор';
+
+  @override
+  String get judgeBracketWaiting => 'Бас төреші торды әлі құрған жоқ.';
+
+  @override
+  String get judgeBracketEmpty =>
+      'Екі садақшысы бар сайыс әлі жоқ. Жаңарту үшін төмен тартыңыз.';
+
+  @override
+  String get judgeRoundFinal => 'Финал';
+
+  @override
+  String get judgeRoundThird => '3-орын үшін';
+
+  @override
+  String judgeRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get judgeMatchPending => 'күтуде';
+
+  @override
+  String get judgeMatchInProgress => 'жүріп жатыр';
+
+  @override
+  String get judgeMatchDecided => 'аяқталды';
+
+  @override
+  String get judgeMatch => 'Сайыс';
+
+  @override
+  String judgeRoundN(int n) {
+    return '$n-раунд';
+  }
+
+  @override
+  String judgeShootoffPhase(int n) {
+    return '$n-қайта ату';
+  }
+
+  @override
+  String get judgeClosestJudged =>
+      'Тең: ортаға кім жақын екенін бас төреші пультте шешеді.';
+
+  @override
+  String get judgeClosestMm =>
+      'Ортаға жақын: әрқайсысының ортаға дейінгі қашықтығын мм-мен енгізіңіз.';
+
+  @override
+  String judgeMm(int mm) {
+    return '$mm мм';
+  }
+
+  @override
+  String get judgeMmLabel => 'Ортаға дейінгі қашықтық, мм';
+
+  @override
+  String get judgeSave => 'Жазу';
+
+  @override
+  String get judgeCompleteMatch => 'Сайысты аяқтау';
+
+  @override
+  String get judgeCompleteHint =>
+      'Жеңімпаз анықталды. Сайыс торға өтуі үшін оны аяқтаңыз.';
+
+  @override
+  String judgeMatchWinner(String name) {
+    return 'Жеңімпаз: $name';
+  }
+
+  @override
+  String get judgeMatchCompleted => 'Сайыс аяқталды.';
+
+  @override
+  String get judgeWholeProgram => 'Бүкіл бағдарлама';
+
+  @override
+  String get judgeSum => 'Жиыны';
 }

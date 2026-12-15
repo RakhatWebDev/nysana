@@ -31,5 +31,7 @@ export 'src/training/match.dart';
 export 'src/training/club_comp.dart';
 export 'src/training/routine.dart';
 export 'src/training/virtual_opponent.dart';
+export 'src/training/marks.dart';
+export 'src/training/photos.dart';
 export 'src/training/targets.dart';
 export 'src/training/progress.dart';

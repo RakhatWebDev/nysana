@@ -88,6 +88,16 @@ final class SupabaseProfileRepository implements ProfileRepository {
   });
 
   @override
+  Future<RegistryResult<String>> issueHandoverCode(String personId) =>
+      _signedIn(() async {
+        final code = await _client.rpc<String>(
+          'manager_issue_handover_code',
+          params: {'p_person': personId},
+        );
+        return RegistryOk<String>(code);
+      });
+
+  @override
   Future<RegistryResult<void>> setPublic(String personId, bool published) =>
       _signedIn(() async {
         await retried<void>(

@@ -9,8 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'data/console_repository.dart';
 import 'data/operator_repository.dart';
 import 'data/participant_lists_repository.dart';
+import 'data/setup_repository.dart';
 import 'data/supabase_operator_repository.dart';
 import 'data/unconfigured_operator_repository.dart';
 import 'shared/config.dart';
@@ -70,6 +72,12 @@ Future<void> main() async {
               onError: log,
             ),
           ),
+          setupRepositoryProvider.overrideWithValue(
+            SupabaseSetupRepository(Supabase.instance.client, onError: log),
+          ),
+          consoleRepositoryProvider.overrideWithValue(
+            SupabaseConsoleRepository(Supabase.instance.client, onError: log),
+          ),
         ] else ...[
           idRepositoryProvider.overrideWithValue(
             const UnconfiguredIdRepository(),
@@ -79,6 +87,12 @@ Future<void> main() async {
           ),
           participantListsRepositoryProvider.overrideWithValue(
             const UnconfiguredParticipantListsRepository(),
+          ),
+          setupRepositoryProvider.overrideWithValue(
+            const UnconfiguredSetupRepository(),
+          ),
+          consoleRepositoryProvider.overrideWithValue(
+            const UnconfiguredConsoleRepository(),
           ),
         ],
       ],

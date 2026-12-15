@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'model.dart';
 
 /// Локальная копия дневника тренировок (T14). Данные каждого владельца
@@ -59,6 +61,14 @@ abstract interface class TrainingStore {
   /// Стирает всё владельца (выход из аккаунта с удалением данных).
   Future<void> purgeOwner(String ownerId);
 
+  /// Снимок мишени, ещё не отправленный на сервер (T20).
+  Future<void> putPhoto(String ownerId, String path, Uint8List bytes);
+  Future<Uint8List?> photo(String ownerId, String path);
+
+  /// Пути снимков, которые ждут отправки.
+  Future<List<String>> photoPaths(String ownerId);
+  Future<void> dropPhoto(String ownerId, String path);
+
   Future<void> close();
 }
 
@@ -93,6 +103,7 @@ final class MemoryTrainingStore implements TrainingStore {
   final _cursor = <String, int>{};
   final _offset = <String, Duration>{};
   final _seen = <String, String>{};
+  final _photos = <String, Map<String, Uint8List>>{};
 
   Map<String, TrainingRow> _of(String owner, TrainingTable t) =>
       (_rows[owner] ??= {})[t] ??= {};
@@ -185,11 +196,29 @@ final class MemoryTrainingStore implements TrainingStore {
 
   @override
   Future<void> purgeOwner(String ownerId) async {
+    _photos.remove(ownerId);
     _rows.remove(ownerId);
     _cursor.remove(ownerId);
     _seen.remove(ownerId);
     _offset.remove(ownerId);
   }
+
+  @override
+  Future<void> putPhoto(String ownerId, String path, Uint8List bytes) async =>
+      (_photos[ownerId] ??= {})[path] = bytes;
+
+  @override
+  Future<Uint8List?> photo(String ownerId, String path) async =>
+      _photos[ownerId]?[path];
+
+  @override
+  Future<List<String>> photoPaths(String ownerId) async => [
+    ...?_photos[ownerId]?.keys,
+  ];
+
+  @override
+  Future<void> dropPhoto(String ownerId, String path) async =>
+      _photos[ownerId]?.remove(path);
 
   @override
   Future<void> close() async {}

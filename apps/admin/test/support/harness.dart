@@ -7,17 +7,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_admin/app/app.dart';
 import 'package:nysana_admin/app/router.dart';
+import 'package:nysana_admin/data/console_repository.dart';
 import 'package:nysana_admin/data/operator_repository.dart';
 import 'package:nysana_admin/data/operator_types.dart';
 import 'package:nysana_admin/data/participant_lists_repository.dart';
+import 'package:nysana_admin/data/setup_repository.dart';
 import 'package:nysana_admin/shared/config.dart';
 import 'package:nysana_admin/shared/files/file_access.dart';
 import 'package:nysana_admin/shared/preferences.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_console_repository.dart';
 import 'fake_operator_repository.dart';
 import 'fake_participant_lists.dart';
+import 'fake_setup_repository.dart';
 
 const testConfig = AppConfig(
   apiUrl: 'http://127.0.0.1:54321',
@@ -40,6 +44,8 @@ Future<GoRouter> pumpAdmin(
   AppConfig config = testConfig,
   ParticipantListsRepository? lists,
   FileAccess? files,
+  SetupRepository? setup,
+  ConsoleRepository? console,
   bool settle = true,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -64,6 +70,12 @@ Future<GoRouter> pumpAdmin(
           lists ?? FakeParticipantListsRepository(),
         ),
         fileAccessProvider.overrideWithValue(files ?? FakeFileAccess()),
+        setupRepositoryProvider.overrideWithValue(
+          setup ?? FakeSetupRepository(),
+        ),
+        consoleRepositoryProvider.overrideWithValue(
+          console ?? FakeConsoleRepository(),
+        ),
         routerProvider.overrideWith((ref) {
           router = createRouter(initialLocation: location);
           ref.onDispose(router.dispose);
