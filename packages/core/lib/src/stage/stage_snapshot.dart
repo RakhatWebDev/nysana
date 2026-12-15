@@ -5,6 +5,7 @@ import '../formats/param_error.dart';
 import '../formats/registry.dart';
 import '../formats/team_params.dart';
 import 'elimination.dart';
+import 'league.dart';
 import 'qualification.dart';
 
 /// Сборка снимка этапа для свёртки — общая для воркера и клиента
@@ -67,9 +68,16 @@ QualificationSnapshot qualificationSnapshotOf({
 }) {
   final discipline = _disciplineParams(stageId, disciplineParams);
   final bracket = discipline.bracket;
+  final qualification = discipline.qualificationOrNull;
+  if (qualification == null) {
+    throw StageSnapshotError(
+      stageId,
+      'discipline params have no qualification stage',
+    );
+  }
   return QualificationSnapshot(
     stageId: stageId,
-    params: discipline.qualification,
+    params: qualification,
     entryIds: fieldEntryIds,
     advanceCount: bracket?.size.resolve(fieldEntryIds.length),
     dsqEffect: bracket?.dsqEffect ?? DsqEffect.annulAll,
@@ -132,4 +140,47 @@ List<String?> _startedSeeds(Iterable<Event> events) {
     }
   }
   return const [];
+}
+
+/// Снимок кругового этапа лиги: параметры, порядок участников из
+/// действующего `stage.started` среди [events] (он задаёт расписание),
+/// матчи этапа по (тур, позиция).
+LeagueSnapshot leagueSnapshotOf({
+  required String stageId,
+  required Map<String, Object?> disciplineParams,
+  required List<StageMatch> matches,
+  required Iterable<Event> events,
+}) {
+  final discipline = _disciplineParams(stageId, disciplineParams);
+  final league = discipline.league;
+  if (league == null) {
+    throw StageSnapshotError(stageId, 'discipline params have no league stage');
+  }
+  final entries = <String>[];
+  for (final e in events) {
+    if (e.type == 'stage.started') {
+      for (final x in (e.payload['entries']! as List)) {
+        entries.add((x! as Map)['entry_id']! as String);
+      }
+      break;
+    }
+  }
+  final places = <String, (int, int)>{};
+  final seen = <(int, int)>{};
+  for (final m in matches) {
+    if (m.kind != 'main' || !seen.add((m.round, m.position))) {
+      throw StageSnapshotError(
+        stageId,
+        'league match table is broken at round ${m.round} position '
+        '${m.position}',
+      );
+    }
+    places[m.matchId] = (m.round, m.position);
+  }
+  return LeagueSnapshot(
+    stageId: stageId,
+    params: league,
+    entries: entries,
+    matches: places,
+  );
 }

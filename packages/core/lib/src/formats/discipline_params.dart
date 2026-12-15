@@ -1,5 +1,6 @@
 import '../schema/field_spec.dart';
 import 'bracket_params.dart';
+import 'league_params.dart';
 import 'param_error.dart';
 import 'qualification_params.dart';
 
@@ -21,6 +22,9 @@ const ObjectSpec disciplineSpec = ObjectSpec(
         'bracket.single_elimination@1': ObjectSpec(
           required: {'params': bracketSpec},
         ),
+        'league.round_robin@1': ObjectSpec(
+          required: {'params': roundRobinSpec},
+        ),
       }),
       minItems: 1,
       maxItems: 2,
@@ -28,15 +32,46 @@ const ObjectSpec disciplineSpec = ObjectSpec(
   },
 );
 
-/// Конвейер этапов дисциплины (§4.1). v1: квалификация, опционально сетка.
+/// Конвейер этапов дисциплины (§4.1). v1: квалификация, опционально сетка;
+/// либо один круговой этап лиги (T23, спец. §5.2) — тогда [qualification]
+/// пуст, а [league] задан.
 final class DisciplineParams {
-  final QualificationParams qualification;
+  /// Квалификация; null — у лиги её нет.
+  final QualificationParams? qualificationOrNull;
   final BracketParams? bracket;
-  const DisciplineParams({required this.qualification, this.bracket});
+  final RoundRobinParams? league;
+  const DisciplineParams({
+    QualificationParams? qualification,
+    this.bracket,
+    this.league,
+  }) : qualificationOrNull = qualification;
+
+  /// Квалификация дисциплины с квалификацией (все, кроме лиги).
+  QualificationParams get qualification =>
+      qualificationOrNull ??
+      (throw StateError('league discipline has no qualification stage'));
 
   static DisciplineParams parse(Map<String, Object?> j, List<ParamError> out) {
     final stages = (j['stages'] as List).cast<Map<String, Object?>>();
     final first = stages.first;
+    if (first['format'] == 'league.round_robin@1') {
+      if (stages.length > 1) {
+        out.add(
+          const ParamError(
+            r'$.stages',
+            'semantic',
+            'a league has exactly one stage',
+          ),
+        );
+      }
+      return DisciplineParams(
+        league: RoundRobinParams.parse(
+          first['params'] as Map<String, Object?>,
+          r'$.stages[0].params',
+          out,
+        ),
+      );
+    }
     if (first['format'] != 'qualification.ends@1') {
       out.add(
         const ParamError(
@@ -92,18 +127,6 @@ final class DisciplineParams {
             out,
           )
         : null;
-    return DisciplineParams(
-      qualification:
-          qual ??
-          const QualificationParams(
-            ends: 1,
-            arrowsPerEnd: 1,
-            arrowValues: [0],
-            input: 'per_arrow',
-            entryMode: 'single',
-            tiebreak: [TotalTb()],
-          ),
-      bracket: bracket,
-    );
+    return DisciplineParams(qualification: qual, bracket: bracket);
   }
 }

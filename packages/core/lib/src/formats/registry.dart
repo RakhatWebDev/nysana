@@ -21,9 +21,10 @@ ParamsResult<T> _parse<T>(
 
 /// Основная проверка параметров дисциплины (§4.4): схема, затем смысл.
 ParamsResult<DisciplineParams> parseDisciplineParams(Object? json) {
-  // match.sets@1 — функция после v1: её параметры ещё не описаны (в схеме —
-  // пустой объект), и настоящая конфигурация сетов получила бы ошибку
-  // схемы раньше понятного `not_enabled_in_v1`. Отвечаем им сразу.
+  // match.sets@1 в сетке — функция после v1 (нет правил перестрелки для
+  // сетов): настоящая конфигурация сетов получила бы ошибку схемы раньше
+  // понятного `not_enabled_in_v1`. Отвечаем им сразу. В лиге
+  // (league.round_robin@1) match.sets@1 — её собственный формат матча.
   final sets = _matchSetsPaths(json);
   if (sets.isNotEmpty) {
     return ParamsInvalid([
@@ -40,7 +41,10 @@ List<String> _matchSetsPaths(Object? json) {
   if (stages is! List) return const [];
   return [
     for (var i = 0; i < stages.length; i++)
-      if (stages[i] case {'params': {'match': {'format': 'match.sets@1'}}})
+      if (stages[i] case {
+        'format': 'bracket.single_elimination@1',
+        'params': {'match': {'format': 'match.sets@1'}},
+      })
         '\$.stages[$i].params.match.format',
   ];
 }

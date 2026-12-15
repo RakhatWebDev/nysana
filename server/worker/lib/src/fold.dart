@@ -36,6 +36,13 @@ ProjectionSet foldStage(
         computedAtStageEventNo,
         coreVersion,
       ),
+      LeagueSnap() => _foldLeague(
+        snap,
+        own,
+        computedAtSeq,
+        computedAtStageEventNo,
+        coreVersion,
+      ),
       AggregateSnap() => _foldAggregate(
         snap,
         own,
@@ -201,6 +208,101 @@ ProjectionSet _foldElimination(
   }
 
   return ProjectionSet(tables: tables);
+}
+
+/// Лига (T23): счёт подходов, матчи с туром и мишенью, таблица в
+/// `proj_standing` (`total` — очки, `tiebreak` — ЖПС, ТОС, В/Н/П) и, когда
+/// все матчи сыграны, итоговые места программы.
+ProjectionSet _foldLeague(
+  LeagueSnap snap,
+  List<StoredEvent> own,
+  int computedAtSeq,
+  int computedAtStageEventNo,
+  String coreVersion,
+) {
+  final state = foldLeague(snap.core, [for (final e in own) e.toCoreEvent()]);
+  return ProjectionSet(
+    tables: {
+      'proj_stage_status': [
+        _stageStatusRow(
+          stageId: snap.stageId,
+          flags: state.flags,
+          error: null,
+          computedAtSeq: computedAtSeq,
+          computedAtStageEventNo: computedAtStageEventNo,
+          coreVersion: coreVersion,
+        ),
+      ],
+      'proj_unit_score': _unitScoreRows(
+        ledger: state.ledger,
+        flags: state.flags,
+        unitIds: _unitIdsBySubject(own),
+        computedAtSeq: computedAtSeq,
+        coreVersion: coreVersion,
+      ),
+      'proj_match': [
+        for (final m in state.matches)
+          {
+            'match_id': m.matchId,
+            'entry1': m.fixture.entry1,
+            'entry2': m.fixture.entry2,
+            'state': m.toJson(),
+            'status': m.status,
+            'winner_entry': switch (m.winnerSide) {
+              1 => m.fixture.entry1,
+              2 => m.fixture.entry2,
+              _ => null,
+            },
+            'live': m.status == 'in_progress' ? _liveEnd(m) : null,
+            'computed_at_seq': computedAtSeq,
+            'core_version': coreVersion,
+          },
+      ],
+      'proj_standing': [
+        for (final r in state.standing)
+          {
+            'stage_id': snap.stageId,
+            'entry_id': r.entryId,
+            'rank': r.place,
+            'total': r.points,
+            'tiebreak': {
+              'sets': r.sets,
+              'hits': r.hits,
+              'wins': r.wins,
+              'draws': r.draws,
+              'losses': r.losses,
+              'played': r.played,
+            },
+            'tie_group': null,
+            'qualified': false,
+            'seed': null,
+            'computed_at_seq': computedAtSeq,
+            'core_version': coreVersion,
+          },
+      ],
+      'proj_final_ranking': state.finished
+          ? [
+              for (final r in state.standing)
+                {
+                  'competition_id': snap.competitionId,
+                  'entry_id': r.entryId,
+                  'place': r.place,
+                  'computed_at_seq': computedAtSeq,
+                  'core_version': coreVersion,
+                },
+            ]
+          : const [],
+    },
+  );
+}
+
+/// Текущий подход идущего матча лиги: сыгранные обеими сторонами плюс один.
+Map<String, Object?> _liveEnd(LeagueMatchState m) {
+  var done = 0;
+  for (var i = 0; i < m.ends1.length; i++) {
+    if (m.ends1[i] != null && m.ends2[i] != null) done++;
+  }
+  return {'round': done + 1};
 }
 
 ProjectionSet _foldAggregate(
