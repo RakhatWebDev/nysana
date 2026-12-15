@@ -5,9 +5,10 @@ import 'package:nysana_ui/nysana_ui.dart';
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/judge_work.dart';
 
-/// The qualification stage's state for the judge.
+/// The programme's state for the judge: the bracket's once it is built,
+/// else the qualification's.
 Widget stageChip(NysanaAppLocalizations l10n, JudgeProgram p) =>
-    switch (p.phase) {
+    switch (_phaseOf(p)) {
       JudgePhase.scoring => StatusChip(
         label: l10n.judgeStageStarted,
         kind: StatusKind.success,
@@ -54,4 +55,27 @@ String judgeErrorText(NysanaAppLocalizations l10n, String code) =>
       'lease_revoked' => l10n.judgeErrLeaseRevoked,
       'signed_out' => l10n.judgeErrSignedOut,
       _ => l10n.judgeErrOther(code),
+    };
+
+JudgePhase _phaseOf(JudgeProgram p) {
+  final b = p.bracket;
+  return b != null && b.phase != JudgePhase.waiting ? b.phase : p.phase;
+}
+
+/// «Финал», «1/2», «1/4», … or «За 3 место».
+String judgeRoundName(
+  NysanaAppLocalizations l10n,
+  JudgeBracket b,
+  JudgeBracketMatch m,
+) {
+  if (m.kind == 'third') return l10n.judgeRoundThird;
+  final fromEnd = b.bracketRounds - m.round;
+  return fromEnd <= 0 ? l10n.judgeRoundFinal : l10n.judgeRoundOf(1 << fromEnd);
+}
+
+String judgeMatchStatus(NysanaAppLocalizations l10n, String status) =>
+    switch (status) {
+      'in_progress' => l10n.judgeMatchInProgress,
+      'decided' => l10n.judgeMatchDecided,
+      _ => l10n.judgeMatchPending,
     };

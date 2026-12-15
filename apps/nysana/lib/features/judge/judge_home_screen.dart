@@ -70,7 +70,9 @@ class _AssignmentCard extends StatelessWidget {
           Text(assignment.nameIn(language), style: text.titleMedium),
           const SizedBox(height: NysanaSpacing.xs),
           Text(
-            l10n.judgeTargets(assignment.targets.join(', ')),
+            assignment.targets.isEmpty
+                ? l10n.judgeWholeProgram
+                : l10n.judgeTargets(assignment.targets.join(', ')),
             style: text.bodyMedium,
           ),
           const SizedBox(height: NysanaSpacing.sm),

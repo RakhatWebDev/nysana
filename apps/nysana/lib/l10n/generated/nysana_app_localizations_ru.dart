@@ -1839,4 +1839,87 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   @override
   String get judgeReasonRestart =>
       'начните работу снова и введите подход ещё раз';
+
+  @override
+  String get judgeBracket => 'Сетка';
+
+  @override
+  String get judgeBracketWaiting => 'Главный судья ещё не построил сетку.';
+
+  @override
+  String get judgeBracketEmpty =>
+      'Пока нет матчей с двумя лучниками. Потяните вниз, чтобы обновить.';
+
+  @override
+  String get judgeRoundFinal => 'Финал';
+
+  @override
+  String get judgeRoundThird => 'За 3 место';
+
+  @override
+  String judgeRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get judgeMatchPending => 'ждёт';
+
+  @override
+  String get judgeMatchInProgress => 'идёт';
+
+  @override
+  String get judgeMatchDecided => 'завершён';
+
+  @override
+  String get judgeMatch => 'Матч';
+
+  @override
+  String judgeRoundN(int n) {
+    return 'Раунд $n';
+  }
+
+  @override
+  String judgeShootoffPhase(int n) {
+    return 'Перестрелка $n';
+  }
+
+  @override
+  String get judgeClosestJudged =>
+      'Ничья: кто ближе к центру, решает главный судья на пульте.';
+
+  @override
+  String get judgeClosestMm =>
+      'Ближе к центру: введите расстояние до центра у каждого в мм.';
+
+  @override
+  String judgeMm(int mm) {
+    return '$mm мм';
+  }
+
+  @override
+  String get judgeMmLabel => 'Расстояние до центра, мм';
+
+  @override
+  String get judgeSave => 'Записать';
+
+  @override
+  String get judgeCompleteMatch => 'Завершить матч';
+
+  @override
+  String get judgeCompleteHint =>
+      'Победитель определён. Завершите матч, чтобы он ушёл в сетку.';
+
+  @override
+  String judgeMatchWinner(String name) {
+    return 'Победитель: $name';
+  }
+
+  @override
+  String get judgeMatchCompleted => 'Матч завершён.';
+
+  @override
+  String get judgeWholeProgram => 'Вся программа';
+
+  @override
+  String get judgeSum => 'Сумма';
 }

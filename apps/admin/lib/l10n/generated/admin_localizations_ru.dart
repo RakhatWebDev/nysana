@@ -1138,4 +1138,103 @@ class AdminLocalizationsRu extends AdminLocalizations {
   String consoleProtestWindow(String time) {
     return 'Окно протестов открыто до $time: проверка возможна после него.';
   }
+
+  @override
+  String get consoleBracket => 'Сетка';
+
+  @override
+  String get bracketStepStart => 'Построить сетку';
+
+  @override
+  String get bracketHintStart =>
+      'Сетка строится по посеву квалификации и сразу стартует. После этого судьи вводят матчи.';
+
+  @override
+  String get bracketHintClose =>
+      'Судьи вводят матчи. Закрой ввод, когда все матчи завершены.';
+
+  @override
+  String bracketConfirmStart(int size) {
+    return 'Построить сетку на $size мест по посеву квалификации и начать? Перестроить её будет нельзя.';
+  }
+
+  @override
+  String get bracketBlockQualification => 'Сначала утверди квалификацию.';
+
+  @override
+  String get bracketBlockSeeds => 'Воркер ещё не посеял лучников. Он запущен?';
+
+  @override
+  String bracketBlockOpen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не завершено $count матчей.',
+      few: 'Не завершены $count матча.',
+      one: 'Не завершён $count матч.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bracketFinal => 'Финал';
+
+  @override
+  String get bracketThird => 'За 3 место';
+
+  @override
+  String bracketRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get bracketNoMatches => 'Пока нет матчей с двумя лучниками.';
+
+  @override
+  String get bracketStatusPending => 'ждёт';
+
+  @override
+  String get bracketStatusInProgress => 'идёт';
+
+  @override
+  String get bracketStatusDecided => 'завершён';
+
+  @override
+  String get bracketStatusVoid => 'пустой';
+
+  @override
+  String get bracketByShootoff => 'перестрелка';
+
+  @override
+  String get bracketByJudged => 'ближе к центру';
+
+  @override
+  String get bracketJudgedHint =>
+      'Ничья после раундов. Когда и стрелы перестрелки равны, выбери, кто ближе к центру:';
+
+  @override
+  String bracketJudgedConfirm(String name) {
+    return '$name выигрывает матч: ближе к центру. Записать?';
+  }
+
+  @override
+  String get bracketJudgedDone => 'Решение записано.';
+
+  @override
+  String get bracketComplete => 'Завершить матч';
+
+  @override
+  String bracketCompleteConfirm(String a, String b) {
+    return 'Завершить матч $a — $b? После этого его меняет только исправление.';
+  }
+
+  @override
+  String get bracketCompleteDone => 'Матч завершён.';
+
+  @override
+  String get setupWholeProgram => 'вся программа (сетка)';
+
+  @override
+  String get setupTargetsNone =>
+      'Мишени не выбраны: судья работает на всю программу и сам выбирает матчи сетки.';
 }

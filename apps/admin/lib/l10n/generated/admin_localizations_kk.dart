@@ -1139,4 +1139,102 @@ class AdminLocalizationsKk extends AdminLocalizations {
   String consoleProtestWindow(String time) {
     return 'Наразылық терезесі $time дейін ашық: тексеру одан кейін.';
   }
+
+  @override
+  String get consoleBracket => 'Тор';
+
+  @override
+  String get bracketStepStart => 'Торды құру';
+
+  @override
+  String get bracketHintStart =>
+      'Тор іріктеу орындары бойынша құрылып, бірден басталады. Содан кейін төрешілер сайыстарды енгізеді.';
+
+  @override
+  String get bracketHintClose =>
+      'Төрешілер сайыстарды енгізеді. Барлық сайыс аяқталғанда енгізуді жап.';
+
+  @override
+  String bracketConfirmStart(int size) {
+    return 'Іріктеу орындары бойынша $size орындық торды құрып, бастау керек пе? Оны қайта құру мүмкін емес.';
+  }
+
+  @override
+  String get bracketBlockQualification => 'Алдымен іріктеуді бекіт.';
+
+  @override
+  String get bracketBlockSeeds =>
+      'Воркер садақшыларды әлі орналастырмады. Ол іске қосылған ба?';
+
+  @override
+  String bracketBlockOpen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сайыс әлі аяқталмаған.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bracketFinal => 'Финал';
+
+  @override
+  String get bracketThird => '3-орын үшін';
+
+  @override
+  String bracketRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get bracketNoMatches => 'Екі садақшысы бар сайыс әлі жоқ.';
+
+  @override
+  String get bracketStatusPending => 'күтуде';
+
+  @override
+  String get bracketStatusInProgress => 'жүріп жатыр';
+
+  @override
+  String get bracketStatusDecided => 'аяқталды';
+
+  @override
+  String get bracketStatusVoid => 'бос';
+
+  @override
+  String get bracketByShootoff => 'қайта ату';
+
+  @override
+  String get bracketByJudged => 'ортаға жақын';
+
+  @override
+  String get bracketJudgedHint =>
+      'Раундтардан кейін тең. Қайта ату жебелері де тең болса, ортаға кім жақын екенін таңда:';
+
+  @override
+  String bracketJudgedConfirm(String name) {
+    return '$name сайыста жеңеді: ортаға жақын. Жазу керек пе?';
+  }
+
+  @override
+  String get bracketJudgedDone => 'Шешім жазылды.';
+
+  @override
+  String get bracketComplete => 'Сайысты аяқтау';
+
+  @override
+  String bracketCompleteConfirm(String a, String b) {
+    return '$a — $b сайысын аяқтау керек пе? Одан кейін тек түзету өзгертеді.';
+  }
+
+  @override
+  String get bracketCompleteDone => 'Сайыс аяқталды.';
+
+  @override
+  String get setupWholeProgram => 'бүкіл бағдарлама (тор)';
+
+  @override
+  String get setupTargetsNone =>
+      'Нысана таңдалмаған: төреші бүкіл бағдарламада жұмыс істеп, тор сайыстарын өзі таңдайды.';
 }

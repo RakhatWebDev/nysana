@@ -2397,5 +2397,63 @@
       }
     }
   },
-  "judgeReasonRestart": "start work again and re-enter the end"
+  "judgeReasonRestart": "start work again and re-enter the end",
+  "judgeBracket": "Bracket",
+  "judgeBracketWaiting": "The head judge hasn't built the bracket yet.",
+  "judgeBracketEmpty": "No match with two archers yet. Pull down to refresh.",
+  "judgeRoundFinal": "Final",
+  "judgeRoundThird": "Third place",
+  "judgeRoundOf": "1/{n}",
+  "@judgeRoundOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeMatchPending": "waiting",
+  "judgeMatchInProgress": "in progress",
+  "judgeMatchDecided": "finished",
+  "judgeMatch": "Match",
+  "judgeRoundN": "Round {n}",
+  "@judgeRoundN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeShootoffPhase": "Shoot-off {n}",
+  "@judgeShootoffPhase": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeClosestJudged": "Level: the head judge decides who is closest to centre, on the console.",
+  "judgeClosestMm": "Closest to centre: enter each archer's distance to centre in mm.",
+  "judgeMm": "{mm} mm",
+  "@judgeMm": {
+    "placeholders": {
+      "mm": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeMmLabel": "Distance to centre, mm",
+  "judgeSave": "Save",
+  "judgeCompleteMatch": "Finish the match",
+  "judgeCompleteHint": "The winner is known. Finish the match so it goes into the bracket.",
+  "judgeMatchWinner": "Winner: {name}",
+  "@judgeMatchWinner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeMatchCompleted": "The match is finished.",
+  "judgeWholeProgram": "Whole programme",
+  "judgeSum": "Total"
 }

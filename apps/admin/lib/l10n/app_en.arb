@@ -1063,5 +1063,137 @@
         "type": "String"
       }
     }
+  },
+  "consoleBracket": "Bracket",
+  "@consoleBracket": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStepStart": "Build the bracket",
+  "@bracketStepStart": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketHintStart": "The bracket is built from the qualification seeds and started at once. After that judges enter matches.",
+  "@bracketHintStart": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketHintClose": "Judges enter matches. Close entry when every match is finished.",
+  "@bracketHintClose": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketConfirmStart": "Build a bracket of {size} places from the qualification seeds and start it? It can't be rebuilt.",
+  "@bracketConfirmStart": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "bracketBlockQualification": "First certify the qualification.",
+  "@bracketBlockQualification": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketBlockSeeds": "The worker hasn't seeded the archers yet. Is it running?",
+  "@bracketBlockSeeds": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketBlockOpen": "{count, plural, =1{1 match is not finished yet.} other{{count} matches are not finished yet.}}",
+  "@bracketBlockOpen": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bracketFinal": "Final",
+  "@bracketFinal": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketThird": "Third place",
+  "@bracketThird": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketRoundOf": "1/{n}",
+  "@bracketRoundOf": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bracketNoMatches": "No match with two archers yet.",
+  "@bracketNoMatches": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusPending": "waiting",
+  "@bracketStatusPending": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusInProgress": "in progress",
+  "@bracketStatusInProgress": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusDecided": "finished",
+  "@bracketStatusDecided": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketStatusVoid": "empty",
+  "@bracketStatusVoid": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketByShootoff": "shoot-off",
+  "@bracketByShootoff": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketByJudged": "closest to centre",
+  "@bracketByJudged": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketJudgedHint": "Level after the rounds. When the shoot-off arrows are also level, pick who is closest to centre:",
+  "@bracketJudgedHint": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketJudgedConfirm": "{name} wins the match: closest to centre. Record it?",
+  "@bracketJudgedConfirm": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bracketJudgedDone": "The decision is recorded.",
+  "@bracketJudgedDone": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketComplete": "Finish the match",
+  "@bracketComplete": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "bracketCompleteConfirm": "Finish the match {a} — {b}? After that only a correction changes it.",
+  "@bracketCompleteConfirm": {
+    "description": "T22 part 4: bracket in the head judge console.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "bracketCompleteDone": "The match is finished.",
+  "@bracketCompleteDone": {
+    "description": "T22 part 4: bracket in the head judge console."
+  },
+  "setupWholeProgram": "whole programme (bracket)",
+  "@setupWholeProgram": {
+    "description": "T22 part 4: a judge of the whole programme."
+  },
+  "setupTargetsNone": "No target chosen: the judge works the whole programme and picks bracket matches.",
+  "@setupTargetsNone": {
+    "description": "T22 part 4: a judge of the whole programme."
   }
 }

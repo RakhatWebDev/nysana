@@ -459,7 +459,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           .where((p) => p.competitionId == a.competitionId)
           .firstOrNull;
       if (p == null) return '';
-      return '${_programName(p, lang, l10n)} · ${l10n.setupTargets(a.targets.join(', '))}';
+      return '${_programName(p, lang, l10n)} · '
+          '${a.targets.isEmpty ? l10n.setupWholeProgram : l10n.setupTargets(a.targets.join(', '))}';
     }
 
     return ListView(
@@ -554,6 +555,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   ],
                 ),
                 if (program!.targetCount == 0) Text(l10n.setupPlaceFirst),
+                if (targets.isEmpty) Text(l10n.setupTargetsNone),
               ],
             ],
           ),

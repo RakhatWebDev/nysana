@@ -1802,4 +1802,87 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   @override
   String get judgeReasonRestart =>
       'жұмысты қайта бастап, айналымды қайта енгізіңіз';
+
+  @override
+  String get judgeBracket => 'Тор';
+
+  @override
+  String get judgeBracketWaiting => 'Бас төреші торды әлі құрған жоқ.';
+
+  @override
+  String get judgeBracketEmpty =>
+      'Екі садақшысы бар сайыс әлі жоқ. Жаңарту үшін төмен тартыңыз.';
+
+  @override
+  String get judgeRoundFinal => 'Финал';
+
+  @override
+  String get judgeRoundThird => '3-орын үшін';
+
+  @override
+  String judgeRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get judgeMatchPending => 'күтуде';
+
+  @override
+  String get judgeMatchInProgress => 'жүріп жатыр';
+
+  @override
+  String get judgeMatchDecided => 'аяқталды';
+
+  @override
+  String get judgeMatch => 'Сайыс';
+
+  @override
+  String judgeRoundN(int n) {
+    return '$n-раунд';
+  }
+
+  @override
+  String judgeShootoffPhase(int n) {
+    return '$n-қайта ату';
+  }
+
+  @override
+  String get judgeClosestJudged =>
+      'Тең: ортаға кім жақын екенін бас төреші пультте шешеді.';
+
+  @override
+  String get judgeClosestMm =>
+      'Ортаға жақын: әрқайсысының ортаға дейінгі қашықтығын мм-мен енгізіңіз.';
+
+  @override
+  String judgeMm(int mm) {
+    return '$mm мм';
+  }
+
+  @override
+  String get judgeMmLabel => 'Ортаға дейінгі қашықтық, мм';
+
+  @override
+  String get judgeSave => 'Жазу';
+
+  @override
+  String get judgeCompleteMatch => 'Сайысты аяқтау';
+
+  @override
+  String get judgeCompleteHint =>
+      'Жеңімпаз анықталды. Сайыс торға өтуі үшін оны аяқтаңыз.';
+
+  @override
+  String judgeMatchWinner(String name) {
+    return 'Жеңімпаз: $name';
+  }
+
+  @override
+  String get judgeMatchCompleted => 'Сайыс аяқталды.';
+
+  @override
+  String get judgeWholeProgram => 'Бүкіл бағдарлама';
+
+  @override
+  String get judgeSum => 'Жиыны';
 }

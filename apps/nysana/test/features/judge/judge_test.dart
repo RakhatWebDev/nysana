@@ -87,6 +87,80 @@ final _work = [
   },
 ];
 
+Map<String, Object?> _bracketMatch(
+  String id, {
+  int round = 5,
+  String kind = 'main',
+  String? entry2 = 'e2',
+}) => {
+  'match_id': id,
+  'kind': kind,
+  'round': round,
+  'position': 1,
+  'entry1': 'e1',
+  'entry2': entry2,
+  'name1': 'Айдаров Нурлан',
+  'name2': entry2 == null ? '' : 'Беков Ерлан',
+  'status': 'in_progress',
+  'winner_entry': null,
+  'state': {'method': entry2 == null ? 'bye' : 'none'},
+};
+
+Map<String, Object?> _bracket({String phase = 'scoring'}) => {
+  'stage_id': 'bracket-c5',
+  'lifecycle': 'open',
+  'phase': phase,
+  'size': 32,
+  'params': {
+    'format': 'bracket.single_elimination@1',
+    'params': {
+      'match': {
+        'format': 'match.cumulative@1',
+        'params': {
+          'input': 'end_total',
+          'rounds': 3,
+          'arrows_per_round': 9,
+          'arrow_values': [0, 1],
+          'shootoff': [
+            {
+              'kind': 'arrows',
+              'arrows': 1,
+              'arrow_values': [0, 1],
+            },
+            {'kind': 'closest_to_center', 'measure': 'mm'},
+          ],
+        },
+      },
+    },
+  },
+  'matches': [
+    _bracketMatch('m-bye', round: 1, entry2: null),
+    _bracketMatch('m-final'),
+    _bracketMatch('m-third', kind: 'third'),
+  ],
+};
+
+final _programmeJudge = [
+  {
+    'assignment_id': 'a3',
+    'tournament_id': 't1',
+    'tournament_slug': 'cup',
+    'tournament_name': {'ru': 'Кубок Алматы'},
+    'starts_on': '2027-01-20',
+    'scope': {
+      'disciplines': ['qalqan'],
+      'categories': ['men'],
+    },
+    'targets': <int>[],
+    'competitions': [
+      {
+        ..._program(id: 'c5', input: 'end_total', phase: 'closed'),
+        'bracket': _bracket(),
+      },
+    ],
+  },
+];
+
 final class _Work implements JudgeWorkRepository {
   _Work(this.json);
   final Object? json;
@@ -148,6 +222,50 @@ final class _Desk implements JudgeDesk {
           ),
     },
   );
+
+  final scored = <Map<String, Object?>>[];
+  final matchEvents = <(String, Map<String, Object?>)>[];
+
+  /// The phone's fold of the match: set by the test.
+  JudgeMatchBoard Function()? fold;
+
+  @override
+  Future<void> enterScore({
+    required String stageId,
+    required Map<String, Object?> subject,
+    int? total,
+    List<int>? arrows,
+  }) async {
+    scored.add({...subject, 'total': ?total, 'arrows': ?arrows});
+  }
+
+  @override
+  Future<void> recordMatch({
+    required String stageId,
+    required String type,
+    required Map<String, Object?> payload,
+  }) async {
+    matchEvents.add((type, payload));
+  }
+
+  @override
+  Future<JudgeMatchBoard> matchBoard(String stageId, String matchId) async {
+    final f = fold;
+    if (f != null) return f();
+    return JudgeMatchBoard(
+      scores: {
+        for (final s in scored)
+          if (s['match_id'] == matchId)
+            '${s['subject'] == 'round' ? 'round' : 'so'}:'
+                '${s['round'] ?? s['phase']}:${s['side']}': JudgeEnd(
+              total: s['total'] as int?,
+              arrows: null,
+              status: ScreenStatus.notSent,
+            ),
+      },
+      unsent: scored.length,
+    );
+  }
 
   @override
   Future<void> syncNow() async {}
@@ -288,6 +406,122 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Начать работу'), findsOneWidget);
+  });
+
+  testWidgets('a programme judge sees the bracket and opens a match', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      location: '/judge',
+      work: _programmeJudge,
+      desk: _Desk()..working = true,
+    );
+    expect(find.text('Вся программа'), findsOneWidget);
+    expect(find.text('Идёт'), findsOneWidget);
+    await tester.tap(find.text('Калкан · men'));
+    await tester.pumpAndSettle();
+    expect(find.text('Сетка'), findsOneWidget);
+    // The bye is not a match to score.
+    expect(find.byKey(const Key('judge-match-m-bye')), findsNothing);
+    expect(find.text('Финал · идёт'), findsOneWidget);
+    expect(find.text('За 3 место · идёт'), findsOneWidget);
+    await tester.tap(find.text('Финал · идёт'));
+    await tester.pumpAndSettle();
+    expect(find.text('Матч · Финал'), findsOneWidget);
+    expect(find.text('Раунд 3'), findsOneWidget);
+  });
+
+  testWidgets('match: rounds for both sides, a level score opens the '
+      'shoot-off', (tester) async {
+    final desk = await _pump(
+      tester,
+      location: '/judge/a3/c5/match/m-final',
+      work: _programmeJudge,
+      desk: _Desk()..working = true,
+    );
+    // Round 1, side 2.
+    await tester.tap(find.text('…').at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Беков Ерлан'), findsWidgets);
+    await tester.tap(find.widgetWithText(ChoiceChip, '6'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Записать подход'));
+    await tester.pumpAndSettle();
+    expect(desk.scored.single, {
+      'subject': 'round',
+      'match_id': 'm-final',
+      'round': 1,
+      'side': 2,
+      'entry_id': 'e2',
+      'total': 6,
+    });
+    // All rounds level: the first shoot-off phase shows.
+    desk.scored.clear();
+    for (var r = 1; r <= 3; r++) {
+      for (final side in [1, 2]) {
+        desk.scored.add({
+          'subject': 'round',
+          'match_id': 'm-final',
+          'round': r,
+          'side': side,
+          'total': 5,
+        });
+      }
+    }
+    await tester.tap(find.byTooltip('Отправить сейчас'));
+    desk._changes.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Перестрелка 1'), findsOneWidget);
+    // Level again: closest to centre in mm.
+    for (final side in [1, 2]) {
+      desk.scored.add({
+        'subject': 'shootoff',
+        'match_id': 'm-final',
+        'phase': 1,
+        'side': side,
+        'total': 1,
+      });
+    }
+    desk._changes.add(null);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('judge-mm-2')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('judge-mm-field')), '35');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('judge-mm-save')));
+    await tester.pumpAndSettle();
+    expect(desk.matchEvents.single.$1, 'shootoff.measured');
+    expect(desk.matchEvents.single.$2, {
+      'match_id': 'm-final',
+      'side': 2,
+      'entry_id': 'e2',
+      'distance_mm': 35,
+    });
+  });
+
+  testWidgets('a decided match is finished by the judge', (tester) async {
+    final desk = _Desk()
+      ..working = true
+      ..fold = () => const JudgeMatchBoard(
+        status: 'decided',
+        winnerSide: 1,
+        method: 'score',
+        total1: 18,
+        total2: 15,
+        flags: ['match_completion_missing'],
+      );
+    await _pump(
+      tester,
+      location: '/judge/a3/c5/match/m-final',
+      work: _programmeJudge,
+      desk: desk,
+    );
+    expect(find.text('Победитель: Айдаров Нурлан'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('judge-complete')));
+    await tester.pumpAndSettle();
+    expect(desk.matchEvents.single.$1, 'match.completed');
+    expect(desk.matchEvents.single.$2, {'match_id': 'm-final'});
   });
 
   test('judge_work json parses programmes and inputs', () {

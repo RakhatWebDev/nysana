@@ -1827,4 +1827,88 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get judgeReasonRestart => 'start work again and re-enter the end';
+
+  @override
+  String get judgeBracket => 'Bracket';
+
+  @override
+  String get judgeBracketWaiting =>
+      'The head judge hasn\'t built the bracket yet.';
+
+  @override
+  String get judgeBracketEmpty =>
+      'No match with two archers yet. Pull down to refresh.';
+
+  @override
+  String get judgeRoundFinal => 'Final';
+
+  @override
+  String get judgeRoundThird => 'Third place';
+
+  @override
+  String judgeRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get judgeMatchPending => 'waiting';
+
+  @override
+  String get judgeMatchInProgress => 'in progress';
+
+  @override
+  String get judgeMatchDecided => 'finished';
+
+  @override
+  String get judgeMatch => 'Match';
+
+  @override
+  String judgeRoundN(int n) {
+    return 'Round $n';
+  }
+
+  @override
+  String judgeShootoffPhase(int n) {
+    return 'Shoot-off $n';
+  }
+
+  @override
+  String get judgeClosestJudged =>
+      'Level: the head judge decides who is closest to centre, on the console.';
+
+  @override
+  String get judgeClosestMm =>
+      'Closest to centre: enter each archer\'s distance to centre in mm.';
+
+  @override
+  String judgeMm(int mm) {
+    return '$mm mm';
+  }
+
+  @override
+  String get judgeMmLabel => 'Distance to centre, mm';
+
+  @override
+  String get judgeSave => 'Save';
+
+  @override
+  String get judgeCompleteMatch => 'Finish the match';
+
+  @override
+  String get judgeCompleteHint =>
+      'The winner is known. Finish the match so it goes into the bracket.';
+
+  @override
+  String judgeMatchWinner(String name) {
+    return 'Winner: $name';
+  }
+
+  @override
+  String get judgeMatchCompleted => 'The match is finished.';
+
+  @override
+  String get judgeWholeProgram => 'Whole programme';
+
+  @override
+  String get judgeSum => 'Total';
 }

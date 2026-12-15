@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
+import 'bracket_section.dart';
+
 import '../../data/console_repository.dart';
 import '../../data/console_types.dart';
 import '../../data/operator_repository.dart';
@@ -27,7 +29,31 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
   void _reload() =>
       ref.invalidate(consoleCompetitionProvider(widget.competitionId));
 
-  Future<void> _press(ConsoleCompetition c, ConsoleStep step) async {
+  Future<void> _press(ConsoleCompetition c, ConsoleStep step) {
+    final l10n = AdminLocalizations.of(context);
+    return _send(
+      title: l10n.consoleStepTitle(step),
+      confirm: l10n.consoleConfirm(step),
+      action: l10n.consoleAction(step),
+      type: step.event!,
+      payload: c.payloadOf(step),
+      stageId: step == ConsoleStep.rules ? null : c.qualificationStageId,
+      tournamentId: c.tournamentId,
+      done: l10n.consoleDone(step),
+    );
+  }
+
+  /// Asks, then sends one decision and says what the server answered.
+  Future<void> _send({
+    required String title,
+    required String confirm,
+    required String action,
+    required String type,
+    required Map<String, Object?> payload,
+    required String? stageId,
+    required String tournamentId,
+    required String done,
+  }) async {
     final l10n = AdminLocalizations.of(context);
     // One event id per decision: a repeat after a lost answer is the same
     // event, and the server answers it as a duplicate.
@@ -35,8 +61,8 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l10n.consoleStepTitle(step)),
-        content: Text(l10n.consoleConfirm(step)),
+        title: Text(title),
+        content: Text(confirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -45,7 +71,7 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
           FilledButton(
             key: const Key('console-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.consoleAction(step)),
+            child: Text(action),
           ),
         ],
       ),
@@ -56,15 +82,15 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
         .read(consoleRepositoryProvider)
         .send(
           eventId: eventId,
-          tournamentId: c.tournamentId,
-          type: step.event!,
-          payload: c.payloadOf(step),
-          stageId: step == ConsoleStep.rules ? null : c.qualificationStageId,
+          tournamentId: tournamentId,
+          type: type,
+          payload: payload,
+          stageId: stageId,
         );
     if (!mounted) return;
     setState(() => _busy = false);
     final text = switch (result) {
-      OpOk(value: ConsoleAccepted()) => l10n.consoleDone(step),
+      OpOk(value: ConsoleAccepted()) => done,
       OpOk(value: ConsoleQuarantined()) => l10n.consoleQuarantined,
       OpOk(value: ConsoleRejected(:final reason)) => l10n.consoleReason(reason),
       OpFailed(:final error) => l10n.opError(error),
@@ -214,6 +240,32 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
               ),
             ),
           ],
+        ],
+        if (c.bracket != null) ...[
+          const SizedBox(height: NysanaSpacing.lg),
+          BracketSection(
+            competition: c,
+            busy: _busy,
+            send:
+                ({
+                  required title,
+                  required confirm,
+                  required action,
+                  required type,
+                  required payload,
+                  required stageId,
+                  required done,
+                }) => _send(
+                  title: title,
+                  confirm: confirm,
+                  action: action,
+                  type: type,
+                  payload: payload,
+                  stageId: stageId,
+                  tournamentId: c.tournamentId,
+                  done: done,
+                ),
+          ),
         ],
         if (c.quarantined > 0) ...[
           const SizedBox(height: NysanaSpacing.sm),

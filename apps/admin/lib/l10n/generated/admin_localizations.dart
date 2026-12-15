@@ -2055,6 +2055,162 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'The protest window is open until {time}: the check is possible after it.'**
   String consoleProtestWindow(String time);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Bracket'**
+  String get consoleBracket;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Build the bracket'**
+  String get bracketStepStart;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The bracket is built from the qualification seeds and started at once. After that judges enter matches.'**
+  String get bracketHintStart;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges enter matches. Close entry when every match is finished.'**
+  String get bracketHintClose;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a bracket of {size} places from the qualification seeds and start it? It can\'t be rebuilt.'**
+  String bracketConfirmStart(int size);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'First certify the qualification.'**
+  String get bracketBlockQualification;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker hasn\'t seeded the archers yet. Is it running?'**
+  String get bracketBlockSeeds;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 match is not finished yet.} other{{count} matches are not finished yet.}}'**
+  String bracketBlockOpen(int count);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Final'**
+  String get bracketFinal;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Third place'**
+  String get bracketThird;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'1/{n}'**
+  String bracketRoundOf(int n);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'No match with two archers yet.'**
+  String get bracketNoMatches;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting'**
+  String get bracketStatusPending;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'in progress'**
+  String get bracketStatusInProgress;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'finished'**
+  String get bracketStatusDecided;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'empty'**
+  String get bracketStatusVoid;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'shoot-off'**
+  String get bracketByShootoff;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'closest to centre'**
+  String get bracketByJudged;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Level after the rounds. When the shoot-off arrows are also level, pick who is closest to centre:'**
+  String get bracketJudgedHint;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wins the match: closest to centre. Record it?'**
+  String bracketJudgedConfirm(String name);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The decision is recorded.'**
+  String get bracketJudgedDone;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the match'**
+  String get bracketComplete;
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the match {a} — {b}? After that only a correction changes it.'**
+  String bracketCompleteConfirm(String a, String b);
+
+  /// T22 part 4: bracket in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The match is finished.'**
+  String get bracketCompleteDone;
+
+  /// T22 part 4: a judge of the whole programme.
+  ///
+  /// In en, this message translates to:
+  /// **'whole programme (bracket)'**
+  String get setupWholeProgram;
+
+  /// T22 part 4: a judge of the whole programme.
+  ///
+  /// In en, this message translates to:
+  /// **'No target chosen: the judge works the whole programme and picks bracket matches.'**
+  String get setupTargetsNone;
 }
 
 class _AdminLocalizationsDelegate

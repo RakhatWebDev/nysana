@@ -4,7 +4,10 @@
 
 import 'package:flutter/foundation.dart';
 
+import 'bracket_types.dart';
 import 'setup_types.dart';
+
+export 'bracket_types.dart';
 
 Map<String, String> _names(Object? value) => switch (value) {
   final Map<String, dynamic> m => {
@@ -139,6 +142,7 @@ class ConsoleEntry {
     required this.total,
     required this.rank,
     required this.tieGroup,
+    this.seed,
   });
 
   factory ConsoleEntry.fromJson(Map<String, dynamic> json) => ConsoleEntry(
@@ -152,6 +156,7 @@ class ConsoleEntry {
     total: (json['total'] as num?)?.toInt(),
     rank: (json['rank'] as num?)?.toInt(),
     tieGroup: json['tie_group'] as String?,
+    seed: (json['seed'] as num?)?.toInt(),
   );
 
   final String entryId;
@@ -164,6 +169,9 @@ class ConsoleEntry {
   final int? total;
   final int? rank;
   final String? tieGroup;
+
+  /// The place in the bracket the qualification gives.
+  final int? seed;
 
   String get nysanaId => nysanaNo == null ? '' : 'KZ-$nysanaNo';
 }
@@ -210,6 +218,7 @@ class ConsoleCompetition {
     required this.entries,
     required this.quarantined,
     this.protestDeadline,
+    this.bracket,
   });
 
   factory ConsoleCompetition.fromJson(Map<String, dynamic> json) {
@@ -239,6 +248,9 @@ class ConsoleCompetition {
       ],
       quarantined: (json['quarantined'] as num).toInt(),
       protestDeadline: _time(json['protest_deadline']),
+      bracket: json['bracket'] is Map<String, dynamic>
+          ? ConsoleBracket.fromJson(json['bracket'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -266,6 +278,9 @@ class ConsoleCompetition {
   /// The last protest window of the qualification closes then; the server
   /// takes the check only after it.
   final DateTime? protestDeadline;
+
+  /// The elimination stage, when the programme has one.
+  final ConsoleBracket? bracket;
 
   String tournamentName(String languageCode) =>
       _pick(tournamentNames, languageCode, '?');
@@ -348,6 +363,51 @@ class ConsoleCompetition {
     },
     _ => const {},
   };
+}
+
+extension ConsoleCompetitionBracket on ConsoleCompetition {
+  /// Why the bracket's current step can't be pressed yet at [now], or null.
+  BracketBlock? bracketBlockAt(DateTime now) {
+    final b = bracket;
+    if (b == null) return null;
+    switch (b.step) {
+      case BracketStep.start:
+        final l = qualification?.lifecycle;
+        if (l != 'certified' && l != 'published') {
+          return BracketBlock.qualificationNotCertified;
+        }
+        if (!entries.any((e) => e.seed != null)) return BracketBlock.noSeeds;
+        return null;
+      case BracketStep.close when b.open > 0:
+        return BracketBlock.matchesOpen;
+      case BracketStep.validate
+          when b.protestDeadline != null && b.protestDeadline!.isAfter(now):
+        return BracketBlock.protestWindow;
+      default:
+        return null;
+    }
+  }
+
+  bool mayBracket(BracketStep s) =>
+      s.permission != null && permissions.contains(s.permission);
+
+  /// The payload of the event that completes the bracket's [step]; null
+  /// when the bracket can't be built (no parameters or no seeds).
+  Map<String, Object?>? bracketPayloadOf(
+    BracketStep step,
+    String Function() newId,
+  ) {
+    if (step != BracketStep.start) return const {};
+    final params = bracket?.bracketParams;
+    if (params == null) return null;
+    final seeds = {for (final e in entries) e.entryId: e.seed};
+    return bracketStartPayload(
+      params: params,
+      entryIds: [for (final e in entries) e.entryId],
+      seedOf: (id) => seeds[id],
+      newId: newId,
+    );
+  }
 }
 
 /// Why a step waits.
