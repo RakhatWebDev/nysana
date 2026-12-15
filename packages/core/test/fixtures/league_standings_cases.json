@@ -1,0 +1,64 @@
+[
+  {
+    "name": "победа по выигранным раундам, а не по TOS",
+    "leagues": {"a1": "men_top", "a2": "men_top"},
+    "matches": [
+      {"p1": "a1", "p2": "a2", "isFinished": true,
+       "rounds": [[5, 0], [0, 1], [0, 1], [0, 1], [0, 1]]}
+    ],
+    "expected": [
+      {"athleteId": "a2", "place": 1, "points": 3, "jps": 4, "tos": 4, "wins": 1, "draws": 0, "losses": 0},
+      {"athleteId": "a1", "place": 2, "points": 0, "jps": 1, "tos": 5, "wins": 0, "draws": 0, "losses": 1}
+    ]
+  },
+  {
+    "name": "ничья по раундам — по 1 очку, порядок по ID",
+    "leagues": {"a1": "men_top", "a2": "men_top"},
+    "matches": [
+      {"p1": "a1", "p2": "a2", "isFinished": true, "rounds": [[3, 2], [2, 3]]}
+    ],
+    "expected": [
+      {"athleteId": "a1", "place": 1, "points": 1, "jps": 1, "tos": 5, "wins": 0, "draws": 1, "losses": 0},
+      {"athleteId": "a2", "place": 2, "points": 1, "jps": 1, "tos": 5, "wins": 0, "draws": 1, "losses": 0}
+    ]
+  },
+  {
+    "name": "полное равенство — решает личная встреча",
+    "leagues": {"a1": "men_top", "a2": "men_top", "a3": "men_top"},
+    "matches": [
+      {"p1": "a1", "p2": "a3", "isFinished": true, "rounds": [[3, 0]]},
+      {"p1": "a1", "p2": "a2", "isFinished": true, "rounds": [[1, 2]]},
+      {"p1": "a2", "p2": "a3", "isFinished": true, "rounds": [[2, 3]]}
+    ],
+    "expected": [
+      {"athleteId": "a2", "place": 1, "points": 3, "jps": 1, "tos": 4, "wins": 1, "draws": 0, "losses": 1},
+      {"athleteId": "a1", "place": 2, "points": 3, "jps": 1, "tos": 4, "wins": 1, "draws": 0, "losses": 1},
+      {"athleteId": "a3", "place": 3, "points": 3, "jps": 1, "tos": 3, "wins": 1, "draws": 0, "losses": 1}
+    ]
+  },
+  {
+    "name": "незавершённые матчи не учитываются",
+    "leagues": {"a1": "men_top", "a2": "men_top"},
+    "matches": [
+      {"p1": "a1", "p2": "a2", "isFinished": false, "rounds": [[5, 1]]}
+    ],
+    "expected": [
+      {"athleteId": "a1", "place": 1, "points": 0, "jps": 0, "tos": 0, "wins": 0, "draws": 0, "losses": 0},
+      {"athleteId": "a2", "place": 2, "points": 0, "jps": 0, "tos": 0, "wins": 0, "draws": 0, "losses": 0}
+    ]
+  },
+  {
+    "name": "места считаются внутри каждой лиги",
+    "leagues": {"a1": "men_top", "a2": "men_top", "a3": "women_A", "a4": "women_A"},
+    "matches": [
+      {"p1": "a1", "p2": "a2", "isFinished": true, "rounds": [[3, 1]]},
+      {"p1": "a3", "p2": "a4", "isFinished": true, "rounds": [[0, 2]]}
+    ],
+    "expected": [
+      {"athleteId": "a1", "place": 1, "points": 3, "jps": 1, "tos": 3, "wins": 1, "draws": 0, "losses": 0},
+      {"athleteId": "a2", "place": 2, "points": 0, "jps": 0, "tos": 1, "wins": 0, "draws": 0, "losses": 1},
+      {"athleteId": "a4", "place": 1, "points": 3, "jps": 1, "tos": 2, "wins": 1, "draws": 0, "losses": 0},
+      {"athleteId": "a3", "place": 2, "points": 0, "jps": 0, "tos": 0, "wins": 0, "draws": 0, "losses": 1}
+    ]
+  }
+]
