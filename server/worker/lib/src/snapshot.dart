@@ -93,6 +93,18 @@ final class AggregateSnap extends StageSnapshot {
   final List<FinalRankingSource> sources;
 }
 
+/// Круговой этап лиги (T23): `proj_final_ranking` пишет он сам, поэтому
+/// знает свою программу.
+final class LeagueSnap extends StageSnapshot {
+  const LeagueSnap(this.core, {required this.competitionId});
+
+  final LeagueSnapshot core;
+  final String competitionId;
+
+  @override
+  String get stageId => core.stageId;
+}
+
 /// Снимок этапа [inputs] для ядра (§6). `null` — этап неизвестного вида
 /// (ни один из трёх текущих `stage.kind`); параметры дисциплины/зачёта, не
 /// прошедшие проверку ядра, — [SnapshotError], не падение.
@@ -104,6 +116,16 @@ StageSnapshot? buildSnapshot(StageInputs inputs) {
       return ElimSnap(
         _eliminationSnapshot(inputs),
         null,
+        competitionId: inputs.competitionId,
+      );
+    case 'round_robin':
+      return LeagueSnap(
+        leagueSnapshotOf(
+          stageId: inputs.stageId,
+          disciplineParams: inputs.disciplineParams,
+          matches: inputs.matches,
+          events: [for (final e in inputs.events) e.toCoreEvent()],
+        ),
         competitionId: inputs.competitionId,
       );
     case 'aggregate':

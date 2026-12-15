@@ -80,4 +80,27 @@ void main() {
     );
     expect([for (final r in rows) (r.entryId, r.points)], [('a', 2), ('b', 0)]);
   });
+
+  test('a league discipline parses; match.sets is allowed there', () {
+    final r = parseDisciplineParams({
+      'stages': [
+        {'format': 'league.round_robin@1', 'params': league()},
+      ],
+    });
+    expect(r, isA<ParamsOk<DisciplineParams>>());
+    final d = (r as ParamsOk<DisciplineParams>).value;
+    expect(d.league, isNotNull);
+    expect(d.qualificationOrNull, isNull);
+    expect(() => d.qualification, throwsStateError);
+  });
+
+  test('a league has exactly one stage', () {
+    final r = parseDisciplineParams({
+      'stages': [
+        {'format': 'league.round_robin@1', 'params': league()},
+        {'format': 'league.round_robin@1', 'params': league()},
+      ],
+    });
+    expect(r, isA<ParamsInvalid<DisciplineParams>>());
+  });
 }
