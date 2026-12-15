@@ -1237,4 +1237,86 @@ class AdminLocalizationsRu extends AdminLocalizations {
   @override
   String get setupTargetsNone =>
       'Мишени не выбраны: судья работает на всю программу и сам выбирает матчи сетки.';
+
+  @override
+  String get consoleQueue => 'Спорное';
+
+  @override
+  String get queueQuarantine => 'Карантин';
+
+  @override
+  String get queueConflicts => 'Разные значения';
+
+  @override
+  String queueEnd(int n) {
+    return 'подход $n';
+  }
+
+  @override
+  String queueRound(int n) {
+    return 'раунд $n';
+  }
+
+  @override
+  String queueShootoff(int n) {
+    return 'перестрелка $n';
+  }
+
+  @override
+  String queueBy(String name) {
+    return 'ввёл $name';
+  }
+
+  @override
+  String get queueReasonOutsideAssignment => 'вне назначения судьи';
+
+  @override
+  String get queueReasonAuthority =>
+      'исправление после подтверждения, нужно основание';
+
+  @override
+  String get queueReasonDevice => 'с отозванного телефона';
+
+  @override
+  String get queueAccept => 'Принять';
+
+  @override
+  String get queueReject => 'Отклонить';
+
+  @override
+  String get queueAcceptConfirm => 'Принять событие? Оно войдёт в счёт.';
+
+  @override
+  String get queueRejectConfirm => 'Отклонить событие? В счёт оно не войдёт.';
+
+  @override
+  String get queueResolved => 'Решение записано.';
+
+  @override
+  String queueTake(String value) {
+    return 'Взять $value';
+  }
+
+  @override
+  String get queueOther => 'Другое значение';
+
+  @override
+  String queueCorrectConfirm(String value, String name, String what) {
+    return 'Записать $value за $name, $what?';
+  }
+
+  @override
+  String get queueCorrect => 'Записать';
+
+  @override
+  String get queueCorrected => 'Исправлено.';
+
+  @override
+  String get queueValueLabel => 'Значение';
+
+  @override
+  String get queueInvalid => 'недопустимое значение';
+
+  @override
+  String get queueOnlyHeadJudge => 'Решает главный судья.';
 }

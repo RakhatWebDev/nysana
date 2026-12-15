@@ -265,3 +265,20 @@ extension BracketTexts on AdminLocalizations {
     _ => bracketStatusPending,
   };
 }
+
+extension QueueTexts on AdminLocalizations {
+  /// «подход 3», «раунд 2», «перестрелка 1».
+  String queueWhat(QueueSubject s) => switch (s.kind) {
+    'round' => queueRound(s.number ?? 0),
+    'shootoff' => queueShootoff(s.number ?? 0),
+    _ => queueEnd(s.number ?? 0),
+  };
+
+  String queueReason(String? reason) => switch (reason) {
+    'outside_assignment' => queueReasonOutsideAssignment,
+    'authority_required' => queueReasonAuthority,
+    'device_revoked' || 'lease_revoked' => queueReasonDevice,
+    null => '',
+    final r => r,
+  };
+}

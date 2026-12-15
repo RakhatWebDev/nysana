@@ -1244,4 +1244,87 @@ class AdminLocalizationsEn extends AdminLocalizations {
   @override
   String get setupTargetsNone =>
       'No target chosen: the judge works the whole programme and picks bracket matches.';
+
+  @override
+  String get consoleQueue => 'Disputed';
+
+  @override
+  String get queueQuarantine => 'Quarantine';
+
+  @override
+  String get queueConflicts => 'Different values';
+
+  @override
+  String queueEnd(int n) {
+    return 'end $n';
+  }
+
+  @override
+  String queueRound(int n) {
+    return 'round $n';
+  }
+
+  @override
+  String queueShootoff(int n) {
+    return 'shoot-off $n';
+  }
+
+  @override
+  String queueBy(String name) {
+    return 'by $name';
+  }
+
+  @override
+  String get queueReasonOutsideAssignment => 'outside the judge\'s assignment';
+
+  @override
+  String get queueReasonAuthority =>
+      'a change after confirmation needs grounds';
+
+  @override
+  String get queueReasonDevice => 'from a revoked phone';
+
+  @override
+  String get queueAccept => 'Accept';
+
+  @override
+  String get queueReject => 'Reject';
+
+  @override
+  String get queueAcceptConfirm => 'Accept the event? It goes into the score.';
+
+  @override
+  String get queueRejectConfirm =>
+      'Reject the event? It stays out of the score.';
+
+  @override
+  String get queueResolved => 'The decision is recorded.';
+
+  @override
+  String queueTake(String value) {
+    return 'Take $value';
+  }
+
+  @override
+  String get queueOther => 'Other value';
+
+  @override
+  String queueCorrectConfirm(String value, String name, String what) {
+    return 'Record $value for $name, $what?';
+  }
+
+  @override
+  String get queueCorrect => 'Record';
+
+  @override
+  String get queueCorrected => 'Corrected.';
+
+  @override
+  String get queueValueLabel => 'Value';
+
+  @override
+  String get queueInvalid => 'value not allowed';
+
+  @override
+  String get queueOnlyHeadJudge => 'Only the head judge decides.';
 }

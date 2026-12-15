@@ -8,7 +8,12 @@ class FakeConsoleRepository implements ConsoleRepository {
   FakeConsoleRepository({
     this.tournamentList = const [],
     Map<String, Object?>? competition,
+    this.queueJson,
   }) : json = competition;
+
+  /// `console_queue`; null — nothing waits.
+  Map<String, Object?>? queueJson;
+  final supersedes = <String?>[];
 
   final List<ConsoleTournament> tournamentList;
   Map<String, Object?>? json;
@@ -33,16 +38,32 @@ class FakeConsoleRepository implements ConsoleRepository {
       : OpOk(ConsoleCompetition.fromJson(json!.cast<String, dynamic>()));
 
   @override
+  Future<OpResult<ConsoleQueue>> queue(
+    String competitionId, {
+    required String languageCode,
+  }) async => OpOk(
+    queueJson == null
+        ? ConsoleQueue.empty
+        : ConsoleQueue.fromJson(queueJson!.cast<String, dynamic>()),
+  );
+
+  @override
   Future<OpResult<ConsoleSendResult>> send({
     required String eventId,
     required String tournamentId,
     required String type,
     required Map<String, Object?> payload,
     String? stageId,
+    String? supersedesEventId,
   }) async {
     sent.add(type);
+    supersedes.add(supersedesEventId);
     eventIds.add(eventId);
     payloads.add(payload);
+    if (type == 'quarantine.resolved' || type == 'score.corrected') {
+      queueJson = null;
+      return const OpOk(ConsoleAccepted());
+    }
     final r = reject;
     if (r != null) {
       reject = null;

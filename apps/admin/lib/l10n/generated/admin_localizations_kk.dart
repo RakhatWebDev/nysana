@@ -1237,4 +1237,87 @@ class AdminLocalizationsKk extends AdminLocalizations {
   @override
   String get setupTargetsNone =>
       'Нысана таңдалмаған: төреші бүкіл бағдарламада жұмыс істеп, тор сайыстарын өзі таңдайды.';
+
+  @override
+  String get consoleQueue => 'Даулы';
+
+  @override
+  String get queueQuarantine => 'Карантин';
+
+  @override
+  String get queueConflicts => 'Әртүрлі мәндер';
+
+  @override
+  String queueEnd(int n) {
+    return '$n-сериясы';
+  }
+
+  @override
+  String queueRound(int n) {
+    return '$n-раунд';
+  }
+
+  @override
+  String queueShootoff(int n) {
+    return '$n-қайта ату';
+  }
+
+  @override
+  String queueBy(String name) {
+    return 'енгізген: $name';
+  }
+
+  @override
+  String get queueReasonOutsideAssignment => 'төрешінің тағайындауынан тыс';
+
+  @override
+  String get queueReasonAuthority => 'растаудан кейінгі түзетуге негіз керек';
+
+  @override
+  String get queueReasonDevice => 'қайтарылған телефоннан';
+
+  @override
+  String get queueAccept => 'Қабылдау';
+
+  @override
+  String get queueReject => 'Қабылдамау';
+
+  @override
+  String get queueAcceptConfirm =>
+      'Оқиғаны қабылдау керек пе? Ол есепке кіреді.';
+
+  @override
+  String get queueRejectConfirm =>
+      'Оқиғаны қабылдамау керек пе? Ол есепке кірмейді.';
+
+  @override
+  String get queueResolved => 'Шешім жазылды.';
+
+  @override
+  String queueTake(String value) {
+    return '$value алу';
+  }
+
+  @override
+  String get queueOther => 'Басқа мән';
+
+  @override
+  String queueCorrectConfirm(String value, String name, String what) {
+    return '$name, $what: $value жазу керек пе?';
+  }
+
+  @override
+  String get queueCorrect => 'Жазу';
+
+  @override
+  String get queueCorrected => 'Түзетілді.';
+
+  @override
+  String get queueValueLabel => 'Мән';
+
+  @override
+  String get queueInvalid => 'рұқсат етілмеген мән';
+
+  @override
+  String get queueOnlyHeadJudge => 'Бас төреші шешеді.';
 }

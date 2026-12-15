@@ -8,6 +8,7 @@ import 'bracket_types.dart';
 import 'setup_types.dart';
 
 export 'bracket_types.dart';
+export 'queue_types.dart';
 
 Map<String, String> _names(Object? value) => switch (value) {
   final Map<String, dynamic> m => {
