@@ -3270,6 +3270,144 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'start work again and re-enter the end'**
   String get judgeReasonRestart;
+
+  /// No description provided for @judgeBracket.
+  ///
+  /// In en, this message translates to:
+  /// **'Bracket'**
+  String get judgeBracket;
+
+  /// No description provided for @judgeBracketWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'The head judge hasn\'t built the bracket yet.'**
+  String get judgeBracketWaiting;
+
+  /// No description provided for @judgeBracketEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No match with two archers yet. Pull down to refresh.'**
+  String get judgeBracketEmpty;
+
+  /// No description provided for @judgeRoundFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'Final'**
+  String get judgeRoundFinal;
+
+  /// No description provided for @judgeRoundThird.
+  ///
+  /// In en, this message translates to:
+  /// **'Third place'**
+  String get judgeRoundThird;
+
+  /// No description provided for @judgeRoundOf.
+  ///
+  /// In en, this message translates to:
+  /// **'1/{n}'**
+  String judgeRoundOf(int n);
+
+  /// No description provided for @judgeMatchPending.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting'**
+  String get judgeMatchPending;
+
+  /// No description provided for @judgeMatchInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'in progress'**
+  String get judgeMatchInProgress;
+
+  /// No description provided for @judgeMatchDecided.
+  ///
+  /// In en, this message translates to:
+  /// **'finished'**
+  String get judgeMatchDecided;
+
+  /// No description provided for @judgeMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Match'**
+  String get judgeMatch;
+
+  /// No description provided for @judgeRoundN.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {n}'**
+  String judgeRoundN(int n);
+
+  /// No description provided for @judgeShootoffPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'Shoot-off {n}'**
+  String judgeShootoffPhase(int n);
+
+  /// No description provided for @judgeClosestJudged.
+  ///
+  /// In en, this message translates to:
+  /// **'Level: the head judge decides who is closest to centre, on the console.'**
+  String get judgeClosestJudged;
+
+  /// No description provided for @judgeClosestMm.
+  ///
+  /// In en, this message translates to:
+  /// **'Closest to centre: enter each archer\'s distance to centre in mm.'**
+  String get judgeClosestMm;
+
+  /// No description provided for @judgeMm.
+  ///
+  /// In en, this message translates to:
+  /// **'{mm} mm'**
+  String judgeMm(int mm);
+
+  /// No description provided for @judgeMmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance to centre, mm'**
+  String get judgeMmLabel;
+
+  /// No description provided for @judgeSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get judgeSave;
+
+  /// No description provided for @judgeCompleteMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the match'**
+  String get judgeCompleteMatch;
+
+  /// No description provided for @judgeCompleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The winner is known. Finish the match so it goes into the bracket.'**
+  String get judgeCompleteHint;
+
+  /// No description provided for @judgeMatchWinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Winner: {name}'**
+  String judgeMatchWinner(String name);
+
+  /// No description provided for @judgeMatchCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The match is finished.'**
+  String get judgeMatchCompleted;
+
+  /// No description provided for @judgeWholeProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole programme'**
+  String get judgeWholeProgram;
+
+  /// No description provided for @judgeSum.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get judgeSum;
 }
 
 class _NysanaAppLocalizationsDelegate

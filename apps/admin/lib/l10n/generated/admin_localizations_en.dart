@@ -1145,4 +1145,103 @@ class AdminLocalizationsEn extends AdminLocalizations {
   String consoleProtestWindow(String time) {
     return 'The protest window is open until $time: the check is possible after it.';
   }
+
+  @override
+  String get consoleBracket => 'Bracket';
+
+  @override
+  String get bracketStepStart => 'Build the bracket';
+
+  @override
+  String get bracketHintStart =>
+      'The bracket is built from the qualification seeds and started at once. After that judges enter matches.';
+
+  @override
+  String get bracketHintClose =>
+      'Judges enter matches. Close entry when every match is finished.';
+
+  @override
+  String bracketConfirmStart(int size) {
+    return 'Build a bracket of $size places from the qualification seeds and start it? It can\'t be rebuilt.';
+  }
+
+  @override
+  String get bracketBlockQualification => 'First certify the qualification.';
+
+  @override
+  String get bracketBlockSeeds =>
+      'The worker hasn\'t seeded the archers yet. Is it running?';
+
+  @override
+  String bracketBlockOpen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches are not finished yet.',
+      one: '1 match is not finished yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bracketFinal => 'Final';
+
+  @override
+  String get bracketThird => 'Third place';
+
+  @override
+  String bracketRoundOf(int n) {
+    return '1/$n';
+  }
+
+  @override
+  String get bracketNoMatches => 'No match with two archers yet.';
+
+  @override
+  String get bracketStatusPending => 'waiting';
+
+  @override
+  String get bracketStatusInProgress => 'in progress';
+
+  @override
+  String get bracketStatusDecided => 'finished';
+
+  @override
+  String get bracketStatusVoid => 'empty';
+
+  @override
+  String get bracketByShootoff => 'shoot-off';
+
+  @override
+  String get bracketByJudged => 'closest to centre';
+
+  @override
+  String get bracketJudgedHint =>
+      'Level after the rounds. When the shoot-off arrows are also level, pick who is closest to centre:';
+
+  @override
+  String bracketJudgedConfirm(String name) {
+    return '$name wins the match: closest to centre. Record it?';
+  }
+
+  @override
+  String get bracketJudgedDone => 'The decision is recorded.';
+
+  @override
+  String get bracketComplete => 'Finish the match';
+
+  @override
+  String bracketCompleteConfirm(String a, String b) {
+    return 'Finish the match $a — $b? After that only a correction changes it.';
+  }
+
+  @override
+  String get bracketCompleteDone => 'The match is finished.';
+
+  @override
+  String get setupWholeProgram => 'whole programme (bracket)';
+
+  @override
+  String get setupTargetsNone =>
+      'No target chosen: the judge works the whole programme and picks bracket matches.';
 }

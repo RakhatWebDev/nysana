@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
@@ -174,92 +175,170 @@ class _DeskState extends ConsumerState<_Desk> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(NysanaSpacing.lg),
-        children: [
-          Text(
-            widget.assignment.nameIn(language),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: NysanaSpacing.xs),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${p.titleIn(language)} · '
-                  '${l10n.judgeEndsFormat(p.ends, p.arrowsPerEnd)}',
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(judgeWorkProvider);
+          await _desk?.syncNow();
+        },
+        child: ListView(
+          padding: const EdgeInsets.all(NysanaSpacing.lg),
+          children: [
+            Text(
+              widget.assignment.nameIn(language),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: NysanaSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${p.titleIn(language)} · '
+                    '${l10n.judgeEndsFormat(p.ends, p.arrowsPerEnd)}',
+                  ),
+                ),
+                stageChip(l10n, p),
+              ],
+            ),
+            const SizedBox(height: NysanaSpacing.md),
+            if (_board.offline) ...[
+              const OfflineBanner(),
+              const SizedBox(height: NysanaSpacing.sm),
+            ],
+            if (_board.unsent > 0) ...[
+              StatusChip(
+                label: l10n.judgeUnsent(_board.unsent),
+                kind: StatusKind.warning,
+                icon: Icons.cloud_upload_outlined,
+              ),
+              const SizedBox(height: NysanaSpacing.sm),
+            ],
+            if (_error case final code?) ...[
+              Text(
+                judgeErrorText(l10n, code),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: NysanaSpacing.sm),
+            ],
+            if (closed != null && _working == true) ...[
+              Text(
+                judgeErrorText(l10n, closed),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: NysanaSpacing.sm),
+            ],
+            if (_working == false)
+              NysanaCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(l10n.judgeStartHint),
+                    const SizedBox(height: NysanaSpacing.md),
+                    NysanaButton(
+                      label: l10n.judgeStartWork,
+                      icon: Icons.play_arrow,
+                      loading: _starting,
+                      onPressed: hasDesk ? _start : null,
+                    ),
+                  ],
                 ),
               ),
-              stageChip(l10n, p),
+            if (p.bracket case final b?)
+              _BracketSection(
+                bracket: b,
+                open: _working == true
+                    ? (m) => unawaited(
+                        context.push(
+                          '/judge/${widget.assignment.assignmentId}/'
+                          '${p.competitionId}/match/${m.matchId}',
+                        ),
+                      )
+                    : null,
+              ),
+            if (_working == true &&
+                !p.started &&
+                (p.bracket == null || widget.assignment.targets.isNotEmpty))
+              Text(
+                p.phase == JudgePhase.waiting
+                    ? l10n.judgeStageNotStartedHint
+                    : l10n.judgeStageClosedHint,
+              ),
+            const SizedBox(height: NysanaSpacing.md),
+            for (final MapEntry(key: no, value: archers)
+                in targets.entries) ...[
+              Text(
+                l10n.judgeTarget(no),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: NysanaSpacing.xs),
+              for (final a in archers)
+                _ArcherRow(
+                  archer: a,
+                  program: p,
+                  board: _board,
+                  onEnter: canEnter ? (end) => unawaited(_enter(a, end)) : null,
+                ),
+              const SizedBox(height: NysanaSpacing.md),
             ],
-          ),
-          const SizedBox(height: NysanaSpacing.md),
-          if (_board.offline) ...[
-            const OfflineBanner(),
-            const SizedBox(height: NysanaSpacing.sm),
           ],
-          if (_board.unsent > 0) ...[
-            StatusChip(
-              label: l10n.judgeUnsent(_board.unsent),
-              kind: StatusKind.warning,
-              icon: Icons.cloud_upload_outlined,
-            ),
-            const SizedBox(height: NysanaSpacing.sm),
-          ],
-          if (_error case final code?) ...[
-            Text(
-              judgeErrorText(l10n, code),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            const SizedBox(height: NysanaSpacing.sm),
-          ],
-          if (closed != null && _working == true) ...[
-            Text(
-              judgeErrorText(l10n, closed),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            const SizedBox(height: NysanaSpacing.sm),
-          ],
-          if (_working == false)
+        ),
+      ),
+    );
+  }
+}
+
+/// The bracket's matches with two archers; tapping one opens it.
+class _BracketSection extends StatelessWidget {
+  const _BracketSection({required this.bracket, required this.open});
+
+  final JudgeBracket bracket;
+  final void Function(JudgeBracketMatch match)? open;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final b = bracket;
+    final matches = b.playable;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.judgeBracket, style: text.titleMedium),
+        const SizedBox(height: NysanaSpacing.xs),
+        if (b.phase == JudgePhase.waiting)
+          Text(l10n.judgeBracketWaiting)
+        else if (matches.isEmpty)
+          Text(l10n.judgeBracketEmpty)
+        else
+          for (final m in matches)
             NysanaCard(
+              key: Key('judge-match-${m.matchId}'),
+              onTap: open == null ? null : () => open!(m),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.judgeStartHint),
-                  const SizedBox(height: NysanaSpacing.md),
-                  NysanaButton(
-                    label: l10n.judgeStartWork,
-                    icon: Icons.play_arrow,
-                    loading: _starting,
-                    onPressed: hasDesk ? _start : null,
+                  Text(
+                    '${judgeRoundName(l10n, b, m)} · '
+                    '${judgeMatchStatus(l10n, m.status)}',
+                    style: text.labelMedium,
+                  ),
+                  const SizedBox(height: NysanaSpacing.xs),
+                  Text(
+                    m.name1,
+                    style: m.winnerEntry != null && m.winnerEntry == m.entry1
+                        ? text.titleSmall
+                        : text.bodyMedium,
+                  ),
+                  Text(
+                    m.name2,
+                    style: m.winnerEntry != null && m.winnerEntry == m.entry2
+                        ? text.titleSmall
+                        : text.bodyMedium,
                   ),
                 ],
               ),
             ),
-          if (_working == true && !p.started)
-            Text(
-              p.phase == JudgePhase.waiting
-                  ? l10n.judgeStageNotStartedHint
-                  : l10n.judgeStageClosedHint,
-            ),
-          const SizedBox(height: NysanaSpacing.md),
-          for (final MapEntry(key: no, value: archers) in targets.entries) ...[
-            Text(
-              l10n.judgeTarget(no),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: NysanaSpacing.xs),
-            for (final a in archers)
-              _ArcherRow(
-                archer: a,
-                program: p,
-                board: _board,
-                onEnter: canEnter ? (end) => unawaited(_enter(a, end)) : null,
-              ),
-            const SizedBox(height: NysanaSpacing.md),
-          ],
-        ],
-      ),
+        const SizedBox(height: NysanaSpacing.lg),
+      ],
     );
   }
 }

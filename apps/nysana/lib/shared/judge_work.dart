@@ -70,6 +70,7 @@ final class JudgeProgram {
     required this.arrowValues,
     required this.input,
     required this.archers,
+    this.bracket,
   });
 
   factory JudgeProgram.fromJson(Map<String, Object?> j) {
@@ -102,6 +103,11 @@ final class JudgeProgram {
         for (final e in (j['entries'] as List?) ?? const [])
           JudgeArcher.fromJson((e as Map).cast<String, Object?>()),
       ],
+      bracket: j['bracket'] is Map
+          ? JudgeBracket.fromJson(
+              (j['bracket']! as Map).cast<String, Object?>(),
+            )
+          : null,
     );
   }
 
@@ -121,6 +127,9 @@ final class JudgeProgram {
   final JudgeInput input;
   final List<JudgeArcher> archers;
 
+  /// The elimination stage, when the programme has one.
+  final JudgeBracket? bracket;
+
   bool get started => phase == JudgePhase.scoring;
 
   /// The largest value of one end.
@@ -134,6 +143,170 @@ final class JudgeProgram {
   String titleIn(String language) =>
       '${nameIn(language)} · '
       '${categoryName[language] ?? categoryName['ru'] ?? category}';
+}
+
+/// One shoot-off phase of a match (`match.cumulative@1` → `shootoff`):
+/// arrows, or closest to centre (measured in mm or judged by the head
+/// judge).
+final class JudgeShootoffPhase {
+  const JudgeShootoffPhase.arrows(int this.arrows, this.arrowValues)
+    : measure = null;
+  const JudgeShootoffPhase.closest(String this.measure)
+    : arrows = null,
+      arrowValues = const [];
+
+  factory JudgeShootoffPhase.fromJson(Map<String, Object?> j) =>
+      j['kind'] == 'arrows'
+      ? JudgeShootoffPhase.arrows((j['arrows']! as num).toInt(), [
+          for (final v in (j['arrow_values'] as List?) ?? const [0, 1])
+            (v! as num).toInt(),
+        ])
+      : JudgeShootoffPhase.closest((j['measure'] as String?) ?? 'judged');
+
+  final int? arrows;
+  final List<int> arrowValues;
+
+  /// `mm` or `judged` for the closest-to-centre phase.
+  final String? measure;
+
+  int get maxTotal =>
+      (arrows ?? 0) * (arrowValues.isEmpty ? 1 : arrowValues.last);
+}
+
+/// One match of the bracket as the server last computed it.
+final class JudgeBracketMatch {
+  const JudgeBracketMatch({
+    required this.matchId,
+    required this.kind,
+    required this.round,
+    required this.position,
+    required this.entry1,
+    required this.entry2,
+    required this.name1,
+    required this.name2,
+    required this.status,
+    required this.method,
+    required this.winnerEntry,
+  });
+
+  factory JudgeBracketMatch.fromJson(Map<String, Object?> j) {
+    final state = ((j['state'] as Map?) ?? const {}).cast<String, Object?>();
+    return JudgeBracketMatch(
+      matchId: j['match_id']! as String,
+      kind: (j['kind'] as String?) ?? 'main',
+      round: (j['round']! as num).toInt(),
+      position: (j['position']! as num).toInt(),
+      entry1: j['entry1'] as String?,
+      entry2: j['entry2'] as String?,
+      name1: (j['name1'] as String?) ?? '',
+      name2: (j['name2'] as String?) ?? '',
+      status: (j['status'] as String?) ?? 'pending',
+      method: (state['method'] as String?) ?? 'none',
+      winnerEntry: j['winner_entry'] as String?,
+    );
+  }
+
+  final String matchId;
+
+  /// `main` or `third`.
+  final String kind;
+  final int round;
+  final int position;
+  final String? entry1;
+  final String? entry2;
+  final String name1;
+  final String name2;
+
+  /// `pending`, `in_progress`, `decided`, `void`.
+  final String status;
+  final String method;
+  final String? winnerEntry;
+
+  /// Two archers and not a bye: a match the judge scores.
+  bool get playable => entry1 != null && entry2 != null && method != 'bye';
+}
+
+/// The elimination stage of a programme (`judge_work` → `bracket`).
+final class JudgeBracket {
+  const JudgeBracket({
+    required this.stageId,
+    required this.phase,
+    required this.size,
+    required this.input,
+    required this.rounds,
+    required this.arrowsPerRound,
+    required this.arrowValues,
+    required this.shootoff,
+    required this.matches,
+  });
+
+  factory JudgeBracket.fromJson(Map<String, Object?> j) {
+    final outer = ((j['params'] as Map?) ?? const {}).cast<String, Object?>();
+    final params = ((outer['params'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    final match = ((params['match'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    final mp = ((match['params'] as Map?) ?? const {}).cast<String, Object?>();
+    return JudgeBracket(
+      stageId: j['stage_id']! as String,
+      phase: switch (j['phase']) {
+        'scoring' => JudgePhase.scoring,
+        'closed' => JudgePhase.closed,
+        _ => JudgePhase.waiting,
+      },
+      size: (j['size'] as num?)?.toInt() ?? 0,
+      input: mp['input'] == 'per_arrow'
+          ? JudgeInput.perArrow
+          : JudgeInput.endTotal,
+      rounds: (mp['rounds'] as num?)?.toInt() ?? 3,
+      arrowsPerRound: (mp['arrows_per_round'] as num?)?.toInt() ?? 0,
+      arrowValues: [
+        for (final v in (mp['arrow_values'] as List?) ?? const [0, 1])
+          (v! as num).toInt(),
+      ],
+      shootoff: [
+        for (final p in (mp['shootoff'] as List?) ?? const [])
+          JudgeShootoffPhase.fromJson((p as Map).cast<String, Object?>()),
+      ],
+      matches: [
+        for (final m in (j['matches'] as List?) ?? const [])
+          JudgeBracketMatch.fromJson((m as Map).cast<String, Object?>()),
+      ],
+    );
+  }
+
+  final String stageId;
+  final JudgePhase phase;
+
+  /// Places in the bracket; 0 before it is built.
+  final int size;
+  final JudgeInput input;
+  final int rounds;
+  final int arrowsPerRound;
+  final List<int> arrowValues;
+  final List<JudgeShootoffPhase> shootoff;
+  final List<JudgeBracketMatch> matches;
+
+  /// Rounds of the bracket (log2 of [size]): 5 for 32 places.
+  int get bracketRounds {
+    var r = 0;
+    for (var n = size; n > 1; n >>= 1) {
+      r++;
+    }
+    return r;
+  }
+
+  int get maxRoundTotal =>
+      arrowsPerRound * (arrowValues.isEmpty ? 1 : arrowValues.last);
+
+  /// The matches with two archers, in bracket order.
+  List<JudgeBracketMatch> get playable => [
+    for (final m in matches)
+      if (m.playable) m,
+  ];
+
+  JudgeBracketMatch? match(String matchId) =>
+      matches.where((m) => m.matchId == matchId).firstOrNull;
 }
 
 /// One `judge` staff assignment of the signed-in person.

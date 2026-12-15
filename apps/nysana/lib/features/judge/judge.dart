@@ -7,5 +7,6 @@ library;
 
 export 'judge_desk.dart';
 export 'judge_home_screen.dart';
+export 'judge_match_screen.dart';
 export 'judge_providers.dart';
 export 'judge_targets_screen.dart';

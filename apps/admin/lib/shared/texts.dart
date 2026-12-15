@@ -206,3 +206,62 @@ extension AdminTexts on AdminLocalizations {
     ListConsent.unknown => listConsentUnknown,
   };
 }
+
+extension BracketTexts on AdminLocalizations {
+  /// The qualification step a bracket step looks like.
+  ConsoleStep _like(BracketStep s) => switch (s) {
+    BracketStep.start => ConsoleStep.start,
+    BracketStep.close => ConsoleStep.close,
+    BracketStep.validate => ConsoleStep.validate,
+    BracketStep.certify => ConsoleStep.certify,
+    BracketStep.publish => ConsoleStep.publish,
+    BracketStep.done => ConsoleStep.done,
+  };
+
+  String bracketStepTitle(BracketStep s) =>
+      s == BracketStep.start ? bracketStepStart : consoleStepTitle(_like(s));
+
+  String bracketStepHint(BracketStep s) => switch (s) {
+    BracketStep.start => bracketHintStart,
+    BracketStep.close => bracketHintClose,
+    _ => consoleStepHint(_like(s)),
+  };
+
+  String bracketAction(BracketStep s) =>
+      s == BracketStep.start ? bracketStepStart : consoleAction(_like(s));
+
+  String bracketConfirm(BracketStep s, int size) => s == BracketStep.start
+      ? bracketConfirmStart(size)
+      : consoleConfirm(_like(s));
+
+  String bracketDone(BracketStep s) => consoleSent(bracketStepTitle(s));
+
+  String bracketNotYours(BracketStep s) => consoleNotYours(_like(s));
+
+  String bracketBlock(BracketBlock b, ConsoleBracket bracket) => switch (b) {
+    BracketBlock.qualificationNotCertified => bracketBlockQualification,
+    BracketBlock.noSeeds => bracketBlockSeeds,
+    BracketBlock.matchesOpen => bracketBlockOpen(bracket.open),
+    BracketBlock.protestWindow => consoleProtestWindow(
+      dateTime(bracket.protestDeadline!),
+    ),
+  };
+
+  /// «Финал», «1/2», «1/4», … or «За 3 место».
+  String bracketRound(BracketMatchView m, int rounds) {
+    if (m.kind == 'third') return bracketThird;
+    final fromEnd = rounds - m.round;
+    return fromEnd == 0 ? bracketFinal : bracketRoundOf(1 << fromEnd);
+  }
+
+  String bracketStatus(BracketMatchView m) => switch (m.status) {
+    'in_progress' => bracketStatusInProgress,
+    'decided' => switch (m.method) {
+      'shootoff' || 'measured' => '$bracketStatusDecided · $bracketByShootoff',
+      'judged' => '$bracketStatusDecided · $bracketByJudged',
+      _ => bracketStatusDecided,
+    },
+    'void' => bracketStatusVoid,
+    _ => bracketStatusPending,
+  };
+}

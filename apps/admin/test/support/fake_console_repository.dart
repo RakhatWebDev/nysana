@@ -17,6 +17,7 @@ class FakeConsoleRepository implements ConsoleRepository {
   String? reject;
   final sent = <String>[];
   final eventIds = <String>[];
+  final payloads = <Map<String, Object?>>[];
 
   @override
   Future<OpResult<List<ConsoleTournament>>> tournaments({
@@ -41,10 +42,37 @@ class FakeConsoleRepository implements ConsoleRepository {
   }) async {
     sent.add(type);
     eventIds.add(eventId);
+    payloads.add(payload);
     final r = reject;
     if (r != null) {
       reject = null;
       return OpOk(ConsoleRejected(r));
+    }
+    final bracket = json!['bracket'] as Map<String, Object?>?;
+    if (bracket != null && stageId == bracket['stage_id']) {
+      switch (type) {
+        case 'stage.started':
+          bracket['started_at'] = '2027-03-06T11:00:00Z';
+          bracket['size'] = (payload['seeds']! as List).length;
+        case 'stage.scoring_closed':
+          bracket['scoring_closed_at'] = '2027-03-06T15:00:00Z';
+        case 'shootoff.judged':
+        case 'match.completed':
+          for (final m
+              in (bracket['matches']! as List).cast<Map<String, Object?>>()) {
+            if (m['match_id'] == payload['match_id']) {
+              final state = m['state']! as Map<String, Object?>;
+              m['status'] = 'decided';
+              state['flags'] = <Object?>[];
+              if (type == 'shootoff.judged') {
+                state['method'] = 'judged';
+                m['winner_entry'] =
+                    m[payload['winner_side'] == 1 ? 'entry1' : 'entry2'];
+              }
+            }
+          }
+      }
+      return const OpOk(ConsoleAccepted());
     }
     final stage = (json!['stages']! as List).first as Map<String, Object?>;
     switch (type) {
@@ -87,6 +115,8 @@ Map<String, Object?> consoleCompetitionJson({
   String? startedAt,
   bool computed = false,
   List<String> flags = const [],
+  bool seeded = false,
+  Map<String, Object?>? bracket,
 }) => {
   'competition_id': 'c1',
   'tournament_id': 't1',
@@ -129,8 +159,91 @@ Map<String, Object?> consoleCompetitionJson({
           'total': null,
           'rank': null,
           'tie_group': flags.isEmpty ? null : 'tb:1',
+          'seed': seeded ? n : null,
         },
     ],
   },
   'quarantined': 0,
+  'bracket': ?bracket,
+};
+
+/// The bracket as `console_competition.bracket` returns it: 4 places from
+/// two qualification entries, before or after the start.
+Map<String, Object?> bracketJson({
+  bool started = false,
+  List<Map<String, Object?>> matches = const [],
+}) => {
+  'stage_id': 'b1',
+  'lifecycle': 'open',
+  'seq': 2,
+  'started_at': started ? '2027-03-06T11:00:00Z' : null,
+  'scoring_closed_at': null,
+  'phase': started ? 'scoring' : 'waiting',
+  'size': started ? 4 : null,
+  'params': {
+    'format': 'bracket.single_elimination@1',
+    'params': {
+      'bracket_size': {'kind': 'fixed', 'size': 4},
+      'third_place': true,
+      'byes': 'top_seeds',
+      'dsq_effect': 'annul_all',
+      'match': {
+        'format': 'match.cumulative@1',
+        'params': {
+          'input': 'end_total',
+          'rounds': 3,
+          'arrows_per_round': 9,
+          'arrow_values': [0, 1],
+          'entry_mode': 'single',
+          'end_time_s': 180,
+          'shootoff': [
+            {
+              'kind': 'arrows',
+              'arrows': 1,
+              'arrow_values': [0, 1],
+            },
+            {'kind': 'closest_to_center', 'measure': 'judged'},
+          ],
+        },
+      },
+    },
+  },
+  'flags': <String>[],
+  'error': null,
+  'computed': started,
+  'protest_deadline': null,
+  'matches': matches,
+};
+
+/// A bracket match between the two qualification entries.
+Map<String, Object?> bracketMatchJson({
+  String id = 'm1',
+  int round = 1,
+  String status = 'in_progress',
+  List<int?> rounds1 = const [5, 6, 7],
+  List<int?> rounds2 = const [6, 6, 6],
+  List<String> flags = const [],
+}) => {
+  'match_id': id,
+  'kind': 'main',
+  'round': round,
+  'position': 1,
+  'entry1': 'e1',
+  'entry2': 'e2',
+  'name1': 'Лучник 1',
+  'name2': 'Лучник 2',
+  'status': status,
+  'winner_entry': null,
+  'state': {
+    'status': status,
+    'method': 'none',
+    'rounds1': rounds1,
+    'rounds2': rounds2,
+    'total1': rounds1.fold<int>(0, (a, v) => a + (v ?? 0)),
+    'total2': rounds2.fold<int>(0, (a, v) => a + (v ?? 0)),
+    'flags': [
+      for (final f in flags) {'code': f, 'ref': id},
+    ],
+    'notes': <Object?>[],
+  },
 };

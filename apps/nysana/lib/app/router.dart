@@ -50,7 +50,8 @@ import 'shell_scaffold.dart';
 ///   profile with the claim code of an accreditation card).
 ///
 /// * Judge mode (T22), outside the shell: `/judge` («Судейство») and
-///   `/judge/:assignment/:competition` («Мои мишени»).
+///   `/judge/:assignment/:competition` («Мои мишени», with the bracket)
+///   and `/judge/:assignment/:competition/match/:match` (one match).
 ///
 /// Every route is open to a guest; nothing routes on the session. Reserved,
 /// not used yet: `/t`, `/a`, and the `/me` children of later
@@ -237,6 +238,16 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
             assignmentId: state.pathParameters['assignment']!,
             competitionId: state.pathParameters['competition']!,
           ),
+          routes: [
+            GoRoute(
+              path: 'match/:match',
+              builder: (_, state) => JudgeMatchScreen(
+                assignmentId: state.pathParameters['assignment']!,
+                competitionId: state.pathParameters['competition']!,
+                matchId: state.pathParameters['match']!,
+              ),
+            ),
+          ],
         ),
       ],
     ),

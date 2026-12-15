@@ -20,23 +20,51 @@ Future<JudgeEndValue?> showJudgeEndSheet(
   required JudgeProgram program,
   required JudgeArcher archer,
   required int end,
+}) => showJudgeScoreSheet(
+  context,
+  title: '${archer.position} · ${archer.name}',
+  subtitle: NysanaAppLocalizations.of(context).judgeEndOf(end, program.ends),
+  perArrow: program.input == JudgeInput.perArrow,
+  arrows: program.arrowsPerEnd,
+  values: program.arrowValues,
+);
+
+/// Asks for one scored unit (an end, a match round, a shoot-off phase) of
+/// [arrows] arrows: a total or one value per arrow.
+Future<JudgeEndValue?> showJudgeScoreSheet(
+  BuildContext context, {
+  required String title,
+  required String subtitle,
+  required bool perArrow,
+  required int arrows,
+  required List<int> values,
 }) => showModalBottomSheet<JudgeEndValue>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (_) => _EndSheet(program: program, archer: archer, end: end),
+  builder: (_) => _EndSheet(
+    title: title,
+    subtitle: subtitle,
+    perArrow: perArrow,
+    arrows: arrows,
+    values: values,
+  ),
 );
 
 class _EndSheet extends StatefulWidget {
   const _EndSheet({
-    required this.program,
-    required this.archer,
-    required this.end,
+    required this.title,
+    required this.subtitle,
+    required this.perArrow,
+    required this.arrows,
+    required this.values,
   });
 
-  final JudgeProgram program;
-  final JudgeArcher archer;
-  final int end;
+  final String title;
+  final String subtitle;
+  final bool perArrow;
+  final int arrows;
+  final List<int> values;
 
   @override
   State<_EndSheet> createState() => _EndSheetState();
@@ -44,12 +72,12 @@ class _EndSheet extends StatefulWidget {
 
 class _EndSheetState extends State<_EndSheet> {
   int? _total;
-  late final List<int?> _arrows = List.filled(
-    widget.program.arrowsPerEnd,
-    null,
-  );
+  late final List<int?> _arrows = List.filled(widget.arrows, null);
 
-  bool get _perArrow => widget.program.input == JudgeInput.perArrow;
+  bool get _perArrow => widget.perArrow;
+
+  int get _maxTotal =>
+      widget.arrows * (widget.values.isEmpty ? 1 : widget.values.last);
 
   bool get _complete => _perArrow ? !_arrows.contains(null) : _total != null;
 
@@ -59,8 +87,7 @@ class _EndSheetState extends State<_EndSheet> {
   Widget build(BuildContext context) {
     final l10n = NysanaAppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final p = widget.program;
-    final values = p.arrowValues;
+    final values = widget.values;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -73,11 +100,8 @@ class _EndSheetState extends State<_EndSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '${widget.archer.position} · ${widget.archer.name}',
-              style: text.titleMedium,
-            ),
-            Text(l10n.judgeEndOf(widget.end, p.ends), style: text.bodyMedium),
+            Text(widget.title, style: text.titleMedium),
+            Text(widget.subtitle, style: text.bodyMedium),
             const SizedBox(height: NysanaSpacing.md),
             if (_perArrow) ...[
               for (var i = 0; i < _arrows.length; i++)
@@ -117,7 +141,7 @@ class _EndSheetState extends State<_EndSheet> {
                 spacing: NysanaSpacing.sm,
                 runSpacing: NysanaSpacing.sm,
                 children: [
-                  for (var v = 0; v <= p.maxEndTotal; v++)
+                  for (var v = 0; v <= _maxTotal; v++)
                     ChoiceChip(
                       label: Text('$v'),
                       selected: _total == v,
