@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(10);
+select plan(14);
 
 -- Лига (T23 часть 2, 20261222001200): программа-лига, этап round_robin,
 -- stage.started со всеми матчами кругового этапа.
@@ -92,6 +92,26 @@ select is((select count(*)::int from public.match m where m.stage_id = tests.val
   'six matches created');
 select is((select count(*)::int from public.stage_field f where f.stage_id = tests.val('ls')::uuid), 4,
   'four archers in the field');
+
+-- Пульт и судья программы видят лигу (20261222001300).
+do $$ begin
+  perform tests.put('pj', tests.person_of(tests.wid('u_none'))::text);
+  perform tests.login(tests.val('op')::uuid);
+end $$;
+set local role authenticated;
+select is(public.console_competition(tests.val('lc')::uuid) -> 'league' ->> 'phase', 'scoring',
+  'console: league is in scoring');
+select is(jsonb_array_length(public.console_competition(tests.val('lc')::uuid) -> 'league' -> 'matches'), 6,
+  'console: all league matches');
+select lives_ok(format('select public.operator_staff_assign(%L, %L, ''judge'', %L)',
+  tests.wid('t'), tests.val('pj'), tests.val('lc')), 'a league judge');
+reset role;
+do $$ begin perform tests.login(tests.wid('u_none')); end $$;
+set local role authenticated;
+select is((select jsonb_array_length(c -> 'league' -> 'entries')
+           from jsonb_array_elements(public.judge_work() -> 0 -> 'competitions') c
+           where c ->> 'competition_id' = tests.val('lc')), 4, 'judge: league archers');
+reset role;
 
 select * from finish();
 rollback;
