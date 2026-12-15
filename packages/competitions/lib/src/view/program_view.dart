@@ -71,6 +71,14 @@ final class PlaceLine {
   final EntryInfo? entry;
 }
 
+/// One tour of a league: its matches by target.
+@immutable
+final class LeagueTour {
+  const LeagueTour(this.tour, this.matches);
+  final int tour;
+  final List<BracketMatch> matches;
+}
+
 /// What the page shows for one programme.
 @immutable
 final class ProgramView {
@@ -82,6 +90,9 @@ final class ProgramView {
     required this.bracket,
     required this.places,
     required this.entryCount,
+    this.leagueStage,
+    this.league = const [],
+    this.tours = const [],
   });
 
   final Program program;
@@ -98,6 +109,17 @@ final class ProgramView {
   final List<PlaceLine> places;
   final int entryCount;
 
+  /// The round robin of a league programme (no qualification or bracket).
+  final StageInfo? leagueStage;
+
+  /// The league table by place.
+  final List<QualificationLine> league;
+
+  /// Tours first to last.
+  final List<LeagueTour> tours;
+
+  bool get isLeague => leagueStage != null;
+
   /// Main rounds of the bracket (0 — no bracket).
   int get rounds => bracket.where((r) => r.kind == BracketKind.main).length;
 }
@@ -109,6 +131,31 @@ ProgramView buildProgramView(TournamentData data, String competitionId) {
   );
   final qualStage = data.stageOf(competitionId, StageKind.qualification);
   final elimStage = data.stageOf(competitionId, StageKind.elimination);
+  final leagueStage = data.stageOf(competitionId, StageKind.league);
+  final league = [
+    if (leagueStage != null)
+      for (final s in data.standings)
+        if (s.stageId == leagueStage.id)
+          QualificationLine(s, data.entries[s.entryId]),
+  ]..sort(_byRankThenBib);
+  final leagueMatches = [
+    if (leagueStage != null)
+      for (final m in data.matches)
+        if (m.stageId == leagueStage.id) m,
+  ];
+  final tourCount = leagueMatches.fold<int>(
+    0,
+    (max, m) => m.round > max ? m.round : max,
+  );
+  final tours = [
+    for (var t = 1; t <= tourCount; t++)
+      LeagueTour(
+        t,
+        leagueMatches.where((m) => m.round == t).toList()..sort(
+          (a, b) => (a.target ?? a.position).compareTo(b.target ?? b.position),
+        ),
+      ),
+  ];
 
   final qualification = [
     if (qualStage != null)
@@ -160,6 +207,9 @@ ProgramView buildProgramView(TournamentData data, String competitionId) {
     entryCount: data.entries.values
         .where((e) => e.competitionId == competitionId)
         .length,
+    leagueStage: leagueStage,
+    league: league,
+    tours: tours,
   );
 }
 

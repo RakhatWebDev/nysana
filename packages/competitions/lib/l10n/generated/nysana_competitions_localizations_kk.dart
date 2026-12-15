@@ -248,4 +248,42 @@ class NysanaCompetitionsLocalizationsKk
 
   @override
   String get trophiesMajor => 'Үлкен турнирдің қатысушысы';
+
+  @override
+  String get competitionsTabLeague => 'Кесте';
+
+  @override
+  String get competitionsTabTours => 'Турлар';
+
+  @override
+  String get competitionsLeagueEmpty => 'Лига әлі басталған жоқ';
+
+  @override
+  String get competitionsToursEmpty => 'Турлар әлі жоқ';
+
+  @override
+  String competitionsTour(int no) {
+    return '$no-тур';
+  }
+
+  @override
+  String competitionsTarget(int no) {
+    return 'Нысана $no';
+  }
+
+  @override
+  String competitionsLeaguePoints(int points) {
+    return '$points ұпай';
+  }
+
+  @override
+  String competitionsLeagueLine(
+    int sets,
+    int hits,
+    int wins,
+    int draws,
+    int losses,
+  ) {
+    return 'Сериялар $sets · тию $hits · Ж-Т-Ұ $wins-$draws-$losses';
+  }
 }

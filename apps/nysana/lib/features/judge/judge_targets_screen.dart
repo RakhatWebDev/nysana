@@ -193,7 +193,7 @@ class _DeskState extends ConsumerState<_Desk> {
                 Expanded(
                   child: Text(
                     '${p.titleIn(language)} · '
-                    '${l10n.judgeEndsFormat(p.ends, p.arrowsPerEnd)}',
+                    '${(p.bracket?.isLeague ?? false) ? l10n.judgeEndsFormat(p.bracket!.rounds, p.bracket!.arrowsPerRound) : l10n.judgeEndsFormat(p.ends, p.arrowsPerEnd)}',
                   ),
                 ),
                 stageChip(l10n, p),
@@ -302,7 +302,10 @@ class _BracketSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.judgeBracket, style: text.titleMedium),
+        Text(
+          b.isLeague ? l10n.judgeLeague : l10n.judgeBracket,
+          style: text.titleMedium,
+        ),
         const SizedBox(height: NysanaSpacing.xs),
         if (b.phase == JudgePhase.waiting)
           Text(l10n.judgeBracketWaiting)

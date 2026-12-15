@@ -1320,4 +1320,68 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get queueOnlyHeadJudge => 'Бас төреші шешеді.';
+
+  @override
+  String get setupLeagueTop => 'Жоғары лига';
+
+  @override
+  String setupLeagueLetter(String letter) {
+    return '$letter лигасы';
+  }
+
+  @override
+  String get consoleLeague => 'Лига';
+
+  @override
+  String get leagueStepStart => 'Лиганы бастау';
+
+  @override
+  String get leagueHintStart =>
+      'Айналмалы турнир тізім ретімен құрылады: әр турда кім кіммен, қай нысанада атады. Содан кейін төрешілер матчтарды енгізеді.';
+
+  @override
+  String get leagueHintClose =>
+      'Төрешілер матчтарды енгізеді. Барлық матч аяқталғанда енгізуді жап.';
+
+  @override
+  String leagueConfirmStart(int count, int matches) {
+    return '$count қатысушы, $matches матч: лиганы бастау керек пе? Кестені қайта құруға болмайды.';
+  }
+
+  @override
+  String get leagueBlockRules => 'Алдымен ережелерді бекіт.';
+
+  @override
+  String get leagueBlockFew => 'Лигада кемінде екі қатысушы болуы керек.';
+
+  @override
+  String leagueTour(int n) {
+    return '$n-тур';
+  }
+
+  @override
+  String leagueTarget(int n) {
+    return '$n-нысана';
+  }
+
+  @override
+  String get leagueTable => 'Кесте';
+
+  @override
+  String get leagueColPoints => 'Ұпай';
+
+  @override
+  String get leagueColSets => 'ЖПС';
+
+  @override
+  String get leagueColHits => 'ТОС';
+
+  @override
+  String get leagueColWdl => 'Ж-Т-Ұ';
+
+  @override
+  String get leagueStatusDraw => 'тең';
+
+  @override
+  String get leagueStatusUnconfirmed => 'растауды күтеді';
 }

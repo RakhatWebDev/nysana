@@ -95,6 +95,23 @@ class FakeConsoleRepository implements ConsoleRepository {
       }
       return const OpOk(ConsoleAccepted());
     }
+    final league = json!['league'] as Map<String, Object?>?;
+    if (league != null && stageId == league['stage_id']) {
+      switch (type) {
+        case 'stage.started':
+          league['started_at'] = '2027-03-06T11:00:00Z';
+          league['computed'] = true;
+        case 'match.completed':
+          for (final m
+              in (league['matches']! as List).cast<Map<String, Object?>>()) {
+            if (m['match_id'] == payload['match_id']) {
+              (m['state']! as Map<String, Object?>)['completed_event_id'] =
+                  eventId;
+            }
+          }
+      }
+      return const OpOk(ConsoleAccepted());
+    }
     final stage = (json!['stages']! as List).first as Map<String, Object?>;
     switch (type) {
       case 'rules.approve':
@@ -138,6 +155,7 @@ Map<String, Object?> consoleCompetitionJson({
   List<String> flags = const [],
   bool seeded = false,
   Map<String, Object?>? bracket,
+  Map<String, Object?>? league,
 }) => {
   'competition_id': 'c1',
   'tournament_id': 't1',
@@ -186,6 +204,73 @@ Map<String, Object?> consoleCompetitionJson({
   },
   'quarantined': 0,
   'bracket': ?bracket,
+  'league': ?league,
+};
+
+/// A league programme's round robin as `console_competition.league` returns
+/// it: four archers, before or after the start.
+Map<String, Object?> leagueJson({
+  bool started = false,
+  List<Map<String, Object?>> matches = const [],
+  List<Map<String, Object?>> standing = const [],
+}) => {
+  'stage_id': 'l1',
+  'lifecycle': 'open',
+  'seq': 1,
+  'started_at': started ? '2027-03-06T11:00:00Z' : null,
+  'scoring_closed_at': null,
+  'phase': started ? 'scoring' : 'waiting',
+  'params': <String, Object?>{},
+  'flags': <String>[],
+  'error': null,
+  'computed': started,
+  'protest_deadline': null,
+  'entries': [
+    for (var n = 1; n <= 4; n++)
+      {
+        'entry_id': 'le$n',
+        'nysana_no': 11000 + n,
+        'bib': '$n',
+        'name': 'Лучник $n',
+        'in_field': started,
+      },
+  ],
+  'matches': matches,
+  'standing': standing,
+};
+
+/// A league match of tour 1 on target 1: Лучник 1 against Лучник 4.
+Map<String, Object?> leagueMatchJson({
+  String id = 'lm1',
+  int tour = 1,
+  String status = 'decided',
+  List<int?> ends1 = const [5, 4, 3, 2, 1],
+  List<int?> ends2 = const [1, 2, 3, 4, 5],
+  bool completed = false,
+  String? winner,
+}) => {
+  'match_id': id,
+  'tour': tour,
+  'position': 1,
+  'entry1': 'le1',
+  'entry2': 'le4',
+  'name1': 'Лучник 1',
+  'name2': 'Лучник 4',
+  'target': 1,
+  'status': status,
+  'winner_entry': winner,
+  'state': {
+    'tour': tour,
+    'target': 1,
+    'status': status,
+    'ends1': ends1,
+    'ends2': ends2,
+    'sets1': 2,
+    'sets2': 2,
+    'total1': 15,
+    'total2': 15,
+    'completed_event_id': completed ? 'ev' : null,
+  },
 };
 
 /// The bracket as `console_competition.bracket` returns it: 4 places from

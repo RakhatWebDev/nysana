@@ -2349,6 +2349,114 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Only the head judge decides.'**
   String get queueOnlyHeadJudge;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Top league'**
+  String get setupLeagueTop;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'League {letter}'**
+  String setupLeagueLetter(String letter);
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'League'**
+  String get consoleLeague;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the league'**
+  String get leagueStepStart;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The round robin is drawn up from the archers in list order: who meets whom in each tour and on which target. Then judges enter the matches.'**
+  String get leagueHintStart;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Judges enter the matches. Close scoring when every match is finished.'**
+  String get leagueHintClose;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a league of {count} archers, {matches} matches? The schedule can\'t be redrawn.'**
+  String leagueConfirmStart(int count, int matches);
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'First approve the rules.'**
+  String get leagueBlockRules;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'A league needs at least two archers.'**
+  String get leagueBlockFew;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour {n}'**
+  String leagueTour(int n);
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'target {n}'**
+  String leagueTarget(int n);
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get leagueTable;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Pts'**
+  String get leagueColPoints;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets'**
+  String get leagueColSets;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Hits'**
+  String get leagueColHits;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'W-D-L'**
+  String get leagueColWdl;
+
+  /// T23: league in the constructor and the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'draw'**
+  String get leagueStatusDraw;
+
+  /// No description provided for @leagueStatusUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'to confirm'**
+  String get leagueStatusUnconfirmed;
 }
 
 class _AdminLocalizationsDelegate

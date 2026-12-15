@@ -1885,4 +1885,37 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get judgeSum => 'Жиыны';
+
+  @override
+  String get judgeLeague => 'Лига';
+
+  @override
+  String judgeTour(int no) {
+    return '$no-тур';
+  }
+
+  @override
+  String get judgeSets => 'Ұтқан сериялар';
+
+  @override
+  String get judgeMatchDraw => 'Тең';
+
+  @override
+  String judgeLeagueMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Лиганың $count матчы',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String judgeEndN(int n) {
+    return '$n-серия';
+  }
+
+  @override
+  String get judgeCompleteHintLeague =>
+      'Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз.';
 }

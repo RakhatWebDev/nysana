@@ -5,6 +5,7 @@ import '../formats/param_error.dart';
 import '../formats/registry.dart';
 import '../formats/team_params.dart';
 import 'elimination.dart';
+import '../league/schedule.dart';
 import 'league.dart';
 import 'qualification.dart';
 
@@ -176,6 +177,18 @@ LeagueSnapshot leagueSnapshotOf({
       );
     }
     places[m.matchId] = (m.round, m.position);
+  }
+  // Матчи должны совпасть с расписанием Бергера по порядку участников:
+  // иначе свёртка — ошибка снимка, а не падение (у клиента тоже).
+  final fixtures = roundRobinSchedule(entries);
+  final scheduled = {for (final f in fixtures) (f.tour, f.pairIndex + 1)};
+  if (scheduled.length != places.length ||
+      !places.values.every(scheduled.contains)) {
+    throw StageSnapshotError(
+      stageId,
+      'league matches (${places.length}) do not fit the round robin of '
+      '${entries.length} entries',
+    );
   }
   return LeagueSnapshot(
     stageId: stageId,

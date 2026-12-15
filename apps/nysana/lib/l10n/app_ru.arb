@@ -550,5 +550,12 @@
   "judgeMatchWinner": "Победитель: {name}",
   "judgeMatchCompleted": "Матч завершён.",
   "judgeWholeProgram": "Вся программа",
-  "judgeSum": "Сумма"
+  "judgeSum": "Сумма",
+  "judgeLeague": "Лига",
+  "judgeTour": "Тур {no}",
+  "judgeSets": "Выиграно подходов",
+  "judgeMatchDraw": "Ничья",
+  "judgeLeagueMatches": "{count, plural, one{{count} матч лиги} few{{count} матча лиги} other{{count} матчей лиги}}",
+  "judgeEndN": "Подход {n}",
+  "judgeCompleteHintLeague": "Все подходы введены. Завершите матч, чтобы он вошёл в таблицу."
 }

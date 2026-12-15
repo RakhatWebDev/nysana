@@ -107,6 +107,10 @@ final class JudgeProgram {
           ? JudgeBracket.fromJson(
               (j['bracket']! as Map).cast<String, Object?>(),
             )
+          : j['league'] is Map
+          ? JudgeBracket.fromLeague(
+              (j['league']! as Map).cast<String, Object?>(),
+            )
           : null,
     );
   }
@@ -127,7 +131,8 @@ final class JudgeProgram {
   final JudgeInput input;
   final List<JudgeArcher> archers;
 
-  /// The elimination stage, when the programme has one.
+  /// The elimination stage, when the programme has one; for a league
+  /// programme its round robin ([JudgeBracket.isLeague]).
   final JudgeBracket? bracket;
 
   bool get started => phase == JudgePhase.scoring;
@@ -187,6 +192,7 @@ final class JudgeBracketMatch {
     required this.status,
     required this.method,
     required this.winnerEntry,
+    this.target,
   });
 
   factory JudgeBracketMatch.fromJson(Map<String, Object?> j) {
@@ -206,6 +212,23 @@ final class JudgeBracketMatch {
     );
   }
 
+  /// A league match (`league_view`): the tour is the round.
+  factory JudgeBracketMatch.fromLeague(Map<String, Object?> j) =>
+      JudgeBracketMatch(
+        matchId: j['match_id']! as String,
+        kind: 'main',
+        round: (j['tour']! as num).toInt(),
+        position: (j['position']! as num).toInt(),
+        entry1: j['entry1'] as String?,
+        entry2: j['entry2'] as String?,
+        name1: (j['name1'] as String?) ?? '',
+        name2: (j['name2'] as String?) ?? '',
+        status: (j['status'] as String?) ?? 'pending',
+        method: 'none',
+        winnerEntry: j['winner_entry'] as String?,
+        target: (j['target'] as num?)?.toInt(),
+      );
+
   final String matchId;
 
   /// `main` or `third`.
@@ -222,8 +245,12 @@ final class JudgeBracketMatch {
   final String method;
   final String? winnerEntry;
 
+  /// The target of a league match; null in a bracket.
+  final int? target;
+
   /// Two archers and not a bye: a match the judge scores.
-  bool get playable => entry1 != null && entry2 != null && method != 'bye';
+  bool get playable =>
+      entry1 != null && entry2 != null && method != 'bye' && status != 'void';
 }
 
 /// The elimination stage of a programme (`judge_work` → `bracket`).
@@ -238,7 +265,44 @@ final class JudgeBracket {
     required this.arrowValues,
     required this.shootoff,
     required this.matches,
+    this.isLeague = false,
   });
+
+  /// The round robin of a league programme (`judge_work` → `league`), read
+  /// as a «bracket» of tours: round = tour, rounds of a match = its ends,
+  /// no shoot-off (a level match is a draw).
+  factory JudgeBracket.fromLeague(Map<String, Object?> j) {
+    final outer = ((j['params'] as Map?) ?? const {}).cast<String, Object?>();
+    final params = ((outer['params'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    final match = ((params['match'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    final mp = ((match['params'] as Map?) ?? const {}).cast<String, Object?>();
+    return JudgeBracket(
+      stageId: j['stage_id']! as String,
+      phase: switch (j['phase']) {
+        'scoring' => JudgePhase.scoring,
+        'closed' => JudgePhase.closed,
+        _ => JudgePhase.waiting,
+      },
+      size: 0,
+      input: mp['input'] == 'per_arrow'
+          ? JudgeInput.perArrow
+          : JudgeInput.endTotal,
+      rounds: (mp['ends'] as num?)?.toInt() ?? 5,
+      arrowsPerRound: (mp['arrows_per_end'] as num?)?.toInt() ?? 0,
+      arrowValues: [
+        for (final v in (mp['arrow_values'] as List?) ?? const [0, 1])
+          (v! as num).toInt(),
+      ],
+      shootoff: const [],
+      matches: [
+        for (final m in (j['matches'] as List?) ?? const [])
+          JudgeBracketMatch.fromLeague((m as Map).cast<String, Object?>()),
+      ],
+      isLeague: true,
+    );
+  }
 
   factory JudgeBracket.fromJson(Map<String, Object?> j) {
     final outer = ((j['params'] as Map?) ?? const {}).cast<String, Object?>();
@@ -286,6 +350,9 @@ final class JudgeBracket {
   final List<int> arrowValues;
   final List<JudgeShootoffPhase> shootoff;
   final List<JudgeBracketMatch> matches;
+
+  /// A league's round robin, not an elimination bracket.
+  final bool isLeague;
 
   /// Rounds of the bracket (log2 of [size]): 5 for 32 places.
   int get bracketRounds {

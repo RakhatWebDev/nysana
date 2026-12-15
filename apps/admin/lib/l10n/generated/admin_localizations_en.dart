@@ -1327,4 +1327,68 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get queueOnlyHeadJudge => 'Only the head judge decides.';
+
+  @override
+  String get setupLeagueTop => 'Top league';
+
+  @override
+  String setupLeagueLetter(String letter) {
+    return 'League $letter';
+  }
+
+  @override
+  String get consoleLeague => 'League';
+
+  @override
+  String get leagueStepStart => 'Start the league';
+
+  @override
+  String get leagueHintStart =>
+      'The round robin is drawn up from the archers in list order: who meets whom in each tour and on which target. Then judges enter the matches.';
+
+  @override
+  String get leagueHintClose =>
+      'Judges enter the matches. Close scoring when every match is finished.';
+
+  @override
+  String leagueConfirmStart(int count, int matches) {
+    return 'Start a league of $count archers, $matches matches? The schedule can\'t be redrawn.';
+  }
+
+  @override
+  String get leagueBlockRules => 'First approve the rules.';
+
+  @override
+  String get leagueBlockFew => 'A league needs at least two archers.';
+
+  @override
+  String leagueTour(int n) {
+    return 'Tour $n';
+  }
+
+  @override
+  String leagueTarget(int n) {
+    return 'target $n';
+  }
+
+  @override
+  String get leagueTable => 'Table';
+
+  @override
+  String get leagueColPoints => 'Pts';
+
+  @override
+  String get leagueColSets => 'Sets';
+
+  @override
+  String get leagueColHits => 'Hits';
+
+  @override
+  String get leagueColWdl => 'W-D-L';
+
+  @override
+  String get leagueStatusDraw => 'draw';
+
+  @override
+  String get leagueStatusUnconfirmed => 'to confirm';
 }

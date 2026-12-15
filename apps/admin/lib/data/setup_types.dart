@@ -17,16 +17,51 @@ String _pick(Map<String, String> names, String languageCode, String fallback) =>
     names['kk'] ??
     (names.values.isEmpty ? fallback : names.values.first);
 
-/// `men` or `women`: the only categories the constructor makes.
-enum SetupCategory {
-  men,
-  women;
+/// A programme's category: `men` or `women`, and for a league programme
+/// its league (`top`, `a` … `h`) — wire key `men_top`, `women_a`, ….
+@immutable
+class SetupCategory {
+  const SetupCategory._(this.isWomen, this.league);
 
-  static SetupCategory parse(Object? wire) => switch (wire) {
-    'men' => men,
-    'women' => women,
-    _ => throw FormatException('unknown category: $wire'),
-  };
+  static const men = SetupCategory._(false, null);
+  static const women = SetupCategory._(true, null);
+
+  /// The sexes, without a league.
+  static const values = [men, women];
+
+  /// The leagues a league programme can be in, top first.
+  static const leagues = ['top', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+  final bool isWomen;
+
+  /// `top`, `a` … `h`; null outside a league.
+  final String? league;
+
+  SetupCategory inLeague(String? league) => SetupCategory._(isWomen, league);
+
+  /// The wire key (`category.key`).
+  String get name =>
+      '${isWomen ? 'women' : 'men'}${league == null ? '' : '_$league'}';
+
+  static SetupCategory parse(Object? wire) {
+    final m = wire is String
+        ? RegExp(r'^(men|women)(?:_(top|[a-h]))?$').firstMatch(wire)
+        : null;
+    if (m == null) throw FormatException('unknown category: $wire');
+    return SetupCategory._(m.group(1) == 'women', m.group(2));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SetupCategory &&
+      other.isWomen == isWomen &&
+      other.league == league;
+
+  @override
+  int get hashCode => Object.hash(isWomen, league);
+
+  @override
+  String toString() => name;
 }
 
 @immutable

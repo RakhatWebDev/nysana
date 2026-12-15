@@ -102,11 +102,17 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
                 pinned: true,
                 delegate: _TabBarDelegate(
                   TabBar(
-                    tabs: [
-                      Tab(text: c.competitionsTabQualification),
-                      Tab(text: c.competitionsTabBracket),
-                      Tab(text: c.competitionsTabResults),
-                    ],
+                    tabs: view.isLeague
+                        ? [
+                            Tab(text: c.competitionsTabLeague),
+                            Tab(text: c.competitionsTabTours),
+                            Tab(text: c.competitionsTabResults),
+                          ]
+                        : [
+                            Tab(text: c.competitionsTabQualification),
+                            Tab(text: c.competitionsTabBracket),
+                            Tab(text: c.competitionsTabResults),
+                          ],
                   ),
                   Theme.of(context).colorScheme.surface,
                 ),
@@ -115,16 +121,30 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
           body: view == null
               ? const SizedBox.shrink()
               : TabBarView(
-                  children: [
-                    QualificationTable(lines: view.qualification, own: own),
-                    BracketView(
-                      key: ValueKey('bracket-$selected'),
-                      rounds: view.bracket,
-                      entries: data.entries,
-                      own: own,
-                    ),
-                    FinalPlacesList(places: view.places, own: own),
-                  ],
+                  children: view.isLeague
+                      ? [
+                          LeagueTable(lines: view.league, own: own),
+                          LeagueToursView(
+                            key: ValueKey('tours-$selected'),
+                            tours: view.tours,
+                            entries: data.entries,
+                            own: own,
+                          ),
+                          FinalPlacesList(places: view.places, own: own),
+                        ]
+                      : [
+                          QualificationTable(
+                            lines: view.qualification,
+                            own: own,
+                          ),
+                          BracketView(
+                            key: ValueKey('bracket-$selected'),
+                            rounds: view.bracket,
+                            entries: data.entries,
+                            own: own,
+                          ),
+                          FinalPlacesList(places: view.places, own: own),
+                        ],
                 ),
         ),
       ),
@@ -135,6 +155,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
   /// else the qualification.
   int _initialTab(ProgramView v) {
     if (v.places.isNotEmpty) return 2;
+    if (v.isLeague) return 0;
     if (v.eliminationStage?.isStarted ?? false) {
       final anyMatch = v.bracket.any(
         (r) => r.matches.any((m) => m.status != MatchStatus.pending),

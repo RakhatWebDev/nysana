@@ -18,7 +18,7 @@ final class StageScope {
 
   final String stageId;
 
-  /// qualification | elimination | aggregate.
+  /// qualification | elimination | round_robin | aggregate.
   final String kind;
   final Map<String, Object?> disciplineParams;
   final Map<String, Object?> stageParams;
@@ -88,6 +88,7 @@ final class LocalStage {
     required this.unitSeq,
     this.qualification,
     this.elimination,
+    this.league,
     this.error,
   });
 
@@ -115,6 +116,9 @@ final class LocalStage {
   final core.QualificationState? qualification;
   final core.EliminationState? elimination;
 
+  /// Круговой этап лиги (`round_robin`, T23).
+  final core.LeagueState? league;
+
   /// Снимок этапа не собрался ([core.StageSnapshotError]).
   final String? error;
 
@@ -125,10 +129,10 @@ final class LocalStage {
       events.any((e) => e.type == 'stage.published');
 
   core.SubjectLedger? get ledger =>
-      qualification?.ledger ?? elimination?.ledger;
+      qualification?.ledger ?? elimination?.ledger ?? league?.ledger;
 
   List<core.StageFlag> get flags =>
-      qualification?.flags ?? elimination?.flags ?? const [];
+      qualification?.flags ?? elimination?.flags ?? league?.flags ?? const [];
 
   /// Счёт единиц по локальной свёртке — то же, что воркер пишет в
   /// `proj_unit_score` (`core.unitScores`).
@@ -274,6 +278,7 @@ LocalStage buildLocalStage(
   final ordered = core.orderEvents(events);
   core.QualificationState? qualification;
   core.EliminationState? elimination;
+  core.LeagueState? league;
   String? error;
   try {
     switch (scope.kind) {
@@ -296,6 +301,16 @@ LocalStage buildLocalStage(
           ),
           ordered,
         );
+      case 'round_robin':
+        league = core.foldLeague(
+          core.leagueSnapshotOf(
+            stageId: stageId,
+            disciplineParams: scope.disciplineParams,
+            matches: scope.matches,
+            events: ordered,
+          ),
+          ordered,
+        );
     }
   } on core.StageSnapshotError catch (e) {
     error = e.message;
@@ -310,6 +325,7 @@ LocalStage buildLocalStage(
     unitSeq: unitSeq,
     qualification: qualification,
     elimination: elimination,
+    league: league,
     error: error,
   );
 }

@@ -68,6 +68,11 @@ String judgeRoundName(
   JudgeBracket b,
   JudgeBracketMatch m,
 ) {
+  if (b.isLeague) {
+    return m.target == null
+        ? l10n.judgeTour(m.round)
+        : '${l10n.judgeTour(m.round)} · ${l10n.judgeTarget(m.target!)}';
+  }
   if (m.kind == 'third') return l10n.judgeRoundThird;
   final fromEnd = b.bracketRounds - m.round;
   return fromEnd <= 0 ? l10n.judgeRoundFinal : l10n.judgeRoundOf(1 << fromEnd);

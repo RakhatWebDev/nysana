@@ -152,7 +152,7 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
     final value = await showJudgeScoreSheet(
       context,
       title: _name(side),
-      subtitle: l10n.judgeRoundN(round),
+      subtitle: _roundLabel(l10n, round),
       perArrow: _b.input == JudgeInput.perArrow,
       arrows: _b.arrowsPerRound,
       values: _b.arrowValues,
@@ -231,10 +231,14 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
   );
 
   /// `round:2:1` → «Раунд 2 · Имя», `so:1:2` → «Перестрелка 1 · Имя».
+  /// «Подход N» in a league (a set), «Раунд N» in a bracket.
+  String _roundLabel(NysanaAppLocalizations l10n, int n) =>
+      _b.isLeague ? l10n.judgeEndN(n) : l10n.judgeRoundN(n);
+
   String _problemLabel(NysanaAppLocalizations l10n, String key) {
     final [kind, n, side] = key.split(':');
     final what = kind == 'round'
-        ? l10n.judgeRoundN(int.parse(n))
+        ? _roundLabel(l10n, int.parse(n))
         : l10n.judgeShootoffPhase(int.parse(n));
     return '$what · ${_name(int.parse(side))}';
   }
@@ -276,6 +280,15 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
       if (v1 == null || v2 == null) roundsIn = false;
       sum1 += v1 ?? 0;
       sum2 += v2 ?? 0;
+    }
+    // League: ends won by each side (a level end goes to nobody).
+    var sets = (0, 0);
+    for (var r = 1; r <= _b.rounds; r++) {
+      final v1 = _value(board.round(r, 1));
+      final v2 = _value(board.round(r, 2));
+      if (v1 == null || v2 == null) continue;
+      if (v1 > v2) sets = (sets.$1 + 1, sets.$2);
+      if (v2 > v1) sets = (sets.$1, sets.$2 + 1);
     }
     final shootoffRows = <Widget>[];
     if (roundsIn && sum1 == sum2) {
@@ -337,7 +350,11 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${l10n.judgeMatch} · ${judgeRoundName(l10n, _b, _m)}'),
+        title: Text(
+          _b.isLeague
+              ? judgeRoundName(l10n, _b, _m)
+              : '${l10n.judgeMatch} · ${judgeRoundName(l10n, _b, _m)}',
+        ),
         actions: [
           if (_working == true)
             IconButton(
@@ -400,7 +417,7 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
                 const Divider(),
                 for (var r = 1; r <= _b.rounds; r++)
                   _ScoreRow(
-                    label: l10n.judgeRoundN(r),
+                    label: _roundLabel(l10n, r),
                     left: board.round(r, 1),
                     right: board.round(r, 2),
                     onLeft: canEnter
@@ -411,11 +428,18 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
                         : null,
                   ),
                 const Divider(),
+                if (_b.isLeague)
+                  _ScoreRow(
+                    label: l10n.judgeSets,
+                    leftText: '${sets.$1}',
+                    rightText: '${sets.$2}',
+                    bold: true,
+                  ),
                 _ScoreRow(
                   label: l10n.judgeSum,
                   leftText: '$sum1',
                   rightText: '$sum2',
-                  bold: true,
+                  bold: !_b.isLeague,
                 ),
                 ...shootoffRows,
               ],
@@ -435,12 +459,18 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
             Text(
               l10n.judgeMatchWinner(winner),
               style: theme.textTheme.titleMedium,
-            ),
+            )
+          else if (_b.isLeague && board.decided)
+            Text(l10n.judgeMatchDraw, style: theme.textTheme.titleMedium),
           if (board.completed)
             Text(l10n.judgeMatchCompleted)
           else if (board.decided && canEnter) ...[
             const SizedBox(height: NysanaSpacing.sm),
-            Text(l10n.judgeCompleteHint),
+            Text(
+              _b.isLeague
+                  ? l10n.judgeCompleteHintLeague
+                  : l10n.judgeCompleteHint,
+            ),
             const SizedBox(height: NysanaSpacing.sm),
             NysanaButton(
               key: const Key('judge-complete'),

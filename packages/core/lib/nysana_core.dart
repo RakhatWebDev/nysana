@@ -20,6 +20,7 @@ export 'src/formats/league_params.dart';
 export 'src/formats/discipline_params.dart';
 export 'src/formats/registry.dart';
 export 'src/presets/altyn_orda.dart';
+export 'src/presets/league.dart';
 export 'src/scoring/event_order.dart';
 export 'src/scoring/score_value.dart';
 export 'src/scoring/subject.dart';

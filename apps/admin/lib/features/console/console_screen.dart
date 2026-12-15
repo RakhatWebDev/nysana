@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import 'bracket_section.dart';
+import 'league_section.dart';
 import 'queue_section.dart';
 
 import '../../data/console_repository.dart';
@@ -174,77 +175,83 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
     final step = c.step;
     final q = c.qualification;
     final block = c.blockAt(DateTime.now());
+    final league = c.league != null;
+    // A league has no qualification: of its steps only the rules are here,
+    // the rest is the league section.
+    final showSteps = !league || step == ConsoleStep.rules;
     return ListView(
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       children: [
         Text(c.tournamentName(lang), style: theme.textTheme.headlineSmall),
         Text(
           '${c.presetName(lang)} · ${l10n.setupCategory(c.category)} · '
-          '${l10n.consoleQualification}',
+          '${league ? l10n.consoleLeague : l10n.consoleQualification}',
         ),
         const SizedBox(height: NysanaSpacing.md),
-        Wrap(
-          spacing: NysanaSpacing.xs,
-          runSpacing: NysanaSpacing.xs,
-          children: [
-            for (final s in ConsoleStep.values)
-              if (s != ConsoleStep.done)
-                Chip(
-                  avatar: Icon(
-                    s.index < step.index
-                        ? Icons.check_circle
-                        : s == step
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    size: 18,
+        if (showSteps) ...[
+          Wrap(
+            spacing: NysanaSpacing.xs,
+            runSpacing: NysanaSpacing.xs,
+            children: [
+              for (final s in ConsoleStep.values)
+                if (s != ConsoleStep.done)
+                  Chip(
+                    avatar: Icon(
+                      s.index < step.index
+                          ? Icons.check_circle
+                          : s == step
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: 18,
+                    ),
+                    label: Text(l10n.consoleStepTitle(s)),
                   ),
-                  label: Text(l10n.consoleStepTitle(s)),
-                ),
-          ],
-        ),
-        const SizedBox(height: NysanaSpacing.md),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(NysanaSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  step == ConsoleStep.done
-                      ? l10n.consolePublished
-                      : l10n.consoleStepTitle(step),
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: NysanaSpacing.xs),
-                Text(l10n.consoleStepHint(step)),
-                if (block != null) ...[
-                  const SizedBox(height: NysanaSpacing.sm),
+            ],
+          ),
+          const SizedBox(height: NysanaSpacing.md),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(NysanaSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    block == ConsoleBlock.protestWindow
-                        ? l10n.consoleProtestWindow(
-                            l10n.dateTime(c.protestDeadline!),
-                          )
-                        : l10n.consoleBlock(block),
-                    style: TextStyle(color: theme.colorScheme.error),
+                    step == ConsoleStep.done
+                        ? l10n.consolePublished
+                        : l10n.consoleStepTitle(step),
+                    style: theme.textTheme.titleMedium,
                   ),
+                  const SizedBox(height: NysanaSpacing.xs),
+                  Text(l10n.consoleStepHint(step)),
+                  if (block != null) ...[
+                    const SizedBox(height: NysanaSpacing.sm),
+                    Text(
+                      block == ConsoleBlock.protestWindow
+                          ? l10n.consoleProtestWindow(
+                              l10n.dateTime(c.protestDeadline!),
+                            )
+                          : l10n.consoleBlock(block),
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ],
+                  if (step != ConsoleStep.done) ...[
+                    const SizedBox(height: NysanaSpacing.md),
+                    if (c.may(step))
+                      FilledButton(
+                        key: const Key('console-step'),
+                        onPressed: _busy || block != null
+                            ? null
+                            : () => _press(c, step),
+                        child: Text(l10n.consoleAction(step)),
+                      )
+                    else
+                      Text(l10n.consoleNotYours(step)),
+                  ],
                 ],
-                if (step != ConsoleStep.done) ...[
-                  const SizedBox(height: NysanaSpacing.md),
-                  if (c.may(step))
-                    FilledButton(
-                      key: const Key('console-step'),
-                      onPressed: _busy || block != null
-                          ? null
-                          : () => _press(c, step),
-                      child: Text(l10n.consoleAction(step)),
-                    )
-                  else
-                    Text(l10n.consoleNotYours(step)),
-                ],
-              ],
+              ),
             ),
           ),
-        ),
+        ],
         if (q?.startedAt != null) ...[
           const SizedBox(height: NysanaSpacing.md),
           if (!q!.computed)
@@ -272,13 +279,19 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
           const SizedBox(height: NysanaSpacing.lg),
           BracketSection(competition: c, busy: _busy, send: _sendFor(c)),
         ],
+        if (league) ...[
+          const SizedBox(height: NysanaSpacing.lg),
+          LeagueSection(competition: c, busy: _busy, send: _sendFor(c)),
+        ],
         if (c.quarantined > 0) ...[
           const SizedBox(height: NysanaSpacing.sm),
           Text(l10n.consoleQuarantineCount(c.quarantined)),
         ],
         QueueSection(competition: c, busy: _busy, send: _sendFor(c)),
         const SizedBox(height: NysanaSpacing.lg),
-        if (c.entries.isEmpty)
+        if (league)
+          const SizedBox.shrink()
+        else if (c.entries.isEmpty)
           EmptyState(icon: Icons.group_outlined, title: l10n.setupNoEntries)
         else
           SingleChildScrollView(

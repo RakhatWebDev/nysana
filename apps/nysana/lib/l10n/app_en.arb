@@ -2455,5 +2455,33 @@
   },
   "judgeMatchCompleted": "The match is finished.",
   "judgeWholeProgram": "Whole programme",
-  "judgeSum": "Total"
+  "judgeSum": "Total",
+  "judgeLeague": "League",
+  "judgeTour": "Round {no}",
+  "@judgeTour": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeSets": "Ends won",
+  "judgeMatchDraw": "Draw",
+  "judgeLeagueMatches": "{count, plural, =1{1 league match} other{{count} league matches}}",
+  "@judgeLeagueMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeEndN": "End {n}",
+  "@judgeEndN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "judgeCompleteHintLeague": "All ends are in. Finish the match so it counts in the table."
 }

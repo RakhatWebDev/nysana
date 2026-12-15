@@ -72,10 +72,17 @@ extension AdminTexts on AdminLocalizations {
     ManagerRelation.organizer => relationOrganizer,
   };
 
-  String setupCategory(SetupCategory category) => switch (category) {
-    SetupCategory.men => setupCategoryMen,
-    SetupCategory.women => setupCategoryWomen,
-  };
+  String setupCategory(SetupCategory category) {
+    final sex = category.isWomen ? setupCategoryWomen : setupCategoryMen;
+    final league = category.league;
+    if (league == null) return sex;
+    return '$sex — ${setupLeague(league)}';
+  }
+
+  /// A league key: «Высшая лига», «Лига A» ….
+  String setupLeague(String league) => league == 'top'
+      ? setupLeagueTop
+      : setupLeagueLetter(league.toUpperCase());
 
   /// A staff role key (`setupRoles`); an unknown key as is.
   String setupRole(String role) => switch (role) {
@@ -281,4 +288,55 @@ extension QueueTexts on AdminLocalizations {
     null => '',
     final r => r,
   };
+}
+
+extension LeagueTexts on AdminLocalizations {
+  ConsoleStep _likeQ(LeagueStep s) => switch (s) {
+    LeagueStep.start => ConsoleStep.start,
+    LeagueStep.close => ConsoleStep.close,
+    LeagueStep.validate => ConsoleStep.validate,
+    LeagueStep.certify => ConsoleStep.certify,
+    LeagueStep.publish => ConsoleStep.publish,
+    LeagueStep.done => ConsoleStep.done,
+  };
+
+  String leagueStepTitle(LeagueStep s) =>
+      s == LeagueStep.start ? leagueStepStart : consoleStepTitle(_likeQ(s));
+
+  String leagueStepHint(LeagueStep s) => switch (s) {
+    LeagueStep.start => leagueHintStart,
+    LeagueStep.close => leagueHintClose,
+    _ => consoleStepHint(_likeQ(s)),
+  };
+
+  String leagueAction(LeagueStep s) =>
+      s == LeagueStep.start ? leagueStepStart : consoleAction(_likeQ(s));
+
+  String leagueConfirm(LeagueStep s, int archers) => s == LeagueStep.start
+      ? leagueConfirmStart(archers, archers * (archers - 1) ~/ 2)
+      : consoleConfirm(_likeQ(s));
+
+  String leagueDone(LeagueStep s) => consoleSent(leagueStepTitle(s));
+
+  String leagueNotYours(LeagueStep s) => consoleNotYours(_likeQ(s));
+
+  String leagueBlock(LeagueBlock b, ConsoleLeague league) => switch (b) {
+    LeagueBlock.rulesNotApproved => leagueBlockRules,
+    LeagueBlock.tooFew => leagueBlockFew,
+    LeagueBlock.matchesOpen => bracketBlockOpen(league.open),
+    LeagueBlock.protestWindow => consoleProtestWindow(
+      dateTime(league.protestDeadline!),
+    ),
+  };
+
+  String leagueStatus(LeagueMatchView m) {
+    final base = switch (m.status) {
+      'in_progress' => bracketStatusInProgress,
+      'decided' when m.winnerEntry == null => leagueStatusDraw,
+      'decided' => bracketStatusDecided,
+      'void' => bracketStatusVoid,
+      _ => bracketStatusPending,
+    };
+    return m.needsCompletion ? '$base · $leagueStatusUnconfirmed' : base;
+  }
 }

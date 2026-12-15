@@ -1319,4 +1319,68 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get queueOnlyHeadJudge => 'Решает главный судья.';
+
+  @override
+  String get setupLeagueTop => 'Высшая лига';
+
+  @override
+  String setupLeagueLetter(String letter) {
+    return 'Лига $letter';
+  }
+
+  @override
+  String get consoleLeague => 'Лига';
+
+  @override
+  String get leagueStepStart => 'Начать лигу';
+
+  @override
+  String get leagueHintStart =>
+      'Круговой турнир строится по участникам в порядке списка: кто с кем стреляет в каждом туре и на какой мишени. После этого судьи вводят матчи.';
+
+  @override
+  String get leagueHintClose =>
+      'Судьи вводят матчи. Закрой ввод, когда все матчи завершены.';
+
+  @override
+  String leagueConfirmStart(int count, int matches) {
+    return 'Начать лигу из $count участников, $matches матчей? Расписание перестроить будет нельзя.';
+  }
+
+  @override
+  String get leagueBlockRules => 'Сначала утверди правила.';
+
+  @override
+  String get leagueBlockFew => 'В лиге нужно хотя бы два участника.';
+
+  @override
+  String leagueTour(int n) {
+    return 'Тур $n';
+  }
+
+  @override
+  String leagueTarget(int n) {
+    return 'мишень $n';
+  }
+
+  @override
+  String get leagueTable => 'Таблица';
+
+  @override
+  String get leagueColPoints => 'Очки';
+
+  @override
+  String get leagueColSets => 'ЖПС';
+
+  @override
+  String get leagueColHits => 'ТОС';
+
+  @override
+  String get leagueColWdl => 'В-Н-П';
+
+  @override
+  String get leagueStatusDraw => 'ничья';
+
+  @override
+  String get leagueStatusUnconfirmed => 'ждёт подтверждения';
 }

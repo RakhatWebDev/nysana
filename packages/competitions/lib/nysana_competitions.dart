@@ -12,6 +12,7 @@ export 'src/providers.dart';
 export 'src/view/my_tournament.dart';
 export 'src/view/program_view.dart';
 export 'src/widgets/labels.dart';
+export 'src/widgets/league_widgets.dart';
 export 'src/widgets/my_program_card.dart';
 export 'src/widgets/program_widgets.dart';
 export 'src/widgets/trophies_card.dart';
