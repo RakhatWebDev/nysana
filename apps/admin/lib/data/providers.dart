@@ -66,7 +66,8 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(participantListProvider)
     ..invalidate(tournamentSetupProvider)
     ..invalidate(consoleTournamentsProvider)
-    ..invalidate(consoleCompetitionProvider);
+    ..invalidate(consoleCompetitionProvider)
+    ..invalidate(consoleQueueProvider);
 }
 
 /// Tournaments whose console the signed-in person may open (T22 part 2).
@@ -84,6 +85,15 @@ final consoleCompetitionProvider = FutureProvider.autoDispose
           .watch(consoleRepositoryProvider)
           .competition(id, languageCode: _language(ref)),
       name: 'consoleCompetitionProvider',
+    );
+
+/// What waits for the head judge in one programme (T22 part 5).
+final consoleQueueProvider = FutureProvider.autoDispose
+    .family<OpResult<ConsoleQueue>, String>(
+      (ref, id) => ref
+          .watch(consoleRepositoryProvider)
+          .queue(id, languageCode: _language(ref)),
+      name: 'consoleQueueProvider',
     );
 
 /// The constructor's view of one tournament (T22).

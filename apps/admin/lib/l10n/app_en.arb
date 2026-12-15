@@ -1195,5 +1195,133 @@
   "setupTargetsNone": "No target chosen: the judge works the whole programme and picks bracket matches.",
   "@setupTargetsNone": {
     "description": "T22 part 4: a judge of the whole programme."
+  },
+  "consoleQueue": "Disputed",
+  "@consoleQueue": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueQuarantine": "Quarantine",
+  "@queueQuarantine": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueConflicts": "Different values",
+  "@queueConflicts": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueEnd": "end {n}",
+  "@queueEnd": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "queueRound": "round {n}",
+  "@queueRound": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "queueShootoff": "shoot-off {n}",
+  "@queueShootoff": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "queueBy": "by {name}",
+  "@queueBy": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "queueReasonOutsideAssignment": "outside the judge's assignment",
+  "@queueReasonOutsideAssignment": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueReasonAuthority": "a change after confirmation needs grounds",
+  "@queueReasonAuthority": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueReasonDevice": "from a revoked phone",
+  "@queueReasonDevice": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueAccept": "Accept",
+  "@queueAccept": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueReject": "Reject",
+  "@queueReject": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueAcceptConfirm": "Accept the event? It goes into the score.",
+  "@queueAcceptConfirm": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueRejectConfirm": "Reject the event? It stays out of the score.",
+  "@queueRejectConfirm": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueResolved": "The decision is recorded.",
+  "@queueResolved": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueTake": "Take {value}",
+  "@queueTake": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "queueOther": "Other value",
+  "@queueOther": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueCorrectConfirm": "Record {value} for {name}, {what}?",
+  "@queueCorrectConfirm": {
+    "description": "T22 part 5: disputed queue in the head judge console.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "queueCorrect": "Record",
+  "@queueCorrect": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueCorrected": "Corrected.",
+  "@queueCorrected": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueValueLabel": "Value",
+  "@queueValueLabel": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueInvalid": "value not allowed",
+  "@queueInvalid": {
+    "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "queueOnlyHeadJudge": "Only the head judge decides.",
+  "@queueOnlyHeadJudge": {
+    "description": "T22 part 5: disputed queue in the head judge console."
   }
 }

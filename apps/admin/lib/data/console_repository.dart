@@ -21,6 +21,12 @@ abstract interface class ConsoleRepository {
     required String languageCode,
   });
 
+  /// What waits for the head judge in the programme (`console_queue`).
+  Future<OpResult<ConsoleQueue>> queue(
+    String competitionId, {
+    required String languageCode,
+  });
+
   /// Sends one decision. [eventId] is made once per press, so a repeat
   /// after a lost answer is the same event (the server says `duplicate`).
   Future<OpResult<ConsoleSendResult>> send({
@@ -29,6 +35,7 @@ abstract interface class ConsoleRepository {
     required String type,
     required Map<String, Object?> payload,
     String? stageId,
+    String? supersedesEventId,
   });
 
   /// `draw_lots` over [groups] of [stageId] (head judge, `tie.resolve`).
@@ -106,12 +113,25 @@ final class SupabaseConsoleRepository implements ConsoleRepository {
   });
 
   @override
+  Future<OpResult<ConsoleQueue>> queue(
+    String competitionId, {
+    required String languageCode,
+  }) => _guard(() async {
+    final json = await _client.rpc<Map<String, dynamic>>(
+      'console_queue',
+      params: {'p_competition': competitionId, 'p_locale': languageCode},
+    );
+    return ConsoleQueue.fromJson(json);
+  });
+
+  @override
   Future<OpResult<ConsoleSendResult>> send({
     required String eventId,
     required String tournamentId,
     required String type,
     required Map<String, Object?> payload,
     String? stageId,
+    String? supersedesEventId,
   }) async {
     try {
       final answer = await _client.rpc<List<dynamic>>(
@@ -122,6 +142,7 @@ final class SupabaseConsoleRepository implements ConsoleRepository {
               'event_id': eventId,
               'tournament_id': tournamentId,
               'stage_id': ?stageId,
+              'supersedes_event_id': ?supersedesEventId,
               'type': type,
               'source': 'device',
               'payload': payload,
@@ -182,12 +203,19 @@ final class UnconfiguredConsoleRepository implements ConsoleRepository {
   }) async => _no;
 
   @override
+  Future<OpResult<ConsoleQueue>> queue(
+    String competitionId, {
+    required String languageCode,
+  }) async => _no;
+
+  @override
   Future<OpResult<ConsoleSendResult>> send({
     required String eventId,
     required String tournamentId,
     required String type,
     required Map<String, Object?> payload,
     String? stageId,
+    String? supersedesEventId,
   }) async => _no;
 
   @override

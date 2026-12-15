@@ -14,8 +14,9 @@ typedef ConsoleSend =
       required String action,
       required String type,
       required Map<String, Object?> payload,
-      required String stageId,
+      required String? stageId,
       required String done,
+      String? supersedesEventId,
     });
 
 /// The bracket of a programme in the head judge console: its steps from

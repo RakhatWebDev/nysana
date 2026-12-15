@@ -2211,6 +2211,144 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'No target chosen: the judge works the whole programme and picks bracket matches.'**
   String get setupTargetsNone;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed'**
+  String get consoleQueue;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarantine'**
+  String get queueQuarantine;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Different values'**
+  String get queueConflicts;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'end {n}'**
+  String queueEnd(int n);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'round {n}'**
+  String queueRound(int n);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'shoot-off {n}'**
+  String queueShootoff(int n);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'by {name}'**
+  String queueBy(String name);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'outside the judge\'s assignment'**
+  String get queueReasonOutsideAssignment;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'a change after confirmation needs grounds'**
+  String get queueReasonAuthority;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'from a revoked phone'**
+  String get queueReasonDevice;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get queueAccept;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get queueReject;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept the event? It goes into the score.'**
+  String get queueAcceptConfirm;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the event? It stays out of the score.'**
+  String get queueRejectConfirm;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'The decision is recorded.'**
+  String get queueResolved;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Take {value}'**
+  String queueTake(String value);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Other value'**
+  String get queueOther;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Record {value} for {name}, {what}?'**
+  String queueCorrectConfirm(String value, String name, String what);
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get queueCorrect;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrected.'**
+  String get queueCorrected;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get queueValueLabel;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'value not allowed'**
+  String get queueInvalid;
+
+  /// T22 part 5: disputed queue in the head judge console.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the head judge decides.'**
+  String get queueOnlyHeadJudge;
 }
 
 class _AdminLocalizationsDelegate

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import 'bracket_section.dart';
+import 'queue_section.dart';
 
 import '../../data/console_repository.dart';
 import '../../data/console_types.dart';
@@ -26,8 +27,9 @@ class ConsoleScreen extends ConsumerStatefulWidget {
 class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
   bool _busy = false;
 
-  void _reload() =>
-      ref.invalidate(consoleCompetitionProvider(widget.competitionId));
+  void _reload() => ref
+    ..invalidate(consoleCompetitionProvider(widget.competitionId))
+    ..invalidate(consoleQueueProvider(widget.competitionId));
 
   Future<void> _press(ConsoleCompetition c, ConsoleStep step) {
     final l10n = AdminLocalizations.of(context);
@@ -53,6 +55,7 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
     required String? stageId,
     required String tournamentId,
     required String done,
+    String? supersedesEventId,
   }) async {
     final l10n = AdminLocalizations.of(context);
     // One event id per decision: a repeat after a lost answer is the same
@@ -86,6 +89,7 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
           type: type,
           payload: payload,
           stageId: stageId,
+          supersedesEventId: supersedesEventId,
         );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -98,6 +102,29 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     _reload();
   }
+
+  /// [_send] for the sections, in the programme's tournament.
+  ConsoleSend _sendFor(ConsoleCompetition c) =>
+      ({
+        required title,
+        required confirm,
+        required action,
+        required type,
+        required payload,
+        required stageId,
+        required done,
+        supersedesEventId,
+      }) => _send(
+        title: title,
+        confirm: confirm,
+        action: action,
+        type: type,
+        payload: payload,
+        stageId: stageId,
+        tournamentId: c.tournamentId,
+        done: done,
+        supersedesEventId: supersedesEventId,
+      );
 
   Future<void> _drawLots(ConsoleCompetition c) async {
     final l10n = AdminLocalizations.of(context);
@@ -243,34 +270,13 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
         ],
         if (c.bracket != null) ...[
           const SizedBox(height: NysanaSpacing.lg),
-          BracketSection(
-            competition: c,
-            busy: _busy,
-            send:
-                ({
-                  required title,
-                  required confirm,
-                  required action,
-                  required type,
-                  required payload,
-                  required stageId,
-                  required done,
-                }) => _send(
-                  title: title,
-                  confirm: confirm,
-                  action: action,
-                  type: type,
-                  payload: payload,
-                  stageId: stageId,
-                  tournamentId: c.tournamentId,
-                  done: done,
-                ),
-          ),
+          BracketSection(competition: c, busy: _busy, send: _sendFor(c)),
         ],
         if (c.quarantined > 0) ...[
           const SizedBox(height: NysanaSpacing.sm),
           Text(l10n.consoleQuarantineCount(c.quarantined)),
         ],
+        QueueSection(competition: c, busy: _busy, send: _sendFor(c)),
         const SizedBox(height: NysanaSpacing.lg),
         if (c.entries.isEmpty)
           EmptyState(icon: Icons.group_outlined, title: l10n.setupNoEntries)
