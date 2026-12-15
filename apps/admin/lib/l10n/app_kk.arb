@@ -374,5 +374,22 @@
   "queueCorrected": "Түзетілді.",
   "queueValueLabel": "Мән",
   "queueInvalid": "рұқсат етілмеген мән",
-  "queueOnlyHeadJudge": "Бас төреші шешеді."
+  "queueOnlyHeadJudge": "Бас төреші шешеді.",
+  "setupLeagueTop": "Жоғары лига",
+  "setupLeagueLetter": "{letter} лигасы",
+  "consoleLeague": "Лига",
+  "leagueStepStart": "Лиганы бастау",
+  "leagueHintStart": "Айналмалы турнир тізім ретімен құрылады: әр турда кім кіммен, қай нысанада атады. Содан кейін төрешілер матчтарды енгізеді.",
+  "leagueHintClose": "Төрешілер матчтарды енгізеді. Барлық матч аяқталғанда енгізуді жап.",
+  "leagueConfirmStart": "{count} қатысушы, {matches} матч: лиганы бастау керек пе? Кестені қайта құруға болмайды.",
+  "leagueBlockRules": "Алдымен ережелерді бекіт.",
+  "leagueBlockFew": "Лигада кемінде екі қатысушы болуы керек.",
+  "leagueTour": "{n}-тур",
+  "leagueTarget": "{n}-нысана",
+  "leagueTable": "Кесте",
+  "leagueColPoints": "Ұпай",
+  "leagueColSets": "ЖПС",
+  "leagueColHits": "ТОС",
+  "leagueColWdl": "Ж-Т-Ұ",
+  "leagueStatusDraw": "тең"
 }

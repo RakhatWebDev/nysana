@@ -3,12 +3,20 @@
 // [OpResult].
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nysana_core/nysana_core.dart' show altynOrdaPresetDrafts;
+import 'package:nysana_core/nysana_core.dart'
+    show PresetDraft, altynOrdaPresetDrafts, leaguePresetDrafts;
+
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import 'operator_repository.dart';
 import 'setup_types.dart';
 import 'supabase_operator_repository.dart';
+
+/// Every preset the constructor offers: ALTYN ORDA programmes, then leagues.
+final List<PresetDraft> setupPresets = [
+  ...altynOrdaPresetDrafts,
+  ...leaguePresetDrafts,
+];
 
 /// Roles the constructor assigns.
 const setupRoles = [
@@ -150,7 +158,7 @@ final class SupabaseSetupRepository implements SetupRepository {
     String presetKey,
     SetupCategory category,
   ) => _guard(() {
-    final preset = altynOrdaPresetDrafts.firstWhere((p) => p.key == presetKey);
+    final preset = setupPresets.firstWhere((p) => p.key == presetKey);
     return _client.rpc<String>(
       'operator_program_add',
       params: {

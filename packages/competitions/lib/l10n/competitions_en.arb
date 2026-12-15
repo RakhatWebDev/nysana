@@ -348,5 +348,53 @@
   "trophiesMajor": "Major tournament participant",
   "@trophiesMajor": {
     "description": "T17: trophies block in a profile."
+  },
+  "competitionsTabLeague": "Table",
+  "competitionsTabTours": "Rounds",
+  "competitionsLeagueEmpty": "The league has not started yet",
+  "competitionsToursEmpty": "No rounds yet",
+  "competitionsTour": "Round {no}",
+  "@competitionsTour": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsTarget": "Target {no}",
+  "@competitionsTarget": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsLeaguePoints": "{points} pts",
+  "@competitionsLeaguePoints": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsLeagueLine": "Ends {sets} · hits {hits} · W-D-L {wins}-{draws}-{losses}",
+  "@competitionsLeagueLine": {
+    "placeholders": {
+      "sets": {
+        "type": "int"
+      },
+      "hits": {
+        "type": "int"
+      },
+      "wins": {
+        "type": "int"
+      },
+      "draws": {
+        "type": "int"
+      },
+      "losses": {
+        "type": "int"
+      }
+    }
   }
 }

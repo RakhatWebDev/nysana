@@ -256,4 +256,42 @@ class NysanaCompetitionsLocalizationsRu
 
   @override
   String get trophiesMajor => 'Участник большого турнира';
+
+  @override
+  String get competitionsTabLeague => 'Таблица';
+
+  @override
+  String get competitionsTabTours => 'Туры';
+
+  @override
+  String get competitionsLeagueEmpty => 'Лига ещё не началась';
+
+  @override
+  String get competitionsToursEmpty => 'Туров пока нет';
+
+  @override
+  String competitionsTour(int no) {
+    return 'Тур $no';
+  }
+
+  @override
+  String competitionsTarget(int no) {
+    return 'Мишень $no';
+  }
+
+  @override
+  String competitionsLeaguePoints(int points) {
+    return '$points очк.';
+  }
+
+  @override
+  String competitionsLeagueLine(
+    int sets,
+    int hits,
+    int wins,
+    int draws,
+    int losses,
+  ) {
+    return 'Подходы $sets · попадания $hits · В-Н-П $wins-$draws-$losses';
+  }
 }

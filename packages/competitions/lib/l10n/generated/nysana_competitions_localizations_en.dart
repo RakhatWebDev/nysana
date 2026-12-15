@@ -255,4 +255,42 @@ class NysanaCompetitionsLocalizationsEn
 
   @override
   String get trophiesMajor => 'Major tournament participant';
+
+  @override
+  String get competitionsTabLeague => 'Table';
+
+  @override
+  String get competitionsTabTours => 'Rounds';
+
+  @override
+  String get competitionsLeagueEmpty => 'The league has not started yet';
+
+  @override
+  String get competitionsToursEmpty => 'No rounds yet';
+
+  @override
+  String competitionsTour(int no) {
+    return 'Round $no';
+  }
+
+  @override
+  String competitionsTarget(int no) {
+    return 'Target $no';
+  }
+
+  @override
+  String competitionsLeaguePoints(int points) {
+    return '$points pts';
+  }
+
+  @override
+  String competitionsLeagueLine(
+    int sets,
+    int hits,
+    int wins,
+    int draws,
+    int losses,
+  ) {
+    return 'Ends $sets · hits $hits · W-D-L $wins-$draws-$losses';
+  }
 }

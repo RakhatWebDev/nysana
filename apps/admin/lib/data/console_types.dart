@@ -5,9 +5,11 @@
 import 'package:flutter/foundation.dart';
 
 import 'bracket_types.dart';
+import 'league_types.dart';
 import 'setup_types.dart';
 
 export 'bracket_types.dart';
+export 'league_types.dart';
 export 'queue_types.dart';
 
 Map<String, String> _names(Object? value) => switch (value) {
@@ -220,6 +222,7 @@ class ConsoleCompetition {
     required this.quarantined,
     this.protestDeadline,
     this.bracket,
+    this.league,
   });
 
   factory ConsoleCompetition.fromJson(Map<String, dynamic> json) {
@@ -252,6 +255,9 @@ class ConsoleCompetition {
       bracket: json['bracket'] is Map<String, dynamic>
           ? ConsoleBracket.fromJson(json['bracket'] as Map<String, dynamic>)
           : null,
+      league: json['league'] is Map<String, dynamic>
+          ? ConsoleLeague.fromJson(json['league'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -282,6 +288,9 @@ class ConsoleCompetition {
 
   /// The elimination stage, when the programme has one.
   final ConsoleBracket? bracket;
+
+  /// The round robin stage of a league programme (no qualification then).
+  final ConsoleLeague? league;
 
   String tournamentName(String languageCode) =>
       _pick(tournamentNames, languageCode, '?');

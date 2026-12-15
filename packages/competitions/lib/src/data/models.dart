@@ -166,11 +166,15 @@ final class Program {
 enum StageKind {
   qualification,
   elimination,
-  aggregate;
+  aggregate,
+
+  /// A league's round robin (`round_robin`).
+  league;
 
   static StageKind parse(Object? raw) => switch (raw) {
     'elimination' => elimination,
     'aggregate' => aggregate,
+    'round_robin' => league,
     _ => qualification,
   };
 }
@@ -334,6 +338,7 @@ final class StandingRow {
     this.tieGroup,
     this.qualified = false,
     this.seed,
+    this.tiebreak = const {},
   });
 
   factory StandingRow.fromJson(Map<String, Object?> j) => StandingRow(
@@ -344,6 +349,11 @@ final class StandingRow {
     tieGroup: j['tie_group'] as String?,
     qualified: j['qualified'] == true,
     seed: (j['seed'] as num?)?.toInt(),
+    tiebreak: {
+      if (j['tiebreak'] case final Map<String, Object?> t)
+        for (final MapEntry(:key, :value) in t.entries)
+          if (value is num) key: value.toInt(),
+    },
   );
 
   final String stageId;
@@ -357,6 +367,10 @@ final class StandingRow {
 
   /// Place in the bracket draw.
   final int? seed;
+
+  /// League numbers behind the points (`sets`, `hits`, `wins`, `draws`,
+  /// `losses`, `played`); empty outside a league.
+  final Map<String, int> tiebreak;
 }
 
 /// Where a bracket match is: main draw or the bronze match.
@@ -421,6 +435,9 @@ final class BracketMatch {
     this.total1,
     this.total2,
     this.liveRound,
+    this.sets1,
+    this.sets2,
+    this.target,
   });
 
   factory BracketMatch.fromJson(Map<String, Object?> j) {
@@ -441,8 +458,11 @@ final class BracketMatch {
       status: MatchStatus.parse(j['status'] ?? s['status']),
       winnerEntry: j['winner_entry'] as String?,
       method: MatchMethod.parse(s['method']),
-      rounds1: rounds(s['rounds1']),
-      rounds2: rounds(s['rounds2']),
+      rounds1: rounds(s['rounds1'] ?? s['ends1']),
+      rounds2: rounds(s['rounds2'] ?? s['ends2']),
+      sets1: (s['sets1'] as num?)?.toInt(),
+      sets2: (s['sets2'] as num?)?.toInt(),
+      target: (s['target'] as num?)?.toInt(),
       total1: (s['total1'] as num?)?.toInt(),
       total2: (s['total2'] as num?)?.toInt(),
       liveRound: live is Map ? (live['round'] as num?)?.toInt() : null,
@@ -468,6 +488,13 @@ final class BracketMatch {
 
   /// The round being shot now; null unless in progress.
   final int? liveRound;
+
+  /// Ends won in a league match (null outside a league).
+  final int? sets1;
+  final int? sets2;
+
+  /// The target of a league match.
+  final int? target;
 
   bool involves(String entryId) => entry1 == entryId || entry2 == entryId;
 

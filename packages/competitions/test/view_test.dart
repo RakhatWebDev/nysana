@@ -139,4 +139,81 @@ void main() {
       expect(my.stats.averageRound, isNull);
     });
   });
+
+  group('league', () {
+    test('a round robin stage gives a table by place and tours by '
+        'target', () {
+      final base = sampleTournament();
+      final data = TournamentData(
+        tournament: base.tournament,
+        programs: [
+          const Program(
+            competitionId: 'c-l',
+            disciplineKey: 'jamby',
+            disciplineName: LocalizedText({'ru': 'Жамбы'}),
+            categoryKey: 'men_top',
+            categoryName: LocalizedText({'ru': 'Мужчины — Высшая лига'}),
+          ),
+        ],
+        stages: [
+          StageInfo(
+            id: 's-l',
+            competitionId: 'c-l',
+            kind: StageKind.parse('round_robin'),
+            seq: 1,
+            lifecycle: 'open',
+          ),
+        ],
+        entries: const [],
+        standings: [
+          StandingRow.fromJson({
+            'stage_id': 's-l',
+            'entry_id': 'b',
+            'rank': 2,
+            'total': 1,
+            'tiebreak': {'sets': 2, 'hits': 20, 'draws': 1},
+          }),
+          StandingRow.fromJson({
+            'stage_id': 's-l',
+            'entry_id': 'a',
+            'rank': 1,
+            'total': 3,
+          }),
+        ],
+        matches: [
+          for (final (id, tour, pos, target) in [
+            ('m3', 2, 1, 2),
+            ('m2', 1, 2, 1),
+            ('m1', 1, 1, 2),
+          ])
+            BracketMatch.fromJson({
+              'match_id': id,
+              'stage_id': 's-l',
+              'kind': 'main',
+              'round': tour,
+              'position': pos,
+              'state': {
+                'target': target,
+                'ends1': [3, 2],
+                'ends2': [1, 2],
+                'sets1': 1,
+                'sets2': 0,
+              },
+            }),
+        ],
+        finalPlaces: const [],
+        loadedAt: base.loadedAt,
+      );
+      final v = buildProgramView(data, 'c-l');
+      expect(v.isLeague, isTrue);
+      expect(v.qualification, isEmpty);
+      expect([for (final l in v.league) l.standing.entryId], ['a', 'b']);
+      expect(v.league.last.standing.tiebreak['hits'], 20);
+      expect([for (final t in v.tours) t.tour], [1, 2]);
+      expect(v.tours.first.matches.map((m) => m.id), ['m1', 'm2']);
+      final m = v.tours.first.matches.first;
+      expect((m.target, m.sets1), (2, 1));
+      expect(m.rounds1, [3, 2]);
+    });
+  });
 }

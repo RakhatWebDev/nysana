@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nysana_core/nysana_core.dart' show altynOrdaPresetDrafts;
+import 'package:nysana_core/nysana_core.dart' show isLeaguePreset;
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../data/operator_repository.dart';
@@ -174,8 +174,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Future<void> _addProgram(BuildContext context, TournamentSetup s) async {
     final l10n = AdminLocalizations.of(context);
     final lang = Localizations.localeOf(context).languageCode;
-    var preset = altynOrdaPresetDrafts.first.key;
+    var preset = setupPresets.first.key;
     var category = SetupCategory.men;
+    var league = SetupCategory.leagues.first;
+    bool isLeague(String key) =>
+        isLeaguePreset(setupPresets.firstWhere((p) => p.key == key).params);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -189,7 +192,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 key: const Key('setup-preset'),
                 value: preset,
                 items: [
-                  for (final p in altynOrdaPresetDrafts)
+                  for (final p in setupPresets)
                     DropdownMenuItem(
                       value: p.key,
                       child: Text(p.name[lang] ?? p.name['ru'] ?? p.key),
@@ -206,6 +209,21 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 selected: {category},
                 onSelectionChanged: (v) => set(() => category = v.first),
               ),
+              if (isLeague(preset)) ...[
+                const SizedBox(height: NysanaSpacing.md),
+                DropdownButton<String>(
+                  key: const Key('setup-league'),
+                  value: league,
+                  items: [
+                    for (final l in SetupCategory.leagues)
+                      DropdownMenuItem(
+                        value: l,
+                        child: Text(l10n.setupLeague(l)),
+                      ),
+                  ],
+                  onChanged: (v) => set(() => league = v ?? league),
+                ),
+              ],
             ],
           ),
           actions: [
@@ -223,7 +241,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       ),
     );
     if (ok != true) return;
-    await _run(() => _repo.addProgram(s.tournament.id, preset, category));
+    final chosen = isLeague(preset) ? category.inLeague(league) : category;
+    await _run(() => _repo.addProgram(s.tournament.id, preset, chosen));
   }
 
   Widget _withProgram(

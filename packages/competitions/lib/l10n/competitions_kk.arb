@@ -68,5 +68,13 @@
   "trophiesTitle": "Жүлделер",
   "trophiesEmpty": "Әзірге медаль жоқ. Мұнда турнирлердегі 1–3 орындар мен үлкен турнир белгілері шығады.",
   "trophiesPlace": "{place} орын",
-  "trophiesMajor": "Үлкен турнирдің қатысушысы"
+  "trophiesMajor": "Үлкен турнирдің қатысушысы",
+  "competitionsTabLeague": "Кесте",
+  "competitionsTabTours": "Турлар",
+  "competitionsLeagueEmpty": "Лига әлі басталған жоқ",
+  "competitionsToursEmpty": "Турлар әлі жоқ",
+  "competitionsTour": "{no}-тур",
+  "competitionsTarget": "Нысана {no}",
+  "competitionsLeaguePoints": "{points} ұпай",
+  "competitionsLeagueLine": "Сериялар {sets} · тию {hits} · Ж-Т-Ұ {wins}-{draws}-{losses}"
 }

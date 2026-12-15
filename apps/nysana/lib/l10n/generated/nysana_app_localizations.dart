@@ -3408,6 +3408,30 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Total'**
   String get judgeSum;
+
+  /// No description provided for @judgeLeague.
+  ///
+  /// In en, this message translates to:
+  /// **'League'**
+  String get judgeLeague;
+
+  /// No description provided for @judgeTour.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {no}'**
+  String judgeTour(int no);
+
+  /// No description provided for @judgeSets.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends won'**
+  String get judgeSets;
+
+  /// No description provided for @judgeMatchDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get judgeMatchDraw;
 }
 
 class _NysanaAppLocalizationsDelegate

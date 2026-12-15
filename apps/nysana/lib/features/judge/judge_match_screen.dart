@@ -277,6 +277,15 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
       sum1 += v1 ?? 0;
       sum2 += v2 ?? 0;
     }
+    // League: ends won by each side (a level end goes to nobody).
+    var sets = (0, 0);
+    for (var r = 1; r <= _b.rounds; r++) {
+      final v1 = _value(board.round(r, 1));
+      final v2 = _value(board.round(r, 2));
+      if (v1 == null || v2 == null) continue;
+      if (v1 > v2) sets = (sets.$1 + 1, sets.$2);
+      if (v2 > v1) sets = (sets.$1, sets.$2 + 1);
+    }
     final shootoffRows = <Widget>[];
     if (roundsIn && sum1 == sum2) {
       for (var i = 1; i <= _b.shootoff.length; i++) {
@@ -411,11 +420,18 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
                         : null,
                   ),
                 const Divider(),
+                if (_b.isLeague)
+                  _ScoreRow(
+                    label: l10n.judgeSets,
+                    leftText: '${sets.$1}',
+                    rightText: '${sets.$2}',
+                    bold: true,
+                  ),
                 _ScoreRow(
                   label: l10n.judgeSum,
                   leftText: '$sum1',
                   rightText: '$sum2',
-                  bold: true,
+                  bold: !_b.isLeague,
                 ),
                 ...shootoffRows,
               ],
@@ -435,7 +451,9 @@ class _MatchDeskState extends ConsumerState<_MatchDesk> {
             Text(
               l10n.judgeMatchWinner(winner),
               style: theme.textTheme.titleMedium,
-            ),
+            )
+          else if (_b.isLeague && board.decided)
+            Text(l10n.judgeMatchDraw, style: theme.textTheme.titleMedium),
           if (board.completed)
             Text(l10n.judgeMatchCompleted)
           else if (board.decided && canEnter) ...[

@@ -1885,4 +1885,18 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get judgeSum => 'Жиыны';
+
+  @override
+  String get judgeLeague => 'Лига';
+
+  @override
+  String judgeTour(int no) {
+    return '$no-тур';
+  }
+
+  @override
+  String get judgeSets => 'Ұтқан сериялар';
+
+  @override
+  String get judgeMatchDraw => 'Тең';
 }

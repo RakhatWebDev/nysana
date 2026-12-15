@@ -1323,5 +1323,96 @@
   "queueOnlyHeadJudge": "Only the head judge decides.",
   "@queueOnlyHeadJudge": {
     "description": "T22 part 5: disputed queue in the head judge console."
+  },
+  "setupLeagueTop": "Top league",
+  "@setupLeagueTop": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "setupLeagueLetter": "League {letter}",
+  "@setupLeagueLetter": {
+    "description": "T23: league in the constructor and the head judge console.",
+    "placeholders": {
+      "letter": {
+        "type": "String"
+      }
+    }
+  },
+  "consoleLeague": "League",
+  "@consoleLeague": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueStepStart": "Start the league",
+  "@leagueStepStart": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueHintStart": "The round robin is drawn up from the archers in list order: who meets whom in each tour and on which target. Then judges enter the matches.",
+  "@leagueHintStart": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueHintClose": "Judges enter the matches. Close scoring when every match is finished.",
+  "@leagueHintClose": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueConfirmStart": "Start a league of {count} archers, {matches} matches? The schedule can't be redrawn.",
+  "@leagueConfirmStart": {
+    "description": "T23: league in the constructor and the head judge console.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "matches": {
+        "type": "int"
+      }
+    }
+  },
+  "leagueBlockRules": "First approve the rules.",
+  "@leagueBlockRules": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueBlockFew": "A league needs at least two archers.",
+  "@leagueBlockFew": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueTour": "Tour {n}",
+  "@leagueTour": {
+    "description": "T23: league in the constructor and the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "leagueTarget": "target {n}",
+  "@leagueTarget": {
+    "description": "T23: league in the constructor and the head judge console.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "leagueTable": "Table",
+  "@leagueTable": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueColPoints": "Pts",
+  "@leagueColPoints": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueColSets": "Sets",
+  "@leagueColSets": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueColHits": "Hits",
+  "@leagueColHits": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueColWdl": "W-D-L",
+  "@leagueColWdl": {
+    "description": "T23: league in the constructor and the head judge console."
+  },
+  "leagueStatusDraw": "draw",
+  "@leagueStatusDraw": {
+    "description": "T23: league in the constructor and the head judge console."
   }
 }

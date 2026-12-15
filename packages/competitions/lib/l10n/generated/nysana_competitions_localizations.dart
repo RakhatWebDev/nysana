@@ -516,6 +516,60 @@ abstract class NysanaCompetitionsLocalizations {
   /// In en, this message translates to:
   /// **'Major tournament participant'**
   String get trophiesMajor;
+
+  /// No description provided for @competitionsTabLeague.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get competitionsTabLeague;
+
+  /// No description provided for @competitionsTabTours.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounds'**
+  String get competitionsTabTours;
+
+  /// No description provided for @competitionsLeagueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The league has not started yet'**
+  String get competitionsLeagueEmpty;
+
+  /// No description provided for @competitionsToursEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No rounds yet'**
+  String get competitionsToursEmpty;
+
+  /// No description provided for @competitionsTour.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {no}'**
+  String competitionsTour(int no);
+
+  /// No description provided for @competitionsTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target {no}'**
+  String competitionsTarget(int no);
+
+  /// No description provided for @competitionsLeaguePoints.
+  ///
+  /// In en, this message translates to:
+  /// **'{points} pts'**
+  String competitionsLeaguePoints(int points);
+
+  /// No description provided for @competitionsLeagueLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends {sets} · hits {hits} · W-D-L {wins}-{draws}-{losses}'**
+  String competitionsLeagueLine(
+    int sets,
+    int hits,
+    int wins,
+    int draws,
+    int losses,
+  );
 }
 
 class _NysanaCompetitionsLocalizationsDelegate

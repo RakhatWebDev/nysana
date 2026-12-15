@@ -161,6 +161,52 @@ final _programmeJudge = [
   },
 ];
 
+Map<String, Object?> _leagueMatch(String id, int tour, int target) => {
+  'match_id': id,
+  'tour': tour,
+  'position': target,
+  'target': target,
+  'entry1': 'e1',
+  'entry2': 'e2',
+  'name1': 'Айдаров Нурлан',
+  'name2': 'Беков Ерлан',
+  'status': 'pending',
+  'winner_entry': null,
+};
+
+final _leagueJudge = [
+  {
+    ..._programmeJudge.single,
+    'competitions': [
+      {
+        ..._program(id: 'c6', input: 'end_total', phase: 'scoring'),
+        'league': {
+          'stage_id': 'league-c6',
+          'phase': 'scoring',
+          'params': {
+            'format': 'league.round_robin@1',
+            'params': {
+              'match': {
+                'format': 'match.sets@1',
+                'params': {
+                  'input': 'end_total',
+                  'ends': 5,
+                  'arrows_per_end': 5,
+                  'arrow_values': [0, 1],
+                },
+              },
+            },
+          },
+          'matches': [
+            _leagueMatch('l1', 1, 1),
+            {..._leagueMatch('l2', 1, 2), 'status': 'void'},
+          ],
+        },
+      },
+    ],
+  },
+];
+
 final class _Work implements JudgeWorkRepository {
   _Work(this.json);
   final Object? json;
@@ -522,6 +568,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(desk.matchEvents.single.$1, 'match.completed');
     expect(desk.matchEvents.single.$2, {'match_id': 'm-final'});
+  });
+
+  testWidgets('a league judge sees tours and plays a match without a '
+      'shoot-off', (tester) async {
+    await _pump(
+      tester,
+      location: '/judge/a3/c6',
+      work: _leagueJudge,
+      desk: _Desk()..working = true,
+    );
+    expect(find.text('Лига'), findsOneWidget);
+    expect(find.text('Тур 1 · Мишень 1 · ждёт'), findsOneWidget);
+    // A void match (a withdrawn archer) is not played.
+    expect(find.byKey(const Key('judge-match-l2')), findsNothing);
+    await tester.tap(find.text('Тур 1 · Мишень 1 · ждёт'));
+    await tester.pumpAndSettle();
+    expect(find.text('Раунд 5'), findsOneWidget);
+    expect(find.text('Выиграно подходов'), findsOneWidget);
   });
 
   test('judge_work json parses programmes and inputs', () {

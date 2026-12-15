@@ -68,5 +68,13 @@
   "trophiesTitle": "Трофеи",
   "trophiesEmpty": "Пока нет медалей. Здесь появятся места 1–3 в турнирах и значки больших турниров.",
   "trophiesPlace": "{place} место",
-  "trophiesMajor": "Участник большого турнира"
+  "trophiesMajor": "Участник большого турнира",
+  "competitionsTabLeague": "Таблица",
+  "competitionsTabTours": "Туры",
+  "competitionsLeagueEmpty": "Лига ещё не началась",
+  "competitionsToursEmpty": "Туров пока нет",
+  "competitionsTour": "Тур {no}",
+  "competitionsTarget": "Мишень {no}",
+  "competitionsLeaguePoints": "{points} очк.",
+  "competitionsLeagueLine": "Подходы {sets} · попадания {hits} · В-Н-П {wins}-{draws}-{losses}"
 }

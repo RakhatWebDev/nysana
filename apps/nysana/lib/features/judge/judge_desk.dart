@@ -391,6 +391,29 @@ final class EngineJudgeDesk implements JudgeDesk {
         reason: own.serverStatus?.reason,
       );
     }
+    final league = local.league?.matches
+        .where((m) => m.matchId == matchId)
+        .firstOrNull;
+    if (league != null) {
+      return JudgeMatchBoard(
+        scores: scores,
+        status: league.status,
+        winnerSide: league.winnerSide,
+        method: league.status == 'decided' ? 'score' : 'none',
+        total1: league.hits1,
+        total2: league.hits2,
+        flags: [
+          for (final f in local.league!.flags)
+            if (f.ref == matchId) f.code,
+        ],
+        completed: league.completedEventId != null,
+        unsent: latest.values
+            .where((e) => e.sendState != SendState.acked)
+            .length,
+        offline: _offline,
+        inputClosed: closed,
+      );
+    }
     final match = local.elimination?.matches
         .where((m) => m.matchId == matchId)
         .firstOrNull;

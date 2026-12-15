@@ -1911,4 +1911,18 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get judgeSum => 'Total';
+
+  @override
+  String get judgeLeague => 'League';
+
+  @override
+  String judgeTour(int no) {
+    return 'Round $no';
+  }
+
+  @override
+  String get judgeSets => 'Ends won';
+
+  @override
+  String get judgeMatchDraw => 'Draw';
 }

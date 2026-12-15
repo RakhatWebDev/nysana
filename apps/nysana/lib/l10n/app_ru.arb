@@ -550,5 +550,9 @@
   "judgeMatchWinner": "Победитель: {name}",
   "judgeMatchCompleted": "Матч завершён.",
   "judgeWholeProgram": "Вся программа",
-  "judgeSum": "Сумма"
+  "judgeSum": "Сумма",
+  "judgeLeague": "Лига",
+  "judgeTour": "Тур {no}",
+  "judgeSets": "Выиграно подходов",
+  "judgeMatchDraw": "Ничья"
 }

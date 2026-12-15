@@ -302,7 +302,10 @@ class _BracketSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.judgeBracket, style: text.titleMedium),
+        Text(
+          b.isLeague ? l10n.judgeLeague : l10n.judgeBracket,
+          style: text.titleMedium,
+        ),
         const SizedBox(height: NysanaSpacing.xs),
         if (b.phase == JudgePhase.waiting)
           Text(l10n.judgeBracketWaiting)

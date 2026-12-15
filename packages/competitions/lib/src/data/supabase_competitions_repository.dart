@@ -69,7 +69,8 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
       ),
       _all(
         'public_standing',
-        'stage_id, entry_id, rank, total, tie_group, qualified, seed',
+        'stage_id, entry_id, rank, total, tie_group, qualified, seed, '
+            'tiebreak',
         t.id,
         order: 'stage_id,entry_id',
       ),

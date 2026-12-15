@@ -1922,4 +1922,18 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get judgeSum => 'Сумма';
+
+  @override
+  String get judgeLeague => 'Лига';
+
+  @override
+  String judgeTour(int no) {
+    return 'Тур $no';
+  }
+
+  @override
+  String get judgeSets => 'Выиграно подходов';
+
+  @override
+  String get judgeMatchDraw => 'Ничья';
 }

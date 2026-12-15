@@ -550,5 +550,9 @@
   "judgeMatchWinner": "Жеңімпаз: {name}",
   "judgeMatchCompleted": "Сайыс аяқталды.",
   "judgeWholeProgram": "Бүкіл бағдарлама",
-  "judgeSum": "Жиыны"
+  "judgeSum": "Жиыны",
+  "judgeLeague": "Лига",
+  "judgeTour": "{no}-тур",
+  "judgeSets": "Ұтқан сериялар",
+  "judgeMatchDraw": "Тең"
 }
