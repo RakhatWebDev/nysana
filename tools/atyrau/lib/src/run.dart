@@ -67,11 +67,13 @@ String? findSupabaseProject(String from) {
 }
 
 Future<int> _reset(String projectDir, StringSink out, StringSink err) async {
-  final r = await Process.run('npx', [
-    'supabase',
-    'db',
-    'reset',
-  ], workingDirectory: projectDir);
+  // npx is npx.cmd on Windows: Process.run finds it only through the shell.
+  final r = await Process.run(
+    'npx',
+    ['supabase', 'db', 'reset', '--local'],
+    workingDirectory: projectDir,
+    runInShell: Platform.isWindows,
+  );
   if (r.exitCode != 0) {
     err
       ..writeln('npx supabase db reset failed (exit ${r.exitCode}):')

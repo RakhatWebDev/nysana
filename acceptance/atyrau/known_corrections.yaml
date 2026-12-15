@@ -1,0 +1,837 @@
+corrections:
+  - id: tie-places-below-cut
+    category: legacy_rule
+    what: 'Equal totals below the top 32 share a place in the core; the old app numbered them in a row.'
+    why: 'The core applies the regulation (shared place); the old app ordered ties by its own rule.'
+    approved_by: 'owner (organizer side), 2026-12-15'
+    items:
+      - {id: qualification/Puta/Mens/9D/place, core: '35', firestore: '36', protocol: '-'}
+      - {id: qualification/Puta/Mens/20C/place, core: '35', firestore: '37', protocol: '-'}
+      - {id: qualification/Puta/Mens/23D/place, core: '35', firestore: '38', protocol: '-'}
+      - {id: qualification/Puta/Mens/21B/place, core: '39', firestore: '40', protocol: '-'}
+      - {id: qualification/Puta/Mens/27D/place, core: '39', firestore: '41', protocol: '-'}
+      - {id: qualification/Puta/Mens/31A/place, core: '39', firestore: '42', protocol: '-'}
+      - {id: qualification/Puta/Mens/30C/place, core: '43', firestore: '44', protocol: '-'}
+      - {id: qualification/Puta/Mens/13B/place, core: '45', firestore: '46', protocol: '-'}
+      - {id: qualification/Puta/Mens/19C/place, core: '45', firestore: '47', protocol: '-'}
+      - {id: qualification/Puta/Mens/25C/place, core: '45', firestore: '48', protocol: '-'}
+      - {id: qualification/Puta/Mens/10A/place, core: '49', firestore: '50', protocol: '-'}
+      - {id: qualification/Puta/Mens/14B/place, core: '49', firestore: '51', protocol: '-'}
+      - {id: qualification/Puta/Mens/27B/place, core: '49', firestore: '52', protocol: '-'}
+      - {id: qualification/Puta/Mens/31B/place, core: '49', firestore: '53', protocol: '-'}
+      - {id: qualification/Puta/Mens/21C/place, core: '54', firestore: '55', protocol: '-'}
+      - {id: qualification/Puta/Mens/23C/place, core: '54', firestore: '56', protocol: '-'}
+      - {id: qualification/Puta/Mens/29D/place, core: '54', firestore: '57', protocol: '-'}
+      - {id: qualification/Puta/Mens/30A/place, core: '54', firestore: '58', protocol: '-'}
+      - {id: qualification/Puta/Mens/10B/place, core: '59', firestore: '60', protocol: '-'}
+      - {id: qualification/Puta/Mens/15C/place, core: '59', firestore: '61', protocol: '-'}
+      - {id: qualification/Puta/Mens/24A/place, core: '59', firestore: '62', protocol: '-'}
+      - {id: qualification/Puta/Mens/22C/place, core: '63', firestore: '64', protocol: '-'}
+      - {id: qualification/Puta/Mens/26C/place, core: '63', firestore: '65', protocol: '-'}
+      - {id: qualification/Puta/Mens/11B/place, core: '67', firestore: '68', protocol: '-'}
+      - {id: qualification/Puta/Mens/19B/place, core: '69', firestore: '70', protocol: '-'}
+      - {id: qualification/Puta/Mens/2B/place, core: '71', firestore: '72', protocol: '-'}
+      - {id: qualification/Puta/Mens/6B/place, core: '71', firestore: '73', protocol: '-'}
+      - {id: qualification/Puta/Mens/7D/place, core: '71', firestore: '74', protocol: '-'}
+      - {id: qualification/Puta/Mens/15B/place, core: '71', firestore: '75', protocol: '-'}
+      - {id: qualification/Puta/Mens/24B/place, core: '71', firestore: '76', protocol: '-'}
+      - {id: qualification/Puta/Mens/28B/place, core: '71', firestore: '77', protocol: '-'}
+      - {id: qualification/Puta/Mens/10D/place, core: '78', firestore: '79', protocol: '-'}
+      - {id: qualification/Puta/Mens/16B/place, core: '78', firestore: '80', protocol: '-'}
+      - {id: qualification/Puta/Mens/18A/place, core: '78', firestore: '81', protocol: '-'}
+      - {id: qualification/Puta/Mens/23B/place, core: '78', firestore: '82', protocol: '-'}
+      - {id: qualification/Puta/Mens/32D/place, core: '78', firestore: '83', protocol: '-'}
+      - {id: qualification/Puta/Mens/26A/place, core: '84', firestore: '85', protocol: '-'}
+      - {id: qualification/Puta/Mens/4D/place, core: '86', firestore: '87', protocol: '-'}
+      - {id: qualification/Puta/Mens/27C/place, core: '86', firestore: '88', protocol: '-'}
+      - {id: qualification/Puta/Mens/16D/place, core: '89', firestore: '90', protocol: '-'}
+      - {id: qualification/Puta/Mens/17C/place, core: '89', firestore: '91', protocol: '-'}
+      - {id: qualification/Puta/Mens/24C/place, core: '92', firestore: '93', protocol: '-'}
+      - {id: qualification/Puta/Mens/28C/place, core: '92', firestore: '94', protocol: '-'}
+      - {id: qualification/Puta/Mens/31D/place, core: '92', firestore: '95', protocol: '-'}
+      - {id: qualification/Puta/Mens/19A/place, core: '97', firestore: '98', protocol: '-'}
+      - {id: qualification/Puta/Mens/25B/place, core: '97', firestore: '99', protocol: '-'}
+      - {id: qualification/Puta/Mens/11C/place, core: '100', firestore: '101', protocol: '-'}
+      - {id: qualification/Puta/Mens/21D/place, core: '103', firestore: '104', protocol: '-'}
+      - {id: qualification/Puta/Mens/24D/place, core: '103', firestore: '105', protocol: '-'}
+      - {id: qualification/Puta/Mens/11D/place, core: '108', firestore: '109', protocol: '-'}
+      - {id: qualification/Puta/Mens/6C/place, core: '111', firestore: '112', protocol: '-'}
+      - {id: qualification/Puta/Mens/6D/place, core: '111', firestore: '113', protocol: '-'}
+      - {id: qualification/Puta/Mens/7B/place, core: '111', firestore: '114', protocol: '-'}
+      - {id: qualification/Puta/Mens/12A/place, core: '111', firestore: '115', protocol: '-'}
+      - {id: qualification/Puta/Mens/12C/place, core: '111', firestore: '116', protocol: '-'}
+      - {id: qualification/Puta/Mens/12D/place, core: '111', firestore: '117', protocol: '-'}
+      - {id: qualification/Puta/Mens/14D/place, core: '111', firestore: '118', protocol: '-'}
+      - {id: qualification/Puta/Mens/17A/place, core: '111', firestore: '119', protocol: '-'}
+      - {id: qualification/Puta/Mens/18B/place, core: '111', firestore: '120', protocol: '-'}
+      - {id: qualification/Puta/Mens/19D/place, core: '111', firestore: '121', protocol: '-'}
+      - {id: qualification/Puta/Mens/26D/place, core: '111', firestore: '122', protocol: '-'}
+      - {id: qualification/Puta/Mens/28A/place, core: '111', firestore: '123', protocol: '-'}
+      - {id: qualification/Puta/Mens/29B/place, core: '111', firestore: '124', protocol: '-'}
+      - {id: qualification/Puta/Mens/29C/place, core: '111', firestore: '125', protocol: '-'}
+      - {id: qualification/Puta/Mens/30D/place, core: '111', firestore: '126', protocol: '-'}
+      - {id: qualification/Puta/Mens/31C/place, core: '111', firestore: '127', protocol: '-'}
+      - {id: qualification/Puta/Mens/32A/place, core: '111', firestore: '128', protocol: '-'}
+      - {id: qualification/Puta/Womens/5B/place, core: '35', firestore: '36', protocol: '-'}
+      - {id: qualification/Puta/Womens/14A/place, core: '35', firestore: '37', protocol: '-'}
+      - {id: qualification/Puta/Womens/11B/place, core: '38', firestore: '39', protocol: '-'}
+      - {id: qualification/Puta/Womens/21B/place, core: '38', firestore: '40', protocol: '-'}
+      - {id: qualification/Puta/Womens/27B/place, core: '38', firestore: '41', protocol: '-'}
+      - {id: qualification/Puta/Womens/15B/place, core: '42', firestore: '43', protocol: '-'}
+      - {id: qualification/Puta/Womens/28A/place, core: '42', firestore: '44', protocol: '-'}
+      - {id: qualification/Puta/Womens/32B/place, core: '46', firestore: '47', protocol: '-'}
+      - {id: qualification/Puta/Womens/12A/place, core: '49', firestore: '50', protocol: '-'}
+      - {id: qualification/Puta/Womens/22B/place, core: '49', firestore: '51', protocol: '-'}
+      - {id: qualification/Puta/Womens/29B/place, core: '54', firestore: '55', protocol: '-'}
+      - {id: qualification/Puta/Womens/32A/place, core: '58', firestore: '59', protocol: '-'}
+      - {id: qualification/Puta/Womens/15A/place, core: '58', firestore: '60', protocol: '-'}
+      - {id: qualification/Puta/Womens/17B/place, core: '58', firestore: '61', protocol: '-'}
+      - {id: qualification/Puta/Womens/22A/place, core: '58', firestore: '62', protocol: '-'}
+      - {id: qualification/Puta/Womens/27A/place, core: '63', firestore: '64', protocol: '-'}
+      - {id: qualification/Jamby/Mens/2C/place, core: '41', firestore: '42', protocol: '-'}
+      - {id: qualification/Jamby/Mens/3C/place, core: '41', firestore: '43', protocol: '-'}
+      - {id: qualification/Jamby/Mens/4D/place, core: '41', firestore: '44', protocol: '-'}
+      - {id: qualification/Jamby/Mens/5B/place, core: '41', firestore: '45', protocol: '-'}
+      - {id: qualification/Jamby/Mens/10B/place, core: '41', firestore: '46', protocol: '-'}
+      - {id: qualification/Jamby/Mens/13C/place, core: '41', firestore: '47', protocol: '-'}
+      - {id: qualification/Jamby/Mens/1D/place, core: '48', firestore: '49', protocol: '-'}
+      - {id: qualification/Jamby/Mens/14C/place, core: '48', firestore: '50', protocol: '-'}
+      - {id: qualification/Jamby/Mens/16A/place, core: '48', firestore: '51', protocol: '-'}
+      - {id: qualification/Jamby/Mens/17D/place, core: '48', firestore: '52', protocol: '-'}
+      - {id: qualification/Jamby/Mens/18C/place, core: '48', firestore: '53', protocol: '-'}
+      - {id: qualification/Jamby/Mens/20A/place, core: '48', firestore: '54', protocol: '-'}
+      - {id: qualification/Jamby/Mens/21C/place, core: '48', firestore: '55', protocol: '-'}
+      - {id: qualification/Jamby/Mens/22A/place, core: '48', firestore: '56', protocol: '-'}
+      - {id: qualification/Jamby/Mens/22D/place, core: '48', firestore: '57', protocol: '-'}
+      - {id: qualification/Jamby/Mens/3B/place, core: '58', firestore: '59', protocol: '-'}
+      - {id: qualification/Jamby/Mens/4A/place, core: '58', firestore: '60', protocol: '-'}
+      - {id: qualification/Jamby/Mens/10A/place, core: '58', firestore: '61', protocol: '-'}
+      - {id: qualification/Jamby/Mens/17A/place, core: '58', firestore: '62', protocol: '-'}
+      - {id: qualification/Jamby/Mens/18D/place, core: '58', firestore: '63', protocol: '-'}
+      - {id: qualification/Jamby/Mens/26A/place, core: '58', firestore: '64', protocol: '-'}
+      - {id: qualification/Jamby/Mens/27D/place, core: '58', firestore: '65', protocol: '-'}
+      - {id: qualification/Jamby/Mens/29D/place, core: '58', firestore: '66', protocol: '-'}
+      - {id: qualification/Jamby/Mens/32B/place, core: '58', firestore: '67', protocol: '-'}
+      - {id: qualification/Jamby/Mens/4B/place, core: '68', firestore: '69', protocol: '-'}
+      - {id: qualification/Jamby/Mens/8A/place, core: '68', firestore: '70', protocol: '-'}
+      - {id: qualification/Jamby/Mens/11A/place, core: '68', firestore: '71', protocol: '-'}
+      - {id: qualification/Jamby/Mens/11B/place, core: '68', firestore: '72', protocol: '-'}
+      - {id: qualification/Jamby/Mens/13A/place, core: '68', firestore: '73', protocol: '-'}
+      - {id: qualification/Jamby/Mens/15C/place, core: '68', firestore: '74', protocol: '-'}
+      - {id: qualification/Jamby/Mens/20B/place, core: '68', firestore: '75', protocol: '-'}
+      - {id: qualification/Jamby/Mens/20C/place, core: '68', firestore: '76', protocol: '-'}
+      - {id: qualification/Jamby/Mens/25B/place, core: '68', firestore: '77', protocol: '-'}
+      - {id: qualification/Jamby/Mens/29A/place, core: '68', firestore: '78', protocol: '-'}
+      - {id: qualification/Jamby/Mens/3A/place, core: '79', firestore: '80', protocol: '-'}
+      - {id: qualification/Jamby/Mens/10D/place, core: '79', firestore: '81', protocol: '-'}
+      - {id: qualification/Jamby/Mens/15A/place, core: '79', firestore: '82', protocol: '-'}
+      - {id: qualification/Jamby/Mens/16B/place, core: '79', firestore: '83', protocol: '-'}
+      - {id: qualification/Jamby/Mens/19A/place, core: '79', firestore: '84', protocol: '-'}
+      - {id: qualification/Jamby/Mens/19C/place, core: '79', firestore: '85', protocol: '-'}
+      - {id: qualification/Jamby/Mens/22B/place, core: '79', firestore: '86', protocol: '-'}
+      - {id: qualification/Jamby/Mens/23C/place, core: '79', firestore: '87', protocol: '-'}
+      - {id: qualification/Jamby/Mens/28B/place, core: '79', firestore: '88', protocol: '-'}
+      - {id: qualification/Jamby/Mens/31D/place, core: '89', firestore: '90', protocol: '-'}
+      - {id: qualification/Jamby/Mens/20D/place, core: '91', firestore: '92', protocol: '-'}
+      - {id: qualification/Jamby/Mens/21A/place, core: '91', firestore: '93', protocol: '-'}
+      - {id: qualification/Jamby/Mens/21D/place, core: '91', firestore: '94', protocol: '-'}
+      - {id: qualification/Jamby/Mens/24B/place, core: '91', firestore: '95', protocol: '-'}
+      - {id: qualification/Jamby/Mens/27B/place, core: '91', firestore: '96', protocol: '-'}
+      - {id: qualification/Jamby/Mens/31A/place, core: '91', firestore: '97', protocol: '-'}
+      - {id: qualification/Jamby/Mens/9C/place, core: '98', firestore: '99', protocol: '-'}
+      - {id: qualification/Jamby/Mens/11C/place, core: '98', firestore: '100', protocol: '-'}
+      - {id: qualification/Jamby/Mens/19B/place, core: '98', firestore: '101', protocol: '-'}
+      - {id: qualification/Jamby/Mens/27C/place, core: '98', firestore: '102', protocol: '-'}
+      - {id: qualification/Jamby/Mens/30A/place, core: '98', firestore: '103', protocol: '-'}
+      - {id: qualification/Jamby/Mens/31B/place, core: '98', firestore: '104', protocol: '-'}
+      - {id: qualification/Jamby/Mens/7C/place, core: '105', firestore: '106', protocol: '-'}
+      - {id: qualification/Jamby/Mens/19D/place, core: '105', firestore: '107', protocol: '-'}
+      - {id: qualification/Jamby/Mens/24C/place, core: '105', firestore: '108', protocol: '-'}
+      - {id: qualification/Jamby/Mens/24D/place, core: '105', firestore: '109', protocol: '-'}
+      - {id: qualification/Jamby/Mens/6A/place, core: '110', firestore: '111', protocol: '-'}
+      - {id: qualification/Jamby/Mens/6C/place, core: '110', firestore: '112', protocol: '-'}
+      - {id: qualification/Jamby/Mens/6D/place, core: '110', firestore: '113', protocol: '-'}
+      - {id: qualification/Jamby/Mens/7A/place, core: '110', firestore: '114', protocol: '-'}
+      - {id: qualification/Jamby/Mens/7B/place, core: '110', firestore: '115', protocol: '-'}
+      - {id: qualification/Jamby/Mens/12B/place, core: '110', firestore: '116', protocol: '-'}
+      - {id: qualification/Jamby/Mens/12C/place, core: '110', firestore: '117', protocol: '-'}
+      - {id: qualification/Jamby/Mens/12D/place, core: '110', firestore: '118', protocol: '-'}
+      - {id: qualification/Jamby/Mens/14D/place, core: '110', firestore: '119', protocol: '-'}
+      - {id: qualification/Jamby/Mens/18A/place, core: '110', firestore: '120', protocol: '-'}
+      - {id: qualification/Jamby/Mens/25A/place, core: '110', firestore: '121', protocol: '-'}
+      - {id: qualification/Jamby/Mens/25D/place, core: '110', firestore: '122', protocol: '-'}
+      - {id: qualification/Jamby/Mens/29B/place, core: '110', firestore: '123', protocol: '-'}
+      - {id: qualification/Jamby/Mens/29C/place, core: '110', firestore: '124', protocol: '-'}
+      - {id: qualification/Jamby/Mens/30D/place, core: '110', firestore: '125', protocol: '-'}
+      - {id: qualification/Jamby/Mens/31C/place, core: '110', firestore: '126', protocol: '-'}
+      - {id: qualification/Jamby/Mens/32A/place, core: '110', firestore: '127', protocol: '-'}
+      - {id: qualification/Jamby/Mens/11D/place, core: '110', firestore: '128', protocol: '-'}
+      - {id: qualification/Jamby/Womens/11A/place, core: '38', firestore: '39', protocol: '-'}
+      - {id: qualification/Jamby/Womens/12B/place, core: '38', firestore: '40', protocol: '-'}
+      - {id: qualification/Jamby/Womens/14A/place, core: '38', firestore: '41', protocol: '-'}
+      - {id: qualification/Jamby/Womens/18B/place, core: '38', firestore: '42', protocol: '-'}
+      - {id: qualification/Jamby/Womens/20A/place, core: '38', firestore: '43', protocol: '-'}
+      - {id: qualification/Jamby/Womens/26A/place, core: '38', firestore: '44', protocol: '-'}
+      - {id: qualification/Jamby/Womens/29B/place, core: '38', firestore: '45', protocol: '-'}
+      - {id: qualification/Jamby/Womens/31B/place, core: '38', firestore: '46', protocol: '-'}
+      - {id: qualification/Jamby/Womens/32B/place, core: '38', firestore: '47', protocol: '-'}
+      - {id: qualification/Jamby/Womens/5B/place, core: '48', firestore: '49', protocol: '-'}
+      - {id: qualification/Jamby/Womens/7A/place, core: '48', firestore: '50', protocol: '-'}
+      - {id: qualification/Jamby/Womens/9A/place, core: '48', firestore: '51', protocol: '-'}
+      - {id: qualification/Jamby/Womens/15B/place, core: '48', firestore: '52', protocol: '-'}
+      - {id: qualification/Jamby/Womens/21A/place, core: '48', firestore: '53', protocol: '-'}
+      - {id: qualification/Jamby/Womens/22B/place, core: '48', firestore: '54', protocol: '-'}
+      - {id: qualification/Jamby/Womens/23A/place, core: '55', firestore: '56', protocol: '-'}
+      - {id: qualification/Jamby/Womens/6B/place, core: '57', firestore: '58', protocol: '-'}
+      - {id: qualification/Jamby/Womens/32A/place, core: '57', firestore: '59', protocol: '-'}
+      - {id: qualification/Jamby/Womens/11B/place, core: '57', firestore: '60', protocol: '-'}
+      - {id: qualification/Jamby/Womens/15A/place, core: '57', firestore: '61', protocol: '-'}
+      - {id: qualification/Jamby/Womens/17B/place, core: '57', firestore: '62', protocol: '-'}
+      - {id: qualification/Jamby/Womens/22A/place, core: '57', firestore: '63', protocol: '-'}
+      - {id: qualification/Jamby/Womens/27A/place, core: '57', firestore: '64', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/6B/place, core: '36', firestore: '37', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/10B/place, core: '38', firestore: '39', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/14A/place, core: '38', firestore: '40', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/8C/place, core: '41', firestore: '42', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/18C/place, core: '41', firestore: '43', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/28B/place, core: '41', firestore: '44', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/7D/place, core: '45', firestore: '46', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/20C/place, core: '45', firestore: '47', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/22D/place, core: '48', firestore: '49', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/5C/place, core: '50', firestore: '51', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/22C/place, core: '50', firestore: '52', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/30C/place, core: '50', firestore: '53', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/28C/place, core: '54', firestore: '55', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/4D/place, core: '56', firestore: '57', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/14C/place, core: '56', firestore: '58', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/11B/place, core: '59', firestore: '60', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/21C/place, core: '61', firestore: '62', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/26A/place, core: '61', firestore: '63', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/26D/place, core: '61', firestore: '64', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/29A/place, core: '61', firestore: '65', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/16A/place, core: '66', firestore: '67', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/23B/place, core: '66', firestore: '68', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/17C/place, core: '69', firestore: '70', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/19C/place, core: '69', firestore: '71', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/23C/place, core: '72', firestore: '73', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/32D/place, core: '72', firestore: '74', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/4B/place, core: '75', firestore: '76', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/16D/place, core: '75', firestore: '77', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/17A/place, core: '75', firestore: '78', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/24C/place, core: '79', firestore: '80', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/26C/place, core: '79', firestore: '81', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/29D/place, core: '79', firestore: '82', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/20B/place, core: '85', firestore: '86', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/31D/place, core: '85', firestore: '87', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/20D/place, core: '89', firestore: '90', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/24A/place, core: '91', firestore: '92', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/24B/place, core: '91', firestore: '93', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/16C/place, core: '94', firestore: '95', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/13A/place, core: '97', firestore: '98', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/31A/place, core: '97', firestore: '99', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/24D/place, core: '101', firestore: '102', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/11C/place, core: '103', firestore: '104', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/27C/place, core: '105', firestore: '106', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/19A/place, core: '109', firestore: '110', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/12A/place, core: '111', firestore: '112', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/21D/place, core: '111', firestore: '113', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/6D/place, core: '116', firestore: '117', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/7B/place, core: '116', firestore: '118', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/12C/place, core: '116', firestore: '119', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/12D/place, core: '116', firestore: '120', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/14D/place, core: '116', firestore: '121', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/18B/place, core: '116', firestore: '122', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/29B/place, core: '116', firestore: '123', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/29C/place, core: '116', firestore: '124', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/30D/place, core: '116', firestore: '125', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/31C/place, core: '116', firestore: '126', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/32A/place, core: '116', firestore: '127', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/11D/place, core: '116', firestore: '128', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/11B/place, core: '34', firestore: '35', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/20A/place, core: '34', firestore: '36', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/30B/place, core: '37', firestore: '38', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/14B/place, core: '40', firestore: '41', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/18B/place, core: '43', firestore: '44', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/31A/place, core: '43', firestore: '45', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/7A/place, core: '48', firestore: '49', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/12B/place, core: '48', firestore: '50', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/26A/place, core: '51', firestore: '52', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/22B/place, core: '54', firestore: '55', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/29B/place, core: '54', firestore: '56', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/16B/place, core: '57', firestore: '58', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/23A/place, core: '59', firestore: '60', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/27A/place, core: '63', firestore: '64', protocol: '-'}
+  - id: places-not-printed
+    category: protocol_edit
+    what: 'The printed protocol shows places only for the top 32.'
+    why: 'Core and Firestore agree; the protocol leaves the place blank.'
+    approved_by: 'owner (organizer side), 2026-12-15'
+    items:
+      - {id: qualification/Puta/Mens/2C/place, core: '33', firestore: '33', protocol: '-'}
+      - {id: qualification/Puta/Mens/9A/place, core: '34', firestore: '34', protocol: '-'}
+      - {id: qualification/Puta/Mens/3C/place, core: '35', firestore: '35', protocol: '-'}
+      - {id: qualification/Puta/Mens/14C/place, core: '39', firestore: '39', protocol: '-'}
+      - {id: qualification/Puta/Mens/18D/place, core: '43', firestore: '43', protocol: '-'}
+      - {id: qualification/Puta/Mens/5B/place, core: '45', firestore: '45', protocol: '-'}
+      - {id: qualification/Puta/Mens/5C/place, core: '49', firestore: '49', protocol: '-'}
+      - {id: qualification/Puta/Mens/4B/place, core: '54', firestore: '54', protocol: '-'}
+      - {id: qualification/Puta/Mens/1D/place, core: '59', firestore: '59', protocol: '-'}
+      - {id: qualification/Puta/Mens/22B/place, core: '63', firestore: '63', protocol: '-'}
+      - {id: qualification/Puta/Mens/3D/place, core: '66', firestore: '66', protocol: '-'}
+      - {id: qualification/Puta/Mens/3B/place, core: '67', firestore: '67', protocol: '-'}
+      - {id: qualification/Puta/Mens/11A/place, core: '69', firestore: '69', protocol: '-'}
+      - {id: qualification/Puta/Mens/1C/place, core: '71', firestore: '71', protocol: '-'}
+      - {id: qualification/Puta/Mens/3A/place, core: '78', firestore: '78', protocol: '-'}
+      - {id: qualification/Puta/Mens/6A/place, core: '84', firestore: '84', protocol: '-'}
+      - {id: qualification/Puta/Mens/1A/place, core: '86', firestore: '86', protocol: '-'}
+      - {id: qualification/Puta/Mens/8A/place, core: '89', firestore: '89', protocol: '-'}
+      - {id: qualification/Puta/Mens/21A/place, core: '92', firestore: '92', protocol: '-'}
+      - {id: qualification/Puta/Mens/18C/place, core: '96', firestore: '96', protocol: '-'}
+      - {id: qualification/Puta/Mens/13A/place, core: '97', firestore: '97', protocol: '-'}
+      - {id: qualification/Puta/Mens/9C/place, core: '100', firestore: '100', protocol: '-'}
+      - {id: qualification/Puta/Mens/20B/place, core: '102', firestore: '102', protocol: '-'}
+      - {id: qualification/Puta/Mens/20D/place, core: '103', firestore: '103', protocol: '-'}
+      - {id: qualification/Puta/Mens/7C/place, core: '106', firestore: '106', protocol: '-'}
+      - {id: qualification/Puta/Mens/7A/place, core: '107', firestore: '107', protocol: '-'}
+      - {id: qualification/Puta/Mens/25A/place, core: '108', firestore: '108', protocol: '-'}
+      - {id: qualification/Puta/Mens/12B/place, core: '110', firestore: '110', protocol: '-'}
+      - {id: qualification/Puta/Mens/2A/place, core: '111', firestore: '111', protocol: '-'}
+      - {id: qualification/Puta/Womens/8B/place, core: '7', firestore: '7', protocol: '-'}
+      - {id: qualification/Puta/Womens/9B/place, core: '16', firestore: '16', protocol: '-'}
+      - {id: qualification/Puta/Womens/11A/place, core: '17', firestore: '17', protocol: '-'}
+      - {id: qualification/Puta/Womens/26A/place, core: '33', firestore: '33', protocol: '-'}
+      - {id: qualification/Puta/Womens/7A/place, core: '34', firestore: '34', protocol: '-'}
+      - {id: qualification/Puta/Womens/1B/place, core: '35', firestore: '35', protocol: '-'}
+      - {id: qualification/Puta/Womens/5A/place, core: '45', firestore: '45', protocol: '-'}
+      - {id: qualification/Puta/Womens/3B/place, core: '46', firestore: '46', protocol: '-'}
+      - {id: qualification/Puta/Womens/21A/place, core: '48', firestore: '48', protocol: '-'}
+      - {id: qualification/Puta/Womens/4B/place, core: '49', firestore: '49', protocol: '-'}
+      - {id: qualification/Puta/Womens/18B/place, core: '52', firestore: '52', protocol: '-'}
+      - {id: qualification/Puta/Womens/2A/place, core: '53', firestore: '53', protocol: '-'}
+      - {id: qualification/Puta/Womens/16B/place, core: '54', firestore: '54', protocol: '-'}
+      - {id: qualification/Puta/Womens/7B/place, core: '56', firestore: '56', protocol: '-'}
+      - {id: qualification/Puta/Womens/6B/place, core: '58', firestore: '58', protocol: '-'}
+      - {id: qualification/Puta/Womens/23A/place, core: '63', firestore: '63', protocol: '-'}
+      - {id: qualification/Jamby/Mens/9B/place, core: '33', firestore: '33', protocol: '-'}
+      - {id: qualification/Jamby/Mens/24A/place, core: '34', firestore: '34', protocol: '-'}
+      - {id: qualification/Jamby/Mens/23B/place, core: '35', firestore: '35', protocol: '-'}
+      - {id: qualification/Jamby/Mens/5A/place, core: '36', firestore: '36', protocol: '-'}
+      - {id: qualification/Jamby/Mens/17C/place, core: '37', firestore: '37', protocol: '-'}
+      - {id: qualification/Jamby/Mens/30B/place, core: '38', firestore: '38', protocol: '-'}
+      - {id: qualification/Jamby/Mens/23D/place, core: '39', firestore: '39', protocol: '-'}
+      - {id: qualification/Jamby/Mens/26C/place, core: '40', firestore: '40', protocol: '-'}
+      - {id: qualification/Jamby/Mens/2B/place, core: '41', firestore: '41', protocol: '-'}
+      - {id: qualification/Jamby/Mens/16D/place, core: '48', firestore: '48', protocol: '-'}
+      - {id: qualification/Jamby/Mens/2D/place, core: '58', firestore: '58', protocol: '-'}
+      - {id: qualification/Jamby/Mens/1C/place, core: '68', firestore: '68', protocol: '-'}
+      - {id: qualification/Jamby/Mens/1A/place, core: '79', firestore: '79', protocol: '-'}
+      - {id: qualification/Jamby/Mens/22C/place, core: '89', firestore: '89', protocol: '-'}
+      - {id: qualification/Jamby/Mens/12A/place, core: '91', firestore: '91', protocol: '-'}
+      - {id: qualification/Jamby/Mens/5C/place, core: '98', firestore: '98', protocol: '-'}
+      - {id: qualification/Jamby/Mens/2A/place, core: '105', firestore: '105', protocol: '-'}
+      - {id: qualification/Jamby/Mens/3D/place, core: '110', firestore: '110', protocol: '-'}
+      - {id: qualification/Jamby/Womens/28B/place, core: '33', firestore: '33', protocol: '-'}
+      - {id: qualification/Jamby/Womens/3B/place, core: '34', firestore: '34', protocol: '-'}
+      - {id: qualification/Jamby/Womens/8A/place, core: '35', firestore: '35', protocol: '-'}
+      - {id: qualification/Jamby/Womens/5A/place, core: '36', firestore: '36', protocol: '-'}
+      - {id: qualification/Jamby/Womens/19B/place, core: '37', firestore: '37', protocol: '-'}
+      - {id: qualification/Jamby/Womens/7B/place, core: '38', firestore: '38', protocol: '-'}
+      - {id: qualification/Jamby/Womens/4B/place, core: '48', firestore: '48', protocol: '-'}
+      - {id: qualification/Jamby/Womens/10A/place, core: '55', firestore: '55', protocol: '-'}
+      - {id: qualification/Jamby/Womens/2A/place, core: '57', firestore: '57', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/14B/place, core: '33', firestore: '33', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/15C/place, core: '34', firestore: '34', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/21B/place, core: '35', firestore: '35', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/1B/place, core: '36', firestore: '36', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/2C/place, core: '38', firestore: '38', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/5A/place, core: '41', firestore: '41', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/3C/place, core: '45', firestore: '45', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/15D/place, core: '48', firestore: '48', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/5B/place, core: '50', firestore: '50', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/15A/place, core: '54', firestore: '54', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/3B/place, core: '56', firestore: '56', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/2D/place, core: '59', firestore: '59', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/10A/place, core: '61', firestore: '61', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/15B/place, core: '66', firestore: '66', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/2B/place, core: '69', firestore: '69', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/8A/place, core: '72', firestore: '72', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/3D/place, core: '75', firestore: '75', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/1D/place, core: '79', firestore: '79', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/30A/place, core: '83', firestore: '83', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/31B/place, core: '84', firestore: '84', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/18A/place, core: '85', firestore: '85', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/25B/place, core: '88', firestore: '88', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/19B/place, core: '89', firestore: '89', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/3A/place, core: '91', firestore: '91', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/1C/place, core: '94', firestore: '94', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/21A/place, core: '96', firestore: '96', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/9C/place, core: '97', firestore: '97', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/11A/place, core: '100', firestore: '100', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/6A/place, core: '101', firestore: '101', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/10D/place, core: '103', firestore: '103', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/1A/place, core: '105', firestore: '105', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/12B/place, core: '107', firestore: '107', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/25A/place, core: '108', firestore: '108', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/7C/place, core: '109', firestore: '109', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/7A/place, core: '111', firestore: '111', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/2A/place, core: '114', firestore: '114', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/19D/place, core: '115', firestore: '115', protocol: '-'}
+      - {id: qualification/Qalqan/Mens/6C/place, core: '116', firestore: '116', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/8A/place, core: '34', firestore: '34', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/16A/place, core: '37', firestore: '37', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/32B/place, core: '39', firestore: '39', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/11A/place, core: '40', firestore: '40', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/28A/place, core: '42', firestore: '42', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/3B/place, core: '43', firestore: '43', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/28B/place, core: '46', firestore: '46', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/1B/place, core: '47', firestore: '47', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/4B/place, core: '48', firestore: '48', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/2A/place, core: '51', firestore: '51', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/7B/place, core: '53', firestore: '53', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/17B/place, core: '54', firestore: '54', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/6B/place, core: '57', firestore: '57', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/22A/place, core: '59', firestore: '59', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/15A/place, core: '61', firestore: '61', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/32A/place, core: '62', firestore: '62', protocol: '-'}
+      - {id: qualification/Qalqan/Womens/10A/place, core: '63', firestore: '63', protocol: '-'}
+  - id: puta-women-shifted-labels
+    category: protocol_edit
+    what: 'In the printed Puta women sheet the target labels of these rows are shifted by one position; the set of totals is the same.'
+    why: 'Checked against the PDF; owner decided to trust the app data.'
+    approved_by: 'owner (organizer side), 2026-12-15'
+    items:
+      - {id: qualification/Puta/Womens/10B/place, core: '2', firestore: '2', protocol: '17'}
+      - {id: qualification/Puta/Womens/10B/total, core: '45', firestore: '45', protocol: '33'}
+      - {id: qualification/Puta/Womens/8B/total, core: '40', firestore: '40', protocol: '21'}
+      - {id: qualification/Puta/Womens/9B/total, core: '33', firestore: '33', protocol: '4'}
+      - {id: qualification/Puta/Womens/11A/total, core: '33', firestore: '33', protocol: '7'}
+      - {id: qualification/Puta/Womens/8A/place, core: '38', firestore: '38', protocol: '7'}
+      - {id: qualification/Puta/Womens/8A/total, core: '22', firestore: '22', protocol: '40'}
+      - {id: qualification/Puta/Womens/9A/place, core: '42', firestore: '42', protocol: '16'}
+      - {id: qualification/Puta/Womens/9A/total, core: '21', firestore: '21', protocol: '33'}
+      - {id: qualification/Puta/Womens/7B/total, core: '7', firestore: '7', protocol: '22'}
+      - {id: qualification/Puta/Womens/10A/place, core: '57', firestore: '57', protocol: '2'}
+      - {id: qualification/Puta/Womens/10A/total, core: '4', firestore: '4', protocol: '45'}
+  - id: printed-totals-differ
+    category: protocol_edit
+    what: 'The printed total differs from the scores entered in the app.'
+    why: 'Checked against the PDF; owner decided to trust the app data.'
+    approved_by: 'owner (organizer side), 2026-12-15'
+    items:
+      - {id: qualification/Jamby/Womens/14A/total, core: '3', firestore: '3', protocol: '4'}
+      - {id: qualification/Qalqan/Mens/26C/total, core: '26', firestore: '26', protocol: '28'}
+      - {id: qualification/Qalqan/Mens/11A/total, core: '14', firestore: '14', protocol: '13'}
+      - {id: qualification/Qalqan/Mens/12B/total, core: '10', firestore: '10', protocol: '11'}
+      - {id: qualification/Qalqan/Mens/12A/total, core: '5', firestore: '5', protocol: '0'}
+      - {id: qualification/Qalqan/Womens/7B/total, core: '12', firestore: '12', protocol: '11'}
+  - id: tie-order-from-protocol
+    category: tie_order_protocol
+    what: 'Equal totals 26; the core keeps the protocol order, Firestore swapped places 29 and 30.'
+    why: 'Protocol and core agree.'
+    approved_by: 'owner (organizer side), 2026-12-15'
+    items:
+      - {id: qualification/Puta/Womens/28B/place, core: '30', firestore: '29', protocol: '30'}
+      - {id: qualification/Puta/Womens/12B/place, core: '29', firestore: '30', protocol: '29'}
+  - id: missing-row
+    category: protocol_edit
+    what: 'The row is missing from the printed sheet.'
+    why: 'Lost line of the protocol.'
+    approved_by: 'owner (organizer side), 2026-12-15'
+    items:
+      - {id: qualification/Qalqan/Womens/31B/row, core: 'entry', firestore: 'athlete', protocol: 'no row'}
+  - id: brackets-not-transcribed
+    category: protocol_edit
+    what: 'Bracket pages of the only existing PDF are unreadable.'
+    why: 'No other copy exists (owner, 2026-12-15); brackets are not checked against the protocol.'
+    approved_by: 'owner (organizer side), 2026-12-15'
+    items:
+      - {id: bracket/Puta/Mens/size, core: '32', firestore: '32', protocol: '-'}
+      - {id: bracket/Puta/Mens/1_16/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/9/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/9/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/10/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/10/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/11/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/11/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/12/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/12/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/13/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/13/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/14/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/14/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/15/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/15/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/16/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_16/16/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_8/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_4/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_2/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_2/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_2/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/1_2/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/third/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/third/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/final/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Mens/final/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/size, core: '32', firestore: '32', protocol: '-'}
+      - {id: bracket/Puta/Womens/1_16/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/9/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/9/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/10/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/10/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/11/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/11/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/12/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/12/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/13/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/13/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/14/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/14/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/15/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/15/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/16/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_16/16/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_8/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_4/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_2/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_2/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_2/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/1_2/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/third/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/third/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/final/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Puta/Womens/final/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/size, core: '32', firestore: '32', protocol: '-'}
+      - {id: bracket/Jamby/Mens/1_16/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/9/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/9/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/10/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/10/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/11/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/11/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/12/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/12/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/13/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/13/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/14/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/14/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/15/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/15/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/16/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_16/16/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_8/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_4/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_2/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_2/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_2/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/1_2/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/third/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/third/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/final/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Mens/final/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/size, core: '32', firestore: '32', protocol: '-'}
+      - {id: bracket/Jamby/Womens/1_16/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/9/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/9/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/10/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/10/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/11/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/11/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/12/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/12/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/13/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/13/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/14/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/14/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/15/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/15/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/16/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_16/16/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_8/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_4/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_2/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_2/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_2/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/1_2/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/third/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/third/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/final/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Jamby/Womens/final/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/size, core: '32', firestore: '32', protocol: '-'}
+      - {id: bracket/Qalqan/Mens/1_16/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/9/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/9/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/10/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/10/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/11/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/11/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/12/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/12/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/13/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/13/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/14/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/14/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/15/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/15/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/16/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_16/16/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_8/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_4/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_2/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_2/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_2/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/1_2/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/third/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/third/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/final/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Mens/final/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/size, core: '32', firestore: '32', protocol: '-'}
+      - {id: bracket/Qalqan/Womens/1_16/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/9/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/9/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/10/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/10/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/11/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/11/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/12/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/12/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/13/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/13/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/14/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/14/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/15/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/15/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/16/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_16/16/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/5/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/5/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/6/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/6/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/7/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/7/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/8/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_8/8/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/3/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/3/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/4/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_4/4/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_2/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_2/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_2/2/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/1_2/2/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/third/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/third/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/final/1/slot1/row, core: 'match', firestore: 'match', protocol: 'no row'}
+      - {id: bracket/Qalqan/Womens/final/1/slot2/row, core: 'match', firestore: 'match', protocol: 'no row'}
