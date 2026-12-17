@@ -4,7 +4,7 @@ export const DISCIPLINE = { jamby: 'Жамбы', qalqan: 'Қалқан', qalqan_
 export const SEX = { m: 'мужчины', f: 'женщины', x: 'смешанная' };
 const ORDER = ['puta', 'qalqan', 'qalqan_tr', 'jamby', 'orta_asia'];
 const AGES = [['u18', 'до 18'], ['18_29', '18–29'], ['30_44', '30–44'], ['45_59', '45–59'], ['60p', '60 и старше']];
-const COUNTRY = { KZ: 'Казахстан', RU: 'Россия', UZ: 'Узбекистан', KG: 'Кыргызстан', TR: 'Турция', HU: 'Венгрия', KR: 'Корея', MN: 'Монголия', IR: 'Иран', IN: 'Индия', GB: 'Великобритания', FR: 'Франция', MA: 'Марокко', TJ: 'Таджикистан', TM: 'Туркменистан', AZ: 'Азербайджан', CN: 'Китай', DE: 'Германия', US: 'США' };
+const COUNTRY = { Kazakhstan: 'Казахстан', Russia: 'Россия', Turkey: 'Турция', Kyrgyzstan: 'Кыргызстан', Malaysia: 'Малайзия', Iran: 'Иран', Uzbekistan: 'Узбекистан', 'Northern Cyprus': 'Северный Кипр', 'South Korea': 'Корея', Japan: 'Япония', Mongolia: 'Монголия', Thailand: 'Таиланд', UAE: 'ОАЭ', 'United Kingdom': 'Великобритания', India: 'Индия', Italy: 'Италия', France: 'Франция', Hungary: 'Венгрия', China: 'Китай', KZ: 'Казахстан', RU: 'Россия', UZ: 'Узбекистан', KG: 'Кыргызстан', TR: 'Турция', HU: 'Венгрия', KR: 'Корея', MN: 'Монголия', IR: 'Иран', IN: 'Индия', GB: 'Великобритания', FR: 'Франция', MA: 'Марокко', TJ: 'Таджикистан', TM: 'Туркменистан', AZ: 'Азербайджан', CN: 'Китай', DE: 'Германия', US: 'США' };
 export const BRACKET = 32;
 
 export function qualRow(x) {
@@ -49,7 +49,7 @@ export function model(r) {
   const ages = p.by_age ? AGES.filter(([k]) => p.by_age[k]).map(([k, label]) => ({ label, n: p.by_age[k], w: (100 * p.by_age[k]) / ageMax })) : [];
   const cEntries = Object.entries(p.by_country || {}).sort((a, b) => b[1] - a[1]);
   const cMax = Math.max(1, ...cEntries.map(([, v]) => v));
-  const countries = cEntries.slice(0, 12).map(([k, n]) => ({ label: COUNTRY[k] || (k === '?' ? 'не указана' : k), n, w: (100 * n) / cMax }));
+  const countries = cEntries.slice(0, 20).map(([k, n]) => ({ label: COUNTRY[k] || (k === '?' ? 'не указана' : k), n, w: (100 * n) / cMax }));
   const mt = r.matches || {};
   const margins = mt.margins || {};
   const scored = Object.values(margins).reduce((s, v) => s + v, 0);
@@ -64,7 +64,7 @@ export function model(r) {
     qual,
     qualHeadline: qual.length ? headlineQual(qual) : '',
     cutStory: cutStory(qual),
-    people: { ...p, total, multi, countries: cEntries.filter(([k]) => k !== '?').length },
+    people: { ...p, total, multi, countries: cEntries.filter(([k]) => k !== '?').length, home: (p.by_country?.Kazakhstan || 0) + (p.by_country?.KZ || 0) },
     peopleHeadline: total ? (women ? `Каждый ${Math.round(total / women) === 3 ? 'третий' : `${Math.round(total / women)}-й`} лучник — женщина` : `${total} лучников`) : '',
     ages, countries,
     matches: mt,

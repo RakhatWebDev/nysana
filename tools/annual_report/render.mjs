@@ -169,11 +169,11 @@ ${totals.total ? `<section class="band" id="people"><div class="in">
   <div class="mini">
     ${Object.entries(totals.by_sex || {}).map(([k, v]) => `<div><b>${nf(v)}</b>${k === 'm' ? 'мужчин' : k === 'f' ? 'женщин' : 'пол не указан'} · ${pct(v, totals.total)}%</div>`).join('')}
     ${totals.multi ? `<div><b>${pct(totals.multi, totals.total)}%</b>стреляли больше чем в одной дисциплине</div>` : ''}
-    ${totals.countries > 1 ? `<div><b>${totals.countries}</b>${plural(totals.countries, 'страна', 'страны', 'стран')} в базе</div>` : ''}
+    ${totals.countries > 1 ? `<div><b>${totals.countries}</b>${plural(totals.countries, 'страна', 'страны', 'стран')}${totals.home ? `, ${pct(totals.total - totals.home, totals.total)}% лучников — гости из-за рубежа` : ''}</div>` : ''}
   </div>
   ${m.ages.length ? `<h3 style="margin-top:28px">Возраст${totals.birth_known < totals.total ? ` (известен у ${pct(totals.birth_known, totals.total)}%)` : ''}</h3>
   <div class="rows">${m.ages.map((a) => `<div class="row"><span>${esc(a.label)}</span><i style="width:${a.w}%"></i><span>${a.n}</span></div>`).join('')}</div>` : ''}
-  ${m.countries.length > 1 ? `<h3 style="margin-top:28px">Страны</h3>
+  ${m.countries.length > 1 ? `<h3 style="margin-top:28px">Лучники по странам</h3>
   <div class="rows">${m.countries.map((a) => `<div class="row"><span>${esc(a.label)}</span><i style="width:${a.w}%"></i><span>${a.n}</span></div>`).join('')}</div>` : ''}
 </div></section>` : ''}
 
@@ -182,7 +182,7 @@ ${m.matches.total ? `<section class="band key" id="matches"><div class="in">
   <div class="mini">
     <div><b>${nf(m.matches.total)}</b>${plural(m.matches.total, 'матч', 'матча', 'матчей')} плей-офф в базе</div>
     ${m.matches.seeded_decided ? `<div><b>${pct(m.matches.upsets, m.matches.seeded_decided)}%</b>матчей выиграл лучник с худшим посевом</div>` : ''}
-    ${m.close ? `<div><b>${pct(m.close.n, m.close.of)}%</b>матчей решились в одно попадание или ничьёй</div>` : ''}
+    ${m.close ? `<div><b>${pct(m.close.n, m.close.of)}%</b>матчей решились в одно попадание или перестрелкой</div>` : ''}
   </div>
 </div></section>` : ''}
 
