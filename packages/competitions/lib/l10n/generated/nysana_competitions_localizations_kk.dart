@@ -499,4 +499,77 @@ class NysanaCompetitionsLocalizationsKk
   String competitionsRecordBeaten(int record) {
     return 'Жаңа рекорд ($record болатын)';
   }
+
+  @override
+  String get competitionsVoteTitle => 'Кім жеңеді?';
+
+  @override
+  String competitionsVotePoints(int points) {
+    return 'Дұрыс болжамға — $points ұпай';
+  }
+
+  @override
+  String get competitionsVoteSignIn => 'Дауыс беру үшін кіріңіз';
+
+  @override
+  String get competitionsVoteMine => 'Сіздің дауысыңыз';
+
+  @override
+  String get competitionsVoteChange => 'Дауысты өзгерту';
+
+  @override
+  String competitionsVoteCount(int count) {
+    return 'Дауыс: $count';
+  }
+
+  @override
+  String get competitionsVoteClosed => 'Дауыс беру жабылды';
+
+  @override
+  String get competitionsVoteInvite => 'Кім жеңеді? Дауыс беріңіз';
+
+  @override
+  String competitionsVoteShares(int p1, int p2) {
+    return 'Дауыстар: $p1% – $p2%';
+  }
+
+  @override
+  String get competitionsVoteFailed => 'Дауыс сақталмады. Қайталап көріңіз';
+
+  @override
+  String get competitionsVoteClosedNow => 'Бұл матч бойынша дауыс беру жабылды';
+
+  @override
+  String get competitionsAliasTitle => 'Болжаушылар кестесіндегі атыңыз';
+
+  @override
+  String get competitionsAliasHint =>
+      '2–24 таңба, барлығы атыңыздың орнына осыны көреді';
+
+  @override
+  String get competitionsAliasTaken => 'Бұл атау бос емес';
+
+  @override
+  String get competitionsAliasInvalid => '2-ден 24-ке дейін таңба';
+
+  @override
+  String get competitionsAliasSave => 'Сақтап, дауыс беру';
+
+  @override
+  String get competitionsPredictorsTitle => 'Болжаушылар';
+
+  @override
+  String get competitionsPredictorsEmpty => 'Әзірге дауыс жоқ';
+
+  @override
+  String competitionsPredictorsLine(int correct, int decided, int votes) {
+    return '$decided ішінен $correct дұрыс · дауыс: $votes';
+  }
+
+  @override
+  String get competitionsPredictorsRules =>
+      'Финал — 3 ұпай, жартылай финал мен қола — 2, алдыңғы айналымдар — 1. Ақшасыз, қызық үшін.';
+
+  @override
+  String get competitionsPredictorsMe => 'Сіз';
 }

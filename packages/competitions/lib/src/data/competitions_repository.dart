@@ -1,5 +1,6 @@
 import 'models.dart';
 import 'records.dart';
+import 'votes.dart';
 
 /// Why a read of the Competitions section failed.
 enum CompetitionsError {
@@ -70,6 +71,24 @@ abstract interface class CompetitionsRepository {
   /// The best official qualification in each category of the signed-in
   /// person or of [personId]. Empty for a guest.
   Future<List<OfficialBest>> officialBests({String? personId});
+
+  /// Votes «Кто победит» of tournament [tournamentId], by match id: every
+  /// match with votes or with voting open. Open to a guest.
+  Future<Map<String, MatchVotes>> matchVotes(String tournamentId);
+
+  /// Votes for [entryId] in bracket match [matchId]; null takes the vote
+  /// back. Throws [VoteException].
+  Future<void> vote(String matchId, String? entryId);
+
+  /// The signed-in person's pseudonym in predictors tables; null — none
+  /// yet (or a guest).
+  Future<String?> myPredictorAlias();
+
+  /// Sets the pseudonym; returns it as stored. Throws [VoteException].
+  Future<String> setPredictorAlias(String alias);
+
+  /// The predictors table of tournament [tournamentId]. Open to a guest.
+  Future<List<PredictorRow>> predictorTable(String tournamentId);
 }
 
 /// A build without a server: nothing to show, never an error on the list.
@@ -112,5 +131,24 @@ final class UnconfiguredCompetitionsRepository
 
   @override
   Future<List<OfficialBest>> officialBests({String? personId}) async =>
+      const [];
+
+  @override
+  Future<Map<String, MatchVotes>> matchVotes(String tournamentId) async =>
+      const {};
+
+  @override
+  Future<void> vote(String matchId, String? entryId) async =>
+      throw const VoteException(VoteError.failed);
+
+  @override
+  Future<String?> myPredictorAlias() async => null;
+
+  @override
+  Future<String> setPredictorAlias(String alias) async =>
+      throw const VoteException(VoteError.failed);
+
+  @override
+  Future<List<PredictorRow>> predictorTable(String tournamentId) async =>
       const [];
 }

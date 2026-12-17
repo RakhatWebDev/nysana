@@ -109,6 +109,8 @@ export function fakeRest(data, { fail = false } = {}) {
         return page(data.matches);
       case 'public_final_ranking':
         return page(data.finalPlaces);
+      case 'rpc/match_vote_tally':
+        return data.votes ? json(data.votes) : new Response('not found', { status: 404 });
       default:
         return new Response('not found', { status: 404 });
     }

@@ -129,8 +129,24 @@ export function parseMatch(row) {
 
 /// Everything about the programme [competitionId] of [data] (the rows of
 /// one tournament, as `loadTournament` returns them).
+/// Spectators' «Кто победит?» shares of a match: whole percent that sum to
+/// 100 and the number of votes; null without votes.
+export function voteShares(row) {
+  const v1 = Number(row?.votes1 ?? 0);
+  const v2 = Number(row?.votes2 ?? 0);
+  const total = v1 + v2;
+  if (!(total > 0)) return null;
+  const p1 = Math.round((v1 * 100) / total);
+  return { p1, p2: 100 - p1, total };
+}
+
 export function buildProgramView(data, competitionId) {
   const entries = new Map(data.entries.map((e) => [e.entry_id, e]));
+  const votes = new Map(
+    (Array.isArray(data.votes) ? data.votes : [])
+      .map((v) => [v.match_id, voteShares(v)])
+      .filter(([, s]) => s != null),
+  );
   const stages = data.stages
     .filter((s) => s.competition_id === competitionId)
     .sort((a, b) => a.seq - b.seq);
@@ -187,6 +203,7 @@ export function buildProgramView(data, competitionId) {
     mainRounds,
     places,
     entries,
+    votes,
     entryCount: data.entries.filter((e) => e.competition_id === competitionId).length,
   };
 }

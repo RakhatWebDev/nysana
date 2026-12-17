@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/competitions_repository.dart';
 import 'data/models.dart';
 import 'data/records.dart';
+import 'data/votes.dart';
 
 /// The app's [CompetitionsRepository]. Throws until the app overrides it
 /// (`SupabaseCompetitionsRepository`, or
@@ -105,3 +106,27 @@ final officialBestsProvider = FutureProvider.autoDispose<List<OfficialBest>>(
   (ref) => ref.watch(competitionsRepositoryProvider).officialBests(),
   name: 'officialBestsProvider',
 );
+
+/// Votes «Кто победит» of a tournament (by id), by match id. A failed read
+/// shows no voting; the page stays.
+final matchVotesProvider = FutureProvider.autoDispose
+    .family<Map<String, MatchVotes>, String>(
+      (ref, tournamentId) =>
+          ref.watch(competitionsRepositoryProvider).matchVotes(tournamentId),
+      name: 'matchVotesProvider',
+    );
+
+/// The signed-in person's pseudonym in predictors tables.
+final myPredictorAliasProvider = FutureProvider.autoDispose<String?>(
+  (ref) => ref.watch(competitionsRepositoryProvider).myPredictorAlias(),
+  name: 'myPredictorAliasProvider',
+);
+
+/// The predictors table of a tournament (by id).
+final predictorTableProvider = FutureProvider.autoDispose
+    .family<List<PredictorRow>, String>(
+      (ref, tournamentId) => ref
+          .watch(competitionsRepositoryProvider)
+          .predictorTable(tournamentId),
+      name: 'predictorTableProvider',
+    );

@@ -21,6 +21,7 @@ import '../features/profile/ward_screen.dart';
 import '../features/profile/wards_screen.dart';
 import '../features/tournaments/match_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
+import '../features/tournaments/predictors_screen.dart';
 import '../features/tournaments/records_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
@@ -98,6 +99,12 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                       builder: (_, state) => MyTournamentScreen(
                         slug: state.pathParameters['slug']!,
                       ),
+                    ),
+                    // «Прогнозисты»: the table of «Кто победит?» votes.
+                    GoRoute(
+                      path: 'predictors',
+                      builder: (_, state) =>
+                          PredictorsScreen(slug: state.pathParameters['slug']!),
                     ),
                   ],
                 ),

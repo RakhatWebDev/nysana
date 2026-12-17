@@ -129,6 +129,14 @@ abstract interface class OperatorRepository {
     required bool major,
   });
 
+  /// «Кто победит?»: from which bracket round of each tournament voting is
+  /// open, counted from the final (1 — final, 2 — semifinal …); a
+  /// tournament not listed, or null, — every round.
+  Future<OpResult<Map<String, int?>>> voteSettings();
+
+  /// Sets that round for [tournamentId]; null — every round.
+  Future<OpResult<void>> setVoteFromRound(String tournamentId, int? fromEnd);
+
   Future<OpResult<void>> anonymize(
     String personId, {
     required String reason,

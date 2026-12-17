@@ -1839,5 +1839,37 @@
         "type": "String"
       }
     }
+  },
+  "tournamentsVote": "Who will win? voting",
+  "@tournamentsVote": {
+    "description": "Label of the voting round picker."
+  },
+  "tournamentsVoteAll": "All rounds",
+  "@tournamentsVoteAll": {
+    "description": "Voting open in every bracket round."
+  },
+  "tournamentsVoteFrom1": "Final only",
+  "@tournamentsVoteFrom1": {
+    "description": "Voting only in the final."
+  },
+  "tournamentsVoteFrom2": "From the semifinal",
+  "@tournamentsVoteFrom2": {
+    "description": "Voting from the semifinal (and bronze)."
+  },
+  "tournamentsVoteFrom3": "From the quarterfinal",
+  "@tournamentsVoteFrom3": {
+    "description": "Voting from the quarterfinal."
+  },
+  "tournamentsVoteFrom4": "From 1/8",
+  "@tournamentsVoteFrom4": {
+    "description": "Voting from 1/8."
+  },
+  "tournamentsVoteFrom5": "From 1/16",
+  "@tournamentsVoteFrom5": {
+    "description": "Voting from 1/16."
+  },
+  "voteSavedToast": "Voting round saved",
+  "@voteSavedToast": {
+    "description": "Snack bar."
   }
 }

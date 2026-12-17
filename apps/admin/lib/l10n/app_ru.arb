@@ -473,5 +473,13 @@
   "lessonHasRu": "ru",
   "lessonMinutes": "{count} мин",
   "lessonOpens": "Открыли: {count}",
-  "lessonError": "{code, select, lesson_url{Ссылка: только https с YouTube, Instagram или TikTok, хотя бы одна} lesson_invalid{Нужны тема и название хотя бы на одном языке; длительность 1–600 минут} unknown_lesson{Урока уже нет} not_authorized{Нет прав оператора} other{Не получилось, проверь связь}}"
+  "lessonError": "{code, select, lesson_url{Ссылка: только https с YouTube, Instagram или TikTok, хотя бы одна} lesson_invalid{Нужны тема и название хотя бы на одном языке; длительность 1–600 минут} unknown_lesson{Урока уже нет} not_authorized{Нет прав оператора} other{Не получилось, проверь связь}}",
+  "tournamentsVote": "Голосование «Кто победит»",
+  "tournamentsVoteAll": "Со всех кругов",
+  "tournamentsVoteFrom1": "Только финал",
+  "tournamentsVoteFrom2": "С полуфинала",
+  "tournamentsVoteFrom3": "С 1/4 финала",
+  "tournamentsVoteFrom4": "С 1/8 финала",
+  "tournamentsVoteFrom5": "С 1/16 финала",
+  "voteSavedToast": "Круг голосования сохранён"
 }

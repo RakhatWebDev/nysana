@@ -42,10 +42,44 @@ class _TournamentsScreenState extends ConsumerState<TournamentsScreen> {
     ref.invalidate(operatorTournamentsProvider);
   }
 
+  Future<void> _setVote(OperatorTournament t, int? fromEnd) async {
+    setState(() => _busy = t.id);
+    final result = await ref
+        .read(operatorRepositoryProvider)
+        .setVoteFromRound(t.id, fromEnd);
+    if (!mounted) return;
+    setState(() => _busy = null);
+    final l10n = AdminLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(switch (result) {
+          OpOk() => l10n.voteSavedToast,
+          OpFailed(:final error) => l10n.opError(error),
+        }),
+      ),
+    );
+    ref.invalidate(voteSettingsProvider);
+  }
+
+  static String _voteLabel(AdminLocalizations l10n, int? fromEnd) =>
+      switch (fromEnd) {
+        1 => l10n.tournamentsVoteFrom1,
+        2 => l10n.tournamentsVoteFrom2,
+        3 => l10n.tournamentsVoteFrom3,
+        4 => l10n.tournamentsVoteFrom4,
+        5 => l10n.tournamentsVoteFrom5,
+        _ => l10n.tournamentsVoteAll,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AdminLocalizations.of(context);
     final lang = Localizations.localeOf(context).languageCode;
+    // A failed read shows «every round» and still lets the operator set it.
+    final votes = switch (ref.watch(voteSettingsProvider)) {
+      AsyncData(value: OpOk(:final value)) => value,
+      _ => const <String, int?>{},
+    };
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -90,12 +124,40 @@ class _TournamentsScreenState extends ConsumerState<TournamentsScreen> {
                       contentPadding: EdgeInsets.zero,
                       onTap: () => context.go('/tournaments/${t.id}'),
                       title: Text(t.name(lang)),
-                      subtitle: Text(
-                        [
-                          l10n.date(t.startsOn),
-                          t.slug,
-                          if (!t.isPublic) l10n.tournamentsPrivate,
-                        ].join(' · '),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            [
+                              l10n.date(t.startsOn),
+                              t.slug,
+                              if (!t.isPublic) l10n.tournamentsPrivate,
+                            ].join(' · '),
+                          ),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: NysanaSpacing.sm,
+                            children: [
+                              Text(l10n.tournamentsVote),
+                              DropdownButton<int>(
+                                key: Key('vote-round-${t.id}'),
+                                value: votes[t.id] ?? 0,
+                                onChanged: _busy == null
+                                    ? (v) => _setVote(t, v == 0 ? null : v)
+                                    : null,
+                                items: [
+                                  for (final v in const [0, 5, 4, 3, 2, 1])
+                                    DropdownMenuItem(
+                                      value: v,
+                                      child: Text(
+                                        _voteLabel(l10n, v == 0 ? null : v),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,

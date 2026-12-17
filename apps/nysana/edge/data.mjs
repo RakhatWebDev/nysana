@@ -66,7 +66,7 @@ export async function loadTournament(config, slug) {
       if (page.length < PAGE) return out;
     }
   };
-  const [programs, stages, entries, standings, matches, finalPlaces] = await Promise.all([
+  const [programs, stages, entries, standings, matches, finalPlaces, votes] = await Promise.all([
     api.rpc('tournament_programs', { p_tournament: tournament.id }),
     all('public_stage', 'id,competition_id,kind,seq,lifecycle,started_at', 'id.asc'),
     all(
@@ -85,6 +85,9 @@ export async function loadTournament(config, slug) {
       'match_id.asc',
     ),
     all('public_final_ranking', 'competition_id,entry_id,place', 'competition_id.asc,entry_id.asc'),
+    // «Кто победит?» (schema 4.40): extra — an older server or a failure
+    // shows the page without the shares.
+    api.rpc('match_vote_tally', { p_tournament: tournament.id }).catch(() => []),
   ]);
-  return { tournament, programs, stages, entries, standings, matches, finalPlaces };
+  return { tournament, programs, stages, entries, standings, matches, finalPlaces, votes };
 }

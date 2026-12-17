@@ -144,6 +144,25 @@ final class SupabaseOperatorRepository implements OperatorRepository {
   );
 
   @override
+  Future<OpResult<Map<String, int?>>> voteSettings() => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>('operator_vote_settings');
+    return {
+      for (final r in rows.cast<Map<String, dynamic>>())
+        r['tournament_id'] as String: (r['from_round_from_end'] as num?)
+            ?.toInt(),
+    };
+  });
+
+  @override
+  Future<OpResult<void>> setVoteFromRound(String tournamentId, int? fromEnd) =>
+      _guard(
+        () => _client.rpc<void>(
+          'operator_set_vote_from_round',
+          params: {'p_tournament': tournamentId, 'p_from': fromEnd},
+        ),
+      );
+
+  @override
   Future<OpResult<void>> anonymize(
     String personId, {
     required String reason,
