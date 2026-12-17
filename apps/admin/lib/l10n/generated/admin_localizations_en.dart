@@ -1798,4 +1798,23 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get mediaCopied => 'Copied';
+
+  @override
+  String get mediaPlates => 'Scoreboard for editing and OBS';
+
+  @override
+  String get mediaPlatesIntro =>
+      'The archive has 1920×1080 pictures with a transparent background, one after each round: lay them over the video when editing. The OBS link is the same plate live (Browser source, 1920×1080).';
+
+  @override
+  String get mediaPlatesAll => 'All matches';
+
+  @override
+  String get mediaPlatesNone => 'No matches from the semifinals yet';
+
+  @override
+  String get mediaPlatesDownload => 'Download plates (ZIP)';
+
+  @override
+  String get mediaPlatesObs => 'Copy the OBS link';
 }

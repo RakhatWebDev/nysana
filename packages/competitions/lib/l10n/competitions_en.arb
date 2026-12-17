@@ -1057,5 +1057,9 @@
   "competitionsVideoFooter": "Nysana Live: traditional archery tournaments, results and video.",
   "@competitionsVideoFooter": {
     "description": "Media helper (admin «Медиа» tab): moments list and video titles."
+  },
+  "competitionsScoreboardShootoff": "Won in a shoot-off",
+  "@competitionsScoreboardShootoff": {
+    "description": "Under the scoreboard plate of a match won in a shoot-off."
   }
 }

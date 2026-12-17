@@ -670,4 +670,7 @@ class NysanaCompetitionsLocalizationsKk
   @override
   String get competitionsVideoFooter =>
       'Nysana Live: дәстүрлі садақ ату турнирлері, нәтижелер мен бейне.';
+
+  @override
+  String get competitionsScoreboardShootoff => 'Қосымша атуда жеңді';
 }

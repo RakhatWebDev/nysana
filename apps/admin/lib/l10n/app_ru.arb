@@ -497,5 +497,11 @@
   "mediaCopyTitle": "Скопировать название",
   "mediaCopyDescription": "Скопировать описание",
   "mediaClose": "Закрыть",
-  "mediaCopied": "Скопировано"
+  "mediaCopied": "Скопировано",
+  "mediaPlates": "Табло для монтажа и OBS",
+  "mediaPlatesIntro": "Архив — картинки 1920×1080 с прозрачным фоном, по одной после каждого раунда: положи над видео в монтаже. Ссылка для OBS — то же табло вживую (источник «Браузер», 1920×1080).",
+  "mediaPlatesAll": "Все матчи",
+  "mediaPlatesNone": "Матчей с полуфинала пока нет",
+  "mediaPlatesDownload": "Скачать табло (ZIP)",
+  "mediaPlatesObs": "Скопировать ссылку для OBS"
 }

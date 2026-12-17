@@ -22,6 +22,7 @@ export 'src/widgets/labels.dart';
 export 'src/widgets/league_widgets.dart';
 export 'src/widgets/match_card_page.dart';
 export 'src/widgets/media_texts.dart';
+export 'src/widgets/scoreboard_image.dart';
 export 'src/widgets/my_program_card.dart';
 export 'src/widgets/performance_story_card.dart';
 export 'src/widgets/program_widgets.dart';

@@ -680,4 +680,7 @@ class NysanaCompetitionsLocalizationsEn
   @override
   String get competitionsVideoFooter =>
       'Nysana Live: traditional archery tournaments, results and video.';
+
+  @override
+  String get competitionsScoreboardShootoff => 'Won in a shoot-off';
 }

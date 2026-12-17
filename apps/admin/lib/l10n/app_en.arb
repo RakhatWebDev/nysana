@@ -1940,5 +1940,29 @@
   "mediaCopied": "Copied",
   "@mediaCopied": {
     "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaPlates": "Scoreboard for editing and OBS",
+  "@mediaPlates": {
+    "description": "Tournament «Медиа» tab, scoreboard plates (T53)."
+  },
+  "mediaPlatesIntro": "The archive has 1920×1080 pictures with a transparent background, one after each round: lay them over the video when editing. The OBS link is the same plate live (Browser source, 1920×1080).",
+  "@mediaPlatesIntro": {
+    "description": "Tournament «Медиа» tab, scoreboard plates (T53)."
+  },
+  "mediaPlatesAll": "All matches",
+  "@mediaPlatesAll": {
+    "description": "Tournament «Медиа» tab, scoreboard plates (T53)."
+  },
+  "mediaPlatesNone": "No matches from the semifinals yet",
+  "@mediaPlatesNone": {
+    "description": "Tournament «Медиа» tab, scoreboard plates (T53)."
+  },
+  "mediaPlatesDownload": "Download plates (ZIP)",
+  "@mediaPlatesDownload": {
+    "description": "Tournament «Медиа» tab, scoreboard plates (T53)."
+  },
+  "mediaPlatesObs": "Copy the OBS link",
+  "@mediaPlatesObs": {
+    "description": "Tournament «Медиа» tab, scoreboard plates (T53)."
   }
 }

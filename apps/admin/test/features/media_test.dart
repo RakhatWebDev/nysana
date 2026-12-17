@@ -1,3 +1,4 @@
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:nysana_competitions/testing.dart';
 import 'package:nysana_id/testing.dart';
 
 import '../support/fake_operator_repository.dart';
+import '../support/fake_participant_lists.dart';
 import '../support/fake_setup_repository.dart';
 import '../support/harness.dart';
 
@@ -59,9 +61,14 @@ MediaData _media() {
   );
 }
 
-Future<void> _openMedia(WidgetTester tester, MediaRepository media) async {
+Future<void> _openMedia(
+  WidgetTester tester,
+  MediaRepository media, {
+  FakeFileAccess? files,
+}) async {
   await pumpAdmin(
     tester,
+    files: files,
     id: FakeIdRepository(operatorSession),
     operator: FakeOperatorRepository(people: const [], cards: const {}),
     setup: _setup(),
@@ -146,6 +153,67 @@ void main() {
         'Турнир ещё не публичный: моменты появятся, когда его увидят зрители.',
       ),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('plates: a ZIP with a picture after each round, OBS link', (
+    tester,
+  ) async {
+    final files = FakeFileAccess();
+    await _openMedia(tester, _FakeMedia(OpOk(_media())), files: files);
+    final list = find
+        .descendant(
+          of: find.byType(ListView).last,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('plate-all')),
+      300,
+      scrollable: list,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plate-m-sf2')),
+      300,
+      scrollable: list,
+    );
+    // From the semifinals on: final, bronze, two semifinals; no quarters.
+    expect(find.byKey(const ValueKey('plate-m-f')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plate-m-sf2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plate-m-qf1')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('plate-all')));
+    await tester.tap(find.byKey(const Key('plate-all')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('plate-m-qf1')),
+      300,
+      scrollable: list,
+    );
+    expect(find.byKey(const ValueKey('plate-m-qf1')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('plate-obs-m-sf2')));
+    await tester.tap(find.byKey(const Key('plate-obs-m-sf2')));
+    await tester.pumpAndSettle();
+    expect(
+      clipboard.single,
+      'https://nysana-live.pages.dev/o/${sampleTournament().tournament.slug}'
+      '/m-sf2?lang=kk',
+    );
+
+    await tester.ensureVisible(find.byKey(const Key('plate-zip-m-sf2')));
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('plate-zip-m-sf2')));
+      for (var i = 0; i < 50 && files.saved.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+    final name = files.saved.keys.single;
+    expect(name, endsWith('-m-sf2-kk.zip'));
+    final zip = ZipDecoder().decodeBytes(files.saved[name]!);
+    expect(
+      [for (final f in zip.files) f.name],
+      ['round-1.png', 'round-2.png', 'round-3.png'],
     );
   });
 }

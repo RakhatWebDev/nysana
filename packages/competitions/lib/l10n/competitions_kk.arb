@@ -168,5 +168,6 @@
   "competitionsVideoPodium": "Жүлдегерлер",
   "competitionsVideoResults": "Турнир нәтижелері: {url}",
   "competitionsVideoMatchLink": "Сайыс картасы: {url}",
-  "competitionsVideoFooter": "Nysana Live: дәстүрлі садақ ату турнирлері, нәтижелер мен бейне."
+  "competitionsVideoFooter": "Nysana Live: дәстүрлі садақ ату турнирлері, нәтижелер мен бейне.",
+  "competitionsScoreboardShootoff": "Қосымша атуда жеңді"
 }
