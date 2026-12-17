@@ -489,4 +489,14 @@ class NysanaCompetitionsLocalizationsKk
 
   @override
   String get competitionsStoryAccuracyLabel => 'Дәлдік';
+
+  @override
+  String competitionsRecordChase(int need, int left) {
+    return 'Рекордқа барады: $left ішінен $need керек';
+  }
+
+  @override
+  String competitionsRecordBeaten(int record) {
+    return 'Жаңа рекорд ($record болатын)';
+  }
 }

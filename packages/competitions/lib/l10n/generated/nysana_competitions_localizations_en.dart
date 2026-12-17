@@ -498,4 +498,14 @@ class NysanaCompetitionsLocalizationsEn
 
   @override
   String get competitionsStoryAccuracyLabel => 'Accuracy';
+
+  @override
+  String competitionsRecordChase(int need, int left) {
+    return 'On record pace: needs $need of $left';
+  }
+
+  @override
+  String competitionsRecordBeaten(int record) {
+    return 'New record (record $record)';
+  }
 }

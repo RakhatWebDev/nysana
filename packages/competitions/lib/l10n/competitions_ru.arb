@@ -125,5 +125,7 @@
   "competitionsStoryAccuracy": "Точность {percent} %",
   "competitionsStoryShare": "Поделиться",
   "competitionsStoryShareFailed": "Не удалось сделать картинку",
-  "competitionsStoryAccuracyLabel": "Точность"
+  "competitionsStoryAccuracyLabel": "Точность",
+  "competitionsRecordChase": "Идёт на рекорд: нужно {need} из {left}",
+  "competitionsRecordBeaten": "Новый рекорд (был {record})"
 }

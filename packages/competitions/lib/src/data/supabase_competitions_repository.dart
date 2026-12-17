@@ -89,6 +89,7 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
         order: 'competition_id,entry_id',
       ),
       _optionalRows('program_formats', {'p_tournament': t.id}),
+      _optionalRows('qualification_progress', {'p_tournament': t.id}),
     ]);
     return TournamentData(
       tournament: t,
@@ -99,6 +100,10 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
       matches: [for (final r in results[4]) BracketMatch.fromJson(r)],
       finalPlaces: [for (final r in results[5]) FinalPlace.fromJson(r)],
       formats: [for (final r in results[6]) ProgramFormat.fromJson(r)],
+      endsShot: {
+        for (final r in results[7])
+          r['entry_id']! as String: (r['ends_shot']! as num).toInt(),
+      },
       loadedAt: _clock(),
     );
   });

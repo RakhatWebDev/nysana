@@ -21,6 +21,16 @@ void main() {
           'h2h': {'played': 2, 'won1': 1, 'won2': 1},
         }),
       },
+      recordHolders: {
+        't-1': const [
+          RecordHolderEntry(
+            entryId: 'p-2',
+            categoryKey: 'puta',
+            total: 61,
+            max: 63,
+          ),
+        ],
+      },
     );
     final app = await pumpApp(
       tester,
@@ -38,6 +48,9 @@ void main() {
     expect(find.text('Путь по сетке'), findsNWidgets(2));
     expect(find.text('Лучший результат квалификации'), findsOneWidget);
     expect(find.text('Квалификация: 293, 2 место из 8'), findsOneWidget);
+    // p-2 holds the country record: the title by the name, side 1 only.
+    expect(find.byKey(const ValueKey('match-record-holder-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('match-record-holder-2')), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Встречались: 2, счёт 1–1'),
       200,
