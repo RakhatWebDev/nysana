@@ -83,6 +83,18 @@ jobs:
       - name: Summary
         run: node tools/annual_report/summary.mjs out/report.json >> "$GITHUB_STEP_SUMMARY"
 
+      # Агрегаты (без имён) ещё и аннотациями запуска: их читает REST API
+      # check-runs/{id}/annotations там, где скачать артефакт нельзя.
+      - name: Aggregates as annotations
+        run: |
+          node -e '
+            const s = JSON.stringify(JSON.parse(require("fs").readFileSync("out/report.json", "utf8")));
+            const n = Math.ceil(s.length / 6000);
+            if (n > 10) { console.log("::warning::report.json too large for annotations"); process.exit(0); }
+            for (let i = 0; i < n; i++)
+              console.log(`::notice title=report.json ${i + 1}/${n}::` + s.slice(i * 6000, (i + 1) * 6000).replace(/%/g, "%25"));
+          '
+
       - uses: actions/upload-artifact@v4
         with:
           name: annual-report-${{ env.YEAR }}
