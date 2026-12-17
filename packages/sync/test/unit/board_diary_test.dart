@@ -197,6 +197,7 @@ void main() {
           }
           final c = await diary.playBoardBracket(b);
           final comp = (await diary.comp(c))!;
+          expect(comp.row.data['origin_board_id'], b);
           expect(comp.entries.map((e) => e.name).toSet(), {'Ерлан', 'Дамир'});
           expect(comp.qualDone, isTrue);
           expect(comp.table.first.total, 10);

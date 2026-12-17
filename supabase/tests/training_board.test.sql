@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(13);
+select plan(17);
 
 -- Общая доска (20261226000100): доску ведёт любой член клуба, круги идут
 -- блоками в копии, сетки у доски нет, в соревнованиях клуба её не видно.
@@ -12,7 +12,8 @@ insert into w values
   ('club', gen_random_uuid()), ('b1', gen_random_uuid()), ('c2', gen_random_uuid()),
   ('e1', gen_random_uuid()), ('e2', gen_random_uuid()), ('e3', gen_random_uuid()),
   ('q1', gen_random_uuid()), ('q2', gen_random_uuid()), ('q3', gen_random_uuid()),
-  ('q4', gen_random_uuid()), ('q5', gen_random_uuid()), ('mt', gen_random_uuid());
+  ('q4', gen_random_uuid()), ('q5', gen_random_uuid()), ('mt', gen_random_uuid()),
+  ('e4', gen_random_uuid()), ('e5', gen_random_uuid()), ('m2', gen_random_uuid());
 create function pg_temp.w(p text) returns uuid language sql as $$ select v from w where k = p $$;
 
 insert into public.club (id, name, city, join_code, created_by)
@@ -121,6 +122,32 @@ select is(pg_temp.reasons(pg_temp.push('m', jsonb_build_object('comp_matches', j
     'client_updated_at', '2026-12-21T15:01:00Z'))))),
   '{training_invalid}'::text[], 'a board has no bracket');
 
+-- «Сыграть сетку» (20261229000100): соревнование из доски ведёт и простой
+-- член клуба, вместе с матчами; метку доски не снять.
+select is(pg_temp.reasons(pg_temp.push('m', jsonb_build_object(
+  'comps', jsonb_build_array(pg_temp.board('c2', 'comp', 'bracket', '2026-12-21T15:02:00Z')
+    || jsonb_build_object('origin_board_id', pg_temp.w('b1'))),
+  'comp_entries', jsonb_build_array(
+    jsonb_build_object('id', pg_temp.w('e4'), 'comp_id', pg_temp.w('c2'),
+      'member_user_id', pg_temp.w('lead'), 'display_name', 'Рахат',
+      'client_updated_at', '2026-12-21T15:02:00Z'),
+    jsonb_build_object('id', pg_temp.w('e5'), 'comp_id', pg_temp.w('c2'),
+      'member_user_id', pg_temp.w('m'), 'display_name', 'Ерлан',
+      'client_updated_at', '2026-12-21T15:02:00Z')),
+  'comp_matches', jsonb_build_array(
+    jsonb_build_object('id', pg_temp.w('m2'), 'comp_id', pg_temp.w('c2'), 'round', 0,
+      'slot', 0, 'entry_a', pg_temp.w('e4'), 'entry_b', pg_temp.w('e5'),
+      'ends_a', '[{"hits": 3}]'::jsonb, 'ends_b', '[{"hits": 2}]'::jsonb,
+      'client_updated_at', '2026-12-21T15:02:00Z'))))),
+  '{}'::text[], 'a plain member plays a bracket from the board');
+select is(pg_temp.reasons(pg_temp.push('m', jsonb_build_object('comps', jsonb_build_array(
+  pg_temp.board('c2', 'comp', 'bracket', '2026-12-21T15:03:00Z'))))),
+  '{}'::text[], 'a later push without the mark is accepted');
+select is((select origin_board_id from public.training_comp where id = pg_temp.w('c2')),
+  pg_temp.w('b1'), 'the board mark stays');
+select is((select count(*)::int from public.training_comp_match where comp_id = pg_temp.w('c2')),
+  1, 'the match is stored');
+
 -- Членам клуба доски в соревнованиях клуба не видны.
 select is(pg_temp.as_user('m', format($$select comp_id from public.club_competitions(%L)$$,
             pg_temp.w('club'))),
@@ -134,6 +161,6 @@ select is(pg_temp.reasons(pg_temp.push('m', jsonb_build_object('comps', jsonb_bu
 select is(pg_temp.copies('lead', 'training_session'), 0, 'deleting the board deletes the copies');
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.31"'::jsonb, 'schema 4.31');
+  '"4.32"'::jsonb, 'schema 4.32');
 
 select * from finish();

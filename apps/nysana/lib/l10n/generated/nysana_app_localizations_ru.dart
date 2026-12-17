@@ -2070,7 +2070,7 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get boardBracketHint =>
-      'Последний круг станет квалификацией клубного соревнования. Вести его может глава или ведущий клуба.';
+      'Последний круг станет квалификацией клубного соревнования, его ведёт этот телефон.';
 
   @override
   String get boardDelete => 'Удалить доску';

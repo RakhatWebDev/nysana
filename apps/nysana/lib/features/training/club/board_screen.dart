@@ -17,7 +17,7 @@ import 'club_providers.dart';
 /// place counted by themselves, like the whiteboard with a marker. The
 /// phone is passed around: «Серия N: ввести» asks everyone in turn. «Ещё
 /// серия», «Ещё круг», «Завершить» (a copy to every club member on the
-/// board) and, for the head or a leader, «Сыграть сетку». Works offline.
+/// board) and «Сыграть сетку» (any member, like the board). Works offline.
 class BoardScreen extends ConsumerStatefulWidget {
   const BoardScreen({required this.boardId, super.key});
 
@@ -79,14 +79,6 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
     }
     final round = (_round ?? v.rounds).clamp(1, v.rounds);
     final current = round == v.rounds;
-    final canLead =
-        ref
-            .watch(myClubsProvider)
-            .value
-            ?.where((c) => c.id == v.clubId)
-            .firstOrNull
-            ?.canLead ??
-        false;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.boardTitle),
@@ -99,7 +91,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
               _ => null,
             },
             itemBuilder: (_) => [
-              if (canLead && v.hasEnds)
+              if (v.hasEnds)
                 PopupMenuItem(
                   key: const ValueKey('board-bracket'),
                   value: 'bracket',

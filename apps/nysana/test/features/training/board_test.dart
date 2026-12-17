@@ -133,9 +133,9 @@ void main() {
     await _tapKey(tester, 'training-hits-5');
     expect(_text(tester, ValueKey('board-place-${rows[0]}')), '1');
 
-    // A plain member has no «Сыграть сетку».
+    // A plain member may play a bracket too (Rakhat, 2026-12-17).
     await _tapKey(tester, 'board-menu');
-    expect(find.byKey(const ValueKey('board-bracket')), findsNothing);
+    expect(find.byKey(const ValueKey('board-bracket')), findsOneWidget);
     Navigator.of(
       tester.element(find.byKey(const ValueKey('board-delete'))),
     ).pop();
@@ -158,8 +158,10 @@ void main() {
     expect(find.byKey(const ValueKey('board-enter')), findsNothing);
   });
 
-  testWidgets('the head plays a bracket from the last round', (tester) async {
-    final app = await _start(tester, head: true);
+  testWidgets('a plain member plays a bracket from the last round', (
+    tester,
+  ) async {
+    final app = await _start(tester);
     await _tapKey(tester, 'board-enter');
     await _tapKey(tester, 'training-hits-2');
     await _tapKey(tester, 'training-hits-4');
