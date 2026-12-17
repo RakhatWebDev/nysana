@@ -2,7 +2,7 @@ begin;
 \ir _support/helpers.psql
 select plan(14);
 
--- Турнирный день, шаг 1 (20270102000100): program_formats и match_preview.
+-- Турнирный день, шаг 1 (20270103000100): program_formats и match_preview.
 -- Два публичных турнира: a (прошлый) и b (текущий). Люди b1, b2 — дубли
 -- людей a1, a2, слитые в них: личные встречи и трофеи ищутся по дереву.
 do $$

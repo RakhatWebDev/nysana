@@ -147,5 +147,5 @@ revoke execute on function public.match_preview(uuid) from public;
 grant execute on function public.match_preview(uuid) to anon, authenticated;
 
 -- 4. Версия схемы: аддитивное изменение.
-insert into public.platform_setting (key, value) values ('schema_version', '"4.37"')
+insert into public.platform_setting (key, value) values ('schema_version', '"4.38"')
   on conflict (key) do update set value = excluded.value;
