@@ -201,4 +201,44 @@ void main() {
     await _seek(tester, find.text('12 : 6'));
     expect(find.text('12 : 6'), findsOneWidget);
   });
+
+  testWidgets('a ladder of 3: build it and see seed 1 waiting on top', (
+    tester,
+  ) async {
+    final club = _club(3);
+    await pumpApp(
+      tester,
+      id: _withId(),
+      club: club,
+      location: '/training/club/club0',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'club-comp-new');
+    for (var i = 0; i < 10; i++) {
+      final minus = find.byKey(const ValueKey('comp-ends-minus'));
+      await _seek(tester, minus);
+      if (tester.widget<IconButton>(minus).onPressed == null) break;
+      await _tap(tester, minus);
+    }
+    await _tapKey(tester, 'comp-ladder');
+    expect(find.byKey(const ValueKey('comp-bronze')), findsNothing);
+    await _seek(tester, find.text('Мест в лесенке: 3'));
+    expect(find.text('Мест в лесенке: 3'), findsOneWidget);
+    await _tapKey(tester, 'comp-start');
+    expect(find.textContaining('Лесенка'), findsWidgets);
+
+    for (final (name, hits) in [('Я', 5), ('Лучник 2', 4), ('Лучник 3', 3)]) {
+      await _tap(tester, _entry(name));
+      await _tapKey(tester, 'training-hits-$hits');
+    }
+    await _seek(tester, find.text('Построить лесенку'));
+    await _tapKey(tester, 'comp-build');
+    await _seek(tester, find.byKey(const ValueKey('comp-ladder-hint')));
+    // Step 0: seeds 2 and 3; the final waits for its winner.
+    await _seek(tester, find.byKey(const ValueKey('comp-match-0-0')));
+    expect(find.text('Лучник 2 — Лучник 3'), findsOneWidget);
+    expect(find.text('Я — ждёт соперника'), findsOneWidget);
+    expect(find.text('Финал'), findsOneWidget);
+    expect(find.text('№2'), findsOneWidget);
+  });
 }
