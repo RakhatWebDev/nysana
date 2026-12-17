@@ -35,12 +35,15 @@ class _ClubReminderSyncState extends ConsumerState<ClubReminderSync> {
   StreamSubscription<String>? _taps;
   NysanaAppLocalizations? _l10n;
   String? _applied;
+  String? _appliedEvents;
 
   @override
   void initState() {
     super.initState();
     _life = AppLifecycleListener(
-      onResume: () => ref.invalidate(myClubSchedulesProvider),
+      onResume: () => ref
+        ..invalidate(myClubSchedulesProvider)
+        ..invalidate(myClubEventsProvider),
     );
     final reminders = ref.read(reminderSchedulerProvider);
     _taps = reminders.taps.listen(_open);
@@ -62,7 +65,9 @@ class _ClubReminderSyncState extends ConsumerState<ClubReminderSync> {
     if (!identical(l10n, _l10n)) {
       _l10n = l10n;
       _applied = null;
+      _appliedEvents = null;
       unawaited(_apply());
+      unawaited(_applyEvents());
     }
   }
 
@@ -109,11 +114,49 @@ class _ClubReminderSyncState extends ConsumerState<ClubReminderSync> {
     }
   }
 
+  /// Event reminders (T39): the evening before at 19:00 and an hour
+  /// before, in their own id range; not for «Не иду» or cancelled events.
+  Future<void> _applyEvents() async {
+    final l10n = _l10n;
+    final events = ref.read(myClubEventsProvider).value;
+    if (l10n == null || events == null) return;
+    final on = ref.read(clubRemindersEnabledProvider);
+    final now = ref.read(clockProvider)();
+    final plan = on
+        ? planEventReminders(events.events, now)
+        : const <EventReminder>[];
+    final notices = [for (final r in plan) _eventNotice(l10n, r)];
+    final key = [
+      l10n.localeName,
+      for (final n in notices) '${n.id} ${n.fireAt} ${n.title} ${n.body}',
+    ].join('\n');
+    if (key == _appliedEvents) return;
+    _appliedEvents = key;
+    final reminders = ref.read(reminderSchedulerProvider);
+    try {
+      if (notices.isNotEmpty) {
+        await askRemindersOnce(ref.read(sharedPreferencesProvider), reminders);
+      }
+      await reminders.replace(
+        first: eventReminderIdBase,
+        last: eventReminderIdBase + maxEventReminders - 1,
+        notices: notices,
+        channel: (id: 'club_events', name: l10n.clubEventReminderChannel),
+      );
+    } catch (_) {
+      _appliedEvents = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref
       ..listen(myClubSchedulesProvider, (_, _) => unawaited(_apply()))
-      ..listen(clubRemindersEnabledProvider, (_, _) => unawaited(_apply()));
+      ..listen(myClubEventsProvider, (_, _) => unawaited(_applyEvents()))
+      ..listen(clubRemindersEnabledProvider, (_, _) {
+        unawaited(_apply());
+        unawaited(_applyEvents());
+      });
     return widget.child;
   }
 }
@@ -137,5 +180,20 @@ ReminderNotice _notice(NysanaAppLocalizations l10n, PlannedReminder r) {
       if (s.training.note.isNotEmpty) s.training.note,
     ].join(' · '),
     payload: '/training/club/${s.training.clubId}',
+  );
+}
+
+/// «Кубок клуба · Жебе» / «Завтра в 10:00 · Манеж».
+ReminderNotice _eventNotice(NysanaAppLocalizations l10n, EventReminder r) {
+  final e = r.event;
+  final when = dayOf(e.startsAt) == dayOf(r.fireAt)
+      ? l10n.clubReminderToday(_hm(e.startsAt))
+      : l10n.clubReminderTomorrow(_hm(e.startsAt));
+  return ReminderNotice(
+    id: r.id,
+    fireAt: r.fireAt,
+    title: l10n.clubEventReminderTitle(e.title, e.clubName ?? ''),
+    body: [when, if (e.place.isNotEmpty) e.place].join(' · '),
+    payload: '/training/club/${e.clubId}/event/${e.id}',
   );
 }
