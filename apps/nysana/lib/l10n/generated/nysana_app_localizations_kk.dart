@@ -1920,6 +1920,48 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
       'Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз.';
 
   @override
+  String get reportOpen => 'Мәселе туралы хабарлау';
+
+  @override
+  String get reportTitle => 'Мәселе туралы хабарлау';
+
+  @override
+  String get reportHint =>
+      'Не дұрыс болмағанын бірер сөзбен жаз. Әр хабарды оқимыз.';
+
+  @override
+  String get reportTextLabel => 'Не болды';
+
+  @override
+  String get reportShotAdd => 'Экран суретін тіркеу';
+
+  @override
+  String get reportShotRemove => 'Суретті алып тастау';
+
+  @override
+  String get reportShotNotImage => 'Бұл сурет емес: экран суретін таңда';
+
+  @override
+  String get reportShotTooBig => 'Сурет тым үлкен: басқасын таңда';
+
+  @override
+  String get reportAutoAttached =>
+      'Қолданба нұсқасы, телефон моделі және сен келген экран өздігінен тіркеледі.';
+
+  @override
+  String get reportSend => 'Жіберу';
+
+  @override
+  String get reportSent => 'Рақмет! Хабар жіберілді';
+
+  @override
+  String get reportQueued => 'Сақталды: интернет пайда болғанда жіберіледі';
+
+  @override
+  String get reportUnavailable =>
+      'Бұл нұсқа серверге қосылмаған — хабар жіберу мүмкін емес';
+
+  @override
   String get boardTitle => 'Ортақ тақта';
 
   @override

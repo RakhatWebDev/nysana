@@ -597,5 +597,5 @@ end $$;
 revoke execute on function public.club_competition(uuid) from public, anon;
 
 -- 6. Версия схемы: аддитивное изменение.
-insert into public.platform_setting (key, value) values ('schema_version', '"4.29"')
+insert into public.platform_setting (key, value) values ('schema_version', '"4.30"')
   on conflict (key) do update set value = excluded.value;

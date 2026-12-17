@@ -1391,4 +1391,100 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get leagueStatusUnconfirmed => 'to confirm';
+
+  @override
+  String get navPilot => 'Pilot';
+
+  @override
+  String get pilotTitle => 'Pilot';
+
+  @override
+  String get pilotIntro =>
+      'What the pilot\'s archers report, what crashes in the app and how many people use it each week. Look through it once a day.';
+
+  @override
+  String get pilotTabOpen => 'New';
+
+  @override
+  String get pilotTabResolved => 'Resolved';
+
+  @override
+  String get pilotTabErrors => 'Crashes';
+
+  @override
+  String get pilotTabWeekly => 'By week';
+
+  @override
+  String get pilotOpenEmpty => 'No new reports';
+
+  @override
+  String get pilotResolvedEmpty => 'Nothing resolved yet';
+
+  @override
+  String get pilotGuest => 'guest';
+
+  @override
+  String pilotFromScreen(String screen) {
+    return 'from $screen';
+  }
+
+  @override
+  String get pilotOpenPerson => 'Person';
+
+  @override
+  String get pilotResolve => 'Resolved';
+
+  @override
+  String get pilotReopen => 'Back to new';
+
+  @override
+  String get pilotShowShot => 'Show the screenshot';
+
+  @override
+  String get pilotErrorsEmpty => 'No crashes in the last 7 days';
+
+  @override
+  String get pilotErrorsIntro =>
+      'The last 7 days, the same error grouped, most frequent first. Records are kept for 90 days.';
+
+  @override
+  String pilotErrorInstalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'on $count phones',
+      one: 'on 1 phone',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pilotErrorLast(String when) {
+    return 'last $when';
+  }
+
+  @override
+  String get pilotWeeklyEmpty => 'No data yet';
+
+  @override
+  String get pilotWeeklyIntro =>
+      'The anonymous counter: phones (installs), no names. Week is Monday to Sunday, Kazakhstan time.';
+
+  @override
+  String pilotWeekOf(String date) {
+    return 'Week of $date';
+  }
+
+  @override
+  String pilotWeekActive(int active, int trained) {
+    return 'Opened the app: $active · recorded a training: $trained';
+  }
+
+  @override
+  String get pilotTopScreens => 'Most opened screens';
+
+  @override
+  String pilotScreenLine(int installs, int views) {
+    return '$installs phones, $views views';
+  }
 }

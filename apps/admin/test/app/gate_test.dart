@@ -78,7 +78,7 @@ void main() {
     expect(find.textContaining('coach@example.kz — тренер'), findsOneWidget);
     expect(ops.calls, contains('requests(pending, ru)'));
     // The rail badge.
-    final badge = tester.widget<Badge>(find.byType(Badge));
+    final badge = tester.widget<Badge>(find.byType(Badge).first);
     expect(badge.isLabelVisible, isTrue);
     expect((badge.label! as Text).data, '1');
   });

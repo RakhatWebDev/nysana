@@ -2484,6 +2484,58 @@
     }
   },
   "judgeCompleteHintLeague": "All ends are in. Finish the match so it counts in the table.",
+  "reportOpen": "Report a problem",
+  "@reportOpen": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportTitle": "Report a problem",
+  "@reportTitle": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportHint": "Tell us in a few words what went wrong. We read every message.",
+  "@reportHint": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportTextLabel": "What happened",
+  "@reportTextLabel": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotAdd": "Attach a screenshot",
+  "@reportShotAdd": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotRemove": "Remove the screenshot",
+  "@reportShotRemove": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotNotImage": "This file is not a picture: choose a screenshot",
+  "@reportShotNotImage": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotTooBig": "The screenshot is too large: choose another one",
+  "@reportShotTooBig": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportAutoAttached": "The app version, the phone model and the screen you came from are attached automatically.",
+  "@reportAutoAttached": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportSend": "Send",
+  "@reportSend": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportSent": "Thank you! The message has been sent",
+  "@reportSent": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportQueued": "Saved: it will be sent when the internet is back",
+  "@reportQueued": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportUnavailable": "This build is not connected to the server, so messages cannot be sent",
+  "@reportUnavailable": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
   "boardTitle": "Shared board",
   "@boardTitle": {
     "description": "Shared board (pilot prep): Shared board"

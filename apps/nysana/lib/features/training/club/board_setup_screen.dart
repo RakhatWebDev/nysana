@@ -7,6 +7,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../../l10n/generated/nysana_app_localizations.dart';
+import '../../../shared/pilot.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
 import 'club_providers.dart';
@@ -79,6 +80,7 @@ class _BoardSetupScreenState extends ConsumerState<BoardSetupScreen> {
           entrants: entrants,
         ),
       );
+      ref.read(pilotProvider).event(PilotEvents.boardStarted);
       if (mounted) context.pushReplacement('/training/board/$id');
     } catch (_) {
       if (mounted) {

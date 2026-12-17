@@ -20,6 +20,7 @@
     {"id": "signin_code", "lane": "profile", "col": 4, "title": "Код из письма", "route": "/sign-in", "kind": "state", "status": "built", "shot": "g_signin_code"},
     {"id": "find_self", "lane": "profile", "col": 5, "title": "Найдём вас в реестре", "route": "/me/find", "status": "built", "shot": "e_find_self", "note": "Первый вход без профиля: поиск себя по имени и году, «Это я» или новый профиль."},
     {"id": "me", "lane": "profile", "col": 6, "title": "Мой профиль", "route": "/me", "status": "built", "shot": "m_me", "note": "Nysana ID, QR, публичная страница, данные, язык."},
+    {"id": "report", "lane": "profile", "col": 6, "row": 1, "title": "Сообщить о проблеме", "route": "/me/report", "status": "built", "task": "T35", "shot": "m_report", "note": "Пилот: пара слов и по желанию снимок экрана; версия, модель телефона и экран, откуда пришёл, прикладываются сами. Без интернета ждёт в телефоне. Есть и у гостя. Уходит в админку, раздел «Пилот»."},
     {"id": "edit", "lane": "profile", "col": 7, "title": "Изменить профиль", "route": "/me/person/:id/edit", "status": "built", "shot": "m_edit"},
     {"id": "public", "lane": "profile", "col": 7, "row": 1, "title": "Публичная страница", "route": "/p/KZ-…", "status": "built", "shot": "g_public", "note": "Открывается по QR и ссылке, без входа."},
     {"id": "wards", "lane": "profile", "col": 8, "title": "Мои подопечные", "route": "/me/wards", "status": "built", "shot": "m_wards"},
@@ -100,7 +101,7 @@
   "edges": [
     ["launch", "home"], ["home", "tournaments", "вкладка"], ["home", "league", "вкладка"], ["home", "training", "вкладка"], ["home", "me_guest", "вкладка"],
     ["me_guest", "signin"], ["signin", "signin_code"], ["signin_code", "find_self", "первый вход"], ["signin_code", "me"], ["find_self", "me"],
-    ["me", "edit"], ["me", "wards"], ["me", "public"], ["wards", "ward_new"], ["wards", "ward"], ["ward", "edit"], ["ward", "mytourn", "турнир подопечного"], ["ward", "handover", "18+"], ["handover", "claim", "сканирует"], ["me", "trophies"],
+    ["me", "edit"], ["me", "wards"], ["me", "public"], ["wards", "ward_new"], ["wards", "ward"], ["ward", "edit"], ["ward", "mytourn", "турнир подопечного"], ["ward", "handover", "18+"], ["handover", "claim", "сканирует"], ["me", "trophies"], ["me", "report", "Сообщить о проблеме"], ["me_guest", "report"],
     ["claim", "signin"], ["claim", "me"], ["notfound", "home"],
     ["tournaments", "tournament"], ["tournament", "tourn_grid"], ["tourn_grid", "tourn_results"], ["tournament", "mytourn"], ["mytourn", "signin"],
     ["training", "block_sheet", "Начать тренировку"], ["block_sheet", "session"], ["session", "timer"], ["session", "end_edit"], ["session", "change_dist"], ["session", "delete_confirm"], ["session", "finish"], ["finish", "session_done"],

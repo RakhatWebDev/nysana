@@ -3451,6 +3451,84 @@ abstract class NysanaAppLocalizations {
   /// **'All ends are in. Finish the match so it counts in the table.'**
   String get judgeCompleteHintLeague;
 
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get reportOpen;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get reportTitle;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us in a few words what went wrong. We read every message.'**
+  String get reportHint;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'What happened'**
+  String get reportTextLabel;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a screenshot'**
+  String get reportShotAdd;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the screenshot'**
+  String get reportShotRemove;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a picture: choose a screenshot'**
+  String get reportShotNotImage;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'The screenshot is too large: choose another one'**
+  String get reportShotTooBig;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'The app version, the phone model and the screen you came from are attached automatically.'**
+  String get reportAutoAttached;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get reportSend;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you! The message has been sent'**
+  String get reportSent;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'Saved: it will be sent when the internet is back'**
+  String get reportQueued;
+
+  /// Pilot feedback: «Сообщить о проблеме».
+  ///
+  /// In en, this message translates to:
+  /// **'This build is not connected to the server, so messages cannot be sent'**
+  String get reportUnavailable;
+
   /// Shared board (pilot prep): Shared board
   ///
   /// In en, this message translates to:

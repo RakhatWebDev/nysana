@@ -1947,6 +1947,50 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
       'All ends are in. Finish the match so it counts in the table.';
 
   @override
+  String get reportOpen => 'Report a problem';
+
+  @override
+  String get reportTitle => 'Report a problem';
+
+  @override
+  String get reportHint =>
+      'Tell us in a few words what went wrong. We read every message.';
+
+  @override
+  String get reportTextLabel => 'What happened';
+
+  @override
+  String get reportShotAdd => 'Attach a screenshot';
+
+  @override
+  String get reportShotRemove => 'Remove the screenshot';
+
+  @override
+  String get reportShotNotImage =>
+      'This file is not a picture: choose a screenshot';
+
+  @override
+  String get reportShotTooBig =>
+      'The screenshot is too large: choose another one';
+
+  @override
+  String get reportAutoAttached =>
+      'The app version, the phone model and the screen you came from are attached automatically.';
+
+  @override
+  String get reportSend => 'Send';
+
+  @override
+  String get reportSent => 'Thank you! The message has been sent';
+
+  @override
+  String get reportQueued => 'Saved: it will be sent when the internet is back';
+
+  @override
+  String get reportUnavailable =>
+      'This build is not connected to the server, so messages cannot be sent';
+
+  @override
   String get boardTitle => 'Shared board';
 
   @override

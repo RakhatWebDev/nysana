@@ -6,6 +6,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../../l10n/generated/nysana_app_localizations.dart';
+import '../../../shared/pilot.dart';
 import '../score_pads.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
@@ -237,7 +238,11 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
               label: l10n.boardFinish,
               icon: Icons.flag_outlined,
               variant: NysanaButtonVariant.secondary,
-              onPressed: () => _write((d) => d.finishBoard(v.id)),
+              onPressed: () async {
+                if (await _write((d) => d.finishBoard(v.id))) {
+                  ref.read(pilotProvider).event(PilotEvents.boardFinished);
+                }
+              },
             ),
           ],
         ],
