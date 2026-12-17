@@ -9,6 +9,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/club_calendar.dart';
+import '../../shared/open_round.dart';
 import '../../shared/training_diary.dart';
 import '../../shared/training_names.dart';
 import '../../shared/weekly_summary.dart' show weekPercentText;
@@ -88,6 +89,7 @@ class _SignedInHome extends ConsumerWidget {
           _NextClubCard(item: next),
           const SizedBox(height: NysanaSpacing.md),
         ],
+        if (clubs.isNotEmpty) const _OpenRoundCard(),
         for (final s in active) ...[
           NysanaCard(
             key: ValueKey('home-active-${s.session.id}'),
@@ -260,6 +262,36 @@ class _ActionCard extends StatelessWidget {
 
 /// «Сегодня 19:00 · тренировка клуба «Алтын жебе»» or a club event
 /// («Завтра 10:00 · Кубок клуба»); a tap opens the club or the event.
+/// «Открытый тур недели» for club members: days left, whether the club has
+/// shot, my result and place. Hidden while the server cannot be reached.
+class _OpenRoundCard extends ConsumerWidget {
+  const _OpenRoundCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final week = ref.watch(openRoundWeekProvider(null)).value;
+    if (week == null) return const SizedBox.shrink();
+    final now = ref.watch(clockProvider)();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: _ActionCard(
+        key: const ValueKey('home-open-round'),
+        icon: Icons.flag_circle_outlined,
+        title: l10n.openRoundWeekTitle,
+        hint: [
+          l10n.openRoundDaysLeft(openRoundDaysLeft(week.endsAt, now)),
+          openRoundMineText(l10n, week.mine) ??
+              (week.clubShot
+                  ? l10n.openRoundClubShot
+                  : l10n.openRoundClubNotYet),
+        ].join(' · '),
+        onTap: () => context.go('/training/open-round'),
+      ),
+    );
+  }
+}
+
 class _NextClubCard extends ConsumerWidget {
   const _NextClubCard({required this.item});
 

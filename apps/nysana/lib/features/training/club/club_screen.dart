@@ -11,6 +11,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../l10n/generated/nysana_app_localizations.dart';
 import '../coach/coach_screens.dart';
 import '../../../shared/config.dart';
+import '../../../shared/open_round.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
 import 'club_comp_result_screen.dart';
@@ -67,6 +68,8 @@ class ClubScreen extends ConsumerWidget {
                   ),
                 if (club != null)
                   Text(club.city, style: theme.textTheme.bodySmall),
+                if (club != null && club.status == MemberStatus.active)
+                  _RegionLine(club: club),
                 if (club?.joinCode case final code?) ...[
                   const SizedBox(height: NysanaSpacing.md),
                   NysanaButton(
@@ -325,6 +328,64 @@ class ClubScreen extends ConsumerWidget {
   }
 }
 
+/// The club's region (for the regions cup): the head picks it from the
+/// list; others only see it.
+class _RegionLine extends ConsumerWidget {
+  const _RegionLine({required this.club});
+
+  final ClubSummary club;
+
+  Future<void> _pick(BuildContext context, WidgetRef ref) async {
+    final l10n = NysanaAppLocalizations.of(context);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final r in kzRegions)
+              ListTile(
+                key: ValueKey('club-region-$r'),
+                title: Text(l10n.regionName(r)),
+                selected: r == club.region,
+                onTap: () => Navigator.pop(context, r),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == club.region) return;
+    try {
+      await ref.read(openRoundRepositoryProvider).setRegion(club.id, picked);
+      ref.invalidate(myClubsProvider);
+    } on ClubError catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(clubErrorText(l10n, e))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final text = club.region == null
+        ? l10n.clubRegionNotSet
+        : l10n.regionName(club.region!);
+    return ListTile(
+      key: const ValueKey('club-region'),
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      title: Text(l10n.clubRegion),
+      subtitle: Text(text),
+      trailing: club.isHead ? const Icon(Icons.edit_outlined) : null,
+      onTap: club.isHead ? () => _pick(context, ref) : null,
+    );
+  }
+}
+
 /// «Общая доска»: any member starts one (pilot prep part 3); boards kept
 /// on this phone, open ones first.
 class _ClubBoards extends ConsumerWidget {
@@ -349,6 +410,7 @@ class _ClubBoards extends ConsumerWidget {
             title: Text(sessionWhen(context, b.startedAt)),
             subtitle: Text(
               [
+                if (b.openRound) l10n.openRoundTitle,
                 disciplineName(l10n, b.targetKey) ?? b.targetLabel ?? '',
                 l10n.boardPeople(b.entries.length),
                 if (!b.finished) l10n.boardOpen,
@@ -366,6 +428,19 @@ class _ClubBoards extends ConsumerWidget {
           icon: Icons.grid_on,
           variant: NysanaButtonVariant.secondary,
           onPressed: () => context.push('/training/club/$clubId/board'),
+        ),
+        const SizedBox(height: NysanaSpacing.sm),
+        NysanaButton(
+          key: const ValueKey('club-open-round-new'),
+          label: l10n.openRoundTitle,
+          icon: Icons.flag_circle_outlined,
+          variant: NysanaButtonVariant.secondary,
+          onPressed: () => context.push('/training/club/$clubId/board?open=1'),
+        ),
+        TextButton(
+          key: const ValueKey('club-open-round-table'),
+          onPressed: () => context.push('/training/open-round'),
+          child: Text(l10n.openRoundWeekTitle),
         ),
       ],
     );

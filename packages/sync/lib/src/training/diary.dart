@@ -265,12 +265,22 @@ final class TrainingSessionInfo {
   /// Копия общей доски (а не клубного соревнования).
   bool get fromBoard => row.data['origin_kind'] == 'board';
 
+  /// Откуда результат: записал сам или записано в клубе (копия доски или
+  /// клубного соревнования). Как `nysana_private.training_trust` на сервере.
+  TrainingTrust get trust =>
+      originCompId != null ? TrainingTrust.club : TrainingTrust.self;
+
   /// «Не учитывать в статистике»: не идёт в «Мой прогресс» и «Матчи».
   bool get statsHidden => row.data['stats_hidden'] == true;
 
   /// Клуб копии (сервер пишет его в `place`).
   String? get place => row.data['place'] as String?;
 }
+
+/// Уровень доверия к результату (открытый тур, спецификация
+/// 2026-12-17-open-round-design.md): записал сам, записано в клубе
+/// (при свидетелях), официальный турнир (результаты соревнований).
+enum TrainingTrust { self, club, official }
 
 /// Правка копии клубного соревнования: она только для чтения.
 final class TrainingReadOnly implements Exception {

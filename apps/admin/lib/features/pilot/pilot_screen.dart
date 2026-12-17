@@ -9,13 +9,16 @@ import '../../data/operator_repository.dart';
 import '../../data/pilot_repository.dart';
 import '../../l10n/generated/admin_localizations.dart';
 import '../../shared/texts.dart';
+import 'open_round_admin.dart';
 
 /// The four views of «Пилот».
 enum PilotTab {
   open,
   resolved,
   errors,
-  weekly;
+  weekly,
+  openRound,
+  seasons;
 
   static PilotTab fromQuery(String? value) => PilotTab.values.firstWhere(
     (t) => t.name == value,
@@ -61,6 +64,8 @@ class PilotScreen extends ConsumerWidget {
                       PilotTab.resolved => l10n.pilotTabResolved,
                       PilotTab.errors => l10n.pilotTabErrors,
                       PilotTab.weekly => l10n.pilotTabWeekly,
+                      PilotTab.openRound => l10n.pilotTabOpenRound,
+                      PilotTab.seasons => l10n.pilotTabSeasons,
                     }),
                     selected: t == tab,
                     onSelected: (_) => context.go('/pilot?tab=${t.name}'),
@@ -73,6 +78,8 @@ class PilotScreen extends ConsumerWidget {
               PilotTab.resolved => const _Reports(resolved: true),
               PilotTab.errors => const _Errors(),
               PilotTab.weekly => const _Weekly(),
+              PilotTab.openRound => const OpenRoundAttemptsView(),
+              PilotTab.seasons => const OpenRoundSeasonsView(),
             },
           ],
         ),

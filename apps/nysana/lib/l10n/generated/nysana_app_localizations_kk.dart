@@ -2780,6 +2780,179 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   }
 
   @override
+  String get openRoundTitle => 'Ашық тур';
+
+  @override
+  String get openRoundWeekTitle => 'Аптаның ашық туры';
+
+  @override
+  String get openRoundFormat => 'Жамбы · 30 м · 5×5';
+
+  @override
+  String get openRoundRules =>
+      'Әр апта барлық клубтар ортақ тақтада бір раунд атады. Аптаның бірінші әрекеті есептеледі, егер тақтада толық сериялары бар кемінде үш клуб мүшесі болса.';
+
+  @override
+  String get openRoundSetupHint =>
+      'Формат тұрақты, өзгермейді. Қонақтар бәрімен бірге атады, бірақ кестеге кірмейді.';
+
+  @override
+  String openRoundDaysLeft(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n күн қалды',
+      zero: 'Соңғы күн',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get openRoundClubShot => 'Клубың осы аптада атты';
+
+  @override
+  String get openRoundClubNotYet => 'Клубың әлі атқан жоқ';
+
+  @override
+  String openRoundMine(int hits, int place, int of) {
+    return '25-тен $hits · $of ішінен $place-орын';
+  }
+
+  @override
+  String openRoundMineNotCounted(int hits) {
+    return '25-тен $hits · есепке кірмейді';
+  }
+
+  @override
+  String get openRoundReasonNotFinished => 'Тақта әлі аяқталған жоқ';
+
+  @override
+  String get openRoundReasonNotFull => '5 серияның бәрі жазылмаған';
+
+  @override
+  String get openRoundReasonFewWitnesses =>
+      'Тақтада клуб мүшелерінің үштен аз толық нәтижесі бар';
+
+  @override
+  String get openRoundReasonExcluded => 'Нәтижені оператор алып тастады';
+
+  @override
+  String get openRoundReasonNoSex =>
+      'Кестеге түсу үшін профильде жынысыңды көрсет';
+
+  @override
+  String get openRoundToProfile => 'Профильді ашу';
+
+  @override
+  String get openRoundWeek => 'Апта';
+
+  @override
+  String get openRoundSeason => 'Маусым';
+
+  @override
+  String get openRoundMen => 'Ерлер';
+
+  @override
+  String get openRoundWomen => 'Әйелдер';
+
+  @override
+  String openRoundWeekOf(String from, String to) {
+    return '$from — $to';
+  }
+
+  @override
+  String get openRoundPrevWeek => 'Өткен апта';
+
+  @override
+  String get openRoundNextWeek => 'Келесі апта';
+
+  @override
+  String get openRoundEmpty => 'Есепке алынған нәтиже әлі жоқ';
+
+  @override
+  String get openRoundHiddenName => 'Қатысушы';
+
+  @override
+  String get openRoundNoSeason =>
+      'Маусым әлі жарияланған жоқ. Маусым күндері федерация күнтізбесімен сәйкес.';
+
+  @override
+  String openRoundSeasonInfo(String from, String to, int best) {
+    return '$from — $to · ең үздік $best апта есептеледі';
+  }
+
+  @override
+  String openRoundWeeks(int n) {
+    return 'апта: $n';
+  }
+
+  @override
+  String get openRoundError =>
+      'Кестені жүктеу мүмкін болмады. Интернетті тексер.';
+
+  @override
+  String get regionCupTitle => 'Облыстар кубогы';
+
+  @override
+  String get regionCupHint =>
+      'Облыс ұпайы — оның садақшыларының айдағы ашық турға қатысу саны: бір садақшы бір аптада бір ұпай береді. «Топ-5» — бес үздіктің орташа үздік нәтижесі, анықтама үшін.';
+
+  @override
+  String get regionCupPoints => 'Ұпай';
+
+  @override
+  String get regionCupPeople => 'Садақшы';
+
+  @override
+  String get regionCupTop5 => 'Топ-5';
+
+  @override
+  String get regionCupEmpty => 'Бұл айда қатысу әлі жоқ';
+
+  @override
+  String get clubRegion => 'Облыс';
+
+  @override
+  String get clubRegionNotSet => 'Көрсетілмеген — облыстар кубогы үшін керек';
+
+  @override
+  String regionName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'astana': 'Астана',
+      'almaty': 'Алматы',
+      'shymkent': 'Шымкент',
+      'abai': 'Абай облысы',
+      'akmola': 'Ақмола облысы',
+      'aktobe': 'Ақтөбе облысы',
+      'almaty_region': 'Алматы облысы',
+      'atyrau': 'Атырау облысы',
+      'east_kz': 'Шығыс Қазақстан облысы',
+      'zhambyl': 'Жамбыл облысы',
+      'zhetisu': 'Жетісу облысы',
+      'west_kz': 'Батыс Қазақстан облысы',
+      'karaganda': 'Қарағанды облысы',
+      'kostanay': 'Қостанай облысы',
+      'kyzylorda': 'Қызылорда облысы',
+      'mangystau': 'Маңғыстау облысы',
+      'pavlodar': 'Павлодар облысы',
+      'north_kz': 'Солтүстік Қазақстан облысы',
+      'turkistan': 'Түркістан облысы',
+      'ulytau': 'Ұлытау облысы',
+      'other': '—',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get trustSelf => 'Өзі жазды';
+
+  @override
+  String get trustClub => 'Клубта жазылды';
+
+  @override
+  String get trustOfficial => 'Ресми турнир';
+
+  @override
   String get recordsSexMen => 'Ерлер';
 
   @override

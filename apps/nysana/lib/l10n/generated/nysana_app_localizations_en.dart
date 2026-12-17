@@ -2819,6 +2819,179 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   }
 
   @override
+  String get openRoundTitle => 'Open round';
+
+  @override
+  String get openRoundWeekTitle => 'Weekly open round';
+
+  @override
+  String get openRoundFormat => 'Zhamby · 30 m · 5×5';
+
+  @override
+  String get openRoundRules =>
+      'Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board.';
+
+  @override
+  String get openRoundSetupHint =>
+      'The format is fixed. Guests shoot with everyone but are not in the table.';
+
+  @override
+  String openRoundDaysLeft(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days left',
+      one: '1 day left',
+      zero: 'Last day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get openRoundClubShot => 'Your club has shot this week';
+
+  @override
+  String get openRoundClubNotYet => 'Your club hasn\'t shot yet';
+
+  @override
+  String openRoundMine(int hits, int place, int of) {
+    return '$hits of 25 · place $place of $of';
+  }
+
+  @override
+  String openRoundMineNotCounted(int hits) {
+    return '$hits of 25 · not counted';
+  }
+
+  @override
+  String get openRoundReasonNotFinished => 'The board isn\'t finished yet';
+
+  @override
+  String get openRoundReasonNotFull => 'Not all 5 ends were recorded';
+
+  @override
+  String get openRoundReasonFewWitnesses =>
+      'Fewer than three full results of club members on the board';
+
+  @override
+  String get openRoundReasonExcluded => 'The operator removed the result';
+
+  @override
+  String get openRoundReasonNoSex =>
+      'Set your sex in the profile to get into the table';
+
+  @override
+  String get openRoundToProfile => 'Open profile';
+
+  @override
+  String get openRoundWeek => 'Week';
+
+  @override
+  String get openRoundSeason => 'Season';
+
+  @override
+  String get openRoundMen => 'Men';
+
+  @override
+  String get openRoundWomen => 'Women';
+
+  @override
+  String openRoundWeekOf(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get openRoundPrevWeek => 'Previous week';
+
+  @override
+  String get openRoundNextWeek => 'Next week';
+
+  @override
+  String get openRoundEmpty => 'No counted results yet';
+
+  @override
+  String get openRoundHiddenName => 'Participant';
+
+  @override
+  String get openRoundNoSeason =>
+      'The season hasn\'t been announced yet. Its dates follow the federation calendar.';
+
+  @override
+  String openRoundSeasonInfo(String from, String to, int best) {
+    return '$from – $to · best $best weeks count';
+  }
+
+  @override
+  String openRoundWeeks(int n) {
+    return 'weeks: $n';
+  }
+
+  @override
+  String get openRoundError => 'Couldn\'t load the table. Check the internet.';
+
+  @override
+  String get regionCupTitle => 'Regions cup';
+
+  @override
+  String get regionCupHint =>
+      'A region\'s points are its archers\' open round entries in the month: one archer in one week gives one point. «Top 5» is the average best result of the five best, for reference.';
+
+  @override
+  String get regionCupPoints => 'Points';
+
+  @override
+  String get regionCupPeople => 'Archers';
+
+  @override
+  String get regionCupTop5 => 'Top 5';
+
+  @override
+  String get regionCupEmpty => 'No entries this month yet';
+
+  @override
+  String get clubRegion => 'Region';
+
+  @override
+  String get clubRegionNotSet => 'Not set — needed for the regions cup';
+
+  @override
+  String regionName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'astana': 'Astana',
+      'almaty': 'Almaty',
+      'shymkent': 'Shymkent',
+      'abai': 'Abai Region',
+      'akmola': 'Akmola Region',
+      'aktobe': 'Aktobe Region',
+      'almaty_region': 'Almaty Region',
+      'atyrau': 'Atyrau Region',
+      'east_kz': 'East Kazakhstan Region',
+      'zhambyl': 'Zhambyl Region',
+      'zhetisu': 'Zhetisu Region',
+      'west_kz': 'West Kazakhstan Region',
+      'karaganda': 'Karaganda Region',
+      'kostanay': 'Kostanay Region',
+      'kyzylorda': 'Kyzylorda Region',
+      'mangystau': 'Mangystau Region',
+      'pavlodar': 'Pavlodar Region',
+      'north_kz': 'North Kazakhstan Region',
+      'turkistan': 'Turkistan Region',
+      'ulytau': 'Ulytau Region',
+      'other': '—',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get trustSelf => 'Self-recorded';
+
+  @override
+  String get trustClub => 'Recorded in club';
+
+  @override
+  String get trustOfficial => 'Official tournament';
+
+  @override
   String get recordsSexMen => 'Men';
 
   @override

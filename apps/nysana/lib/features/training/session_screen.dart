@@ -406,6 +406,12 @@ class _CopyCard extends ConsumerWidget {
               ),
               if (session.place case final club?)
                 StatusChip(label: club, kind: StatusKind.neutral),
+              StatusChip(
+                key: const ValueKey('training-trust'),
+                label: trustText(l10n, session.trust),
+                icon: Icons.verified_outlined,
+                kind: StatusKind.success,
+              ),
             ],
           ),
           const SizedBox(height: NysanaSpacing.xs),

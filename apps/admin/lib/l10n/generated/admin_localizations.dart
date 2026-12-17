@@ -2607,6 +2607,168 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'{installs} phones, {views} views'**
   String pilotScreenLine(int installs, int views);
+
+  /// pilotTabOpenRound
+  ///
+  /// In en, this message translates to:
+  /// **'Open round'**
+  String get pilotTabOpenRound;
+
+  /// pilotTabSeasons
+  ///
+  /// In en, this message translates to:
+  /// **'Round seasons'**
+  String get pilotTabSeasons;
+
+  /// orIntro
+  ///
+  /// In en, this message translates to:
+  /// **'All attempts of the week. The first attempt on a finished board with at least three club members with full 5 ends counts. «Remove» — on a complaint.'**
+  String get orIntro;
+
+  /// orWeekOf
+  ///
+  /// In en, this message translates to:
+  /// **'Week {from} – {to}'**
+  String orWeekOf(String from, String to);
+
+  /// orPrev
+  ///
+  /// In en, this message translates to:
+  /// **'Previous week'**
+  String get orPrev;
+
+  /// orNext
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get orNext;
+
+  /// orEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No attempts this week'**
+  String get orEmpty;
+
+  /// orCounted
+  ///
+  /// In en, this message translates to:
+  /// **'Counted'**
+  String get orCounted;
+
+  /// Why an attempt is not counted
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, not_finished{Board not finished} not_full{Not all 5 ends} few_witnesses{Fewer than three witnesses} excluded{Removed by the operator} no_sex{Sex not set} later_attempt{Not the first attempt of the week} other{Not counted}}'**
+  String orReason(String code);
+
+  /// orSex
+  ///
+  /// In en, this message translates to:
+  /// **'{sex, select, m{men} f{women} other{no sex}}'**
+  String orSex(String sex);
+
+  /// orHits
+  ///
+  /// In en, this message translates to:
+  /// **'{hits} of 25'**
+  String orHits(int hits);
+
+  /// orExclude
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get orExclude;
+
+  /// orRestore
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back'**
+  String get orRestore;
+
+  /// orExcludeTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the result'**
+  String get orExcludeTitle;
+
+  /// orExcludeReason
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (operators see it)'**
+  String get orExcludeReason;
+
+  /// orError
+  ///
+  /// In en, this message translates to:
+  /// **'Failed: {code}'**
+  String orError(String code);
+
+  /// seasonsIntro
+  ///
+  /// In en, this message translates to:
+  /// **'Season dates follow the federation calendar. The season table sums an archer\'s best weeks; set how many here. Seasons don\'t overlap.'**
+  String get seasonsIntro;
+
+  /// seasonsEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No seasons yet'**
+  String get seasonsEmpty;
+
+  /// seasonAdd
+  ///
+  /// In en, this message translates to:
+  /// **'Add a season'**
+  String get seasonAdd;
+
+  /// seasonName
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get seasonName;
+
+  /// seasonStarts
+  ///
+  /// In en, this message translates to:
+  /// **'Start (YYYY-MM-DD)'**
+  String get seasonStarts;
+
+  /// seasonEnds
+  ///
+  /// In en, this message translates to:
+  /// **'End (YYYY-MM-DD)'**
+  String get seasonEnds;
+
+  /// seasonBest
+  ///
+  /// In en, this message translates to:
+  /// **'Best weeks that count'**
+  String get seasonBest;
+
+  /// seasonSave
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get seasonSave;
+
+  /// seasonDelete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get seasonDelete;
+
+  /// seasonLine
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to} · best weeks: {best}'**
+  String seasonLine(String from, String to, int best);
+
+  /// seasonError
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, season_overlap{The season overlaps another} season_invalid{Check the dates and the number of weeks} other{Couldn\'t save}}'**
+  String seasonError(String code);
 }
 
 class _AdminLocalizationsDelegate
