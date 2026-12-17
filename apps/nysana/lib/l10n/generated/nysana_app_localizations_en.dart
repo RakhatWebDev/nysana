@@ -1991,6 +1991,134 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
       'This build is not connected to the server, so messages cannot be sent';
 
   @override
+  String get boardTitle => 'Shared board';
+
+  @override
+  String get boardHint =>
+      'One phone keeps the whole group\'s score. After «Finish» the training appears for every club member on the board.';
+
+  @override
+  String get boardNew => 'Start a board';
+
+  @override
+  String get boardWho => 'Who shoots';
+
+  @override
+  String get boardMe => 'me';
+
+  @override
+  String boardEnds(int n) {
+    return 'Ends per round: $n';
+  }
+
+  @override
+  String boardArrows(int n) {
+    return 'Arrows per end: $n';
+  }
+
+  @override
+  String get boardNeedOne => 'Tick at least one person';
+
+  @override
+  String boardRound(int n) {
+    return 'Round $n';
+  }
+
+  @override
+  String boardEndN(int n) {
+    return 'End $n';
+  }
+
+  @override
+  String get boardTotal => 'Total';
+
+  @override
+  String get boardPlace => 'Place';
+
+  @override
+  String boardEnter(int n) {
+    return 'End $n: enter';
+  }
+
+  @override
+  String get boardAddPerson => 'Add a person';
+
+  @override
+  String get boardMoreEnd => 'One more end';
+
+  @override
+  String get boardMoreRound => 'Another round';
+
+  @override
+  String get boardFinish => 'Finish';
+
+  @override
+  String get boardAllRounds => 'Whole training';
+
+  @override
+  String get boardBracket => 'Play a bracket';
+
+  @override
+  String get boardBracketHint =>
+      'The last round becomes the qualification of a club competition. The club head or a leader runs it.';
+
+  @override
+  String get boardDelete => 'Delete the board';
+
+  @override
+  String get boardDeleteTitle => 'Delete the board?';
+
+  @override
+  String get boardDeleteMessage =>
+      'All ends are deleted and the members\' copies disappear. This cannot be undone.';
+
+  @override
+  String get boardFinished =>
+      'Finished: every club member on the board has the training';
+
+  @override
+  String get boardRejected =>
+      'The server rejected the board: you are no longer in this club';
+
+  @override
+  String get boardUnsent => 'Not sent yet — it goes when there is a connection';
+
+  @override
+  String get boardRoundEmpty => 'First record at least one end of this round';
+
+  @override
+  String get boardEmpty => 'No ends recorded yet';
+
+  @override
+  String get boardNeedTwo =>
+      'A bracket needs two people who shot in the last round';
+
+  @override
+  String get boardRemovePerson => 'Remove from the board';
+
+  @override
+  String get boardOpen => 'In progress';
+
+  @override
+  String boardPeople(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n people',
+      one: '$n person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String boardOf(String name, int n, int i, int count) {
+    return '$name · end $n · $i of $count';
+  }
+
+  @override
+  String get trainingBoardCopy => 'Shared board';
+
+  @override
   String get clubSchedule => 'Schedule';
 
   @override
