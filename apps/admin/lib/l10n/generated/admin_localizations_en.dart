@@ -1740,4 +1740,62 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get voteSavedToast => 'Voting round saved';
+
+  @override
+  String get setupTabMedia => 'Media';
+
+  @override
+  String get mediaIntro =>
+      'Moments for the mobilographer and ready video titles, built from the scores entered in Nysana.';
+
+  @override
+  String get mediaPrivate =>
+      'The tournament is not public yet: moments appear when spectators can see it.';
+
+  @override
+  String get mediaReload => 'Refresh';
+
+  @override
+  String get mediaAllDays => 'All days';
+
+  @override
+  String get mediaPerfectRounds => 'Perfect rounds';
+
+  @override
+  String get mediaCopyList => 'Copy the list';
+
+  @override
+  String get mediaCsv => 'Download CSV';
+
+  @override
+  String get mediaNoMoments => 'No moments yet';
+
+  @override
+  String get mediaVideoTitle => 'Title for YouTube';
+
+  @override
+  String mediaLanguage(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'kk': 'Kazakh',
+      'ru': 'Russian',
+      'other': '$lang',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get mediaNameHidden =>
+      'A name is hidden: no public title for this match.';
+
+  @override
+  String get mediaCopyTitle => 'Copy title';
+
+  @override
+  String get mediaCopyDescription => 'Copy description';
+
+  @override
+  String get mediaClose => 'Close';
+
+  @override
+  String get mediaCopied => 'Copied';
 }

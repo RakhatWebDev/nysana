@@ -875,5 +875,187 @@
   "competitionsPredictorsMe": "You",
   "@competitionsPredictorsMe": {
     "description": "Mark on own row."
+  },
+  "competitionsMediaAbout": "about {time}",
+  "@competitionsMediaAbout": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsMediaNoTime": "time unknown",
+  "@competitionsMediaNoTime": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles."
+  },
+  "competitionsMediaLive": "under way",
+  "@competitionsMediaLive": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles."
+  },
+  "competitionsMediaShootoff": "shoot-off after {a}:{b}",
+  "@competitionsMediaShootoff": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "a": {
+        "type": "int"
+      },
+      "b": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMediaComeback": "won from {a}:{b} before the last round",
+  "@competitionsMediaComeback": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "a": {
+        "type": "int"
+      },
+      "b": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMediaOneArrow": "decided by one arrow, {a}:{b}",
+  "@competitionsMediaOneArrow": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "a": {
+        "type": "int"
+      },
+      "b": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMediaUpset": "seed {a} beat seed {b}",
+  "@competitionsMediaUpset": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "a": {
+        "type": "int"
+      },
+      "b": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMediaRecord": "country record in qualification: {total}",
+  "@competitionsMediaRecord": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMediaRecordEqualled": "country record equalled in qualification: {total}",
+  "@competitionsMediaRecordEqualled": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMediaPerfectRound": "{name}: perfect round {round}",
+  "@competitionsMediaPerfectRound": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "round": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMediaListTitle": "Moments · {tournament}",
+  "@competitionsMediaListTitle": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "tournament": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsMediaTimeNote": "Times are when the score was entered; the shot was a minute or two earlier.",
+  "@competitionsMediaTimeNote": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles."
+  },
+  "competitionsVideoMatchTitle": "{a} vs {b} · {round} · {program} · {event}",
+  "@competitionsVideoMatchTitle": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      },
+      "round": {
+        "type": "String"
+      },
+      "program": {
+        "type": "String"
+      },
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsVideoScore": "Score: {score}",
+  "@competitionsVideoScore": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsVideoRounds": "By rounds: {rounds}",
+  "@competitionsVideoRounds": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "rounds": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsVideoWinner": "Winner: {name}",
+  "@competitionsVideoWinner": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsVideoPodium": "Podium",
+  "@competitionsVideoPodium": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles."
+  },
+  "competitionsVideoResults": "Results: {url}",
+  "@competitionsVideoResults": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsVideoMatchLink": "Match card: {url}",
+  "@competitionsVideoMatchLink": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsVideoFooter": "Nysana Live: traditional archery tournaments, results and video.",
+  "@competitionsVideoFooter": {
+    "description": "Media helper (admin «Медиа» tab): moments list and video titles."
   }
 }

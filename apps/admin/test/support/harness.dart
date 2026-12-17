@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nysana_admin/app/app.dart';
 import 'package:nysana_admin/app/router.dart';
 import 'package:nysana_admin/data/console_repository.dart';
+import 'package:nysana_admin/data/media_repository.dart';
 import 'package:nysana_admin/data/lessons_repository.dart';
 import 'package:nysana_admin/data/open_round_repository.dart';
 import 'package:nysana_admin/data/operator_repository.dart';
@@ -54,6 +55,7 @@ Future<GoRouter> pumpAdmin(
   ConsoleRepository? console,
   PilotRepository? pilot,
   OpenRoundAdminRepository? openRound,
+  MediaRepository? media,
   LessonsAdminRepository? lessons,
   bool settle = true,
 }) async {
@@ -91,6 +93,7 @@ Future<GoRouter> pumpAdmin(
         openRoundAdminRepositoryProvider.overrideWithValue(
           openRound ?? FakeOpenRoundAdminRepository(),
         ),
+        if (media != null) mediaRepositoryProvider.overrideWithValue(media),
         lessonsAdminRepositoryProvider.overrideWithValue(
           lessons ?? FakeLessonsAdminRepository(),
         ),

@@ -1732,4 +1732,61 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get voteSavedToast => 'Дауыс беру айналымы сақталды';
+
+  @override
+  String get setupTabMedia => 'Медиа';
+
+  @override
+  String get mediaIntro =>
+      'Мобилографқа арналған сәттер мен бейне атаулары, Nysana-да жазылған есеп бойынша.';
+
+  @override
+  String get mediaPrivate =>
+      'Турнир әлі ашық емес: көрермендер көргенде сәттер шығады.';
+
+  @override
+  String get mediaReload => 'Жаңарту';
+
+  @override
+  String get mediaAllDays => 'Барлық күн';
+
+  @override
+  String get mediaPerfectRounds => 'Мінсіз раундтар';
+
+  @override
+  String get mediaCopyList => 'Тізімді көшіру';
+
+  @override
+  String get mediaCsv => 'CSV жүктеу';
+
+  @override
+  String get mediaNoMoments => 'Әзірге сәттер жоқ';
+
+  @override
+  String get mediaVideoTitle => 'YouTube үшін атау';
+
+  @override
+  String mediaLanguage(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'kk': 'Қазақша',
+      'ru': 'Орысша',
+      'other': '$lang',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get mediaNameHidden => 'Есім жасырылған: бұл сайысқа ашық атау жоқ.';
+
+  @override
+  String get mediaCopyTitle => 'Атауын көшіру';
+
+  @override
+  String get mediaCopyDescription => 'Сипаттамасын көшіру';
+
+  @override
+  String get mediaClose => 'Жабу';
+
+  @override
+  String get mediaCopied => 'Көшірілді';
 }

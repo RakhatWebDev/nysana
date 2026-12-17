@@ -12,6 +12,7 @@ import 'app/app.dart';
 import 'data/lessons_repository.dart';
 import 'data/open_round_repository.dart';
 import 'data/console_repository.dart';
+import 'data/media_repository.dart';
 import 'data/operator_repository.dart';
 import 'data/participant_lists_repository.dart';
 import 'data/pilot_repository.dart';
@@ -95,6 +96,9 @@ Future<void> main() async {
           ),
           consoleRepositoryProvider.overrideWithValue(
             SupabaseConsoleRepository(Supabase.instance.client, onError: log),
+          ),
+          mediaRepositoryProvider.overrideWithValue(
+            SupabaseMediaRepository(Supabase.instance.client, onError: log),
           ),
         ] else ...[
           idRepositoryProvider.overrideWithValue(

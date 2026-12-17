@@ -572,4 +572,102 @@ class NysanaCompetitionsLocalizationsKk
 
   @override
   String get competitionsPredictorsMe => 'Сіз';
+
+  @override
+  String competitionsMediaAbout(String time) {
+    return 'шамамен $time';
+  }
+
+  @override
+  String get competitionsMediaNoTime => 'уақыты белгісіз';
+
+  @override
+  String get competitionsMediaLive => 'жүріп жатыр';
+
+  @override
+  String competitionsMediaShootoff(int a, int b) {
+    return '$a:$b кейін қосымша ату';
+  }
+
+  @override
+  String competitionsMediaComeback(int a, int b) {
+    return 'соңғы раунд алдында $a:$b еді, жеңді';
+  }
+
+  @override
+  String competitionsMediaOneArrow(int a, int b) {
+    return 'бір жебе шешті, $a:$b';
+  }
+
+  @override
+  String competitionsMediaUpset(int a, int b) {
+    return '№ $a себу № $b себуді жеңді';
+  }
+
+  @override
+  String competitionsMediaRecord(int total) {
+    return 'іріктеуде ел рекорды: $total';
+  }
+
+  @override
+  String competitionsMediaRecordEqualled(int total) {
+    return 'іріктеуде ел рекорды қайталанды: $total';
+  }
+
+  @override
+  String competitionsMediaPerfectRound(String name, int round) {
+    return '$name: $round-раунд мінсіз';
+  }
+
+  @override
+  String competitionsMediaListTitle(String tournament) {
+    return 'Сәттер · $tournament';
+  }
+
+  @override
+  String get competitionsMediaTimeNote =>
+      'Уақыт — есеп жазылған сәт; ату бір-екі минут бұрын болды.';
+
+  @override
+  String competitionsVideoMatchTitle(
+    String a,
+    String b,
+    String round,
+    String program,
+    String event,
+  ) {
+    return '$a – $b · $round · $program · $event';
+  }
+
+  @override
+  String competitionsVideoScore(String score) {
+    return 'Есеп: $score';
+  }
+
+  @override
+  String competitionsVideoRounds(String rounds) {
+    return 'Раундтар бойынша: $rounds';
+  }
+
+  @override
+  String competitionsVideoWinner(String name) {
+    return 'Жеңімпаз: $name';
+  }
+
+  @override
+  String get competitionsVideoPodium => 'Жүлдегерлер';
+
+  @override
+  String competitionsVideoResults(String url) {
+    return 'Турнир нәтижелері: $url';
+  }
+
+  @override
+  String competitionsVideoMatchLink(String url) {
+    return 'Сайыс картасы: $url';
+  }
+
+  @override
+  String get competitionsVideoFooter =>
+      'Nysana Live: дәстүрлі садақ ату турнирлері, нәтижелер мен бейне.';
 }

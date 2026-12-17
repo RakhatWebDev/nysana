@@ -1732,4 +1732,62 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get voteSavedToast => 'Круг голосования сохранён';
+
+  @override
+  String get setupTabMedia => 'Медиа';
+
+  @override
+  String get mediaIntro =>
+      'Моменты для мобилографа и готовые названия видео, по счёту, записанному в Nysana.';
+
+  @override
+  String get mediaPrivate =>
+      'Турнир ещё не публичный: моменты появятся, когда его увидят зрители.';
+
+  @override
+  String get mediaReload => 'Обновить';
+
+  @override
+  String get mediaAllDays => 'Все дни';
+
+  @override
+  String get mediaPerfectRounds => 'Идеальные раунды';
+
+  @override
+  String get mediaCopyList => 'Скопировать список';
+
+  @override
+  String get mediaCsv => 'Скачать CSV';
+
+  @override
+  String get mediaNoMoments => 'Моментов пока нет';
+
+  @override
+  String get mediaVideoTitle => 'Название для YouTube';
+
+  @override
+  String mediaLanguage(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'kk': 'Казахский',
+      'ru': 'Русский',
+      'other': '$lang',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get mediaNameHidden =>
+      'Имя скрыто: публичного названия у этого матча нет.';
+
+  @override
+  String get mediaCopyTitle => 'Скопировать название';
+
+  @override
+  String get mediaCopyDescription => 'Скопировать описание';
+
+  @override
+  String get mediaClose => 'Закрыть';
+
+  @override
+  String get mediaCopied => 'Скопировано';
 }

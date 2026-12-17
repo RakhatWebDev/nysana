@@ -481,5 +481,21 @@
   "tournamentsVoteFrom3": "С 1/4 финала",
   "tournamentsVoteFrom4": "С 1/8 финала",
   "tournamentsVoteFrom5": "С 1/16 финала",
-  "voteSavedToast": "Круг голосования сохранён"
+  "voteSavedToast": "Круг голосования сохранён",
+  "setupTabMedia": "Медиа",
+  "mediaIntro": "Моменты для мобилографа и готовые названия видео, по счёту, записанному в Nysana.",
+  "mediaPrivate": "Турнир ещё не публичный: моменты появятся, когда его увидят зрители.",
+  "mediaReload": "Обновить",
+  "mediaAllDays": "Все дни",
+  "mediaPerfectRounds": "Идеальные раунды",
+  "mediaCopyList": "Скопировать список",
+  "mediaCsv": "Скачать CSV",
+  "mediaNoMoments": "Моментов пока нет",
+  "mediaVideoTitle": "Название для YouTube",
+  "mediaLanguage": "{lang, select, kk{Казахский} ru{Русский} other{{lang}}}",
+  "mediaNameHidden": "Имя скрыто: публичного названия у этого матча нет.",
+  "mediaCopyTitle": "Скопировать название",
+  "mediaCopyDescription": "Скопировать описание",
+  "mediaClose": "Закрыть",
+  "mediaCopied": "Скопировано"
 }

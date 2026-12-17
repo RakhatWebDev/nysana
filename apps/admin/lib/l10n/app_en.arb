@@ -1871,5 +1871,74 @@
   "voteSavedToast": "Voting round saved",
   "@voteSavedToast": {
     "description": "Snack bar."
+  },
+  "setupTabMedia": "Media",
+  "@setupTabMedia": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaIntro": "Moments for the mobilographer and ready video titles, built from the scores entered in Nysana.",
+  "@mediaIntro": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaPrivate": "The tournament is not public yet: moments appear when spectators can see it.",
+  "@mediaPrivate": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaReload": "Refresh",
+  "@mediaReload": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaAllDays": "All days",
+  "@mediaAllDays": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaPerfectRounds": "Perfect rounds",
+  "@mediaPerfectRounds": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaCopyList": "Copy the list",
+  "@mediaCopyList": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaCsv": "Download CSV",
+  "@mediaCsv": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaNoMoments": "No moments yet",
+  "@mediaNoMoments": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaVideoTitle": "Title for YouTube",
+  "@mediaVideoTitle": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaLanguage": "{lang, select, kk{Kazakh} ru{Russian} other{{lang}}}",
+  "@mediaLanguage": {
+    "description": "Tournament «Медиа» tab (media helper).",
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaNameHidden": "A name is hidden: no public title for this match.",
+  "@mediaNameHidden": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaCopyTitle": "Copy title",
+  "@mediaCopyTitle": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaCopyDescription": "Copy description",
+  "@mediaCopyDescription": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaClose": "Close",
+  "@mediaClose": {
+    "description": "Tournament «Медиа» tab (media helper)."
+  },
+  "mediaCopied": "Copied",
+  "@mediaCopied": {
+    "description": "Tournament «Медиа» tab (media helper)."
   }
 }
