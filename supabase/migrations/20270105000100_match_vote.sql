@@ -1,3 +1,4 @@
+-- nysana:migration expand
 -- Турнирный день, шаг 2 (T46): голосование «Кто победит» у матчей сетки.
 -- Спека: docs/superpowers/specs/2026-12-17-tournament-day-design.md §3.
 --
