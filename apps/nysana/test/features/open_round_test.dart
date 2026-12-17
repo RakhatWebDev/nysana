@@ -146,9 +146,7 @@ void main() {
       tester,
       id: _withId(),
       club: _club(),
-      openRound: FakeOpenRoundRepository(
-        currentWeek: _week(clubShot: false),
-      ),
+      openRound: FakeOpenRoundRepository(currentWeek: _week(clubShot: false)),
     );
     await tester.pumpAndSettle();
     await _seek(tester, find.byKey(const ValueKey('home-open-round')));
@@ -234,10 +232,7 @@ void main() {
       location: '/training/club/club0',
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('Не указана — нужна для кубка областей'),
-      findsOneWidget,
-    );
+    expect(find.text('Не указана — нужна для кубка областей'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('club-region')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('club-region-shymkent')));

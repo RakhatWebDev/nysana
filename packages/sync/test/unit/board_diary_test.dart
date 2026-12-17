@@ -73,13 +73,10 @@ void main() {
         final v = (await diary.board(b))!;
         expect(v.openWeek, DateTime.utc(2026, 12, 14));
         expect(v.openRound, isTrue);
-        expect((v.targetKey, v.distanceM, v.ends, v.arrows, v.rounds), (
-          'jamby',
-          30.0,
-          5,
-          5,
-          1,
-        ));
+        expect(
+          (v.targetKey, v.distanceM, v.ends, v.arrows, v.rounds),
+          ('jamby', 30.0, 5, 5, 1),
+        );
         expect(v.row.data['open_week'], '2026-12-14');
         await expectLater(
           diary.addBoardSeries(b),

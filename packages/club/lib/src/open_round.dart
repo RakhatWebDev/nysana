@@ -358,7 +358,9 @@ final class OpenRoundRpcRepository implements OpenRoundRepository {
 
   @override
   Future<OpenRoundWeek> week([DateTime? week]) async => OpenRoundWeek.fromJson(
-    await _call('open_round_week', {'p_week': week == null ? null : _ymd(week)}),
+    await _call('open_round_week', {
+      'p_week': week == null ? null : _ymd(week),
+    }),
   );
 
   @override
@@ -369,9 +371,7 @@ final class OpenRoundRpcRepository implements OpenRoundRepository {
 
   @override
   Future<RegionCup> regionCup([DateTime? month]) async => RegionCup.fromJson(
-    await _call('region_cup', {
-      'p_month': month == null ? null : _ymd(month),
-    }),
+    await _call('region_cup', {'p_month': month == null ? null : _ymd(month)}),
   );
 
   @override
