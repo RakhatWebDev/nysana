@@ -374,8 +374,7 @@ extension BoardDiary on TrainingDiary {
   }
 
   /// «Сыграть сетку»: последний круг доски становится квалификацией нового
-  /// клубного соревнования (вести его может только глава или ведущий
-  /// клуба). Остальные круги остаются тренировкой: доска завершается, а если
+  /// клубного соревнования (ведёт любой член клуба, как и доску). Остальные круги остаются тренировкой: доска завершается, а если
   /// других кругов нет — удаляется. Ответ — id соревнования.
   Future<String> playBoardBracket(
     String boardId, {
@@ -400,6 +399,7 @@ extension BoardDiary on TrainingDiary {
         arrows: v.arrows,
         bracket: bracket,
         bronze: bronze,
+        originBoardId: v.id,
         entrants: [
           for (final e in shooters)
             CompEntrant(displayName: e.name, memberUserId: e.memberUserId),

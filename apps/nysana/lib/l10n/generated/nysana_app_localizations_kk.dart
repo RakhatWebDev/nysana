@@ -2031,7 +2031,7 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get boardBracketHint =>
-      'Соңғы шеңбер клуб жарысының іріктеуі болады. Оны клуб басшысы немесе жүргізушісі жүргізе алады.';
+      'Соңғы шеңбер клуб жарысының іріктеуі болады, оны осы телефон жүргізеді.';
 
   @override
   String get boardDelete => 'Тақтаны өшіру';

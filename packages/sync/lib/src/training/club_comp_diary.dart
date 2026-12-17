@@ -21,6 +21,7 @@ final class CompSetup {
     this.arrows = 5,
     this.bracket,
     this.bronze = true,
+    this.originBoardId,
   });
 
   final String clubId;
@@ -38,6 +39,10 @@ final class CompSetup {
   final BracketSize? bracket;
   final bool bronze;
   final List<CompEntrant> entrants;
+
+  /// Доска, из последнего круга которой заведено соревнование («Сыграть
+  /// сетку»): такое соревнование ведёт любой член клуба.
+  final String? originBoardId;
 }
 
 /// Статус соревнования (как `training_comp.status`).
@@ -199,6 +204,7 @@ extension ClubCompDiary on TrainingDiary {
       'scoring': target == null || target.hitsOnly ? 'hits' : 'zones',
       'bracket_size': (s.bracket ?? suggestBracket(s.entrants.length)).slots,
       'bronze': s.bronze,
+      'origin_board_id': ?s.originBoardId,
       'status': CompStatus.qual.name,
       'shootoffs': const <Object?>[],
       'started_at': _iso(_clock.now()),

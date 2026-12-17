@@ -3643,10 +3643,10 @@ abstract class NysanaAppLocalizations {
   /// **'Play a bracket'**
   String get boardBracket;
 
-  /// Shared board (pilot prep): The last round becomes the qualification of a club competition. The club head or a leader runs it.
+  /// Shared board (pilot prep): The last round becomes the qualification of a club competition, run from this phone.
   ///
   /// In en, this message translates to:
-  /// **'The last round becomes the qualification of a club competition. The club head or a leader runs it.'**
+  /// **'The last round becomes the qualification of a club competition, run from this phone.'**
   String get boardBracketHint;
 
   /// Shared board (pilot prep): Delete the board

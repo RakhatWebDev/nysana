@@ -2060,7 +2060,7 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get boardBracketHint =>
-      'The last round becomes the qualification of a club competition. The club head or a leader runs it.';
+      'The last round becomes the qualification of a club competition, run from this phone.';
 
   @override
   String get boardDelete => 'Delete the board';

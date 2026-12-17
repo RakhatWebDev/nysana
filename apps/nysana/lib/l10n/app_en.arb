@@ -2637,9 +2637,9 @@
   "@boardBracket": {
     "description": "Shared board (pilot prep): Play a bracket"
   },
-  "boardBracketHint": "The last round becomes the qualification of a club competition. The club head or a leader runs it.",
+  "boardBracketHint": "The last round becomes the qualification of a club competition, run from this phone.",
   "@boardBracketHint": {
-    "description": "Shared board (pilot prep): The last round becomes the qualification of a club competition. The club head or a leader runs it."
+    "description": "Shared board (pilot prep): The last round becomes the qualification of a club competition, run from this phone."
   },
   "boardDelete": "Delete the board",
   "@boardDelete": {
