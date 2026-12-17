@@ -38,6 +38,7 @@ final class ClubSummary {
     required this.status,
     this.logoUrl,
     this.joinCode,
+    this.region,
   });
 
   factory ClubSummary.fromJson(Map<String, Object?> j) => ClubSummary(
@@ -48,11 +49,15 @@ final class ClubSummary {
     joinCode: j['join_code'] as String?,
     roles: _roles(j['roles']),
     status: MemberStatus.fromWire(j['status']! as String),
+    region: j['region'] as String?,
   );
 
   final String id;
   final String name;
   final String city;
+
+  /// Region code (`kzRegions`); `null` — not set yet.
+  final String? region;
   final String? logoUrl;
 
   /// Only the head and leaders get it (to invite people).

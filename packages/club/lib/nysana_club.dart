@@ -7,4 +7,5 @@ export 'src/club_models.dart';
 export 'src/club_repository.dart';
 export 'src/coach.dart';
 export 'src/club_schedule.dart';
+export 'src/open_round.dart';
 export 'src/roster_cache.dart';

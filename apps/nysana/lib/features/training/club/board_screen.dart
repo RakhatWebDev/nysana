@@ -43,6 +43,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
         BoardErrorKind.roundEmpty => (l10n) => l10n.boardRoundEmpty,
         BoardErrorKind.needTwo => (l10n) => l10n.boardNeedTwo,
         BoardErrorKind.finished => (l10n) => l10n.boardFinished,
+        BoardErrorKind.openRound => (l10n) => l10n.openRoundSetupHint,
       });
       return false;
     } catch (_) {
@@ -81,7 +82,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
     final current = round == v.rounds;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.boardTitle),
+        title: Text(v.openRound ? l10n.openRoundWeekTitle : l10n.boardTitle),
         actions: [
           PopupMenuButton<String>(
             key: const ValueKey('board-menu'),
@@ -91,7 +92,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
               _ => null,
             },
             itemBuilder: (_) => [
-              if (v.hasEnds)
+              if (v.hasEnds && !v.openRound)
                 PopupMenuItem(
                   key: const ValueKey('board-bracket'),
                   value: 'bracket',
@@ -180,33 +181,35 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
                       v.rounds,
                     ),
             ),
-            const SizedBox(height: NysanaSpacing.sm),
-            Wrap(
-              spacing: NysanaSpacing.sm,
-              runSpacing: NysanaSpacing.sm,
-              children: [
-                OutlinedButton.icon(
-                  key: const ValueKey('board-more-end'),
-                  onPressed: v.ends >= maxBoardEnds
-                      ? null
-                      : () => _write((d) => d.addBoardSeries(v.id)),
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.boardMoreEnd),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey('board-more-round'),
-                  onPressed: v.rounds >= maxBoardRounds
-                      ? null
-                      : () async {
-                          if (await _write((d) => d.newBoardRound(v.id))) {
-                            setState(() => _round = null);
-                          }
-                        },
-                  icon: const Icon(Icons.replay),
-                  label: Text(l10n.boardMoreRound),
-                ),
-              ],
-            ),
+            if (!v.openRound) ...[
+              const SizedBox(height: NysanaSpacing.sm),
+              Wrap(
+                spacing: NysanaSpacing.sm,
+                runSpacing: NysanaSpacing.sm,
+                children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('board-more-end'),
+                    onPressed: v.ends >= maxBoardEnds
+                        ? null
+                        : () => _write((d) => d.addBoardSeries(v.id)),
+                    icon: const Icon(Icons.add),
+                    label: Text(l10n.boardMoreEnd),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('board-more-round'),
+                    onPressed: v.rounds >= maxBoardRounds
+                        ? null
+                        : () async {
+                            if (await _write((d) => d.newBoardRound(v.id))) {
+                              setState(() => _round = null);
+                            }
+                          },
+                    icon: const Icon(Icons.replay),
+                    label: Text(l10n.boardMoreRound),
+                  ),
+                ],
+              ),
+            ],
           ],
           if (v.rounds > 1) ...[
             const SizedBox(height: NysanaSpacing.lg),

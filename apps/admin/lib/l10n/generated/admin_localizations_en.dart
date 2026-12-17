@@ -1487,4 +1487,120 @@ class AdminLocalizationsEn extends AdminLocalizations {
   String pilotScreenLine(int installs, int views) {
     return '$installs phones, $views views';
   }
+
+  @override
+  String get pilotTabOpenRound => 'Open round';
+
+  @override
+  String get pilotTabSeasons => 'Round seasons';
+
+  @override
+  String get orIntro =>
+      'All attempts of the week. The first attempt on a finished board with at least three club members with full 5 ends counts. «Remove» — on a complaint.';
+
+  @override
+  String orWeekOf(String from, String to) {
+    return 'Week $from – $to';
+  }
+
+  @override
+  String get orPrev => 'Previous week';
+
+  @override
+  String get orNext => 'Next week';
+
+  @override
+  String get orEmpty => 'No attempts this week';
+
+  @override
+  String get orCounted => 'Counted';
+
+  @override
+  String orReason(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'not_finished': 'Board not finished',
+      'not_full': 'Not all 5 ends',
+      'few_witnesses': 'Fewer than three witnesses',
+      'excluded': 'Removed by the operator',
+      'no_sex': 'Sex not set',
+      'later_attempt': 'Not the first attempt of the week',
+      'other': 'Not counted',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String orSex(String sex) {
+    String _temp0 = intl.Intl.selectLogic(sex, {
+      'm': 'men',
+      'f': 'women',
+      'other': 'no sex',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String orHits(int hits) {
+    return '$hits of 25';
+  }
+
+  @override
+  String get orExclude => 'Remove';
+
+  @override
+  String get orRestore => 'Bring back';
+
+  @override
+  String get orExcludeTitle => 'Remove the result';
+
+  @override
+  String get orExcludeReason => 'Reason (operators see it)';
+
+  @override
+  String orError(String code) {
+    return 'Failed: $code';
+  }
+
+  @override
+  String get seasonsIntro =>
+      'Season dates follow the federation calendar. The season table sums an archer\'s best weeks; set how many here. Seasons don\'t overlap.';
+
+  @override
+  String get seasonsEmpty => 'No seasons yet';
+
+  @override
+  String get seasonAdd => 'Add a season';
+
+  @override
+  String get seasonName => 'Name';
+
+  @override
+  String get seasonStarts => 'Start (YYYY-MM-DD)';
+
+  @override
+  String get seasonEnds => 'End (YYYY-MM-DD)';
+
+  @override
+  String get seasonBest => 'Best weeks that count';
+
+  @override
+  String get seasonSave => 'Save';
+
+  @override
+  String get seasonDelete => 'Delete';
+
+  @override
+  String seasonLine(String from, String to, int best) {
+    return '$from – $to · best weeks: $best';
+  }
+
+  @override
+  String seasonError(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'season_overlap': 'The season overlaps another',
+      'season_invalid': 'Check the dates and the number of weeks',
+      'other': 'Couldn\'t save',
+    });
+    return '$_temp0';
+  }
 }

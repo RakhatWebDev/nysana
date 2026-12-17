@@ -16,6 +16,7 @@ import 'features/training/coach/coach_providers.dart';
 import 'features/judge/judge.dart';
 import 'features/training/club/club_providers.dart';
 import 'features/training/training_providers.dart';
+import 'shared/open_round.dart';
 import 'shared/config.dart';
 import 'shared/judge_work.dart';
 import 'shared/local_reminders.dart';
@@ -146,6 +147,11 @@ Future<void> main() async {
         if (config.isConfigured)
           clubRepositoryProvider.overrideWithValue(
             ClubRpcRepository.supabase(Supabase.instance.client),
+          ),
+        // The weekly open round and the regions cup: on the server only.
+        if (config.isConfigured)
+          openRoundRepositoryProvider.overrideWithValue(
+            OpenRoundRpcRepository.supabase(Supabase.instance.client),
           ),
         // Coaching (T21): on the server only.
         if (config.isConfigured)

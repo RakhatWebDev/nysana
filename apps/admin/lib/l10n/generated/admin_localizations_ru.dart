@@ -1479,4 +1479,120 @@ class AdminLocalizationsRu extends AdminLocalizations {
   String pilotScreenLine(int installs, int views) {
     return 'телефонов: $installs, открытий: $views';
   }
+
+  @override
+  String get pilotTabOpenRound => 'Открытый тур';
+
+  @override
+  String get pilotTabSeasons => 'Сезоны тура';
+
+  @override
+  String get orIntro =>
+      'Все попытки недели. В зачёт идёт первая попытка на завершённой доске, где не меньше трёх членов клуба с полными 5 сериями. «Снять» — по жалобе.';
+
+  @override
+  String orWeekOf(String from, String to) {
+    return 'Неделя $from — $to';
+  }
+
+  @override
+  String get orPrev => 'Прошлая неделя';
+
+  @override
+  String get orNext => 'Следующая неделя';
+
+  @override
+  String get orEmpty => 'На этой неделе попыток нет';
+
+  @override
+  String get orCounted => 'В зачёте';
+
+  @override
+  String orReason(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'not_finished': 'Доска не завершена',
+      'not_full': 'Не все 5 серий',
+      'few_witnesses': 'Меньше трёх свидетелей',
+      'excluded': 'Снят оператором',
+      'no_sex': 'Не указан пол',
+      'later_attempt': 'Не первая попытка недели',
+      'other': 'Не в зачёте',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String orSex(String sex) {
+    String _temp0 = intl.Intl.selectLogic(sex, {
+      'm': 'муж.',
+      'f': 'жен.',
+      'other': 'пол не указан',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String orHits(int hits) {
+    return '$hits из 25';
+  }
+
+  @override
+  String get orExclude => 'Снять';
+
+  @override
+  String get orRestore => 'Вернуть';
+
+  @override
+  String get orExcludeTitle => 'Снять результат';
+
+  @override
+  String get orExcludeReason => 'Причина (видна операторам)';
+
+  @override
+  String orError(String code) {
+    return 'Не удалось выполнить: $code';
+  }
+
+  @override
+  String get seasonsIntro =>
+      'Даты сезона — по календарю федерации. В таблицу сезона идёт сумма лучших недель лучника; их число задаётся здесь. Сезоны не пересекаются.';
+
+  @override
+  String get seasonsEmpty => 'Сезонов пока нет';
+
+  @override
+  String get seasonAdd => 'Добавить сезон';
+
+  @override
+  String get seasonName => 'Название';
+
+  @override
+  String get seasonStarts => 'Начало (ГГГГ-ММ-ДД)';
+
+  @override
+  String get seasonEnds => 'Конец (ГГГГ-ММ-ДД)';
+
+  @override
+  String get seasonBest => 'Лучших недель в зачёте';
+
+  @override
+  String get seasonSave => 'Сохранить';
+
+  @override
+  String get seasonDelete => 'Удалить';
+
+  @override
+  String seasonLine(String from, String to, int best) {
+    return '$from — $to · лучших недель: $best';
+  }
+
+  @override
+  String seasonError(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'season_overlap': 'Сезон пересекается с другим',
+      'season_invalid': 'Проверь даты и число недель',
+      'other': 'Не удалось сохранить',
+    });
+    return '$_temp0';
+  }
 }

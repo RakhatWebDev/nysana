@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_id/nysana_id.dart';
 
+import '../features/training/open_round_screen.dart';
 import '../features/training/coach/coach_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/judge/judge.dart';
@@ -186,11 +187,13 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                             eventId: state.pathParameters['eventId']!,
                           ),
                         ),
-                        // A new shared board (pilot prep part 3).
+                        // A new shared board (pilot prep part 3); `?open=1`
+                        // — the weekly open round board.
                         GoRoute(
                           path: 'board',
                           builder: (_, state) => BoardSetupScreen(
                             clubId: state.pathParameters['id']!,
+                            openRound: state.uri.queryParameters['open'] == '1',
                           ),
                         ),
                         // A finished competition for every member (T34).
@@ -215,6 +218,17 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                           ),
                         ),
                       ],
+                    ),
+                  ],
+                ),
+                // «Открытый тур» and «Кубок областей» (open round spec).
+                GoRoute(
+                  path: 'open-round',
+                  builder: (_, _) => const OpenRoundScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'cup',
+                      builder: (_, _) => const RegionCupScreen(),
                     ),
                   ],
                 ),

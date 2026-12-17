@@ -59,6 +59,58 @@ void main() {
         diary = open(store);
       });
 
+      test('an open round board: standard 5x5, this week, fixed', () async {
+        // 2026-12-20 13:00 UTC = воскресенье 18:00 в Казахстане.
+        final b = await diary.startBoard(
+          const BoardSetup(
+            clubId: 'club-1',
+            openRound: true,
+            ends: 9,
+            targetKey: 'qalqan',
+            entrants: [CompEntrant(displayName: 'Ерлан', memberUserId: 'm1')],
+          ),
+        );
+        final v = (await diary.board(b))!;
+        expect(v.openWeek, DateTime.utc(2026, 12, 14));
+        expect(v.openRound, isTrue);
+        expect((v.targetKey, v.distanceM, v.ends, v.arrows, v.rounds), (
+          'jamby',
+          30.0,
+          5,
+          5,
+          1,
+        ));
+        expect(v.row.data['open_week'], '2026-12-14');
+        await expectLater(
+          diary.addBoardSeries(b),
+          boardError(BoardErrorKind.openRound),
+        );
+        await expectLater(
+          diary.newBoardRound(b),
+          boardError(BoardErrorKind.openRound),
+        );
+        await expectLater(
+          diary.playBoardBracket(b),
+          boardError(BoardErrorKind.openRound),
+        );
+        expect((await diary.board(b))!.ends, 5);
+      });
+
+      test('the open round week turns over at Monday 00:00 in Kazakhstan', () {
+        expect(
+          openRoundWeekOf(DateTime.utc(2026, 12, 20, 18, 59)),
+          DateTime.utc(2026, 12, 14),
+        );
+        expect(
+          openRoundWeekOf(DateTime.utc(2026, 12, 20, 19)),
+          DateTime.utc(2026, 12, 21),
+        );
+        expect(
+          openRoundWeekEnd(DateTime.utc(2026, 12, 14)),
+          DateTime.utc(2026, 12, 20, 19),
+        );
+      });
+
       test('a normal group training: totals, places, another round', () async {
         final b = await diary.startBoard(three());
         final id = await ids(b);

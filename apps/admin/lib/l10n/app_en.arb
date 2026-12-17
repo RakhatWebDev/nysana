@@ -1551,5 +1551,157 @@
         "type": "int"
       }
     }
+  },
+  "pilotTabOpenRound": "Open round",
+  "@pilotTabOpenRound": {
+    "description": "pilotTabOpenRound"
+  },
+  "pilotTabSeasons": "Round seasons",
+  "@pilotTabSeasons": {
+    "description": "pilotTabSeasons"
+  },
+  "orIntro": "All attempts of the week. The first attempt on a finished board with at least three club members with full 5 ends counts. «Remove» — on a complaint.",
+  "@orIntro": {
+    "description": "orIntro"
+  },
+  "orWeekOf": "Week {from} – {to}",
+  "@orWeekOf": {
+    "description": "orWeekOf",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "orPrev": "Previous week",
+  "@orPrev": {
+    "description": "orPrev"
+  },
+  "orNext": "Next week",
+  "@orNext": {
+    "description": "orNext"
+  },
+  "orEmpty": "No attempts this week",
+  "@orEmpty": {
+    "description": "orEmpty"
+  },
+  "orCounted": "Counted",
+  "@orCounted": {
+    "description": "orCounted"
+  },
+  "orReason": "{code, select, not_finished{Board not finished} not_full{Not all 5 ends} few_witnesses{Fewer than three witnesses} excluded{Removed by the operator} no_sex{Sex not set} later_attempt{Not the first attempt of the week} other{Not counted}}",
+  "@orReason": {
+    "description": "Why an attempt is not counted",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "orSex": "{sex, select, m{men} f{women} other{no sex}}",
+  "@orSex": {
+    "description": "orSex",
+    "placeholders": {
+      "sex": {
+        "type": "String"
+      }
+    }
+  },
+  "orHits": "{hits} of 25",
+  "@orHits": {
+    "description": "orHits",
+    "placeholders": {
+      "hits": {
+        "type": "int"
+      }
+    }
+  },
+  "orExclude": "Remove",
+  "@orExclude": {
+    "description": "orExclude"
+  },
+  "orRestore": "Bring back",
+  "@orRestore": {
+    "description": "orRestore"
+  },
+  "orExcludeTitle": "Remove the result",
+  "@orExcludeTitle": {
+    "description": "orExcludeTitle"
+  },
+  "orExcludeReason": "Reason (operators see it)",
+  "@orExcludeReason": {
+    "description": "orExcludeReason"
+  },
+  "orError": "Failed: {code}",
+  "@orError": {
+    "description": "orError",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "seasonsIntro": "Season dates follow the federation calendar. The season table sums an archer's best weeks; set how many here. Seasons don't overlap.",
+  "@seasonsIntro": {
+    "description": "seasonsIntro"
+  },
+  "seasonsEmpty": "No seasons yet",
+  "@seasonsEmpty": {
+    "description": "seasonsEmpty"
+  },
+  "seasonAdd": "Add a season",
+  "@seasonAdd": {
+    "description": "seasonAdd"
+  },
+  "seasonName": "Name",
+  "@seasonName": {
+    "description": "seasonName"
+  },
+  "seasonStarts": "Start (YYYY-MM-DD)",
+  "@seasonStarts": {
+    "description": "seasonStarts"
+  },
+  "seasonEnds": "End (YYYY-MM-DD)",
+  "@seasonEnds": {
+    "description": "seasonEnds"
+  },
+  "seasonBest": "Best weeks that count",
+  "@seasonBest": {
+    "description": "seasonBest"
+  },
+  "seasonSave": "Save",
+  "@seasonSave": {
+    "description": "seasonSave"
+  },
+  "seasonDelete": "Delete",
+  "@seasonDelete": {
+    "description": "seasonDelete"
+  },
+  "seasonLine": "{from} – {to} · best weeks: {best}",
+  "@seasonLine": {
+    "description": "seasonLine",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "best": {
+        "type": "int"
+      }
+    }
+  },
+  "seasonError": "{code, select, season_overlap{The season overlaps another} season_invalid{Check the dates and the number of weeks} other{Couldn't save}}",
+  "@seasonError": {
+    "description": "seasonError",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -16,10 +16,18 @@ import 'club_providers.dart';
 /// any club member starts it. Who shoots (members ticked from the roster,
 /// the one holding the phone ticked first, guests by name), the target,
 /// ends per round and arrows. Works offline from the cached roster.
+///
+/// With [openRound] it starts this week's open round board: Zhamby, 30 m,
+/// 5×5, no target or format to choose.
 class BoardSetupScreen extends ConsumerStatefulWidget {
-  const BoardSetupScreen({required this.clubId, super.key});
+  const BoardSetupScreen({
+    required this.clubId,
+    this.openRound = false,
+    super.key,
+  });
 
   final String clubId;
+  final bool openRound;
 
   @override
   ConsumerState<BoardSetupScreen> createState() => _BoardSetupScreenState();
@@ -78,6 +86,7 @@ class _BoardSetupScreenState extends ConsumerState<BoardSetupScreen> {
           ends: _ends,
           arrows: _arrows,
           entrants: entrants,
+          openRound: widget.openRound,
         ),
       );
       ref.read(pilotProvider).event(PilotEvents.boardStarted);
@@ -143,11 +152,24 @@ class _BoardSetupScreenState extends ConsumerState<BoardSetupScreen> {
       ],
     );
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.boardTitle)),
+      appBar: AppBar(
+        title: Text(widget.openRound ? l10n.openRoundTitle : l10n.boardTitle),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(NysanaSpacing.lg),
         children: [
-          Text(l10n.boardHint, style: theme.textTheme.bodySmall),
+          if (widget.openRound) ...[
+            Text(
+              l10n.openRoundFormat,
+              key: const ValueKey('board-open-format'),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: NysanaSpacing.xs),
+            Text(l10n.openRoundRules, style: theme.textTheme.bodySmall),
+            const SizedBox(height: NysanaSpacing.xs),
+            Text(l10n.openRoundSetupHint, style: theme.textTheme.bodySmall),
+          ] else
+            Text(l10n.boardHint, style: theme.textTheme.bodySmall),
           label(l10n.boardWho),
           for (final m in members)
             CheckboxListTile(
@@ -193,37 +215,39 @@ class _BoardSetupScreenState extends ConsumerState<BoardSetupScreen> {
               ),
             ],
           ),
-          label(l10n.compTarget),
-          Wrap(
-            spacing: NysanaSpacing.sm,
-            runSpacing: NysanaSpacing.sm,
-            children: [
-              for (final t in trainingTargets)
-                ChoiceChip(
-                  key: ValueKey('board-target-${t.key}'),
-                  label: Text(disciplineName(l10n, t.key) ?? t.key),
-                  selected: _target == t.key,
-                  onSelected: (_) => _pickTarget(t.key),
-                ),
-            ],
-          ),
-          const SizedBox(height: NysanaSpacing.sm),
-          stepper(
-            l10n.boardEnds(_ends),
-            _ends,
-            1,
-            maxBoardEnds,
-            'board-ends',
-            (v) => setState(() => _ends = v),
-          ),
-          stepper(
-            l10n.boardArrows(_arrows),
-            _arrows,
-            1,
-            36,
-            'board-arrows',
-            (v) => setState(() => _arrows = v),
-          ),
+          if (!widget.openRound) ...[
+            label(l10n.compTarget),
+            Wrap(
+              spacing: NysanaSpacing.sm,
+              runSpacing: NysanaSpacing.sm,
+              children: [
+                for (final t in trainingTargets)
+                  ChoiceChip(
+                    key: ValueKey('board-target-${t.key}'),
+                    label: Text(disciplineName(l10n, t.key) ?? t.key),
+                    selected: _target == t.key,
+                    onSelected: (_) => _pickTarget(t.key),
+                  ),
+              ],
+            ),
+            const SizedBox(height: NysanaSpacing.sm),
+            stepper(
+              l10n.boardEnds(_ends),
+              _ends,
+              1,
+              maxBoardEnds,
+              'board-ends',
+              (v) => setState(() => _ends = v),
+            ),
+            stepper(
+              l10n.boardArrows(_arrows),
+              _arrows,
+              1,
+              36,
+              'board-arrows',
+              (v) => setState(() => _arrows = v),
+            ),
+          ],
           const SizedBox(height: NysanaSpacing.lg),
           NysanaButton(
             key: const ValueKey('board-start'),

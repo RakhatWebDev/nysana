@@ -3749,5 +3749,219 @@
         "type": "String"
       }
     }
+  },
+  "openRoundTitle": "Open round",
+  "@openRoundTitle": {
+    "description": "Weekly open round: button and screen title"
+  },
+  "openRoundWeekTitle": "Weekly open round",
+  "@openRoundWeekTitle": {
+    "description": "Home card and board badge"
+  },
+  "openRoundFormat": "Zhamby · 30 m · 5×5",
+  "@openRoundFormat": {
+    "description": "The standard open round"
+  },
+  "openRoundRules": "Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board.",
+  "@openRoundRules": {
+    "description": "Rules"
+  },
+  "openRoundSetupHint": "The format is fixed. Guests shoot with everyone but are not in the table.",
+  "@openRoundSetupHint": {
+    "description": "Open round board setup"
+  },
+  "openRoundDaysLeft": "{n, plural, =0{Last day} =1{1 day left} other{{n} days left}}",
+  "@openRoundDaysLeft": {
+    "description": "Days left in the week",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "openRoundClubShot": "Your club has shot this week",
+  "@openRoundClubShot": {
+    "description": "openRoundClubShot"
+  },
+  "openRoundClubNotYet": "Your club hasn't shot yet",
+  "@openRoundClubNotYet": {
+    "description": "openRoundClubNotYet"
+  },
+  "openRoundMine": "{hits} of 25 · place {place} of {of}",
+  "@openRoundMine": {
+    "description": "My counted result",
+    "placeholders": {
+      "hits": {
+        "type": "int"
+      },
+      "place": {
+        "type": "int"
+      },
+      "of": {
+        "type": "int"
+      }
+    }
+  },
+  "openRoundMineNotCounted": "{hits} of 25 · not counted",
+  "@openRoundMineNotCounted": {
+    "description": "openRoundMineNotCounted",
+    "placeholders": {
+      "hits": {
+        "type": "int"
+      }
+    }
+  },
+  "openRoundReasonNotFinished": "The board isn't finished yet",
+  "@openRoundReasonNotFinished": {
+    "description": "openRoundReasonNotFinished"
+  },
+  "openRoundReasonNotFull": "Not all 5 ends were recorded",
+  "@openRoundReasonNotFull": {
+    "description": "openRoundReasonNotFull"
+  },
+  "openRoundReasonFewWitnesses": "Fewer than three full results of club members on the board",
+  "@openRoundReasonFewWitnesses": {
+    "description": "openRoundReasonFewWitnesses"
+  },
+  "openRoundReasonExcluded": "The operator removed the result",
+  "@openRoundReasonExcluded": {
+    "description": "openRoundReasonExcluded"
+  },
+  "openRoundReasonNoSex": "Set your sex in the profile to get into the table",
+  "@openRoundReasonNoSex": {
+    "description": "openRoundReasonNoSex"
+  },
+  "openRoundToProfile": "Open profile",
+  "@openRoundToProfile": {
+    "description": "openRoundToProfile"
+  },
+  "openRoundWeek": "Week",
+  "@openRoundWeek": {
+    "description": "Tab"
+  },
+  "openRoundSeason": "Season",
+  "@openRoundSeason": {
+    "description": "Tab"
+  },
+  "openRoundMen": "Men",
+  "@openRoundMen": {
+    "description": "openRoundMen"
+  },
+  "openRoundWomen": "Women",
+  "@openRoundWomen": {
+    "description": "openRoundWomen"
+  },
+  "openRoundWeekOf": "{from} – {to}",
+  "@openRoundWeekOf": {
+    "description": "Week dates",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "openRoundPrevWeek": "Previous week",
+  "@openRoundPrevWeek": {
+    "description": "openRoundPrevWeek"
+  },
+  "openRoundNextWeek": "Next week",
+  "@openRoundNextWeek": {
+    "description": "openRoundNextWeek"
+  },
+  "openRoundEmpty": "No counted results yet",
+  "@openRoundEmpty": {
+    "description": "openRoundEmpty"
+  },
+  "openRoundHiddenName": "Participant",
+  "@openRoundHiddenName": {
+    "description": "Name hidden by the operator"
+  },
+  "openRoundNoSeason": "The season hasn't been announced yet. Its dates follow the federation calendar.",
+  "@openRoundNoSeason": {
+    "description": "openRoundNoSeason"
+  },
+  "openRoundSeasonInfo": "{from} – {to} · best {best} weeks count",
+  "@openRoundSeasonInfo": {
+    "description": "openRoundSeasonInfo",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "best": {
+        "type": "int"
+      }
+    }
+  },
+  "openRoundWeeks": "weeks: {n}",
+  "@openRoundWeeks": {
+    "description": "openRoundWeeks",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "openRoundError": "Couldn't load the table. Check the internet.",
+  "@openRoundError": {
+    "description": "openRoundError"
+  },
+  "regionCupTitle": "Regions cup",
+  "@regionCupTitle": {
+    "description": "regionCupTitle"
+  },
+  "regionCupHint": "A region's points are its archers' open round entries in the month: one archer in one week gives one point. «Top 5» is the average best result of the five best, for reference.",
+  "@regionCupHint": {
+    "description": "regionCupHint"
+  },
+  "regionCupPoints": "Points",
+  "@regionCupPoints": {
+    "description": "Column"
+  },
+  "regionCupPeople": "Archers",
+  "@regionCupPeople": {
+    "description": "Column"
+  },
+  "regionCupTop5": "Top 5",
+  "@regionCupTop5": {
+    "description": "Column"
+  },
+  "regionCupEmpty": "No entries this month yet",
+  "@regionCupEmpty": {
+    "description": "regionCupEmpty"
+  },
+  "clubRegion": "Region",
+  "@clubRegion": {
+    "description": "clubRegion"
+  },
+  "clubRegionNotSet": "Not set — needed for the regions cup",
+  "@clubRegionNotSet": {
+    "description": "clubRegionNotSet"
+  },
+  "regionName": "{code, select, astana{Astana} almaty{Almaty} shymkent{Shymkent} abai{Abai Region} akmola{Akmola Region} aktobe{Aktobe Region} almaty_region{Almaty Region} atyrau{Atyrau Region} east_kz{East Kazakhstan Region} zhambyl{Zhambyl Region} zhetisu{Zhetisu Region} west_kz{West Kazakhstan Region} karaganda{Karaganda Region} kostanay{Kostanay Region} kyzylorda{Kyzylorda Region} mangystau{Mangystau Region} pavlodar{Pavlodar Region} north_kz{North Kazakhstan Region} turkistan{Turkistan Region} ulytau{Ulytau Region} other{—}}",
+  "@regionName": {
+    "description": "Region of Kazakhstan by code",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "trustSelf": "Self-recorded",
+  "@trustSelf": {
+    "description": "Trust level"
+  },
+  "trustClub": "Recorded in club",
+  "@trustClub": {
+    "description": "Trust level"
+  },
+  "trustOfficial": "Official tournament",
+  "@trustOfficial": {
+    "description": "Trust level"
   }
 }

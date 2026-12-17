@@ -2835,4 +2835,180 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String homeEventOn(String when, String title) {
     return '$when · $title';
   }
+
+  @override
+  String get openRoundTitle => 'Открытый тур';
+
+  @override
+  String get openRoundWeekTitle => 'Открытый тур недели';
+
+  @override
+  String get openRoundFormat => 'Жамбы · 30 м · 5×5';
+
+  @override
+  String get openRoundRules =>
+      'Каждую неделю все клубы стреляют один и тот же раунд на общей доске. В зачёт идёт первая попытка недели, если на доске не меньше трёх членов клуба с полными сериями.';
+
+  @override
+  String get openRoundSetupHint =>
+      'Формат стандартный и не меняется. Гости стреляют вместе со всеми, но в таблицу не попадают.';
+
+  @override
+  String openRoundDaysLeft(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Осталось $n дня',
+      many: 'Осталось $n дней',
+      few: 'Осталось $n дня',
+      one: 'Остался $n день',
+      zero: 'Последний день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get openRoundClubShot => 'Твой клуб уже стрелял на этой неделе';
+
+  @override
+  String get openRoundClubNotYet => 'Твой клуб ещё не стрелял';
+
+  @override
+  String openRoundMine(int hits, int place, int of) {
+    return '$hits из 25 · $place-е место из $of';
+  }
+
+  @override
+  String openRoundMineNotCounted(int hits) {
+    return '$hits из 25 · не в зачёте';
+  }
+
+  @override
+  String get openRoundReasonNotFinished => 'Доска ещё не завершена';
+
+  @override
+  String get openRoundReasonNotFull => 'Записаны не все 5 серий';
+
+  @override
+  String get openRoundReasonFewWitnesses =>
+      'На доске меньше трёх полных результатов членов клуба';
+
+  @override
+  String get openRoundReasonExcluded => 'Результат снят оператором';
+
+  @override
+  String get openRoundReasonNoSex =>
+      'Укажи пол в профиле, чтобы попасть в таблицу';
+
+  @override
+  String get openRoundToProfile => 'Открыть профиль';
+
+  @override
+  String get openRoundWeek => 'Неделя';
+
+  @override
+  String get openRoundSeason => 'Сезон';
+
+  @override
+  String get openRoundMen => 'Мужчины';
+
+  @override
+  String get openRoundWomen => 'Женщины';
+
+  @override
+  String openRoundWeekOf(String from, String to) {
+    return '$from — $to';
+  }
+
+  @override
+  String get openRoundPrevWeek => 'Прошлая неделя';
+
+  @override
+  String get openRoundNextWeek => 'Следующая неделя';
+
+  @override
+  String get openRoundEmpty => 'Засчитанных результатов пока нет';
+
+  @override
+  String get openRoundHiddenName => 'Участник';
+
+  @override
+  String get openRoundNoSeason =>
+      'Сезон ещё не объявлен. Даты сезона совпадают с календарём федерации.';
+
+  @override
+  String openRoundSeasonInfo(String from, String to, int best) {
+    return '$from — $to · в зачёт $best лучших недель';
+  }
+
+  @override
+  String openRoundWeeks(int n) {
+    return 'недель: $n';
+  }
+
+  @override
+  String get openRoundError =>
+      'Не удалось загрузить таблицу. Проверь интернет.';
+
+  @override
+  String get regionCupTitle => 'Кубок областей';
+
+  @override
+  String get regionCupHint =>
+      'Очки области — число участий её лучников в открытом туре за месяц: один лучник за одну неделю даёт одно очко. «Топ-5» — средний лучший результат пяти лучших, справочно.';
+
+  @override
+  String get regionCupPoints => 'Очки';
+
+  @override
+  String get regionCupPeople => 'Лучников';
+
+  @override
+  String get regionCupTop5 => 'Топ-5';
+
+  @override
+  String get regionCupEmpty => 'В этом месяце участий пока нет';
+
+  @override
+  String get clubRegion => 'Область';
+
+  @override
+  String get clubRegionNotSet => 'Не указана — нужна для кубка областей';
+
+  @override
+  String regionName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'astana': 'Астана',
+      'almaty': 'Алматы',
+      'shymkent': 'Шымкент',
+      'abai': 'Абайская область',
+      'akmola': 'Акмолинская область',
+      'aktobe': 'Актюбинская область',
+      'almaty_region': 'Алматинская область',
+      'atyrau': 'Атырауская область',
+      'east_kz': 'Восточно-Казахстанская область',
+      'zhambyl': 'Жамбылская область',
+      'zhetisu': 'Область Жетісу',
+      'west_kz': 'Западно-Казахстанская область',
+      'karaganda': 'Карагандинская область',
+      'kostanay': 'Костанайская область',
+      'kyzylorda': 'Кызылординская область',
+      'mangystau': 'Мангистауская область',
+      'pavlodar': 'Павлодарская область',
+      'north_kz': 'Северо-Казахстанская область',
+      'turkistan': 'Туркестанская область',
+      'ulytau': 'Область Ұлытау',
+      'other': '—',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get trustSelf => 'Записал сам';
+
+  @override
+  String get trustClub => 'Записано в клубе';
+
+  @override
+  String get trustOfficial => 'Официальный турнир';
 }
