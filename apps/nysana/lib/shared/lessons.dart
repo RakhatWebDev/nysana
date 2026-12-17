@@ -1,5 +1,5 @@
 // «Уроки»: video lessons in Kazakh and Russian that the operator adds in
-// the admin (migration 20270105000100_lessons.sql). The video lives on
+// the admin (migration 20270106000100_lessons.sql). The video lives on
 // YouTube, Instagram or TikTok; the app keeps the link and opens it there.
 
 import 'package:flutter/foundation.dart';

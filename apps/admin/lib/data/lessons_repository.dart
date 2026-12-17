@@ -1,5 +1,5 @@
 // «Уроки» for the operator: the operator functions of migration
-// 20270105000100_lessons.sql — video lessons in Kazakh and Russian, their
+// 20270106000100_lessons.sql — video lessons in Kazakh and Russian, their
 // order inside a topic, and how often the app opened each one.
 
 import 'package:flutter/foundation.dart';
