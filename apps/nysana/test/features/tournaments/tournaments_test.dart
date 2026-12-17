@@ -155,6 +155,37 @@ void main() {
     expect(find.textContaining('каждые 30 секунд'), findsNothing);
   });
 
+  testWidgets('a prize won in the draw shows on «Я в турнире»', (tester) async {
+    final data = sampleTournament(finished: true);
+    final repo = FakeCompetitionsRepository(
+      tournaments: [data],
+      own: sampleOwnEntries,
+      prizesOf: {
+        '': [
+          OwnPrize(
+            tournamentId: data.tournament.id,
+            prize: 'Кепка',
+            drawnAt: DateTime.utc(2027, 1, 29, 7),
+          ),
+          OwnPrize(
+            tournamentId: 'other',
+            prize: 'Колчан',
+            drawnAt: DateTime.utc(2027, 1, 29, 8),
+          ),
+        ],
+      },
+    );
+    await pumpApp(
+      tester,
+      id: _athlete(),
+      competitions: repo,
+      location: '/tournaments/$_slug/me',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Вы выиграли в розыгрыше: Кепка'), findsOneWidget);
+    expect(find.textContaining('Колчан'), findsNothing);
+  });
+
   testWidgets('the tournament page opens on the results once there are '
       'places', (tester) async {
     final repo = FakeCompetitionsRepository(

@@ -112,6 +112,27 @@ class _MyTournamentScreenState extends ConsumerState<MyTournamentScreen>
                     ),
                   ),
                   const SizedBox(height: NysanaSpacing.md),
+                  for (final prize
+                      in ref.watch(prizesProvider(personId)).value ??
+                          const <OwnPrize>[])
+                    if (prize.tournamentId == data.tournament.id)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: NysanaSpacing.md,
+                        ),
+                        child: Card(
+                          key: ValueKey('prize-${prize.drawnAt}'),
+                          color: theme.colorScheme.secondaryContainer,
+                          child: ListTile(
+                            leading: const Icon(Icons.card_giftcard),
+                            title: Text(
+                              personId == null
+                                  ? c.competitionsMePrizeWon(prize.prize)
+                                  : c.competitionsWardPrizeWon(prize.prize),
+                            ),
+                          ),
+                        ),
+                      ),
                   for (final p in my) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: NysanaSpacing.md),

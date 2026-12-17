@@ -1061,5 +1061,23 @@
   "competitionsScoreboardShootoff": "Won in a shoot-off",
   "@competitionsScoreboardShootoff": {
     "description": "Under the scoreboard plate of a match won in a shoot-off."
+  },
+  "competitionsMePrizeWon": "You won in the prize draw: {prize}",
+  "competitionsWardPrizeWon": "Prize draw win: {prize}",
+  "@competitionsMePrizeWon": {
+    "description": "«Я в турнире»: a prize from the tournament draw (T54).",
+    "placeholders": {
+      "prize": {
+        "type": "String"
+      }
+    }
+  },
+  "@competitionsWardPrizeWon": {
+    "description": "«Я в турнире»: a prize from the tournament draw (T54).",
+    "placeholders": {
+      "prize": {
+        "type": "String"
+      }
+    }
   }
 }

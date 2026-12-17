@@ -503,5 +503,21 @@
   "mediaPlatesAll": "Барлық сайыстар",
   "mediaPlatesNone": "Жартылай финалдан бастап сайыстар әлі жоқ",
   "mediaPlatesDownload": "Таблоны жүктеу (ZIP)",
-  "mediaPlatesObs": "OBS сілтемесін көшіру"
+  "mediaPlatesObs": "OBS сілтемесін көшіру",
+  "opErrorPrizePoolEmpty": "Ұтыс ойнайтын ешкім жоқ: профилін алғандардың бәрі ұтып қойды.",
+  "opErrorInvalidPrize": "Сыйлық атауын жазыңыз (100 таңбаға дейін).",
+  "setupTabPrizes": "Ұтыс",
+  "prizeIntro": "Турнирдің Nysana профилін алған (QR арқылы кірген) садақшылары қатысады. Жеңімпазды сервер таңдап, жазып қояды. Ұтқан адам қайта қатыспайды.",
+  "prizeWholeTournament": "Бүкіл турнир",
+  "prizePool": "Барабанда: {eligible}. Қатысушылар {participants}, профилімен {owned}.",
+  "prizeName": "Сыйлық",
+  "prizeDraw": "Ұтыс ойнау",
+  "prizeHistory": "Ойналды",
+  "prizeNone": "Әлі ештеңе ойналған жоқ",
+  "prizeShow": "Экранға",
+  "prizeNotHanded": "Тапсырылмады",
+  "prizeNotHandedConfirm": "«Тапсырылмады» деп белгілейміз бе? Бұл адам енді қатыспайды, сыйлықты қайта ойнауға болады.",
+  "prizeCancel": "Болдырмау",
+  "prizeWinner": "Жеңімпаз",
+  "prizeClose": "Жабу"
 }

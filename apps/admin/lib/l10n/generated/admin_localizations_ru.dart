@@ -1809,4 +1809,57 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get mediaPlatesObs => 'Скопировать ссылку для OBS';
+
+  @override
+  String get opErrorPrizePoolEmpty =>
+      'Разыгрывать не среди кого: все, кто забрал профиль, уже выиграли.';
+
+  @override
+  String get opErrorInvalidPrize => 'Напиши название приза (до 100 знаков).';
+
+  @override
+  String get setupTabPrizes => 'Розыгрыш';
+
+  @override
+  String get prizeIntro =>
+      'Участвуют лучники турнира, которые забрали профиль Nysana (вошли по QR). Победителя выбирает сервер и записывает. Кто выиграл, повторно не участвует.';
+
+  @override
+  String get prizeWholeTournament => 'Весь турнир';
+
+  @override
+  String prizePool(int eligible, int participants, int owned) {
+    return 'В барабане: $eligible. Участников $participants, с профилем $owned.';
+  }
+
+  @override
+  String get prizeName => 'Приз';
+
+  @override
+  String get prizeDraw => 'Разыграть';
+
+  @override
+  String get prizeHistory => 'Разыграно';
+
+  @override
+  String get prizeNone => 'Ещё ничего не разыграли';
+
+  @override
+  String get prizeShow => 'На экран';
+
+  @override
+  String get prizeNotHanded => 'Не вручён';
+
+  @override
+  String get prizeNotHandedConfirm =>
+      'Отметить «не вручён»? Этот человек больше не участвует, приз можно разыграть заново.';
+
+  @override
+  String get prizeCancel => 'Отмена';
+
+  @override
+  String get prizeWinner => 'Победитель';
+
+  @override
+  String get prizeClose => 'Закрыть';
 }

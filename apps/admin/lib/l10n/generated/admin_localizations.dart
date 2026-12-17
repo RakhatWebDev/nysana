@@ -3123,6 +3123,102 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Copy the OBS link'**
   String get mediaPlatesObs;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody left to draw: everyone with a claimed profile has already won.'**
+  String get opErrorPrizePoolEmpty;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the prize name (up to 100 characters).'**
+  String get opErrorInvalidPrize;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Prize draw'**
+  String get setupTabPrizes;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Archers of the tournament who claimed their Nysana profile (signed in by QR) take part. The server picks the winner and records it. A winner does not take part again.'**
+  String get prizeIntro;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Whole tournament'**
+  String get prizeWholeTournament;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'In the drum: {eligible}. Athletes {participants}, with a profile {owned}.'**
+  String prizePool(int eligible, int participants, int owned);
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Prize'**
+  String get prizeName;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get prizeDraw;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Drawn'**
+  String get prizeHistory;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing drawn yet'**
+  String get prizeNone;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'On screen'**
+  String get prizeShow;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Not handed'**
+  String get prizeNotHanded;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as not handed? This person stays out of the drum; the prize can be drawn again.'**
+  String get prizeNotHandedConfirm;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get prizeCancel;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Winner'**
+  String get prizeWinner;
+
+  /// Tournament «Розыгрыш» tab (prize draw, T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get prizeClose;
 }
 
 class _AdminLocalizationsDelegate

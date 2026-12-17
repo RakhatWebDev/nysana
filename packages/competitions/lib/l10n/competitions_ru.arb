@@ -169,5 +169,7 @@
   "competitionsVideoResults": "Результаты турнира: {url}",
   "competitionsVideoMatchLink": "Карточка матча: {url}",
   "competitionsVideoFooter": "Nysana Live: турниры по традиционной стрельбе из лука, результаты и видео.",
-  "competitionsScoreboardShootoff": "Победа в перестрелке"
+  "competitionsScoreboardShootoff": "Победа в перестрелке",
+  "competitionsMePrizeWon": "Вы выиграли в розыгрыше: {prize}",
+  "competitionsWardPrizeWon": "Выигрыш в розыгрыше: {prize}"
 }

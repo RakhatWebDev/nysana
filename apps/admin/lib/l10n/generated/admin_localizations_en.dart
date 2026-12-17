@@ -1817,4 +1817,58 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get mediaPlatesObs => 'Copy the OBS link';
+
+  @override
+  String get opErrorPrizePoolEmpty =>
+      'Nobody left to draw: everyone with a claimed profile has already won.';
+
+  @override
+  String get opErrorInvalidPrize =>
+      'Enter the prize name (up to 100 characters).';
+
+  @override
+  String get setupTabPrizes => 'Prize draw';
+
+  @override
+  String get prizeIntro =>
+      'Archers of the tournament who claimed their Nysana profile (signed in by QR) take part. The server picks the winner and records it. A winner does not take part again.';
+
+  @override
+  String get prizeWholeTournament => 'Whole tournament';
+
+  @override
+  String prizePool(int eligible, int participants, int owned) {
+    return 'In the drum: $eligible. Athletes $participants, with a profile $owned.';
+  }
+
+  @override
+  String get prizeName => 'Prize';
+
+  @override
+  String get prizeDraw => 'Draw';
+
+  @override
+  String get prizeHistory => 'Drawn';
+
+  @override
+  String get prizeNone => 'Nothing drawn yet';
+
+  @override
+  String get prizeShow => 'On screen';
+
+  @override
+  String get prizeNotHanded => 'Not handed';
+
+  @override
+  String get prizeNotHandedConfirm =>
+      'Mark as not handed? This person stays out of the drum; the prize can be drawn again.';
+
+  @override
+  String get prizeCancel => 'Cancel';
+
+  @override
+  String get prizeWinner => 'Winner';
+
+  @override
+  String get prizeClose => 'Close';
 }

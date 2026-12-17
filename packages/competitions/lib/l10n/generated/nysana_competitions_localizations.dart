@@ -1134,6 +1134,18 @@ abstract class NysanaCompetitionsLocalizations {
   /// In en, this message translates to:
   /// **'Won in a shoot-off'**
   String get competitionsScoreboardShootoff;
+
+  /// «Я в турнире»: a prize from the tournament draw (T54).
+  ///
+  /// In en, this message translates to:
+  /// **'You won in the prize draw: {prize}'**
+  String competitionsMePrizeWon(String prize);
+
+  /// «Я в турнире»: a prize from the tournament draw (T54).
+  ///
+  /// In en, this message translates to:
+  /// **'Prize draw win: {prize}'**
+  String competitionsWardPrizeWon(String prize);
 }
 
 class _NysanaCompetitionsLocalizationsDelegate

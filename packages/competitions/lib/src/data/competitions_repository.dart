@@ -89,6 +89,10 @@ abstract interface class CompetitionsRepository {
 
   /// The predictors table of tournament [tournamentId]. Open to a guest.
   Future<List<PredictorRow>> predictorTable(String tournamentId);
+
+  /// Prizes the signed-in person, or a managed profile ([personId]), won
+  /// in tournament draws (handed ones only). Empty for a guest.
+  Future<List<OwnPrize>> prizes({String? personId});
 }
 
 /// A build without a server: nothing to show, never an error on the list.
@@ -104,6 +108,9 @@ final class UnconfiguredCompetitionsRepository
 
   @override
   Future<List<OwnEntry>> ownEntries({String? personId}) async => const [];
+
+  @override
+  Future<List<OwnPrize>> prizes({String? personId}) async => const [];
 
   @override
   Future<List<Trophy>> trophies({String? personId}) async => const [];

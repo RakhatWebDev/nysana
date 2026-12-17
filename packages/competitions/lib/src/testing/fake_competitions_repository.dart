@@ -11,6 +11,7 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
     this.own = const [],
     this.wards = const {},
     this.trophiesOf = const {},
+    this.prizesOf = const {},
     this.previews = const {},
     this.records = CountryRecords.empty,
     this.recordHolders = const {},
@@ -35,6 +36,9 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   /// What [trophies] and [publicTrophies] return: by person id, `''` for
   /// the signed-in person, `'#<number>'` for a public page.
   Map<String, List<Trophy>> trophiesOf;
+
+  /// What [prizes] returns, by person id (`''` — the signed-in person).
+  Map<String, List<OwnPrize>> prizesOf;
 
   /// What [matchPreview] returns, by match id (none: empty).
   Map<String, MatchPreview> previews;
@@ -89,6 +93,12 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
     if (error != null) throw error!;
     if (personId == null) return own;
     return wards[personId] ?? const [];
+  }
+
+  @override
+  Future<List<OwnPrize>> prizes({String? personId}) async {
+    if (error != null) throw error!;
+    return prizesOf[personId ?? ''] ?? const [];
   }
 
   @override

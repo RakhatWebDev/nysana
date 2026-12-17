@@ -690,4 +690,14 @@ class NysanaCompetitionsLocalizationsRu
 
   @override
   String get competitionsScoreboardShootoff => 'Победа в перестрелке';
+
+  @override
+  String competitionsMePrizeWon(String prize) {
+    return 'Вы выиграли в розыгрыше: $prize';
+  }
+
+  @override
+  String competitionsWardPrizeWon(String prize) {
+    return 'Выигрыш в розыгрыше: $prize';
+  }
 }

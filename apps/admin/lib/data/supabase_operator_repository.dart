@@ -257,6 +257,10 @@ const _raised = <String, OpError>{
   'bad_role': OpError.badRole,
   'judge_scope_required': OpError.judgeScopeRequired,
   'not_found': OpError.notFound,
+  'unknown_competition': OpError.notFound,
+  'unknown_draw': OpError.notFound,
+  'prize_pool_empty': OpError.prizePoolEmpty,
+  'invalid_prize': OpError.invalidPrize,
 };
 
 /// The file row a list import failed on: the server puts it in `detail`.

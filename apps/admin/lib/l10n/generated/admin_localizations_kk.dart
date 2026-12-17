@@ -1808,4 +1808,58 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get mediaPlatesObs => 'OBS сілтемесін көшіру';
+
+  @override
+  String get opErrorPrizePoolEmpty =>
+      'Ұтыс ойнайтын ешкім жоқ: профилін алғандардың бәрі ұтып қойды.';
+
+  @override
+  String get opErrorInvalidPrize =>
+      'Сыйлық атауын жазыңыз (100 таңбаға дейін).';
+
+  @override
+  String get setupTabPrizes => 'Ұтыс';
+
+  @override
+  String get prizeIntro =>
+      'Турнирдің Nysana профилін алған (QR арқылы кірген) садақшылары қатысады. Жеңімпазды сервер таңдап, жазып қояды. Ұтқан адам қайта қатыспайды.';
+
+  @override
+  String get prizeWholeTournament => 'Бүкіл турнир';
+
+  @override
+  String prizePool(int eligible, int participants, int owned) {
+    return 'Барабанда: $eligible. Қатысушылар $participants, профилімен $owned.';
+  }
+
+  @override
+  String get prizeName => 'Сыйлық';
+
+  @override
+  String get prizeDraw => 'Ұтыс ойнау';
+
+  @override
+  String get prizeHistory => 'Ойналды';
+
+  @override
+  String get prizeNone => 'Әлі ештеңе ойналған жоқ';
+
+  @override
+  String get prizeShow => 'Экранға';
+
+  @override
+  String get prizeNotHanded => 'Тапсырылмады';
+
+  @override
+  String get prizeNotHandedConfirm =>
+      '«Тапсырылмады» деп белгілейміз бе? Бұл адам енді қатыспайды, сыйлықты қайта ойнауға болады.';
+
+  @override
+  String get prizeCancel => 'Болдырмау';
+
+  @override
+  String get prizeWinner => 'Жеңімпаз';
+
+  @override
+  String get prizeClose => 'Жабу';
 }

@@ -1964,5 +1964,80 @@
   "mediaPlatesObs": "Copy the OBS link",
   "@mediaPlatesObs": {
     "description": "Tournament «Медиа» tab, scoreboard plates (T53)."
+  },
+  "opErrorPrizePoolEmpty": "Nobody left to draw: everyone with a claimed profile has already won.",
+  "@opErrorPrizePoolEmpty": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "opErrorInvalidPrize": "Enter the prize name (up to 100 characters).",
+  "@opErrorInvalidPrize": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "setupTabPrizes": "Prize draw",
+  "@setupTabPrizes": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeIntro": "Archers of the tournament who claimed their Nysana profile (signed in by QR) take part. The server picks the winner and records it. A winner does not take part again.",
+  "@prizeIntro": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeWholeTournament": "Whole tournament",
+  "@prizeWholeTournament": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizePool": "In the drum: {eligible}. Athletes {participants}, with a profile {owned}.",
+  "@prizePool": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54).",
+    "placeholders": {
+      "eligible": {
+        "type": "int"
+      },
+      "participants": {
+        "type": "int"
+      },
+      "owned": {
+        "type": "int"
+      }
+    }
+  },
+  "prizeName": "Prize",
+  "@prizeName": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeDraw": "Draw",
+  "@prizeDraw": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeHistory": "Drawn",
+  "@prizeHistory": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeNone": "Nothing drawn yet",
+  "@prizeNone": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeShow": "On screen",
+  "@prizeShow": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeNotHanded": "Not handed",
+  "@prizeNotHanded": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeNotHandedConfirm": "Mark as not handed? This person stays out of the drum; the prize can be drawn again.",
+  "@prizeNotHandedConfirm": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeCancel": "Cancel",
+  "@prizeCancel": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeWinner": "Winner",
+  "@prizeWinner": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
+  },
+  "prizeClose": "Close",
+  "@prizeClose": {
+    "description": "Tournament «Розыгрыш» tab (prize draw, T54)."
   }
 }
