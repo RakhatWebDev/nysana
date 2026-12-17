@@ -1597,6 +1597,119 @@ class AdminLocalizationsRu extends AdminLocalizations {
   }
 
   @override
+  String get navLessons => 'Уроки';
+
+  @override
+  String get lessonsTitle => 'Уроки';
+
+  @override
+  String get lessonsIntro =>
+      'Видеоуроки для приложения. Само видео лежит на YouTube, Instagram или TikTok, здесь только ссылка на казахском и/или русском. Скрытый урок в приложении не виден. «Открыли» — сколько раз урок открывали за 30 дней (анонимно).';
+
+  @override
+  String get lessonsEmpty => 'Уроков пока нет';
+
+  @override
+  String get lessonAdd => 'Добавить урок';
+
+  @override
+  String get lessonEdit => 'Урок';
+
+  @override
+  String get lessonTopicLabel => 'Тема';
+
+  @override
+  String lessonTopic(String topic) {
+    String _temp0 = intl.Intl.selectLogic(topic, {
+      'beginner': 'Для новичков',
+      'technique': 'Техника',
+      'gear': 'Снаряжение',
+      'rules': 'Правила дисциплин',
+      'other': 'Другое',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get lessonTitleKk => 'Название на казахском';
+
+  @override
+  String get lessonTitleRu => 'Название на русском';
+
+  @override
+  String get lessonDescriptionKk => 'Описание на казахском';
+
+  @override
+  String get lessonDescriptionRu => 'Описание на русском';
+
+  @override
+  String get lessonUrlKk => 'Ссылка на видео на казахском';
+
+  @override
+  String get lessonUrlRu => 'Ссылка на видео на русском';
+
+  @override
+  String get lessonUrlHint =>
+      'Хотя бы одна ссылка: https://youtu.be/…, youtube.com, instagram.com или tiktok.com';
+
+  @override
+  String get lessonMinutesLabel => 'Длительность, минут (необязательно)';
+
+  @override
+  String get lessonShownInApp => 'Показывать в приложении';
+
+  @override
+  String get lessonSave => 'Сохранить';
+
+  @override
+  String get lessonDelete => 'Удалить';
+
+  @override
+  String get lessonDeleteConfirm => 'Удалить урок?';
+
+  @override
+  String get lessonUp => 'Выше';
+
+  @override
+  String get lessonDown => 'Ниже';
+
+  @override
+  String get lessonShown => 'Виден';
+
+  @override
+  String get lessonHidden => 'Скрыт';
+
+  @override
+  String get lessonHasKk => 'kk';
+
+  @override
+  String get lessonHasRu => 'ru';
+
+  @override
+  String lessonMinutes(int count) {
+    return '$count мин';
+  }
+
+  @override
+  String lessonOpens(int count) {
+    return 'Открыли: $count';
+  }
+
+  @override
+  String lessonError(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'lesson_url':
+          'Ссылка: только https с YouTube, Instagram или TikTok, хотя бы одна',
+      'lesson_invalid':
+          'Нужны тема и название хотя бы на одном языке; длительность 1–600 минут',
+      'unknown_lesson': 'Урока уже нет',
+      'not_authorized': 'Нет прав оператора',
+      'other': 'Не получилось, проверь связь',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get setupTabMedia => 'Медиа';
 
   @override

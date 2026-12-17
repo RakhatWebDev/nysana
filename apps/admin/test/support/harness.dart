@@ -9,6 +9,7 @@ import 'package:nysana_admin/app/app.dart';
 import 'package:nysana_admin/app/router.dart';
 import 'package:nysana_admin/data/console_repository.dart';
 import 'package:nysana_admin/data/media_repository.dart';
+import 'package:nysana_admin/data/lessons_repository.dart';
 import 'package:nysana_admin/data/open_round_repository.dart';
 import 'package:nysana_admin/data/operator_repository.dart';
 import 'package:nysana_admin/data/operator_types.dart';
@@ -22,6 +23,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_console_repository.dart';
+import 'fake_lessons_admin.dart';
 import 'fake_open_round_admin.dart';
 import 'fake_operator_repository.dart';
 import 'fake_participant_lists.dart';
@@ -54,6 +56,7 @@ Future<GoRouter> pumpAdmin(
   PilotRepository? pilot,
   OpenRoundAdminRepository? openRound,
   MediaRepository? media,
+  LessonsAdminRepository? lessons,
   bool settle = true,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -91,6 +94,9 @@ Future<GoRouter> pumpAdmin(
           openRound ?? FakeOpenRoundAdminRepository(),
         ),
         if (media != null) mediaRepositoryProvider.overrideWithValue(media),
+        lessonsAdminRepositoryProvider.overrideWithValue(
+          lessons ?? FakeLessonsAdminRepository(),
+        ),
         routerProvider.overrideWith((ref) {
           router = createRouter(initialLocation: location);
           ref.onDispose(router.dispose);

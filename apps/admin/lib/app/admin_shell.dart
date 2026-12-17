@@ -81,7 +81,9 @@ class _Console extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AdminLocalizations.of(context);
-    final selected = location.startsWith('/pilot')
+    final selected = location.startsWith('/lessons')
+        ? 6
+        : location.startsWith('/pilot')
         ? 5
         : location.startsWith('/console')
         ? 4
@@ -135,6 +137,7 @@ class _Console extends ConsumerWidget {
                 '/tournaments',
                 '/console',
                 '/pilot',
+                '/lessons',
               ][i],
             ),
             destinations: [
@@ -179,6 +182,11 @@ class _Console extends ConsumerWidget {
                   child: const Icon(Icons.feedback),
                 ),
                 label: Text(l10n.navPilot),
+              ),
+              NavigationRailDestination(
+                icon: const Icon(Icons.ondemand_video_outlined),
+                selectedIcon: const Icon(Icons.ondemand_video),
+                label: Text(l10n.navLessons),
               ),
             ],
           ),

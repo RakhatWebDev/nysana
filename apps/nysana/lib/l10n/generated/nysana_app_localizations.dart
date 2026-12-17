@@ -5309,6 +5309,78 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'official tournament'**
   String get recordTrustOfficial;
+
+  /// No description provided for @lessonsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get lessonsTitle;
+
+  /// No description provided for @lessonsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Video lessons in Kazakh and Russian'**
+  String get lessonsHint;
+
+  /// No description provided for @lessonsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons yet'**
+  String get lessonsEmpty;
+
+  /// No description provided for @lessonsTopicBeginner.
+  ///
+  /// In en, this message translates to:
+  /// **'For beginners'**
+  String get lessonsTopicBeginner;
+
+  /// No description provided for @lessonsTopicTechnique.
+  ///
+  /// In en, this message translates to:
+  /// **'Technique'**
+  String get lessonsTopicTechnique;
+
+  /// No description provided for @lessonsTopicGear.
+  ///
+  /// In en, this message translates to:
+  /// **'Gear'**
+  String get lessonsTopicGear;
+
+  /// No description provided for @lessonsTopicRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Discipline rules'**
+  String get lessonsTopicRules;
+
+  /// No description provided for @lessonsTopicOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get lessonsTopicOther;
+
+  /// Length of a video lesson in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String lessonsMinutes(int count);
+
+  /// No description provided for @lessonsVideoKk.
+  ///
+  /// In en, this message translates to:
+  /// **'Video in Kazakh'**
+  String get lessonsVideoKk;
+
+  /// No description provided for @lessonsVideoRu.
+  ///
+  /// In en, this message translates to:
+  /// **'Video in Russian'**
+  String get lessonsVideoRu;
+
+  /// No description provided for @lessonsOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the video'**
+  String get lessonsOpenFailed;
 }
 
 class _NysanaAppLocalizationsDelegate
