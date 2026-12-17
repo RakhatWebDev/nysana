@@ -2,7 +2,7 @@ begin;
 \ir _support/helpers.psql
 select plan(25);
 
--- Расписание клуба (20261223000100): правят руководитель и ведущий, читают
+-- Расписание клуба (20261227000100): правят руководитель и ведущий, читают
 -- активные члены, отмена одного дня, «мои расписания» для напоминаний.
 create temp table w (k text primary key, v uuid) on commit drop;
 grant all on w to authenticated, anon;

@@ -7,6 +7,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../data/operator_repository.dart';
+import '../data/pilot_repository.dart';
 import '../data/providers.dart';
 import '../features/console/console_list_screen.dart';
 import '../features/auth/denied_screen.dart';
@@ -80,7 +81,9 @@ class _Console extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AdminLocalizations.of(context);
-    final selected = location.startsWith('/console')
+    final selected = location.startsWith('/pilot')
+        ? 5
+        : location.startsWith('/console')
         ? 4
         : location.startsWith('/tournaments')
         ? 3
@@ -90,6 +93,7 @@ class _Console extends ConsumerWidget {
         ? 1
         : 0;
     final pending = ref.watch(pendingCountProvider).value;
+    final pilotOpen = ref.watch(pilotOpenCountProvider).value;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.appTitle),
@@ -130,6 +134,7 @@ class _Console extends ConsumerWidget {
                 '/lists',
                 '/tournaments',
                 '/console',
+                '/pilot',
               ][i],
             ),
             destinations: [
@@ -163,6 +168,17 @@ class _Console extends ConsumerWidget {
                 icon: const Icon(Icons.gavel_outlined),
                 selectedIcon: const Icon(Icons.gavel),
                 label: Text(l10n.navConsole),
+              ),
+              NavigationRailDestination(
+                icon: _PendingBadge(
+                  count: pilotOpen,
+                  child: const Icon(Icons.feedback_outlined),
+                ),
+                selectedIcon: _PendingBadge(
+                  count: pilotOpen,
+                  child: const Icon(Icons.feedback),
+                ),
+                label: Text(l10n.navPilot),
               ),
             ],
           ),

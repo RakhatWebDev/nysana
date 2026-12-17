@@ -12,6 +12,7 @@ import '../features/profile/me_screen.dart';
 import '../features/profile/nysana_no.dart';
 import '../features/profile/onboarding/find_self_screen.dart';
 import '../features/profile/public_person_screen.dart';
+import '../features/profile/report_screen.dart';
 import '../features/profile/sign_in_screen.dart';
 import '../features/profile/ward_screen.dart';
 import '../features/profile/wards_screen.dart';
@@ -189,6 +190,11 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                 GoRoute(
                   path: 'find',
                   builder: (_, _) => const FindSelfScreen(),
+                ),
+                // «Сообщить о проблеме» (pilot feedback).
+                GoRoute(
+                  path: 'report',
+                  builder: (_, _) => const ReportScreen(),
                 ),
                 GoRoute(
                   path: 'wards',

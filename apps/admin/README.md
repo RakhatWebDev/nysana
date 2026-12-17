@@ -18,6 +18,14 @@ again on every call.
   person's own consent, covers the whole merge tree, and an optional note
   records who asked.
 
+- **Пилот** — pilot feedback (spec
+  `docs/superpowers/specs/2026-12-17-pilot-prep-design.md`, part 1): the
+  archers' «Сообщить о проблеме» reports (new first, «Разобрано»,
+  screenshot on demand), crashes grouped by error, and the anonymous weekly
+  counter (installs that opened the app, finished a training, top screens).
+  Server: `supabase/migrations/20261222001400_pilot_feedback.sql`, tested by
+  `supabase/tests/pilot_feedback.test.sql`.
+
 Stage 2 adds the tournament builder to this app.
 
 ```
