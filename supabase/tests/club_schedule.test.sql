@@ -65,7 +65,7 @@ select is(pg_temp.err('head', format($$select public.club_schedule_save(%L, null
 
 select is(pg_temp.as_user('b', format($$select jsonb_array_length(public.club_schedule(%L)) as n$$, pg_temp.club())) ->> 'n',
   '2', 'a member reads the schedule');
-select is(pg_temp.as_user('b', format($$select public.club_schedule(%L) -> 0 ->> 'start_time' as t$$, pg_temp.club())) ->> 't',
+select is(pg_temp.as_user('b', format($$select public.club_schedule(%L) -> 0 ->> 'start_time' as hm$$, pg_temp.club())) ->> 'hm',
   '10:30', 'rows come ordered by time, as HH:MI');
 select is(pg_temp.err('x', format($$select public.club_schedule(%L)$$, pg_temp.club())),
   'club_not_found', 'a non-member cannot read the schedule');
