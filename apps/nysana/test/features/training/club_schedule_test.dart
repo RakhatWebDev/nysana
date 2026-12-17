@@ -41,7 +41,8 @@ final class _Reminders implements ReminderScheduler {
     required List<ReminderNotice> notices,
     required ({String id, String name}) channel,
   }) async {
-    expect(first, reminderIdBase);
+    // The weekly summary has its own id; only club reminders here.
+    if (first != reminderIdBase) return;
     replaced.add(notices);
   }
 

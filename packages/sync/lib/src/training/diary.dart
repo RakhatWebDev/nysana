@@ -15,6 +15,7 @@ import 'progress.dart';
 import 'routine.dart';
 import 'store.dart';
 import 'targets.dart';
+import 'week_summary.dart';
 
 part 'board_diary.dart';
 part 'club_comp_diary.dart';
@@ -642,6 +643,12 @@ final class TrainingDiary {
       filter: filter,
     );
   }
+
+  /// Недельная сводка недели, в которую попадает [at] (по умолчанию —
+  /// сейчас).
+  Future<WeekSummary> weekSummary({DateTime? at}) async => computeWeekSummary([
+    for (final s in await sessions()) s.view,
+  ], at: at ?? _clock.now());
 
   TrainingSessionView _assemble(
     TrainingRow s,

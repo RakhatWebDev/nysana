@@ -14,7 +14,7 @@
     {"id": "judge", "name": "Судья и движок турнира"}
   ],
   "screens": [
-    {"id": "home", "lane": "profile", "col": 1, "title": "Главная", "route": "/", "status": "stub", "shot": "g_home", "note": "Заглушка: одна строка текста. Что здесь будет, не решено (лента: мой турнир сегодня, последняя тренировка, клуб)."},
+    {"id": "home", "lane": "profile", "col": 1, "title": "Главная", "route": "/", "status": "built", "task": "T38", "shot": "m_home", "note": "«Сәлем, имя!»; без профиля — «Найди себя»; ближайшая тренировка клуба; «Эта неделя» (стрелы, % по мишени и дистанции против прошлой недели) → «Мой прогресс»; «Начать», «Повторить прошлую», «Общая доска». Новичку — «Записать первую тренировку» и «Вступить в клуб». Гостю — строка о приложении и «Войти». В понедельник в 9:00 телефон показывает сводку прошлой недели."},
     {"id": "me_guest", "lane": "profile", "col": 2, "title": "Профиль (гость)", "route": "/me", "status": "built", "shot": "g_me", "note": "Язык и тема доступны без входа."},
     {"id": "signin", "lane": "profile", "col": 3, "title": "Вход", "route": "/sign-in", "status": "built", "shot": "g_signin", "note": "Google или код на почту."},
     {"id": "signin_code", "lane": "profile", "col": 4, "title": "Код из письма", "route": "/sign-in", "kind": "state", "status": "built", "shot": "g_signin_code"},
@@ -101,6 +101,7 @@
   ],
   "edges": [
     ["launch", "home"], ["home", "tournaments", "вкладка"], ["home", "league", "вкладка"], ["home", "training", "вкладка"], ["home", "me_guest", "вкладка"],
+    ["home", "progress", "Эта неделя"], ["home", "club", "ближайшая тренировка"], ["home", "board_setup", "Общая доска"], ["home", "find_self", "без профиля"], ["home", "block_sheet", "Начать"],
     ["me_guest", "signin"], ["signin", "signin_code"], ["signin_code", "find_self", "первый вход"], ["signin_code", "me"], ["find_self", "me"],
     ["me", "edit"], ["me", "wards"], ["me", "public"], ["wards", "ward_new"], ["wards", "ward"], ["ward", "edit"], ["ward", "mytourn", "турнир подопечного"], ["ward", "handover", "18+"], ["handover", "claim", "сканирует"], ["me", "trophies"], ["me", "report", "Сообщить о проблеме"], ["me_guest", "report"],
     ["claim", "signin"], ["claim", "me"], ["notfound", "home"],

@@ -42,13 +42,6 @@ class TrainingProgressScreen extends ConsumerWidget {
   }
 }
 
-/// «Жамбы · 30 м», ««Орта Азия» · 40 м · С колена».
-String progressTitle(NysanaAppLocalizations l10n, ProgressKey k) => [
-  ?(disciplineName(l10n, k.targetKey) ?? k.label),
-  if (k.distanceM case final d?) distanceText(l10n, d),
-  if (k.stance case final s?) stanceName(l10n, s),
-].join(' · ');
-
 String _percent(double? p) => p == null ? '—' : '${p.round()} %';
 
 /// «↑ 4», «↓ 2», «→», «мало данных».

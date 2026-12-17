@@ -6,7 +6,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
-import 'progress_screen.dart' show progressTitle;
+import '../../shared/training_names.dart' show progressTitle;
 import 'training_providers.dart';
 
 // «Мой лук» (T26): bows, arrow sets, the tuning log and an honest

@@ -2199,6 +2199,80 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
       'An hour before a club training starts';
 
   @override
+  String homeHello(String name) {
+    return 'Hi, $name!';
+  }
+
+  @override
+  String get homeFirstTraining => 'Record your first training';
+
+  @override
+  String get homeFirstTrainingHint => 'Target, distance, hits. Half a minute.';
+
+  @override
+  String get homeJoinClub => 'Join a club';
+
+  @override
+  String get homeJoinClubHint => 'Scan the QR code of the club\'s head.';
+
+  @override
+  String homeClubToday(String time, String club) {
+    return 'Today $time · club training «$club»';
+  }
+
+  @override
+  String homeClubTomorrow(String time, String club) {
+    return 'Tomorrow $time · club training «$club»';
+  }
+
+  @override
+  String homeClubOn(String when, String club) {
+    return '$when · club training «$club»';
+  }
+
+  @override
+  String get homeWeek => 'This week';
+
+  @override
+  String get homeWeekEmpty => 'No arrows yet this week';
+
+  @override
+  String homeWeekLastWeek(String arrows) {
+    return 'last week $arrows';
+  }
+
+  @override
+  String homeWeekMatches(int wins, int losses) {
+    return 'Matches: won $wins, lost $losses';
+  }
+
+  @override
+  String homeWeekClubComp(String club) {
+    return 'Club competition · $club';
+  }
+
+  @override
+  String get homeRepeatLast => 'Repeat the last one';
+
+  @override
+  String get weeklySummaryChannel => 'Weekly summary';
+
+  @override
+  String get weeklySummaryTitle => 'Your week in Nysana';
+
+  @override
+  String weeklySummaryBody(String arrows) {
+    return 'Last week: $arrows';
+  }
+
+  @override
+  String get settingsWeeklySummary => 'Weekly summary';
+
+  @override
+  String get settingsWeeklySummaryHint =>
+      'Mondays at 9:00: arrows and hits of the week';
+
+  @override
   String get gearTitle => 'My gear';
 
   @override

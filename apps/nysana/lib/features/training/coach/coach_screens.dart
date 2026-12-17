@@ -10,7 +10,6 @@ import 'package:uuid/uuid.dart';
 
 import '../../../l10n/generated/nysana_app_localizations.dart';
 import '../drills.dart';
-import '../progress_screen.dart' show progressTitle;
 import '../training_providers.dart';
 import '../training_text.dart';
 import 'coach_providers.dart';
