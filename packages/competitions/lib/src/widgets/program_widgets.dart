@@ -149,11 +149,15 @@ class BracketView extends StatefulWidget {
     required this.rounds,
     required this.entries,
     this.own = const {},
+    this.onOpenMatch,
   });
 
   final List<BracketRound> rounds;
   final Map<String, EntryInfo> entries;
   final OwnEntries own;
+
+  /// Opens a match's card; null — matches are not tappable.
+  final ValueChanged<BracketMatch>? onOpenMatch;
 
   @override
   State<BracketView> createState() => _BracketViewState();
@@ -228,6 +232,9 @@ class _BracketViewState extends State<BracketView> {
               match: m,
               entries: widget.entries,
               own: widget.own,
+              onTap: widget.onOpenMatch == null
+                  ? null
+                  : () => widget.onOpenMatch!(m),
             ),
           ),
       ],
@@ -243,11 +250,15 @@ class MatchCard extends StatelessWidget {
     required this.entries,
     this.own = const {},
     this.title,
+    this.onTap,
   });
 
   final BracketMatch match;
   final Map<String, EntryInfo> entries;
   final OwnEntries own;
+
+  /// Opens the match card; null — not tappable.
+  final VoidCallback? onTap;
 
   /// Shown above the sides (e.g. the round's name).
   final String? title;
@@ -262,6 +273,7 @@ class MatchCard extends StatelessWidget {
         : null;
     return NysanaCard(
       key: ValueKey('match-${m.id}'),
+      onTap: onTap,
       padding: const EdgeInsets.all(NysanaSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

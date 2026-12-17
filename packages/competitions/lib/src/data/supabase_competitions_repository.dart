@@ -88,6 +88,7 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
         t.id,
         order: 'competition_id,entry_id',
       ),
+      _optionalRows('program_formats', {'p_tournament': t.id}),
     ]);
     return TournamentData(
       tournament: t,
@@ -97,6 +98,7 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
       standings: [for (final r in results[3]) StandingRow.fromJson(r)],
       matches: [for (final r in results[4]) BracketMatch.fromJson(r)],
       finalPlaces: [for (final r in results[5]) FinalPlace.fromJson(r)],
+      formats: [for (final r in results[6]) ProgramFormat.fromJson(r)],
       loadedAt: _clock(),
     );
   });
@@ -124,6 +126,29 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
     });
     return [for (final r in rows) Trophy.fromJson(r)];
   });
+
+  @override
+  Future<MatchPreview> matchPreview(String matchId) => _guard(() async {
+    final raw = await _client.rpc<Object?>(
+      'match_preview',
+      params: {'p_match': matchId},
+    );
+    return MatchPreview.fromJson(raw);
+  });
+
+  /// Like [_rpcRows], but a failure (e.g. a server without the function
+  /// yet) gives no rows: the page still shows everything else.
+  Future<List<Map<String, Object?>>> _optionalRows(
+    String fn,
+    Map<String, Object?> params,
+  ) async {
+    try {
+      return await _rpcRows(fn, params);
+    } catch (e, st) {
+      _onError?.call(e, st);
+      return const [];
+    }
+  }
 
   @override
   Future<CountryRecords> countryRecords() => _guard(() async {

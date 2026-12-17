@@ -614,6 +614,147 @@ final class Trophy {
   int get hashCode => Object.hash(kind, tournamentId, competitionId, place);
 }
 
+/// How a programme is shot (`program_formats`): ends and arrows of the
+/// qualification and of a bracket match, and the value of the best arrow.
+/// Any number may be unknown (null).
+@immutable
+final class ProgramFormat {
+  const ProgramFormat({
+    required this.competitionId,
+    this.qualEnds,
+    this.qualArrows,
+    this.matchRounds,
+    this.matchArrows,
+    this.arrowMax,
+  });
+
+  factory ProgramFormat.fromJson(Map<String, Object?> j) => ProgramFormat(
+    competitionId: j['competition_id']! as String,
+    qualEnds: (j['qual_ends'] as num?)?.toInt(),
+    qualArrows: (j['qual_arrows'] as num?)?.toInt(),
+    matchRounds: (j['match_rounds'] as num?)?.toInt(),
+    matchArrows: (j['match_arrows'] as num?)?.toInt(),
+    arrowMax: (j['arrow_max'] as num?)?.toInt(),
+  );
+
+  final String competitionId;
+  final int? qualEnds;
+  final int? qualArrows;
+  final int? matchRounds;
+  final int? matchArrows;
+  final int? arrowMax;
+
+  /// The best possible qualification total; null when unknown.
+  int? get qualMax => qualEnds == null || qualArrows == null || arrowMax == null
+      ? null
+      : qualEnds! * qualArrows! * arrowMax!;
+
+  /// The best possible total of one bracket round; null when unknown.
+  int? get roundMax =>
+      matchArrows == null || arrowMax == null ? null : matchArrows! * arrowMax!;
+
+  /// Arrows of one bracket round (for «N из M» texts).
+  int? get roundArrows => matchArrows;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProgramFormat &&
+      other.competitionId == competitionId &&
+      other.qualEnds == qualEnds &&
+      other.qualArrows == qualArrows &&
+      other.matchRounds == matchRounds &&
+      other.matchArrows == matchArrows &&
+      other.arrowMax == arrowMax;
+
+  @override
+  int get hashCode => Object.hash(
+    competitionId,
+    qualEnds,
+    qualArrows,
+    matchRounds,
+    matchArrows,
+    arrowMax,
+  );
+}
+
+/// The past meetings of a match's two athletes (`match_preview.h2h`).
+@immutable
+final class HeadToHead {
+  const HeadToHead({
+    this.played = 0,
+    this.won1 = 0,
+    this.won2 = 0,
+    this.lastTournamentSlug,
+    this.lastTournamentName = const LocalizedText({}),
+    this.lastStartsOn,
+    this.lastWinnerSide,
+  });
+
+  factory HeadToHead.fromJson(Object? json) {
+    if (json is! Map) return const HeadToHead();
+    final last = json['last'];
+    final l = last is Map ? last : const <String, Object?>{};
+    return HeadToHead(
+      played: (json['played'] as num?)?.toInt() ?? 0,
+      won1: (json['won1'] as num?)?.toInt() ?? 0,
+      won2: (json['won2'] as num?)?.toInt() ?? 0,
+      lastTournamentSlug: l['tournament_slug'] as String?,
+      lastTournamentName: LocalizedText.fromJson(l['tournament_name']),
+      lastStartsOn: l['starts_on'] is String
+          ? DateTime.parse(l['starts_on'] as String)
+          : null,
+      lastWinnerSide: (l['winner_side'] as num?)?.toInt(),
+    );
+  }
+
+  final int played;
+  final int won1;
+  final int won2;
+  final String? lastTournamentSlug;
+  final LocalizedText lastTournamentName;
+  final DateTime? lastStartsOn;
+
+  /// 1 or 2; null when unknown.
+  final int? lastWinnerSide;
+}
+
+/// What the server knows about a match's athletes beyond this tournament
+/// (`match_preview`): their trophies and their past meetings. Empty for a
+/// hidden name.
+@immutable
+final class MatchPreview {
+  const MatchPreview({
+    this.trophies1 = const [],
+    this.trophies2 = const [],
+    this.headToHead = const HeadToHead(),
+  });
+
+  factory MatchPreview.fromJson(Object? json) {
+    if (json is! Map) return const MatchPreview();
+    List<Trophy> trophies(Object? side) {
+      final raw = side is Map ? side['trophies'] : null;
+      return raw is List
+          ? [
+              for (final t in raw)
+                if (t is Map) Trophy.fromJson(t.cast<String, Object?>()),
+            ]
+          : const [];
+    }
+
+    return MatchPreview(
+      trophies1: trophies(json['side1']),
+      trophies2: trophies(json['side2']),
+      headToHead: HeadToHead.fromJson(json['h2h']),
+    );
+  }
+
+  final List<Trophy> trophies1;
+  final List<Trophy> trophies2;
+  final HeadToHead headToHead;
+
+  List<Trophy> trophiesOf(int side) => side == 1 ? trophies1 : trophies2;
+}
+
 /// Everything the tournament page shows, read in one go.
 @immutable
 final class TournamentData {
@@ -626,7 +767,9 @@ final class TournamentData {
     required List<BracketMatch> matches,
     required List<FinalPlace> finalPlaces,
     required this.loadedAt,
-  }) : programs = List.unmodifiable(programs),
+    List<ProgramFormat> formats = const [],
+  }) : formats = {for (final f in formats) f.competitionId: f},
+       programs = List.unmodifiable(programs),
        stages = List.unmodifiable(stages),
        entries = {for (final e in entries) e.id: e},
        standings = List.unmodifiable(standings),
@@ -645,6 +788,10 @@ final class TournamentData {
 
   /// When this snapshot was read (shown as «updated at»).
   final DateTime loadedAt;
+
+  /// How each programme is shot, by competition id; a programme may have
+  /// none (an older server, or no params).
+  final Map<String, ProgramFormat> formats;
 
   List<StageInfo> stagesOf(String competitionId) => [
     for (final s in stages)

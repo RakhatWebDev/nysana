@@ -56,6 +56,15 @@ final publicTrophiesProvider = FutureProvider.autoDispose
       name: 'publicTrophiesProvider',
     );
 
+/// Trophies and past meetings of a bracket match's athletes (the match
+/// card).
+final matchPreviewProvider = FutureProvider.autoDispose
+    .family<MatchPreview, String>(
+      (ref, matchId) =>
+          ref.watch(competitionsRepositoryProvider).matchPreview(matchId),
+      name: 'matchPreviewProvider',
+    );
+
 /// Country records (`/records`). Read afresh each time the screen opens.
 final countryRecordsProvider = FutureProvider.autoDispose<CountryRecords>(
   (ref) => ref.watch(competitionsRepositoryProvider).countryRecords(),

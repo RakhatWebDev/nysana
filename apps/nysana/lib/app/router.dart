@@ -18,6 +18,7 @@ import '../features/profile/report_screen.dart';
 import '../features/profile/sign_in_screen.dart';
 import '../features/profile/ward_screen.dart';
 import '../features/profile/wards_screen.dart';
+import '../features/tournaments/match_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
 import '../features/tournaments/records_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
@@ -55,8 +56,9 @@ import 'shell_scaffold.dart';
 ///   («Журнал», T31).
 /// * Outside the shell, without the bottom bar: `/sign-in`, `/p/:no`
 ///   (a person's public page by Nysana ID number), `/c/:code` (taking a
-///   profile with the claim code of an accreditation card) and `/records`
-///   (country records).
+///   profile with the claim code of an accreditation card), `/records`
+///   (country records) and `/match/:slug/:id` (a bracket match's card;
+///   `?big=1` — the commentator's mode).
 ///
 /// * Judge mode (T22), outside the shell: `/judge` («Судейство») and
 ///   `/judge/:assignment/:competition` («Мои мишени», with the bracket)
@@ -319,6 +321,15 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       ],
     ),
     GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+    // The match card; `?big=1` — the commentator's mode.
+    GoRoute(
+      path: '/match/:slug/:id',
+      builder: (_, state) => MatchScreen(
+        slug: state.pathParameters['slug']!,
+        matchId: state.pathParameters['id']!,
+        big: state.uri.queryParameters['big'] == '1',
+      ),
+    ),
     // «Рекорды Казахстана»: country records, open to a guest.
     GoRoute(path: '/records', builder: (_, _) => const RecordsScreen()),
     GoRoute(

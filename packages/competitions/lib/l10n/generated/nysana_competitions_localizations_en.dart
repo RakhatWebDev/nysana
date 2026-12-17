@@ -359,4 +359,143 @@ class NysanaCompetitionsLocalizationsEn
   String recordsTitleLine(String category, String result) {
     return '$category, $result';
   }
+
+  @override
+  String get competitionsMatchCardTitle => 'Match card';
+
+  @override
+  String get competitionsMatchCardNotFound => 'Match not found';
+
+  @override
+  String get competitionsMatchCardCommentator => 'Commentator mode';
+
+  @override
+  String competitionsMatchCardQual(int total, int rank, int count) {
+    return 'Qualification: $total, place $rank of $count';
+  }
+
+  @override
+  String competitionsMatchCardQualNoRank(int total) {
+    return 'Qualification: $total';
+  }
+
+  @override
+  String get competitionsMatchCardPath => 'Path in the bracket';
+
+  @override
+  String get competitionsMatchCardPathEmpty => 'First match in the bracket';
+
+  @override
+  String competitionsMatchCardAccuracy(int percent, int hits, int possible) {
+    return 'Accuracy $percent % ($hits of $possible)';
+  }
+
+  @override
+  String get competitionsMatchCardTrophies => 'Trophies';
+
+  @override
+  String get competitionsMatchCardHeadToHead => 'Head to head';
+
+  @override
+  String get competitionsMatchCardHeadToHeadNone => 'They have not met before';
+
+  @override
+  String competitionsMatchCardHeadToHeadLast(String tournament) {
+    return 'Last time: $tournament';
+  }
+
+  @override
+  String get competitionsMatchCardFacts => 'Facts';
+
+  @override
+  String get competitionsMatchCardVs => 'vs';
+
+  @override
+  String get competitionsMatchCardOpen => 'Match card';
+
+  @override
+  String get competitionsFactBestQualification => 'Best qualification score';
+
+  @override
+  String competitionsFactNoRoundLost(int count) {
+    return 'Rounds in the bracket without a loss: $count';
+  }
+
+  @override
+  String competitionsFactPerfectRounds(int count) {
+    return 'Perfect rounds: $count';
+  }
+
+  @override
+  String competitionsFactBeatHigherSeed(int seed) {
+    return 'Beat seed No. $seed';
+  }
+
+  @override
+  String competitionsFactBetterAccuracy(int mine, int theirs) {
+    return 'Accuracy $mine % against $theirs %';
+  }
+
+  @override
+  String competitionsFactHeadToHead(int played, int won1, int won2) {
+    return 'Met $played times, $won1–$won2';
+  }
+
+  @override
+  String get competitionsStoryTitle => 'My performance';
+
+  @override
+  String competitionsStoryQual(int total, int max, int rank) {
+    return 'Qualification $total of $max, place $rank.';
+  }
+
+  @override
+  String competitionsStoryQualNoMax(int total, int rank) {
+    return 'Qualification $total, place $rank.';
+  }
+
+  @override
+  String competitionsStoryWon(String rounds) {
+    return 'Won: $rounds.';
+  }
+
+  @override
+  String competitionsStoryLost(String round) {
+    return 'Lost in: $round.';
+  }
+
+  @override
+  String competitionsStoryLostToChampion(String round) {
+    return 'Lost in: $round, to the future champion.';
+  }
+
+  @override
+  String get competitionsStoryChampion => 'Won the final.';
+
+  @override
+  String get competitionsStoryBronze => 'Won the bronze match.';
+
+  @override
+  String competitionsStoryPlace(int place) {
+    return 'Final place: $place.';
+  }
+
+  @override
+  String competitionsStoryBestRound(int best, int max) {
+    return 'Best round $best of $max';
+  }
+
+  @override
+  String competitionsStoryAccuracy(int percent) {
+    return 'Accuracy $percent %';
+  }
+
+  @override
+  String get competitionsStoryShare => 'Share';
+
+  @override
+  String get competitionsStoryShareFailed => 'Could not make the picture';
+
+  @override
+  String get competitionsStoryAccuracyLabel => 'Accuracy';
 }

@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/config.dart';
 import 'live_refresh.dart';
 import 'own_entries.dart';
 
@@ -109,11 +112,22 @@ class _MyTournamentScreenState extends ConsumerState<MyTournamentScreen>
                     ),
                   ),
                   const SizedBox(height: NysanaSpacing.md),
-                  for (final p in my)
+                  for (final p in my) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
                       child: MyProgramCard(program: p),
                     ),
+                    if (buildPerformanceStory(data, p) case final story?)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: NysanaSpacing.md,
+                        ),
+                        child: PerformanceStoryCard(
+                          story: story,
+                          onShare: () => _share(context, data, story),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             );
@@ -121,6 +135,40 @@ class _MyTournamentScreenState extends ConsumerState<MyTournamentScreen>
     return Scaffold(
       appBar: AppBar(title: Text(_wardName(context) ?? c.competitionsMeTitle)),
       body: body,
+    );
+  }
+
+  /// Makes the «Моё выступление» picture and hands it to the system share
+  /// sheet (on the web: Web Share, else the file is downloaded).
+  Future<void> _share(
+    BuildContext context,
+    TournamentData data,
+    PerformanceStory story,
+  ) async {
+    final c = NysanaCompetitionsLocalizations.of(context);
+    final lang = languageOf(context);
+    final url = tournamentPublicUrl(
+      ref.read(appConfigProvider).publicUrl,
+      data.tournament.slug,
+    );
+    final bytes = await renderStoryImage(
+      storyImageContent(
+        c,
+        story,
+        tournamentName: data.tournament.name.resolve(lang),
+        languageCode: lang,
+        url: url.replaceFirst(RegExp('^https?://'), ''),
+      ),
+    );
+    final name =
+        'nysana-${data.tournament.slug}-${story.program.program.competitionId}.png';
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(bytes, mimeType: 'image/png', name: name)],
+        fileNameOverrides: [name],
+        text: url,
+        downloadFallbackEnabled: true,
+      ),
     );
   }
 
@@ -138,4 +186,16 @@ class _MyTournamentScreenState extends ConsumerState<MyTournamentScreen>
     }
     return null;
   }
+}
+
+/// The public page of tournament [slug]: `<base>/t/<slug>`, the base from
+/// the build config, else (on the web) the page's own origin.
+String tournamentPublicUrl(String configured, String slug) {
+  final base = configured.isNotEmpty
+      ? configured
+      : (kIsWeb ? Uri.base.origin : 'https://nysana-live.pages.dev');
+  final trimmed = base.endsWith('/')
+      ? base.substring(0, base.length - 1)
+      : base;
+  return '$trimmed/t/$slug';
 }

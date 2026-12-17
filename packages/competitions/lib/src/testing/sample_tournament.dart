@@ -245,6 +245,17 @@ TournamentData sampleTournament({
     matches: matches,
     finalPlaces: places,
     loadedAt: loadedAt ?? DateTime(2027, 1, 29, 12, 30),
+    // Puta: qualification out of 315, a bracket round out of 5 (1 per hit).
+    formats: const [
+      ProgramFormat(
+        competitionId: puta,
+        qualEnds: 7,
+        qualArrows: 45,
+        matchRounds: 3,
+        matchArrows: 5,
+        arrowMax: 1,
+      ),
+    ],
   );
 }
 

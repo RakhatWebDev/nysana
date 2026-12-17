@@ -48,6 +48,10 @@ abstract interface class CompetitionsRepository {
   /// that page is open.
   Future<List<Trophy>> publicTrophies(int nysanaNo);
 
+  /// Trophies and past meetings of the two athletes of bracket match
+  /// [matchId] (the match card); empty for hidden names.
+  Future<MatchPreview> matchPreview(String matchId);
+
   /// Country records: every category, and the records that exist (from
   /// the qualification of major tournaments). Open to a guest.
   Future<CountryRecords> countryRecords();
@@ -87,6 +91,10 @@ final class UnconfiguredCompetitionsRepository
 
   @override
   Future<List<Trophy>> publicTrophies(int nysanaNo) async => const [];
+
+  @override
+  Future<MatchPreview> matchPreview(String matchId) async =>
+      const MatchPreview();
 
   @override
   Future<CountryRecords> countryRecords() async => CountryRecords.empty;

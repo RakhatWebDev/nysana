@@ -483,5 +483,263 @@
       }
     },
     "description": "Records (country records, record holder title)."
+  },
+  "competitionsMatchCardTitle": "Match card",
+  "@competitionsMatchCardTitle": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardNotFound": "Match not found",
+  "@competitionsMatchCardNotFound": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardCommentator": "Commentator mode",
+  "@competitionsMatchCardCommentator": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardQual": "Qualification: {total}, place {rank} of {count}",
+  "@competitionsMatchCardQual": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "rank": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMatchCardQualNoRank": "Qualification: {total}",
+  "@competitionsMatchCardQualNoRank": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMatchCardPath": "Path in the bracket",
+  "@competitionsMatchCardPath": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardPathEmpty": "First match in the bracket",
+  "@competitionsMatchCardPathEmpty": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardAccuracy": "Accuracy {percent} % ({hits} of {possible})",
+  "@competitionsMatchCardAccuracy": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "hits": {
+        "type": "int"
+      },
+      "possible": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsMatchCardTrophies": "Trophies",
+  "@competitionsMatchCardTrophies": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardHeadToHead": "Head to head",
+  "@competitionsMatchCardHeadToHead": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardHeadToHeadNone": "They have not met before",
+  "@competitionsMatchCardHeadToHeadNone": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardHeadToHeadLast": "Last time: {tournament}",
+  "@competitionsMatchCardHeadToHeadLast": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "tournament": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsMatchCardFacts": "Facts",
+  "@competitionsMatchCardFacts": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardVs": "vs",
+  "@competitionsMatchCardVs": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsMatchCardOpen": "Match card",
+  "@competitionsMatchCardOpen": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsFactBestQualification": "Best qualification score",
+  "@competitionsFactBestQualification": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsFactNoRoundLost": "Rounds in the bracket without a loss: {count}",
+  "@competitionsFactNoRoundLost": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsFactPerfectRounds": "Perfect rounds: {count}",
+  "@competitionsFactPerfectRounds": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsFactBeatHigherSeed": "Beat seed No. {seed}",
+  "@competitionsFactBeatHigherSeed": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "seed": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsFactBetterAccuracy": "Accuracy {mine} % against {theirs} %",
+  "@competitionsFactBetterAccuracy": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "mine": {
+        "type": "int"
+      },
+      "theirs": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsFactHeadToHead": "Met {played} times, {won1}–{won2}",
+  "@competitionsFactHeadToHead": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "played": {
+        "type": "int"
+      },
+      "won1": {
+        "type": "int"
+      },
+      "won2": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsStoryTitle": "My performance",
+  "@competitionsStoryTitle": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsStoryQual": "Qualification {total} of {max}, place {rank}.",
+  "@competitionsStoryQual": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "rank": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsStoryQualNoMax": "Qualification {total}, place {rank}.",
+  "@competitionsStoryQualNoMax": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "rank": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsStoryWon": "Won: {rounds}.",
+  "@competitionsStoryWon": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "rounds": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsStoryLost": "Lost in: {round}.",
+  "@competitionsStoryLost": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "round": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsStoryLostToChampion": "Lost in: {round}, to the future champion.",
+  "@competitionsStoryLostToChampion": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "round": {
+        "type": "String"
+      }
+    }
+  },
+  "competitionsStoryChampion": "Won the final.",
+  "@competitionsStoryChampion": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsStoryBronze": "Won the bronze match.",
+  "@competitionsStoryBronze": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsStoryPlace": "Final place: {place}.",
+  "@competitionsStoryPlace": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "place": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsStoryBestRound": "Best round {best} of {max}",
+  "@competitionsStoryBestRound": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "best": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsStoryAccuracy": "Accuracy {percent} %",
+  "@competitionsStoryAccuracy": {
+    "description": "Tournament day (match card / performance story).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsStoryShare": "Share",
+  "@competitionsStoryShare": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsStoryShareFailed": "Could not make the picture",
+  "@competitionsStoryShareFailed": {
+    "description": "Tournament day (match card / performance story)."
+  },
+  "competitionsStoryAccuracyLabel": "Accuracy",
+  "@competitionsStoryAccuracyLabel": {
+    "description": "Label of the accuracy number on the share picture."
   }
 }
