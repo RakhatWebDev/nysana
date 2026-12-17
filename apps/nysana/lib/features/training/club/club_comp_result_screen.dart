@@ -75,14 +75,27 @@ class ClubCompResultScreen extends ConsumerWidget {
               ),
             if (c.matches.isNotEmpty) ...[
               const SizedBox(height: NysanaSpacing.lg),
-              Text(l10n.compBracket, style: theme.textTheme.titleMedium),
-              for (final m in c.matches)
+              Text(
+                c.ladder ? l10n.compLadder : l10n.compBracket,
+                style: theme.textTheme.titleMedium,
+              ),
+              // Лесенка — сверху финал, снизу первая ступень.
+              for (final m in c.ladder ? c.matches.reversed : c.matches)
                 ListTile(
                   key: ValueKey('result-match-${m.round}-${m.slot}'),
                   contentPadding: EdgeInsets.zero,
                   leading: SizedBox(
                     width: 48,
-                    child: Text(_round(l10n, c.bracketSize, m)),
+                    child: Text(
+                      c.ladder
+                          ? ladderStepName(
+                              l10n,
+                              c.bracketSize,
+                              c.matches.length,
+                              m.round,
+                            )
+                          : _round(l10n, c.bracketSize, m),
+                    ),
                   ),
                   title: Text(
                     '${_name(l10n, c.entry(m.entryA))} — '

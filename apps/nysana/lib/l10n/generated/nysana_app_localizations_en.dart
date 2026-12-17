@@ -1395,6 +1395,41 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get compBronze => 'Match for 3rd place';
 
   @override
+  String get compFinalFormat => 'Final';
+
+  @override
+  String get compLadder => 'Ladder';
+
+  @override
+  String get compLadderSetupHint =>
+      'The best of the qualification climb from the bottom: the last seed shoots the one above, the winner the next, up to seed 1. The last match is the final.';
+
+  @override
+  String compLadderSize(int n) {
+    return 'Places in the ladder: $n';
+  }
+
+  @override
+  String get compLadderNeedThree => 'A ladder needs at least three archers';
+
+  @override
+  String compLadderCutLine(int n) {
+    return 'Cut: $n go to the ladder';
+  }
+
+  @override
+  String get compBuildLadder => 'Build the ladder';
+
+  @override
+  String get compLadderHint =>
+      'The final with seed 1 on top, the first step at the bottom';
+
+  @override
+  String compLadderSeed(int n) {
+    return '#$n';
+  }
+
+  @override
   String get compStart => 'Start';
 
   @override

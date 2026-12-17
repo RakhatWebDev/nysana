@@ -22,6 +22,8 @@ final class CompSetup {
     this.bracket,
     this.bronze = true,
     this.originBoardId,
+    this.finalFormat = FinalFormat.bracket,
+    this.ladderSize,
   });
 
   final String clubId;
@@ -38,6 +40,13 @@ final class CompSetup {
   /// Сетка; `null` — как предлагает [suggestBracket].
   final BracketSize? bracket;
   final bool bronze;
+
+  /// Финал: сетка или лесенка.
+  final FinalFormat finalFormat;
+
+  /// Мест в лесенке ([ladderMin]–[ladderMax]); `null` — как предлагает
+  /// [suggestLadder].
+  final int? ladderSize;
   final List<CompEntrant> entrants;
 
   /// Доска, из последнего круга которой заведено соревнование («Сыграть
@@ -162,6 +171,13 @@ final class CompView {
   Scoring get scoring => Scoring.fromWire(row.data['scoring']) ?? Scoring.hits;
   BracketSize get bracketSize =>
       BracketSize.fromSlots(_int(row.data['bracket_size'])) ?? BracketSize.semi;
+  FinalFormat get finalFormat => FinalFormat.fromWire(row.data['final_format']);
+  bool get isLadder => finalFormat == FinalFormat.ladder;
+
+  /// Мест в финале: в сетке — её размер, в лесенке — число ступеней + 1.
+  int get finalSize => isLadder
+      ? (_int(row.data['bracket_size']) ?? ladderMax)
+      : bracketSize.slots;
   bool get bronze => row.data['bronze'] as bool? ?? true;
   CompStatus get status => CompStatus.fromWire(row.data['status']);
   DateTime get startedAt => _time(row.data['started_at'])!;
@@ -190,6 +206,14 @@ extension ClubCompDiary on TrainingDiary {
     }
     if (s.ends < 1 || s.ends > 30) throw RangeError.range(s.ends, 1, 30);
     if (s.arrows < 1 || s.arrows > 36) throw RangeError.range(s.arrows, 1, 36);
+    final ladder = s.finalFormat == FinalFormat.ladder;
+    if (ladder && s.entrants.length < ladderMin) {
+      throw ArgumentError('a ladder needs at least $ladderMin entrants');
+    }
+    final ladderSize = s.ladderSize ?? suggestLadder(s.entrants.length);
+    if (ladder && (ladderSize < ladderMin || ladderSize > ladderMax)) {
+      throw RangeError.range(ladderSize, ladderMin, ladderMax, 'ladderSize');
+    }
     final target = targetOf(s.targetKey);
     final id = _newId();
     await _channel.save(TrainingTable.comps, {
@@ -202,8 +226,11 @@ extension ClubCompDiary on TrainingDiary {
       'ends': s.ends,
       'arrows': s.arrows,
       'scoring': target == null || target.hitsOnly ? 'hits' : 'zones',
-      'bracket_size': (s.bracket ?? suggestBracket(s.entrants.length)).slots,
-      'bronze': s.bronze,
+      'bracket_size': ladder
+          ? ladderSize
+          : (s.bracket ?? suggestBracket(s.entrants.length)).slots,
+      'final_format': s.finalFormat.name,
+      'bronze': ladder ? false : s.bronze,
       'origin_board_id': ?s.originBoardId,
       'status': CompStatus.qual.name,
       'shootoffs': const <Object?>[],
@@ -547,9 +574,13 @@ extension ClubCompDiary on TrainingDiary {
         CompEntryInfo._(r, endsBy[r.key] ?? const {}, maxZone),
     ]..sort((a, b) => a.row.key.compareTo(b.row.key));
 
+    final format = FinalFormat.fromWire(c.data['final_format']);
     final slots =
         BracketSize.fromSlots(_int(c.data['bracket_size'])) ?? BracketSize.semi;
-    final cutN = slots.slots < entries.length ? slots.slots : entries.length;
+    final finalSize = format == FinalFormat.ladder
+        ? (_int(c.data['bracket_size']) ?? ladderMax)
+        : slots.slots;
+    final cutN = finalSize < entries.length ? finalSize : entries.length;
     final table = standings([
       for (final e in entries)
         QualRow(entryId: e.id, total: e.total, centre: e.centre),
@@ -574,7 +605,8 @@ extension ClubCompDiary on TrainingDiary {
     if ((status == CompStatus.bracket || status == CompStatus.finished) &&
         seeded.isNotEmpty) {
       final seeds = [for (final e in seeded) e.id];
-      bracket = buildBracket(
+      bracket = _buildFinal(
+        format,
         seeds,
         slots,
         bronze: c.data['bronze'] as bool? ?? true,
@@ -592,12 +624,18 @@ extension ClubCompDiary on TrainingDiary {
                   if (!seeds.contains(s.entryId)) s.entryId,
               ]
             : cut.out;
-        finalPlaces = places(
-          bracket,
-          seeds: seeds,
-          out: outIds,
-          outGroup: cut?.outGroup ?? const {},
-        );
+        finalPlaces = format == FinalFormat.ladder
+            ? ladderPlaces(
+                bracket,
+                out: outIds,
+                outGroup: cut?.outGroup ?? const {},
+              )
+            : places(
+                bracket,
+                seeds: seeds,
+                out: outIds,
+                outGroup: cut?.outGroup ?? const {},
+              );
       }
     }
     final all = [c, ...entryRows, ...endRows, ...matchRows];
@@ -614,6 +652,17 @@ extension ClubCompDiary on TrainingDiary {
       unsent: all.any((r) => r.dirty),
     );
   }
+
+  /// Сетка или лесенка по посевам.
+  static List<BracketMatch> _buildFinal(
+    FinalFormat format,
+    List<String> seeds,
+    BracketSize size, {
+    required bool bronze,
+    required Map<(int, int), MatchResult> results,
+  }) => format == FinalFormat.ladder
+      ? buildLadder(seeds, results: results)
+      : buildBracket(seeds, size, bronze: bronze, results: results);
 
   static MatchResult _resultOf(TrainingRow r) {
     List<int> sums(Object? l) => [
@@ -694,7 +743,8 @@ extension ClubCompDiary on TrainingDiary {
       ]..sort((a, b) => a.seed!.compareTo(b.seed!)))
         e.id,
     ];
-    final next = buildBracket(
+    final next = _buildFinal(
+      view.finalFormat,
       seeds,
       view.bracketSize,
       bronze: view.bronze,

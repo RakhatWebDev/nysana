@@ -580,3 +580,90 @@ List<FinalPlace> places(
   }
   return result;
 }
+
+/// Вид финала после квалификации: сетка (1/2 · 1/4 · 1/8) или лесенка.
+enum FinalFormat {
+  bracket,
+  ladder;
+
+  static FinalFormat fromWire(Object? s) => s == 'ladder' ? ladder : bracket;
+}
+
+/// Сколько мест в лесенке.
+const ladderMin = 3;
+const ladderMax = 8;
+
+/// Размер лесенки, который приложение предлагает: 8, а если участников
+/// меньше — все.
+int suggestLadder(int entrants) => entrants < ladderMax
+    ? (entrants < ladderMin ? ladderMin : entrants)
+    : ladderMax;
+
+/// Лесенка («финал Ланкастера»): посев N стреляет с N−1, победитель — с
+/// N−2 … последний матч — с посевом 1 (финал). Матч — ступень: `round` —
+/// номер ступени (0 — посевы N−1 и N), `slot` 0; сторона `a` — посев,
+/// который входит на этой ступени, `b` — поднимающийся снизу.
+List<BracketMatch> buildLadder(
+  List<String> seeds, {
+  Map<(int, int), MatchResult> results = const {},
+}) {
+  final n = seeds.length;
+  if (n < 2) return const [];
+  final out = <BracketMatch>[
+    BracketMatch(
+      round: 0,
+      slot: 0,
+      a: seeds[n - 2],
+      b: seeds[n - 1],
+      result: results[(0, 0)],
+    ),
+  ];
+  for (var i = 1; i <= n - 2; i++) {
+    final prev = out.last;
+    out.add(
+      BracketMatch(
+        round: i,
+        slot: 0,
+        a: seeds[n - 2 - i],
+        b: prev.winner,
+        bOpen: !prev.done,
+        result: results[(i, 0)],
+      ),
+    );
+  }
+  return out;
+}
+
+/// Ступеней (матчей) в лесенке на [size] мест.
+int ladderSteps(int size) => size < 2 ? 0 : size - 1;
+
+/// Посев, который входит в лесенку на ступени [step] (для N мест).
+int ladderSeedAt(int size, int step) => size - 1 - step;
+
+/// Места лесенки: 1–2 по финалу; проигравший ступени, на которой вошёл
+/// посев k, — место k+1; потом не прошедшие по таблице.
+List<FinalPlace> ladderPlaces(
+  List<BracketMatch> ladder, {
+  required List<String> out,
+  Map<String, int> outGroup = const {},
+}) {
+  if (ladder.isEmpty || ladder.any((m) => !m.done)) {
+    throw const CompError.matchesOpen();
+  }
+  final result = <FinalPlace>[
+    FinalPlace(entryId: ladder.last.winner!, place: 1),
+  ];
+  for (var i = ladder.length - 1; i >= 0; i--) {
+    result.add(FinalPlace(entryId: ladder[i].loser!, place: result.length + 1));
+  }
+  final base = result.length;
+  int? lastGroup;
+  var groupPlace = base + 1;
+  for (var i = 0; i < out.length; i++) {
+    final g = outGroup[out[i]];
+    if (g == null || g != lastGroup) groupPlace = base + i + 1;
+    result.add(FinalPlace(entryId: out[i], place: groupPlace));
+    lastGroup = g;
+  }
+  return result;
+}

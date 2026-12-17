@@ -17,3 +17,16 @@ String clubRoleText(NysanaAppLocalizations l10n, ClubRole r) => switch (r) {
   ClubRole.leader => l10n.clubRoleLeader,
   ClubRole.coach => l10n.clubRoleCoach,
 };
+
+/// Ступень лесенки: последняя — «Финал», остальные — посев, который на
+/// ней входит («№3»). [steps] — сколько ступеней сыграно в лесенке.
+String ladderStepName(
+  NysanaAppLocalizations l10n,
+  int size,
+  int steps,
+  int step,
+) {
+  final n = steps > 0 ? steps + 1 : size;
+  if (step == n - 2) return l10n.compRoundFinal;
+  return l10n.compLadderSeed(n - 1 - step);
+}

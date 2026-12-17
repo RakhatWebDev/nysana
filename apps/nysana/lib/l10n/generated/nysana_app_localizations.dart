@@ -2587,6 +2587,60 @@ abstract class NysanaAppLocalizations {
   /// **'Match for 3rd place'**
   String get compBronze;
 
+  /// No description provided for @compFinalFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Final'**
+  String get compFinalFormat;
+
+  /// No description provided for @compLadder.
+  ///
+  /// In en, this message translates to:
+  /// **'Ladder'**
+  String get compLadder;
+
+  /// No description provided for @compLadderSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The best of the qualification climb from the bottom: the last seed shoots the one above, the winner the next, up to seed 1. The last match is the final.'**
+  String get compLadderSetupHint;
+
+  /// No description provided for @compLadderSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Places in the ladder: {n}'**
+  String compLadderSize(int n);
+
+  /// No description provided for @compLadderNeedThree.
+  ///
+  /// In en, this message translates to:
+  /// **'A ladder needs at least three archers'**
+  String get compLadderNeedThree;
+
+  /// No description provided for @compLadderCutLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut: {n} go to the ladder'**
+  String compLadderCutLine(int n);
+
+  /// No description provided for @compBuildLadder.
+  ///
+  /// In en, this message translates to:
+  /// **'Build the ladder'**
+  String get compBuildLadder;
+
+  /// No description provided for @compLadderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The final with seed 1 on top, the first step at the bottom'**
+  String get compLadderHint;
+
+  /// No description provided for @compLadderSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'#{n}'**
+  String compLadderSeed(int n);
+
   /// Club competition (training wave 3): Start
   ///
   /// In en, this message translates to:

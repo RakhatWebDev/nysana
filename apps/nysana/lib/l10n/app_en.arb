@@ -1913,6 +1913,18 @@
   "@compBronze": {
     "description": "Club competition (training wave 3): Match for 3rd place"
   },
+  "compFinalFormat": "Final",
+  "compLadder": "Ladder",
+  "compLadderSetupHint": "The best of the qualification climb from the bottom: the last seed shoots the one above, the winner the next, up to seed 1. The last match is the final.",
+  "compLadderSize": "Places in the ladder: {n}",
+  "@compLadderSize": {"placeholders": {"n": {"type": "int"}}},
+  "compLadderNeedThree": "A ladder needs at least three archers",
+  "compLadderCutLine": "Cut: {n} go to the ladder",
+  "@compLadderCutLine": {"placeholders": {"n": {"type": "int"}}},
+  "compBuildLadder": "Build the ladder",
+  "compLadderHint": "The final with seed 1 on top, the first step at the bottom",
+  "compLadderSeed": "#{n}",
+  "@compLadderSeed": {"placeholders": {"n": {"type": "int"}}},
   "compStart": "Start",
   "@compStart": {
     "description": "Club competition (training wave 3): Start"

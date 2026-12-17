@@ -366,4 +366,67 @@ void main() {
       );
     });
   });
+
+  group('ladder', () {
+    MatchResult win(bool a) => MatchResult(
+      endsA: a ? const [3, 3, 3] : const [1, 1, 1],
+      endsB: a ? const [1, 1, 1] : const [3, 3, 3],
+    );
+
+    test('seed N meets N−1, the winner climbs to seed 1', () {
+      final l = buildLadder(const ['s1', 's2', 's3', 's4', 's5']);
+      expect(l.length, 4);
+      expect((l[0].a, l[0].b), ('s4', 's5'));
+      expect(l[1].a, 's3');
+      expect(l[1].bOpen, isTrue);
+      expect(l.last.a, 's1');
+      expect([for (var i = 0; i < 4; i++) ladderSeedAt(5, i)], [4, 3, 2, 1]);
+    });
+
+    test('places: final, then where each seed entered', () {
+      final l = buildLadder(
+        const ['s1', 's2', 's3', 's4', 's5'],
+        results: {
+          (0, 0): win(false), // s5 бьёт s4
+          (1, 0): win(false), // s5 бьёт s3
+          (2, 0): win(true), // s2 бьёт s5
+          (3, 0): win(false), // s2 бьёт s1
+        },
+      );
+      expect(l[2].b, 's5');
+      expect(l[3].b, 's2');
+      final p = ladderPlaces(
+        l,
+        out: const ['x', 'y'],
+        outGroup: const {'x': 0, 'y': 0},
+      );
+      expect(
+        [for (final f in p) (f.entryId, f.place)],
+        [
+          ('s2', 1),
+          ('s1', 2),
+          ('s5', 3),
+          ('s3', 4),
+          ('s4', 5),
+          ('x', 6),
+          ('y', 6),
+        ],
+      );
+    });
+
+    test('open matches: no places yet', () {
+      expect(
+        () => ladderPlaces(buildLadder(const ['a', 'b', 'c']), out: const []),
+        throwsA(isA<CompError>()),
+      );
+    });
+
+    test('suggested size: 8, or everyone below 8', () {
+      expect(suggestLadder(12), 8);
+      expect(suggestLadder(5), 5);
+      expect(suggestLadder(2), 3);
+      expect(FinalFormat.fromWire('ladder'), FinalFormat.ladder);
+      expect(FinalFormat.fromWire(null), FinalFormat.bracket);
+    });
+  });
 }
