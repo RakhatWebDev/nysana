@@ -1384,4 +1384,99 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get leagueStatusUnconfirmed => 'растауды күтеді';
+
+  @override
+  String get navPilot => 'Пилот';
+
+  @override
+  String get pilotTitle => 'Пилот';
+
+  @override
+  String get pilotIntro =>
+      'Пилоттағы садақшылар не хабарлайды, қолданбада не құлайды және апта сайын қанша адам пайдаланады. Күніне бір рет қарау.';
+
+  @override
+  String get pilotTabOpen => 'Жаңа';
+
+  @override
+  String get pilotTabResolved => 'Қаралған';
+
+  @override
+  String get pilotTabErrors => 'Құлаулар';
+
+  @override
+  String get pilotTabWeekly => 'Апталар бойынша';
+
+  @override
+  String get pilotOpenEmpty => 'Жаңа хабар жоқ';
+
+  @override
+  String get pilotResolvedEmpty => 'Әзірге қаралғаны жоқ';
+
+  @override
+  String get pilotGuest => 'қонақ';
+
+  @override
+  String pilotFromScreen(String screen) {
+    return '$screen экранынан';
+  }
+
+  @override
+  String get pilotOpenPerson => 'Адам';
+
+  @override
+  String get pilotResolve => 'Қаралды';
+
+  @override
+  String get pilotReopen => 'Жаңаға қайтару';
+
+  @override
+  String get pilotShowShot => 'Суретті көрсету';
+
+  @override
+  String get pilotErrorsEmpty => '7 күнде құлау жоқ';
+
+  @override
+  String get pilotErrorsIntro =>
+      'Соңғы 7 күн, бірдей қателер бірге, жиілері жоғарыда. Жазбалар 90 күн сақталады.';
+
+  @override
+  String pilotErrorInstalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count телефонда',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pilotErrorLast(String when) {
+    return 'соңғысы $when';
+  }
+
+  @override
+  String get pilotWeeklyEmpty => 'Әзірге дерек жоқ';
+
+  @override
+  String get pilotWeeklyIntro =>
+      'Анонимді есептегіш: телефондар (орнатулар), атсыз. Апта — дүйсенбіден жексенбіге дейін, Қазақстан уақыты.';
+
+  @override
+  String pilotWeekOf(String date) {
+    return '$date аптасы';
+  }
+
+  @override
+  String pilotWeekActive(int active, int trained) {
+    return 'Қолданбаны ашқандар: $active · жаттығу жазғандар: $trained';
+  }
+
+  @override
+  String get pilotTopScreens => 'Жиі ашылатын экрандар';
+
+  @override
+  String pilotScreenLine(int installs, int views) {
+    return 'телефон: $installs, ашылу: $views';
+  }
 }
