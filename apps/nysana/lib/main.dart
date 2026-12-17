@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'features/training/coach/coach_providers.dart';
 import 'features/judge/judge.dart';
 import 'features/training/club/club_providers.dart';
 import 'features/training/training_providers.dart';
@@ -145,6 +146,11 @@ Future<void> main() async {
         if (config.isConfigured)
           clubRepositoryProvider.overrideWithValue(
             ClubRpcRepository.supabase(Supabase.instance.client),
+          ),
+        // Coaching (T21): on the server only.
+        if (config.isConfigured)
+          coachRepositoryProvider.overrideWithValue(
+            CoachRpcRepository.supabase(Supabase.instance.client),
           ),
         // Club training reminders: the phone's own notifications (Android;
         // the web shows the schedule only).

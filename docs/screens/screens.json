@@ -52,9 +52,9 @@
     {"id": "arrow_plot", "lane": "train", "col": 8, "title": "Отметки стрел на мишени", "route": "/training/s/:id", "kind": "state", "status": "built", "task": "T20", "shot": "m_arrow_plot", "note": "По желанию: «Отметить на мишени» под вводом подхода или в листе подхода. Тап на рисунке мишени на каждую стрелу, «Мимо», «Отменить». Счёт подхода отметки не меняют."},
     {"id": "grouping", "lane": "train", "col": 2, "row": 2, "title": "Кучность", "route": "/training/progress", "kind": "state", "status": "built", "task": "T20", "shot": "m_grouping", "note": "В листе строки «Мой прогресс»: последние 300 отметок на мишени, центр группы крестом и вывод «чаще уходит вниз и влево» (от 10 отметок)."},
     {"id": "end_photo", "lane": "train", "col": 10, "title": "Фото мишени к подходу", "kind": "sheet", "status": "built", "task": "T20", "shot": "m_end_photo", "note": "Одно фото на подход: переснять или удалить; без связи ждёт на телефоне и уходит, когда появится сеть."},
-    {"id": "my_bow", "lane": "train", "col": 8, "row": 1, "title": "Мой лук: луки и наборы стрел", "status": "planned", "task": "T26", "note": "Лук и набор стрел на тренировку; ждёт ответов активных стрелков."},
-    {"id": "bow_compare", "lane": "train", "col": 9, "row": 1, "title": "Сравнение наборов", "status": "planned", "task": "T26", "note": "Процент попаданий по набору и дистанции, отметка «мало стрел»."},
-    {"id": "bow_tuning", "lane": "train", "col": 9, "title": "Настройка лука", "status": "planned", "note": "Из второй волны, отложено до живых стрелков."},
+    {"id": "my_bow", "lane": "train", "col": 8, "row": 1, "title": "Моё снаряжение: луки и наборы стрел", "status": "built", "task": "T26", "note": "Карточка «Моё снаряжение» на «Тренировках». Лук: название, тип, натяжение; набор: название и число стрел. Блок тренировки сам берёт последний лук и набор, строка «Лук · Набор» меняет их.", "route": "/training/gear", "shot": "m_my_bow"},
+    {"id": "bow_compare", "lane": "train", "col": 9, "row": 1, "title": "Сравнение наборов и луков", "status": "built", "task": "T26", "note": "По каждой мишени и дистанции: % попаданий двух наборов (или луков). Меньше 300 стрел — «разница пока случайна»; иначе простой статистический тест.", "route": "/training/gear/compare", "shot": "m_bow_compare"},
+    {"id": "bow_tuning", "lane": "train", "col": 9, "title": "Лук: настройка", "status": "built", "note": "Журнал изменений лука (база, точка, тетива…); под каждым — 300 стрел до и 300 после.", "route": "/training/gear/bow/:id", "task": "T26", "shot": "m_bow_tuning"},
 
     {"id": "match_setup", "lane": "match", "col": 2, "title": "Новый матч", "kind": "sheet", "status": "built", "shot": "s_match_virtual", "note": "Человек или виртуальный соперник со сценарием давления."},
     {"id": "match", "lane": "match", "col": 3, "title": "Матч идёт", "route": "/training/s/:id", "status": "built", "shot": "s_match", "note": "Подход соперника показан до моего."},
@@ -88,10 +88,10 @@
     {"id": "league_judge_match", "lane": "league", "col": 5, "title": "Матч лиги: ввод", "route": "/judge/:assignment/:competition/match/:match", "status": "built", "task": "T23", "shot": "l_judge_match", "note": "Подходы обеих сторон, выиграно подходов, сумма; без перестрелки, ровный счёт — ничья. «Завершить матч» вносит его в таблицу."},
     {"id": "league_console", "lane": "league", "col": 6, "title": "Пульт лиги", "status": "built", "task": "T23", "shot": "l_console", "note": "Админка: «Начать лигу» (участники + всё расписание), туры, таблица, «Завершить матч», затем закрытие ввода, проверка, утверждение, публикация."},
 
-    {"id": "coach_students", "lane": "coach", "col": 2, "title": "Мои ученики", "status": "planned", "task": "T21", "note": "Перед этой частью — перенос данных в Казахстан (T12)."},
-    {"id": "coach_student", "lane": "coach", "col": 3, "title": "Ученик: тренировки и прогресс", "status": "planned", "task": "T21", "note": "Только то, что ученик отметил «показывать тренеру»."},
-    {"id": "coach_task", "lane": "coach", "col": 4, "title": "Задание ученику", "status": "planned", "task": "T21"},
-    {"id": "my_tasks", "lane": "coach", "col": 5, "title": "Задания от тренера", "status": "planned", "task": "T21", "note": "Сторона ученика."},
+    {"id": "coach_students", "lane": "coach", "col": 2, "title": "Мои ученики", "status": "built", "task": "T21", "note": "У тренера клуба: кто включил «Показывать тренерам мои тренировки», стрелы и тренировки за неделю. До переезда в Казахстан — только тестовые лучники.", "route": "/training/club/:id/students", "shot": "m_coach_students"},
+    {"id": "coach_student", "lane": "coach", "col": 3, "title": "Ученик: тренировки и прогресс", "status": "built", "task": "T21", "note": "Только чтение: неделя, % по мишеням, задания с прогрессом, последние тренировки. Заметки — только если ученик включил «и мои заметки».", "route": "/training/club/:id/student/:uid", "shot": "m_coach_student"},
+    {"id": "coach_task", "lane": "coach", "col": 4, "title": "Задание ученику", "status": "built", "task": "T21", "shot": "m_coach_task", "note": "Лист: объём (стрел), результат (% на мишени от N стрел), упражнение (раз), другое; срок 7/14/30 дней, комментарий."},
+    {"id": "my_tasks", "lane": "coach", "col": 5, "title": "Задания тренера", "status": "built", "task": "T21", "note": "Сторона ученика: карточка на «Тренировках», пока есть задания. Прогресс считается по своим тренировкам; «другое» ученик отмечает сам. Срок прошёл — «Не успел», без упрёков.", "route": "/training/tasks", "shot": "m_my_tasks"},
 
     {"id": "judge_login", "lane": "judge", "col": 2, "title": "Судейство", "route": "/judge", "status": "built", "task": "T22", "shot": "j_home", "note": "Из профиля, только у назначенного судьи: турниры, мишени, программы и их этап (ждёт, идёт, закрыт)."},
     {"id": "judge_target", "lane": "judge", "col": 3, "title": "Мои мишени: ввод подходов", "route": "/judge/:assignment/:competition", "status": "built", "task": "T22", "shot": "j_targets", "note": "«Начать работу» (устройство и смена), лучники на мишенях, подход итогом (Калкан) или по стрелам (Пута, Жамбы), очередь без сети, статус каждого подхода. У судьи всей программы здесь же «Сетка»: матчи 1/16…финал."},
@@ -108,14 +108,14 @@
     ["tournaments", "tournament"], ["tournament", "tourn_grid"], ["tourn_grid", "tourn_results"], ["tournament", "mytourn"], ["mytourn", "signin"],
     ["training", "block_sheet", "Начать тренировку"], ["block_sheet", "session"], ["session", "timer"], ["session", "end_edit"], ["session", "change_dist"], ["session", "delete_confirm"], ["session", "finish"], ["finish", "session_done"],
     ["training", "progress"], ["progress", "goal"], ["training", "journal"], ["journal", "session_done"], ["journal", "drill"], ["training", "signin"],
-    ["session", "arrow_plot"], ["progress", "grouping"], ["session", "end_photo"], ["block_sheet", "my_bow"], ["my_bow", "bow_compare"],
+    ["session", "arrow_plot"], ["progress", "grouping"], ["session", "end_photo"], ["block_sheet", "my_bow", "Лук · Набор"], ["my_bow", "bow_compare", "Сравнить"], ["my_bow", "bow_tuning"], ["training", "my_bow", "Моё снаряжение"],
     ["block_sheet", "match_setup", "Матч"], ["match_setup", "match"], ["match", "match_end"], ["match_end", "reflect"], ["training", "routine"], ["routine", "timer"], ["training", "drills"], ["drills", "drill"],
     ["training", "myclub"], ["myclub", "club"], ["myclub", "signin"], ["club", "club_invite"],
     ["club", "club_schedule"], ["club", "club_requests"], ["club_invite", "clubjoin", "QR"], ["clubjoin", "signin"], ["clubjoin", "find_self"],
     ["club", "comp_setup"], ["comp_setup", "comp"], ["comp", "comp_score"], ["comp", "comp_shootoff"], ["comp", "comp_finished"], ["club", "comp_result"], ["comp_finished", "member_copy"], ["club", "club_news"],
     ["club", "board_setup"], ["board_setup", "board"], ["board", "comp", "сетка"], ["board", "member_copy"],
     ["league", "league_table"], ["league_table", "league_tour"], ["league_tour", "league_judge_list"], ["league_judge_list", "league_judge_match"], ["league_judge_match", "league_console", "таблица"],
-    ["club", "coach_students"], ["coach_students", "coach_student"], ["coach_student", "coach_task"], ["coach_task", "my_tasks"],
+    ["club", "coach_students"], ["coach_students", "coach_student"], ["coach_student", "coach_task", "Дать задание"], ["training", "my_tasks", "Задания тренера"],
     ["me", "judge_login"], ["judge_login", "judge_target"], ["judge_target", "judge_match"], ["judge_match", "constructor"], ["constructor", "hj_console"]
   ]
 }

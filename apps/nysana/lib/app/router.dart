@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_id/nysana_id.dart';
 
+import '../features/training/coach/coach_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/judge/judge.dart';
 import '../features/league/league_screen.dart';
@@ -31,6 +32,7 @@ import '../features/training/progress_screen.dart';
 import '../features/training/routine_screen.dart';
 import '../features/training/drill_screen.dart';
 import '../features/training/drills_screen.dart';
+import '../features/training/gear_screen.dart';
 import '../features/training/journal_screen.dart';
 import '../features/training/session_screen.dart';
 import '../features/training/training_screen.dart';
@@ -119,6 +121,27 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                   path: 'routine',
                   builder: (_, _) => const RoutineScreen(),
                 ),
+                // «Моё снаряжение» (T26): a bow, a set, a comparison.
+                GoRoute(
+                  path: 'gear',
+                  builder: (_, _) => const GearScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'bow/:id',
+                      builder: (_, state) =>
+                          BowScreen(bowId: state.pathParameters['id']!),
+                    ),
+                    GoRoute(
+                      path: 'set/:id',
+                      builder: (_, state) =>
+                          ArrowSetScreen(setId: state.pathParameters['id']!),
+                    ),
+                    GoRoute(
+                      path: 'compare',
+                      builder: (_, _) => const GearCompareScreen(),
+                    ),
+                  ],
+                ),
                 // «Журнал» (T31).
                 GoRoute(
                   path: 'journal',
@@ -167,9 +190,28 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                             compId: state.pathParameters['compId']!,
                           ),
                         ),
+                        // «Мои ученики» and one student's card (T21).
+                        GoRoute(
+                          path: 'students',
+                          builder: (_, state) => CoachStudentsScreen(
+                            clubId: state.pathParameters['id']!,
+                          ),
+                        ),
+                        GoRoute(
+                          path: 'student/:uid',
+                          builder: (_, state) => CoachStudentScreen(
+                            clubId: state.pathParameters['id']!,
+                            studentId: state.pathParameters['uid']!,
+                          ),
+                        ),
                       ],
                     ),
                   ],
+                ),
+                // «Задания тренера» (T21).
+                GoRoute(
+                  path: 'tasks',
+                  builder: (_, _) => const MyTasksScreen(),
                 ),
                 // A club competition on the leader's phone (T33).
                 GoRoute(

@@ -12,7 +12,10 @@ enum TrainingTable {
   comps,
   compEntries,
   compEnds,
-  compMatches;
+  compMatches,
+  bows,
+  arrowSets,
+  bowChanges;
 
   /// Имя раздела в `p_changes` и в ответе `training_pull`.
   String get wire => switch (this) {
@@ -20,7 +23,19 @@ enum TrainingTable {
     compEntries => 'comp_entries',
     compEnds => 'comp_ends',
     compMatches => 'comp_matches',
+    arrowSets => 'arrow_sets',
+    bowChanges => 'bow_changes',
     _ => name,
+  };
+
+  /// Порядок отправки: родители раньше детей. Снаряжение (добавлено
+  /// позже) уходит раньше всего — на него ссылаются блоки. У старых таблиц
+  /// порядок — их номер, как его уже записала хранилка телефона.
+  int get ord => switch (this) {
+    bows => -3,
+    arrowSets => -2,
+    bowChanges => -1,
+    _ => index,
   };
 
   /// Ключ строки: `id` (uuid клиента), у цели месяца — `month`

@@ -2954,5 +2954,580 @@
   "settingsWeeklySummaryHint": "Mondays at 9:00: arrows and hits of the week",
   "@settingsWeeklySummaryHint": {
     "description": "Home screen and weekly summary (pilot prep part 2/4): Mondays at 9:00: arrows and hits of the week"
+  },
+  "gearTitle": "My gear",
+  "@gearTitle": {
+    "description": "My gear (T26)."
+  },
+  "gearEntryHint": "Bows, arrow sets, tuning",
+  "@gearEntryHint": {
+    "description": "My gear (T26)."
+  },
+  "gearHint": "Add your bows and arrow sets once: trainings pick them up by themselves, and hit rates add up for each.",
+  "@gearHint": {
+    "description": "My gear (T26)."
+  },
+  "gearBows": "Bows",
+  "@gearBows": {
+    "description": "My gear (T26)."
+  },
+  "gearArrowSets": "Arrow sets",
+  "@gearArrowSets": {
+    "description": "My gear (T26)."
+  },
+  "gearAddBow": "Add a bow",
+  "@gearAddBow": {
+    "description": "My gear (T26)."
+  },
+  "gearAddSet": "Add an arrow set",
+  "@gearAddSet": {
+    "description": "My gear (T26)."
+  },
+  "gearCompare": "Compare",
+  "@gearCompare": {
+    "description": "My gear (T26)."
+  },
+  "gearCompareNeedTwo": "To compare you need two bows or two arrow sets.",
+  "@gearCompareNeedTwo": {
+    "description": "My gear (T26)."
+  },
+  "gearCompareNoCommon": "No target and distance shot with both yet.",
+  "@gearCompareNoCommon": {
+    "description": "My gear (T26)."
+  },
+  "gearShowArchived": "Show archived",
+  "@gearShowArchived": {
+    "description": "My gear (T26)."
+  },
+  "gearArchived": "In the archive",
+  "@gearArchived": {
+    "description": "My gear (T26)."
+  },
+  "gearNoArrowsYet": "No arrows with it yet.",
+  "@gearNoArrowsYet": {
+    "description": "My gear (T26)."
+  },
+  "gearNotFound": "Not found",
+  "@gearNotFound": {
+    "description": "My gear (T26)."
+  },
+  "gearEdit": "Edit",
+  "@gearEdit": {
+    "description": "My gear (T26)."
+  },
+  "gearDelete": "Delete",
+  "@gearDelete": {
+    "description": "My gear (T26)."
+  },
+  "gearSave": "Save",
+  "@gearSave": {
+    "description": "My gear (T26)."
+  },
+  "gearTotals": "By target and distance",
+  "@gearTotals": {
+    "description": "My gear (T26)."
+  },
+  "gearTuning": "Tuning log",
+  "@gearTuning": {
+    "description": "My gear (T26)."
+  },
+  "gearTuningHint": "What you changed and when. Under each change: the last 300 arrows before it and the first 300 after.",
+  "@gearTuningHint": {
+    "description": "My gear (T26)."
+  },
+  "gearAddChange": "Add a change",
+  "@gearAddChange": {
+    "description": "My gear (T26)."
+  },
+  "gearTuningNoData": "No arrows with this bow both before and after yet.",
+  "@gearTuningNoData": {
+    "description": "My gear (T26)."
+  },
+  "gearBeforeAfter": "Before {before} ({beforeArrows} arrows) → after {after} ({afterArrows} arrows)",
+  "@gearBeforeAfter": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "beforeArrows": {
+        "type": "int"
+      },
+      "after": {
+        "type": "String"
+      },
+      "afterArrows": {
+        "type": "int"
+      }
+    }
+  },
+  "gearBefore": "before",
+  "@gearBefore": {
+    "description": "My gear (T26)."
+  },
+  "gearAfter": "after",
+  "@gearAfter": {
+    "description": "My gear (T26)."
+  },
+  "gearVerdictTooFew": "Fewer than {n} arrows: the difference is still chance",
+  "@gearVerdictTooFew": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gearVerdictSame": "No visible difference",
+  "@gearVerdictSame": {
+    "description": "My gear (T26)."
+  },
+  "gearVerdictBetter": "{name} is better by {points} points",
+  "@gearVerdictBetter": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "gearNewBow": "New bow",
+  "@gearNewBow": {
+    "description": "My gear (T26)."
+  },
+  "gearNewSet": "New arrow set",
+  "@gearNewSet": {
+    "description": "My gear (T26)."
+  },
+  "gearName": "Name",
+  "@gearName": {
+    "description": "My gear (T26)."
+  },
+  "gearDrawWeight": "Draw weight, lb",
+  "@gearDrawWeight": {
+    "description": "My gear (T26)."
+  },
+  "gearDrawLength": "At draw length, in",
+  "@gearDrawLength": {
+    "description": "My gear (T26)."
+  },
+  "gearNote": "Note",
+  "@gearNote": {
+    "description": "My gear (T26)."
+  },
+  "gearArchive": "In the archive",
+  "@gearArchive": {
+    "description": "My gear (T26)."
+  },
+  "gearArchiveHint": "Not offered in trainings, history stays",
+  "@gearArchiveHint": {
+    "description": "My gear (T26)."
+  },
+  "gearArrowCount": "Arrows in the set",
+  "@gearArrowCount": {
+    "description": "My gear (T26)."
+  },
+  "gearLength": "Length, in",
+  "@gearLength": {
+    "description": "My gear (T26)."
+  },
+  "gearSpine": "Spine",
+  "@gearSpine": {
+    "description": "My gear (T26)."
+  },
+  "gearPoint": "Point, gr",
+  "@gearPoint": {
+    "description": "My gear (T26)."
+  },
+  "gearChangeValue": "New value",
+  "@gearChangeValue": {
+    "description": "My gear (T26)."
+  },
+  "gearPickForBlock": "Mark the bow and arrows",
+  "@gearPickForBlock": {
+    "description": "My gear (T26)."
+  },
+  "gearForBlock": "Bow and arrows of this block",
+  "@gearForBlock": {
+    "description": "My gear (T26)."
+  },
+  "gearNone": "None",
+  "@gearNone": {
+    "description": "My gear (T26)."
+  },
+  "gearBowKazakh": "Kazakh",
+  "@gearBowKazakh": {
+    "description": "My gear (T26)."
+  },
+  "gearBowTurkish": "Turkish",
+  "@gearBowTurkish": {
+    "description": "My gear (T26)."
+  },
+  "gearBowKorean": "Korean",
+  "@gearBowKorean": {
+    "description": "My gear (T26)."
+  },
+  "gearBowMongolian": "Mongolian",
+  "@gearBowMongolian": {
+    "description": "My gear (T26)."
+  },
+  "gearOther": "Other",
+  "@gearOther": {
+    "description": "My gear (T26)."
+  },
+  "gearBamboo": "Bamboo",
+  "@gearBamboo": {
+    "description": "My gear (T26)."
+  },
+  "gearWood": "Wood",
+  "@gearWood": {
+    "description": "My gear (T26)."
+  },
+  "gearCarbon": "Carbon",
+  "@gearCarbon": {
+    "description": "My gear (T26)."
+  },
+  "gearAluminium": "Aluminium",
+  "@gearAluminium": {
+    "description": "My gear (T26)."
+  },
+  "gearParamBraceHeight": "Brace height",
+  "@gearParamBraceHeight": {
+    "description": "My gear (T26)."
+  },
+  "gearParamNockPoint": "Nocking point",
+  "@gearParamNockPoint": {
+    "description": "My gear (T26)."
+  },
+  "gearParamString": "String",
+  "@gearParamString": {
+    "description": "My gear (T26)."
+  },
+  "gearParamDrawWeight": "Draw weight",
+  "@gearParamDrawWeight": {
+    "description": "My gear (T26)."
+  },
+  "gearParamTiller": "Tiller",
+  "@gearParamTiller": {
+    "description": "My gear (T26)."
+  },
+  "gearLbs": "{lbs} lb",
+  "@gearLbs": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "lbs": {
+        "type": "String"
+      }
+    }
+  },
+  "gearLbsAt": "{lbs} lb at {length} in",
+  "@gearLbsAt": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "lbs": {
+        "type": "String"
+      },
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "gearLengthValue": "{length} in long",
+  "@gearLengthValue": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "gearPointValue": "point {grains} gr",
+  "@gearPointValue": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "grains": {
+        "type": "int"
+      }
+    }
+  },
+  "gearSpineShort": "spine {spine}",
+  "@gearSpineShort": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "spine": {
+        "type": "String"
+      }
+    }
+  },
+  "gearArrowsInSet": "{n, plural, =1{1 arrow} other{{n} arrows}}",
+  "@gearArrowsInSet": {
+    "description": "My gear (T26).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTitle": "Coach",
+  "@coachTitle": {
+    "description": "Coach (T21)."
+  },
+  "coachMyStudents": "My students",
+  "@coachMyStudents": {
+    "description": "Coach (T21)."
+  },
+  "coachShare": "Show my trainings to the coaches",
+  "@coachShare": {
+    "description": "Coach (T21)."
+  },
+  "coachShareHint": "Every coach of the club sees your arrows and progress. You can turn it off any time.",
+  "@coachShareHint": {
+    "description": "Coach (T21)."
+  },
+  "coachShareNotes": "…and my notes",
+  "@coachShareNotes": {
+    "description": "Coach (T21)."
+  },
+  "coachNoStudents": "No one shows trainings to the coaches yet. A member turns it on in the club.",
+  "@coachNoStudents": {
+    "description": "Coach (T21)."
+  },
+  "coachStudent": "Student",
+  "@coachStudent": {
+    "description": "Coach (T21)."
+  },
+  "coachWeekTitle": "This week",
+  "@coachWeekTitle": {
+    "description": "Coach (T21)."
+  },
+  "coachWeek": "{arrows} · {sessions} this week",
+  "@coachWeek": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "arrows": {
+        "type": "String"
+      },
+      "sessions": {
+        "type": "String"
+      }
+    }
+  },
+  "coachMonth": "{arrows} this month",
+  "@coachMonth": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "arrows": {
+        "type": "String"
+      }
+    }
+  },
+  "coachTasks": "Tasks",
+  "@coachTasks": {
+    "description": "Coach (T21)."
+  },
+  "coachGiveTask": "Give a task",
+  "@coachGiveTask": {
+    "description": "Coach (T21)."
+  },
+  "coachGive": "Give",
+  "@coachGive": {
+    "description": "Coach (T21)."
+  },
+  "coachRecent": "Recent trainings",
+  "@coachRecent": {
+    "description": "Coach (T21)."
+  },
+  "coachNoTrainings": "No trainings yet.",
+  "@coachNoTrainings": {
+    "description": "Coach (T21)."
+  },
+  "coachDay": "{day}",
+  "@coachDay": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "day": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
+  "coachTaskVolume": "{n} arrows",
+  "@coachTaskVolume": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskResult": "{percent} % on {target} (at least {arrows} arrows)",
+  "@coachTaskResult": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "target": {
+        "type": "String"
+      },
+      "arrows": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskDrill": "{drill} × {times}",
+  "@coachTaskDrill": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "drill": {
+        "type": "String"
+      },
+      "times": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskDone": "Done",
+  "@coachTaskDone": {
+    "description": "Coach (T21)."
+  },
+  "coachTaskMissed": "Not in time",
+  "@coachTaskMissed": {
+    "description": "Coach (T21)."
+  },
+  "coachTaskDue": "by {day}",
+  "@coachTaskDue": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "day": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
+  "coachTaskOf": "{value} of {goal}",
+  "@coachTaskOf": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskResultSoFar": "{percent} % so far · {arrows} arrows",
+  "@coachTaskResultSoFar": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "arrows": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskDelete": "Delete the task",
+  "@coachTaskDelete": {
+    "description": "Coach (T21)."
+  },
+  "coachKindVolume": "Arrows",
+  "@coachKindVolume": {
+    "description": "Coach (T21)."
+  },
+  "coachKindResult": "Result",
+  "@coachKindResult": {
+    "description": "Coach (T21)."
+  },
+  "coachKindDrill": "Drill",
+  "@coachKindDrill": {
+    "description": "Coach (T21)."
+  },
+  "coachKindFree": "Other",
+  "@coachKindFree": {
+    "description": "Coach (T21)."
+  },
+  "coachArrows": "Arrows",
+  "@coachArrows": {
+    "description": "Coach (T21)."
+  },
+  "coachPercent": "Hits, %",
+  "@coachPercent": {
+    "description": "Coach (T21)."
+  },
+  "coachMinArrows": "Over at least, arrows",
+  "@coachMinArrows": {
+    "description": "Coach (T21)."
+  },
+  "coachPickDrill": "Pick a drill",
+  "@coachPickDrill": {
+    "description": "Coach (T21)."
+  },
+  "coachTimes": "Times",
+  "@coachTimes": {
+    "description": "Coach (T21)."
+  },
+  "coachWhat": "What to do",
+  "@coachWhat": {
+    "description": "Coach (T21)."
+  },
+  "coachDueIn": "Time to do it",
+  "@coachDueIn": {
+    "description": "Coach (T21)."
+  },
+  "coachDays": "{n} days",
+  "@coachDays": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "coachComment": "Comment",
+  "@coachComment": {
+    "description": "Coach (T21)."
+  },
+  "coachMyTasks": "Coach's tasks",
+  "@coachMyTasks": {
+    "description": "Coach (T21)."
+  },
+  "coachOpenTasks": "{n, plural, =0{All done} =1{1 open} other{{n} open}}",
+  "@coachOpenTasks": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "coachNoTasks": "No tasks from a coach.",
+  "@coachNoTasks": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorNetwork": "No connection. Try again later.",
+  "@coachErrorNetwork": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorNotShared": "The student closed their trainings.",
+  "@coachErrorNotShared": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorNotCoach": "Only a coach of the club can do this.",
+  "@coachErrorNotCoach": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorInvalid": "Check the task fields.",
+  "@coachErrorInvalid": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorUnknown": "Something went wrong.",
+  "@coachErrorUnknown": {
+    "description": "Coach (T21)."
   }
 }

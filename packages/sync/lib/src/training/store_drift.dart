@@ -73,7 +73,7 @@ final class DriftTrainingStore implements TrainingStore {
     [
       owner,
       r.table.wire,
-      r.table.index,
+      r.table.ord,
       r.key,
       jsonEncode(r.data),
       r.dirty ? 1 : 0,

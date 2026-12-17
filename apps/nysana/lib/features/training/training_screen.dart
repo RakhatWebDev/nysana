@@ -9,6 +9,7 @@ import '../../shared/pilot.dart';
 import 'block_sheet.dart';
 import 'match_sheet.dart';
 import 'mood_scale.dart';
+import 'coach/coach_screens.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
 
@@ -168,11 +169,13 @@ class _DiaryState extends ConsumerState<_Diary> {
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       children: [
         const _SyncLine(),
+        const CoachTasksEntry(),
         const _ProgressEntry(),
         const _RoutineEntry(),
         const _DrillsEntry(),
         const _JournalEntry(),
         const _ClubEntry(),
+        const _GearEntry(),
         for (final s in active) ...[
           NysanaCard(
             key: ValueKey('training-active-${s.session.id}'),
@@ -375,6 +378,40 @@ class _JournalEntry extends StatelessWidget {
                     l10n.trainingJournalHint,
                     style: theme.textTheme.bodySmall,
                   ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «Моё снаряжение» (T26): bows and arrow sets.
+class _GearEntry extends StatelessWidget {
+  const _GearEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: NysanaCard(
+        key: const ValueKey('training-gear'),
+        onTap: () => context.go('/training/gear'),
+        child: Row(
+          children: [
+            const Icon(Icons.architecture),
+            const SizedBox(width: NysanaSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.gearTitle, style: theme.textTheme.titleMedium),
+                  Text(l10n.gearEntryHint, style: theme.textTheme.bodySmall),
                 ],
               ),
             ),

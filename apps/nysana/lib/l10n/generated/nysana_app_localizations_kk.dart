@@ -2238,4 +2238,398 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   @override
   String get settingsWeeklySummaryHint =>
       'Дүйсенбі 9:00-де: аптадағы жебелер мен тигендер';
+
+  @override
+  String get gearTitle => 'Менің жабдығым';
+
+  @override
+  String get gearEntryHint => 'Садақтар, жебе жиынтықтары, баптау';
+
+  @override
+  String get gearHint =>
+      'Садақтар мен жебе жиынтықтарын бір рет қос: жаттығулар оларды өзі қояды, әрқайсысына дәлдік пайызы жинақталады.';
+
+  @override
+  String get gearBows => 'Садақтар';
+
+  @override
+  String get gearArrowSets => 'Жебе жиынтықтары';
+
+  @override
+  String get gearAddBow => 'Садақ қосу';
+
+  @override
+  String get gearAddSet => 'Жиынтық қосу';
+
+  @override
+  String get gearCompare => 'Салыстыру';
+
+  @override
+  String get gearCompareNeedTwo =>
+      'Салыстыру үшін екі садақ не екі жиынтық керек.';
+
+  @override
+  String get gearCompareNoCommon =>
+      'Екеуімен де атқан нысана мен қашықтық әзірге жоқ.';
+
+  @override
+  String get gearShowArchived => 'Мұрағатты көрсету';
+
+  @override
+  String get gearArchived => 'Мұрағатта';
+
+  @override
+  String get gearNoArrowsYet => 'Әзірге бірде-бір жебе жоқ.';
+
+  @override
+  String get gearNotFound => 'Табылмады';
+
+  @override
+  String get gearEdit => 'Өзгерту';
+
+  @override
+  String get gearDelete => 'Жою';
+
+  @override
+  String get gearSave => 'Сақтау';
+
+  @override
+  String get gearTotals => 'Нысана мен қашықтық бойынша';
+
+  @override
+  String get gearTuning => 'Садақты баптау';
+
+  @override
+  String get gearTuningHint =>
+      'Не және қашан өзгерткенің. Әр өзгерістің астында: оған дейінгі соңғы 300 жебе және кейінгі алғашқы 300 жебе.';
+
+  @override
+  String get gearAddChange => 'Өзгеріс қосу';
+
+  @override
+  String get gearTuningNoData =>
+      'Бұл садақпен әзірге өзгеріске дейін де, кейін де жебе жоқ.';
+
+  @override
+  String gearBeforeAfter(
+    String before,
+    int beforeArrows,
+    String after,
+    int afterArrows,
+  ) {
+    return 'Дейін $before ($beforeArrows жебе) → кейін $after ($afterArrows жебе)';
+  }
+
+  @override
+  String get gearBefore => 'дейін';
+
+  @override
+  String get gearAfter => 'кейін';
+
+  @override
+  String gearVerdictTooFew(int n) {
+    return '$n жебеден аз: айырма әзірге кездейсоқ';
+  }
+
+  @override
+  String get gearVerdictSame => 'Айырма байқалмайды';
+
+  @override
+  String gearVerdictBetter(String name, int points) {
+    return '$name $points пунктке жақсы';
+  }
+
+  @override
+  String get gearNewBow => 'Жаңа садақ';
+
+  @override
+  String get gearNewSet => 'Жаңа жебе жиынтығы';
+
+  @override
+  String get gearName => 'Атауы';
+
+  @override
+  String get gearDrawWeight => 'Тартылу күші, фунт';
+
+  @override
+  String get gearDrawLength => 'Созу ұзындығы, дюйм';
+
+  @override
+  String get gearNote => 'Ескертпе';
+
+  @override
+  String get gearArchive => 'Мұрағатта';
+
+  @override
+  String get gearArchiveHint => 'Жаттығуда ұсынылмайды, тарихы сақталады';
+
+  @override
+  String get gearArrowCount => 'Жиынтықтағы жебе саны';
+
+  @override
+  String get gearLength => 'Ұзындығы, дюйм';
+
+  @override
+  String get gearSpine => 'Спайн';
+
+  @override
+  String get gearPoint => 'Ұшы, гран';
+
+  @override
+  String get gearChangeValue => 'Жаңа мәні';
+
+  @override
+  String get gearPickForBlock => 'Садақ пен жебені белгілеу';
+
+  @override
+  String get gearForBlock => 'Осы блоктың садағы мен жебесі';
+
+  @override
+  String get gearNone => 'Жоқ';
+
+  @override
+  String get gearBowKazakh => 'Қазақ';
+
+  @override
+  String get gearBowTurkish => 'Түрік';
+
+  @override
+  String get gearBowKorean => 'Корей';
+
+  @override
+  String get gearBowMongolian => 'Моңғол';
+
+  @override
+  String get gearOther => 'Басқа';
+
+  @override
+  String get gearBamboo => 'Бамбук';
+
+  @override
+  String get gearWood => 'Ағаш';
+
+  @override
+  String get gearCarbon => 'Карбон';
+
+  @override
+  String get gearAluminium => 'Алюминий';
+
+  @override
+  String get gearParamBraceHeight => 'Кіріс биіктігі';
+
+  @override
+  String get gearParamNockPoint => 'Ұя нүктесі';
+
+  @override
+  String get gearParamString => 'Кіріс';
+
+  @override
+  String get gearParamDrawWeight => 'Тартылу күші';
+
+  @override
+  String get gearParamTiller => 'Тиллер';
+
+  @override
+  String gearLbs(String lbs) {
+    return '$lbs фунт';
+  }
+
+  @override
+  String gearLbsAt(String lbs, String length) {
+    return '$length дюймда $lbs фунт';
+  }
+
+  @override
+  String gearLengthValue(String length) {
+    return 'ұзындығы $length дюйм';
+  }
+
+  @override
+  String gearPointValue(int grains) {
+    return 'ұшы $grains гран';
+  }
+
+  @override
+  String gearSpineShort(String spine) {
+    return 'спайн $spine';
+  }
+
+  @override
+  String gearArrowsInSet(int n) {
+    return '$n жебе';
+  }
+
+  @override
+  String get coachTitle => 'Жаттықтырушы';
+
+  @override
+  String get coachMyStudents => 'Менің шәкірттерім';
+
+  @override
+  String get coachShare => 'Жаттығуларымды жаттықтырушыларға көрсету';
+
+  @override
+  String get coachShareHint =>
+      'Клубтың барлық жаттықтырушысы жебелерің мен прогресіңді көреді. Кез келген уақытта өшіруге болады.';
+
+  @override
+  String get coachShareNotes => '…және жазбаларым';
+
+  @override
+  String get coachNoStudents =>
+      'Әзірге ешкім жаттығуларын ашпады. Шәкірт мұны клубта қосады.';
+
+  @override
+  String get coachStudent => 'Шәкірт';
+
+  @override
+  String get coachWeekTitle => 'Осы апта';
+
+  @override
+  String coachWeek(String arrows, String sessions) {
+    return 'Аптада $arrows · $sessions';
+  }
+
+  @override
+  String coachMonth(String arrows) {
+    return 'Айда $arrows';
+  }
+
+  @override
+  String get coachTasks => 'Тапсырмалар';
+
+  @override
+  String get coachGiveTask => 'Тапсырма беру';
+
+  @override
+  String get coachGive => 'Беру';
+
+  @override
+  String get coachRecent => 'Соңғы жаттығулар';
+
+  @override
+  String get coachNoTrainings => 'Әзірге жаттығу жоқ.';
+
+  @override
+  String coachDay(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString';
+  }
+
+  @override
+  String coachTaskVolume(int n) {
+    return '$n жебе';
+  }
+
+  @override
+  String coachTaskResult(int percent, String target, int arrows) {
+    return '$target: $percent % ($arrows жебеден кем емес)';
+  }
+
+  @override
+  String coachTaskDrill(String drill, int times) {
+    return '$drill × $times';
+  }
+
+  @override
+  String get coachTaskDone => 'Орындалды';
+
+  @override
+  String get coachTaskMissed => 'Үлгермеді';
+
+  @override
+  String coachTaskDue(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString дейін';
+  }
+
+  @override
+  String coachTaskOf(int value, int goal) {
+    return '$goal ішінен $value';
+  }
+
+  @override
+  String coachTaskResultSoFar(int percent, int arrows) {
+    return 'әзірге $percent % · $arrows жебе';
+  }
+
+  @override
+  String get coachTaskDelete => 'Тапсырманы жою';
+
+  @override
+  String get coachKindVolume => 'Көлем';
+
+  @override
+  String get coachKindResult => 'Нәтиже';
+
+  @override
+  String get coachKindDrill => 'Жаттығу';
+
+  @override
+  String get coachKindFree => 'Басқа';
+
+  @override
+  String get coachArrows => 'Жебе';
+
+  @override
+  String get coachPercent => 'Тию, %';
+
+  @override
+  String get coachMinArrows => 'Кемінде жебе';
+
+  @override
+  String get coachPickDrill => 'Жаттығуды таңда';
+
+  @override
+  String get coachTimes => 'Рет';
+
+  @override
+  String get coachWhat => 'Не істеу керек';
+
+  @override
+  String get coachDueIn => 'Мерзімі';
+
+  @override
+  String coachDays(int n) {
+    return '$n күн';
+  }
+
+  @override
+  String get coachComment => 'Түсініктеме';
+
+  @override
+  String get coachMyTasks => 'Жаттықтырушы тапсырмалары';
+
+  @override
+  String coachOpenTasks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ашық',
+      zero: 'Бәрі орындалды',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachNoTasks => 'Жаттықтырушыдан тапсырма жоқ.';
+
+  @override
+  String get coachErrorNetwork => 'Байланыс жоқ. Кейінірек көр.';
+
+  @override
+  String get coachErrorNotShared => 'Шәкірт жаттығуларын жапты.';
+
+  @override
+  String get coachErrorNotCoach => 'Мұны тек клуб жаттықтырушысы істей алады.';
+
+  @override
+  String get coachErrorInvalid => 'Тапсырма өрістерін тексер.';
+
+  @override
+  String get coachErrorUnknown => 'Бірдеңе дұрыс болмады.';
 }

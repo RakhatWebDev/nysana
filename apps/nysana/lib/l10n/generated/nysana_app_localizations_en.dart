@@ -2271,4 +2271,405 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   @override
   String get settingsWeeklySummaryHint =>
       'Mondays at 9:00: arrows and hits of the week';
+
+  @override
+  String get gearTitle => 'My gear';
+
+  @override
+  String get gearEntryHint => 'Bows, arrow sets, tuning';
+
+  @override
+  String get gearHint =>
+      'Add your bows and arrow sets once: trainings pick them up by themselves, and hit rates add up for each.';
+
+  @override
+  String get gearBows => 'Bows';
+
+  @override
+  String get gearArrowSets => 'Arrow sets';
+
+  @override
+  String get gearAddBow => 'Add a bow';
+
+  @override
+  String get gearAddSet => 'Add an arrow set';
+
+  @override
+  String get gearCompare => 'Compare';
+
+  @override
+  String get gearCompareNeedTwo =>
+      'To compare you need two bows or two arrow sets.';
+
+  @override
+  String get gearCompareNoCommon =>
+      'No target and distance shot with both yet.';
+
+  @override
+  String get gearShowArchived => 'Show archived';
+
+  @override
+  String get gearArchived => 'In the archive';
+
+  @override
+  String get gearNoArrowsYet => 'No arrows with it yet.';
+
+  @override
+  String get gearNotFound => 'Not found';
+
+  @override
+  String get gearEdit => 'Edit';
+
+  @override
+  String get gearDelete => 'Delete';
+
+  @override
+  String get gearSave => 'Save';
+
+  @override
+  String get gearTotals => 'By target and distance';
+
+  @override
+  String get gearTuning => 'Tuning log';
+
+  @override
+  String get gearTuningHint =>
+      'What you changed and when. Under each change: the last 300 arrows before it and the first 300 after.';
+
+  @override
+  String get gearAddChange => 'Add a change';
+
+  @override
+  String get gearTuningNoData =>
+      'No arrows with this bow both before and after yet.';
+
+  @override
+  String gearBeforeAfter(
+    String before,
+    int beforeArrows,
+    String after,
+    int afterArrows,
+  ) {
+    return 'Before $before ($beforeArrows arrows) → after $after ($afterArrows arrows)';
+  }
+
+  @override
+  String get gearBefore => 'before';
+
+  @override
+  String get gearAfter => 'after';
+
+  @override
+  String gearVerdictTooFew(int n) {
+    return 'Fewer than $n arrows: the difference is still chance';
+  }
+
+  @override
+  String get gearVerdictSame => 'No visible difference';
+
+  @override
+  String gearVerdictBetter(String name, int points) {
+    return '$name is better by $points points';
+  }
+
+  @override
+  String get gearNewBow => 'New bow';
+
+  @override
+  String get gearNewSet => 'New arrow set';
+
+  @override
+  String get gearName => 'Name';
+
+  @override
+  String get gearDrawWeight => 'Draw weight, lb';
+
+  @override
+  String get gearDrawLength => 'At draw length, in';
+
+  @override
+  String get gearNote => 'Note';
+
+  @override
+  String get gearArchive => 'In the archive';
+
+  @override
+  String get gearArchiveHint => 'Not offered in trainings, history stays';
+
+  @override
+  String get gearArrowCount => 'Arrows in the set';
+
+  @override
+  String get gearLength => 'Length, in';
+
+  @override
+  String get gearSpine => 'Spine';
+
+  @override
+  String get gearPoint => 'Point, gr';
+
+  @override
+  String get gearChangeValue => 'New value';
+
+  @override
+  String get gearPickForBlock => 'Mark the bow and arrows';
+
+  @override
+  String get gearForBlock => 'Bow and arrows of this block';
+
+  @override
+  String get gearNone => 'None';
+
+  @override
+  String get gearBowKazakh => 'Kazakh';
+
+  @override
+  String get gearBowTurkish => 'Turkish';
+
+  @override
+  String get gearBowKorean => 'Korean';
+
+  @override
+  String get gearBowMongolian => 'Mongolian';
+
+  @override
+  String get gearOther => 'Other';
+
+  @override
+  String get gearBamboo => 'Bamboo';
+
+  @override
+  String get gearWood => 'Wood';
+
+  @override
+  String get gearCarbon => 'Carbon';
+
+  @override
+  String get gearAluminium => 'Aluminium';
+
+  @override
+  String get gearParamBraceHeight => 'Brace height';
+
+  @override
+  String get gearParamNockPoint => 'Nocking point';
+
+  @override
+  String get gearParamString => 'String';
+
+  @override
+  String get gearParamDrawWeight => 'Draw weight';
+
+  @override
+  String get gearParamTiller => 'Tiller';
+
+  @override
+  String gearLbs(String lbs) {
+    return '$lbs lb';
+  }
+
+  @override
+  String gearLbsAt(String lbs, String length) {
+    return '$lbs lb at $length in';
+  }
+
+  @override
+  String gearLengthValue(String length) {
+    return '$length in long';
+  }
+
+  @override
+  String gearPointValue(int grains) {
+    return 'point $grains gr';
+  }
+
+  @override
+  String gearSpineShort(String spine) {
+    return 'spine $spine';
+  }
+
+  @override
+  String gearArrowsInSet(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n arrows',
+      one: '1 arrow',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachTitle => 'Coach';
+
+  @override
+  String get coachMyStudents => 'My students';
+
+  @override
+  String get coachShare => 'Show my trainings to the coaches';
+
+  @override
+  String get coachShareHint =>
+      'Every coach of the club sees your arrows and progress. You can turn it off any time.';
+
+  @override
+  String get coachShareNotes => '…and my notes';
+
+  @override
+  String get coachNoStudents =>
+      'No one shows trainings to the coaches yet. A member turns it on in the club.';
+
+  @override
+  String get coachStudent => 'Student';
+
+  @override
+  String get coachWeekTitle => 'This week';
+
+  @override
+  String coachWeek(String arrows, String sessions) {
+    return '$arrows · $sessions this week';
+  }
+
+  @override
+  String coachMonth(String arrows) {
+    return '$arrows this month';
+  }
+
+  @override
+  String get coachTasks => 'Tasks';
+
+  @override
+  String get coachGiveTask => 'Give a task';
+
+  @override
+  String get coachGive => 'Give';
+
+  @override
+  String get coachRecent => 'Recent trainings';
+
+  @override
+  String get coachNoTrainings => 'No trainings yet.';
+
+  @override
+  String coachDay(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString';
+  }
+
+  @override
+  String coachTaskVolume(int n) {
+    return '$n arrows';
+  }
+
+  @override
+  String coachTaskResult(int percent, String target, int arrows) {
+    return '$percent % on $target (at least $arrows arrows)';
+  }
+
+  @override
+  String coachTaskDrill(String drill, int times) {
+    return '$drill × $times';
+  }
+
+  @override
+  String get coachTaskDone => 'Done';
+
+  @override
+  String get coachTaskMissed => 'Not in time';
+
+  @override
+  String coachTaskDue(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'by $dayString';
+  }
+
+  @override
+  String coachTaskOf(int value, int goal) {
+    return '$value of $goal';
+  }
+
+  @override
+  String coachTaskResultSoFar(int percent, int arrows) {
+    return '$percent % so far · $arrows arrows';
+  }
+
+  @override
+  String get coachTaskDelete => 'Delete the task';
+
+  @override
+  String get coachKindVolume => 'Arrows';
+
+  @override
+  String get coachKindResult => 'Result';
+
+  @override
+  String get coachKindDrill => 'Drill';
+
+  @override
+  String get coachKindFree => 'Other';
+
+  @override
+  String get coachArrows => 'Arrows';
+
+  @override
+  String get coachPercent => 'Hits, %';
+
+  @override
+  String get coachMinArrows => 'Over at least, arrows';
+
+  @override
+  String get coachPickDrill => 'Pick a drill';
+
+  @override
+  String get coachTimes => 'Times';
+
+  @override
+  String get coachWhat => 'What to do';
+
+  @override
+  String get coachDueIn => 'Time to do it';
+
+  @override
+  String coachDays(int n) {
+    return '$n days';
+  }
+
+  @override
+  String get coachComment => 'Comment';
+
+  @override
+  String get coachMyTasks => 'Coach\'s tasks';
+
+  @override
+  String coachOpenTasks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n open',
+      one: '1 open',
+      zero: 'All done',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachNoTasks => 'No tasks from a coach.';
+
+  @override
+  String get coachErrorNetwork => 'No connection. Try again later.';
+
+  @override
+  String get coachErrorNotShared => 'The student closed their trainings.';
+
+  @override
+  String get coachErrorNotCoach => 'Only a coach of the club can do this.';
+
+  @override
+  String get coachErrorInvalid => 'Check the task fields.';
+
+  @override
+  String get coachErrorUnknown => 'Something went wrong.';
 }

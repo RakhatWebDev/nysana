@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../clock.dart';
 import 'channel.dart';
 import 'club_comp.dart';
+import 'gear.dart';
 import 'marks.dart';
 import 'match.dart';
 import 'model.dart';
@@ -18,6 +19,7 @@ import 'week_summary.dart';
 
 part 'board_diary.dart';
 part 'club_comp_diary.dart';
+part 'gear_diary.dart';
 
 /// Вид блока: «только стрелы» (разминка, пристрелка, техника), подходы
 /// с результатом или матч один на один (подходы с результатом и соперник).
@@ -343,6 +345,10 @@ final class TrainingBlockInfo {
   int get arrowsPerEnd => _int(row.data['arrows_per_end']) ?? 0;
   int? get plannedEnds => _int(row.data['planned_ends']);
   int get arrowCount => _int(row.data['arrow_count']) ?? 0;
+
+  /// Лук и набор стрел блока (T26); `null` — не отмечены.
+  String? get bowId => row.data['bow_id'] as String?;
+  String? get arrowSetId => row.data['arrow_set_id'] as String?;
 
   /// Подходы с результатом (блок с подходами или матч).
   bool get isScored => kind.isScored;
@@ -799,6 +805,7 @@ final class TrainingDiary {
       throw ArgumentError('a match block is added with addMatch');
     }
     final columns = match == null ? null : _matchColumns(match);
+    final gear = await lastGear();
     final id = _newId();
     final ends = s.kind.isScored;
     final label = s.disciplineKey == null
@@ -820,6 +827,8 @@ final class TrainingDiary {
       'arrows_per_end': ends ? s.arrowsPerEnd : null,
       'planned_ends': ends ? s.plannedEnds : null,
       'arrow_count': ends ? null : 0,
+      'bow_id': gear.bowId,
+      'arrow_set_id': gear.arrowSetId,
       ...?columns,
     });
     return id;

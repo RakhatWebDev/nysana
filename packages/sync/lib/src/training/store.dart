@@ -137,7 +137,9 @@ final class MemoryTrainingStore implements TrainingStore {
   @override
   Future<List<TrainingRow>> dirty(String ownerId, {int? limit}) async {
     final out = <TrainingRow>[];
-    for (final t in TrainingTable.values) {
+    final tables = [...TrainingTable.values]
+      ..sort((a, b) => a.ord.compareTo(b.ord));
+    for (final t in tables) {
       final m = _of(ownerId, t);
       for (final k in m.keys.toList()..sort()) {
         final r = m[k]!;

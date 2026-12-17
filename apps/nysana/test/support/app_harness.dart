@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana/app/app.dart';
 import 'package:nysana/app/router.dart';
+import 'package:nysana/features/training/coach/coach_providers.dart';
 import 'package:nysana/features/training/club/club_providers.dart';
 import 'package:nysana/features/training/training_providers.dart';
 import 'package:nysana/shared/config.dart';
 import 'package:nysana/shared/preferences.dart';
 import 'package:nysana_club/nysana_club.dart';
+import 'package:nysana_club/coach_testing.dart';
 import 'package:nysana_club/testing.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:nysana_competitions/testing.dart';
@@ -43,7 +45,8 @@ final class AppHarness {
 /// [FakeProfileRepository] by default), [competitions] (an empty
 /// [FakeCompetitionsRepository] by default), [google] (none by default)
 /// [training] (the diary's store; a new in-memory one by default) and
-/// [club] (an empty [FakeClubRepository] by default).
+/// [club] (an empty [FakeClubRepository] by default) and [coach] (an
+/// empty [FakeCoachRepository] by default).
 ///
 /// A first launch starts from the preferences in [saved]. With [relaunch],
 /// the previous app is torn down and the preferences store it wrote is
@@ -63,6 +66,7 @@ Future<AppHarness> pumpApp(
   GoogleAuthAdapter? google,
   TrainingStore? training,
   ClubRepository? club,
+  CoachRepository? coach,
   String location = '/',
   AppConfig config = testConfig,
   Map<String, Object> saved = const {},
@@ -98,6 +102,9 @@ Future<AppHarness> pumpApp(
         ),
         googleAuthAdapterProvider.overrideWithValue(google),
         clubRepositoryProvider.overrideWithValue(club ?? FakeClubRepository()),
+        coachRepositoryProvider.overrideWithValue(
+          coach ?? FakeCoachRepository(),
+        ),
         // The diary on the phone: in memory (no server, no auto-send).
         trainingStoreProvider.overrideWith(
           (ref) async => training ?? MemoryTrainingStore(),

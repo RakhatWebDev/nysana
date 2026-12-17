@@ -134,6 +134,7 @@ class _MatchCardState extends ConsumerState<_MatchCard> {
               ),
             ],
           ),
+          BlockGearLine(block: b),
           const SizedBox(height: NysanaSpacing.xs),
           Row(
             children: [
