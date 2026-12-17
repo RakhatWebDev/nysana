@@ -105,7 +105,9 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
           routes: [
             GoRoute(
               path: '/training',
-              builder: (_, _) => const TrainingScreen(),
+              // `?start=new|repeat`: Home's start buttons.
+              builder: (_, state) =>
+                  TrainingScreen(start: state.uri.queryParameters['start']),
               routes: [
                 // «Мой прогресс» (T16).
                 GoRoute(

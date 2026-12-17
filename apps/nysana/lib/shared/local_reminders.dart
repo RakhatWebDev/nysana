@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 /// One notification to show at [fireAt] (local time).
@@ -159,3 +160,18 @@ final reminderSchedulerProvider = Provider<ReminderScheduler>(
   (ref) => const NoReminders(),
   name: 'reminderSchedulerProvider',
 );
+
+/// Set once the person was asked for the notification permission (club
+/// reminders and the weekly summary share it).
+const remindersAskedKey = 'nysana.reminders.asked';
+
+/// Asks for the notification permission the first time anything is about
+/// to be set, never again.
+Future<void> askRemindersOnce(
+  SharedPreferences prefs,
+  ReminderScheduler reminders,
+) async {
+  if (prefs.getBool(remindersAskedKey) ?? false) return;
+  await prefs.setBool(remindersAskedKey, true);
+  await reminders.requestPermission();
+}

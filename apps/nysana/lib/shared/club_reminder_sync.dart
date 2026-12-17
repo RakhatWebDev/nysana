@@ -31,9 +31,6 @@ class ClubReminderSync extends ConsumerStatefulWidget {
 }
 
 class _ClubReminderSyncState extends ConsumerState<ClubReminderSync> {
-  /// Set once the person was asked for the notification permission.
-  static const askedKey = 'nysana.reminders.asked';
-
   late final AppLifecycleListener _life;
   StreamSubscription<String>? _taps;
   NysanaAppLocalizations? _l10n;
@@ -97,7 +94,9 @@ class _ClubReminderSyncState extends ConsumerState<ClubReminderSync> {
     _applied = key;
     final reminders = ref.read(reminderSchedulerProvider);
     try {
-      if (notices.isNotEmpty) await _askOnce(reminders);
+      if (notices.isNotEmpty) {
+        await askRemindersOnce(ref.read(sharedPreferencesProvider), reminders);
+      }
       await reminders.replace(
         first: reminderIdBase,
         last: reminderIdBase + maxReminders - 1,
@@ -108,13 +107,6 @@ class _ClubReminderSyncState extends ConsumerState<ClubReminderSync> {
       // A phone that refuses notifications: try again next time.
       _applied = null;
     }
-  }
-
-  Future<void> _askOnce(ReminderScheduler reminders) async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (prefs.getBool(askedKey) ?? false) return;
-    await prefs.setBool(askedKey, true);
-    await reminders.requestPermission();
   }
 
   @override

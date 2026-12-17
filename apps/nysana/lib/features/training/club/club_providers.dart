@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_club/nysana_club.dart';
-import 'package:nysana_id/nysana_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../shared/club_calendar.dart';
 import '../../../shared/preferences.dart';
 
-export '../../../shared/club_calendar.dart' show clubRepositoryProvider;
+export '../../../shared/club_calendar.dart'
+    show clubRepositoryProvider, myClubsProvider;
 
 final class _Prefs implements KeyValue {
   _Prefs(this._prefs);
@@ -22,24 +22,6 @@ final rosterCacheProvider = Provider<RosterCache>(
   (ref) => RosterCache(_Prefs(ref.watch(sharedPreferencesProvider))),
   name: 'rosterCacheProvider',
 );
-
-/// The signed-in user's id, or null for a guest / while restoring.
-final _userIdProvider = Provider<String?>(
-  (ref) => ref.watch(
-    sessionProvider.select(
-      (s) => switch (s.value) {
-        SignedInSession(:final userId) => userId,
-        _ => null,
-      },
-    ),
-  ),
-);
-
-/// The clubs of the signed-in person (active and pending).
-final myClubsProvider = FutureProvider.autoDispose<List<ClubSummary>>((ref) {
-  if (ref.watch(_userIdProvider) == null) return const [];
-  return ref.watch(clubRepositoryProvider).myClubs();
-}, name: 'myClubsProvider');
 
 /// A club's roster: from the server (and then saved), or the saved one
 /// with [offline] set when the server cannot be reached.

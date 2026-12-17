@@ -10,6 +10,7 @@ import '../l10n/generated/nysana_app_localizations.dart';
 import '../shared/club_reminder_sync.dart';
 import '../shared/pilot.dart';
 import '../shared/preferences.dart';
+import '../shared/weekly_summary.dart';
 import '../features/profile/claim_screen.dart';
 import 'router.dart';
 
@@ -34,14 +35,17 @@ class NysanaApp extends ConsumerWidget {
       // A session ended elsewhere, a failed Google return: one SnackBar.
       // A claim code waiting through a sign-in that left the page.
       // The pilot's screen counter follows the router (anonymous). Club
-      // training reminders follow the club schedules (a tap opens the club).
+      // training reminders follow the club schedules (a tap opens the club);
+      // the Monday summary follows the diary.
       builder: (context, child) => PilotObserver(
         router: router,
         telemetry: ref.watch(pilotProvider),
         child: IdNoticeListener(
           child: ClubReminderSync(
             onOpen: (path) => unawaited(router.push<void>(path)),
-            child: PendingClaimCodeRedirect(router: router, child: child!),
+            child: WeeklySummarySync(
+              child: PendingClaimCodeRedirect(router: router, child: child!),
+            ),
           ),
         ),
       ),

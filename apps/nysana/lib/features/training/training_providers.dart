@@ -3,119 +3,20 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_sync/nysana_sync.dart';
 
 import '../../shared/preferences.dart';
-import 'training_store_open.dart';
+import '../../shared/training_diary.dart';
 
-/// The phone's training diary database, open for the whole app. Widget
-/// tests override it with a `MemoryTrainingStore`.
-final trainingStoreProvider = FutureProvider<TrainingStore>((ref) async {
-  final store = await openTrainingStore();
-  ref.onDispose(store.close);
-  return store;
-}, name: 'trainingStoreProvider');
-
-/// The server of the diary (`training_push` / `training_pull`). Null in a
-/// build without server settings and in widget tests: the diary then
-/// lives on the phone only.
-final trainingTransportProvider = Provider<TrainingTransport?>(
-  (ref) => null,
-  name: 'trainingTransportProvider',
-);
-
-/// The signed-in person's diary; null for a guest. Loading while the
-/// stored session is restored. Works offline: writes go to the phone and
-/// are sent when the server answers.
-final trainingDiaryProvider = FutureProvider<TrainingDiary?>((ref) {
-  final owner = ref.watch(
-    sessionProvider.select(
-      (s) => switch (s.value) {
-        null || SessionRestoring() => (restoring: true, userId: null),
-        SignedInSession(:final userId) => (restoring: false, userId: userId),
-        GuestSession() => (restoring: false, userId: null),
-      },
-    ),
-  );
-  if (owner.restoring) return Completer<TrainingDiary?>().future;
-  final userId = owner.userId;
-  if (userId == null) return null;
-  return _openDiary(ref, userId);
-}, name: 'trainingDiaryProvider');
-
-Future<TrainingDiary> _openDiary(Ref ref, String userId) async {
-  final store = await ref.watch(trainingStoreProvider.future);
-  final transport = ref.watch(trainingTransportProvider);
-  final diary = TrainingDiary(
-    ownerId: userId,
-    store: store,
-    channel: TrainingChannel(
-      ownerId: userId,
-      store: store,
-      transport: transport ?? const _NoServer(),
-    ),
-    autoSync: transport != null,
-    photos: transport is TrainingPhotoTransport
-        ? transport as TrainingPhotoTransport
-        : null,
-  );
-  ref.onDispose(diary.close);
-  if (transport != null) unawaited(diary.sync());
-  return diary;
-}
-
-/// A diary without a server: every call is "no network". Never called
-/// while auto-sync is off.
-final class _NoServer implements TrainingTransport {
-  const _NoServer();
-
-  @override
-  Future<Map<String, Object?>> pull(String ownerId, int after, int limit) =>
-      throw const TransportUnavailable('no server');
-
-  @override
-  Future<Map<String, Object?>> push(
-    String ownerId,
-    Map<String, List<Map<String, Object?>>> changes,
-  ) => throw const TransportUnavailable('no server');
-}
-
-/// Ticks on every change of the diary (a local write or rows from the
-/// server); readers watch it to read again.
-final _trainingTickProvider = StreamProvider<int>((ref) async* {
-  final diary = await ref.watch(trainingDiaryProvider.future);
-  yield 0;
-  if (diary == null) return;
-  var n = 0;
-  await for (final _ in diary.changes) {
-    yield ++n;
-  }
-}, name: '_trainingTickProvider');
-
-/// All trainings, newest first; empty for a guest.
-final trainingSessionsProvider = FutureProvider<List<TrainingSessionSummary>>((
-  ref,
-) async {
-  ref.watch(_trainingTickProvider);
-  final diary = await ref.watch(trainingDiaryProvider.future);
-  return diary == null ? const [] : diary.sessions();
-}, name: 'trainingSessionsProvider');
+export '../../shared/training_diary.dart';
 
 /// One training with its blocks and ends; null when there is none.
 final trainingSessionProvider =
     FutureProvider.family<TrainingSessionView?, String>((ref, id) async {
-      ref.watch(_trainingTickProvider);
+      ref.watch(trainingTickProvider);
       final diary = await ref.watch(trainingDiaryProvider.future);
       return diary?.session(id);
     }, name: 'trainingSessionProvider');
-
-/// The blocks of the last finished training, for «Повторить тренировку».
-final trainingLastPlanProvider = FutureProvider<List<BlockSetup>>((ref) async {
-  ref.watch(_trainingTickProvider);
-  final diary = await ref.watch(trainingDiaryProvider.future);
-  return diary?.lastPlan() ?? const [];
-}, name: 'trainingLastPlanProvider');
 
 /// How sending to the server goes.
 final trainingSyncStateProvider = StreamProvider<TrainingSyncState>((
@@ -144,7 +45,7 @@ class _ProgressFilter extends Notifier<ProgressFilter> {
 
 /// «Мой прогресс» now; null for a guest.
 final trainingProgressProvider = FutureProvider<TrainingProgress?>((ref) async {
-  ref.watch(_trainingTickProvider);
+  ref.watch(trainingTickProvider);
   final filter = ref.watch(trainingProgressFilterProvider);
   final diary = await ref.watch(trainingDiaryProvider.future);
   return diary?.progress(filter: filter);
@@ -152,7 +53,7 @@ final trainingProgressProvider = FutureProvider<TrainingProgress?>((ref) async {
 
 /// The archer's pre-shot routine (T29); null — none yet, or a guest.
 final trainingRoutineProvider = FutureProvider<Routine?>((ref) async {
-  ref.watch(_trainingTickProvider);
+  ref.watch(trainingTickProvider);
   final diary = await ref.watch(trainingDiaryProvider.future);
   return diary?.routine();
 }, name: 'trainingRoutineProvider');
@@ -184,7 +85,7 @@ class TrainingShowRoutine extends Notifier<bool> {
 final trainingDrillLogProvider = FutureProvider<List<DrillLogEntry>>((
   ref,
 ) async {
-  ref.watch(_trainingTickProvider);
+  ref.watch(trainingTickProvider);
   final diary = await ref.watch(trainingDiaryProvider.future);
   return diary?.drillLog() ?? const [];
 }, name: 'trainingDrillLogProvider');
@@ -207,7 +108,7 @@ final trainingCompProvider = FutureProvider.family<CompView?, String>((
   ref,
   id,
 ) async {
-  ref.watch(_trainingTickProvider);
+  ref.watch(trainingTickProvider);
   final diary = await ref.watch(trainingDiaryProvider.future);
   return diary?.comp(id);
 }, name: 'trainingCompProvider');
@@ -215,7 +116,7 @@ final trainingCompProvider = FutureProvider.family<CompView?, String>((
 /// The club's competitions run from this phone, newest first.
 final trainingClubCompsProvider = FutureProvider.family<List<CompView>, String>(
   (ref, clubId) async {
-    ref.watch(_trainingTickProvider);
+    ref.watch(trainingTickProvider);
     final diary = await ref.watch(trainingDiaryProvider.future);
     return await diary?.comps(clubId: clubId) ?? const [];
   },
@@ -227,7 +128,7 @@ final trainingBoardProvider = FutureProvider.family<BoardView?, String>((
   ref,
   id,
 ) async {
-  ref.watch(_trainingTickProvider);
+  ref.watch(trainingTickProvider);
   final diary = await ref.watch(trainingDiaryProvider.future);
   return diary?.board(id);
 }, name: 'trainingBoardProvider');
@@ -235,7 +136,7 @@ final trainingBoardProvider = FutureProvider.family<BoardView?, String>((
 /// The club's shared boards run from this phone, newest first.
 final trainingClubBoardsProvider =
     FutureProvider.family<List<BoardView>, String>((ref, clubId) async {
-      ref.watch(_trainingTickProvider);
+      ref.watch(trainingTickProvider);
       final diary = await ref.watch(trainingDiaryProvider.future);
       return await diary?.boards(clubId: clubId) ?? const [];
     }, name: 'trainingClubBoardsProvider');
