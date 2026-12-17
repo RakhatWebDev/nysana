@@ -295,6 +295,72 @@ class NysanaCompetitionsLocalizationsEn
   }
 
   @override
+  String get recordsTitle => 'Kazakhstan records';
+
+  @override
+  String get recordsIntro =>
+      'Best qualification results of major tournaments. Men and women and every target are kept apart.';
+
+  @override
+  String get recordsMen => 'Men';
+
+  @override
+  String get recordsWomen => 'Women';
+
+  @override
+  String get recordsNone => 'No record yet';
+
+  @override
+  String get recordsEmpty =>
+      'No records yet. They appear after the first major tournament.';
+
+  @override
+  String recordsOutOf(int total, int max) {
+    return '$total of $max';
+  }
+
+  @override
+  String recordsMax(int max) {
+    return 'out of $max';
+  }
+
+  @override
+  String get recordsHistory => 'Record history';
+
+  @override
+  String get recordsEqualled => 'equalled the record';
+
+  @override
+  String recordsHeld(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'stood $days days',
+      one: 'stood $days day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recordsStanding(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'standing for $days days',
+      one: 'standing for $days day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recordsHolderTitle => 'Kazakhstan record holder';
+
+  @override
+  String recordsTitleLine(String category, String result) {
+    return '$category, $result';
+  }
+
+  @override
   String get competitionsMatchCardTitle => 'Match card';
 
   @override

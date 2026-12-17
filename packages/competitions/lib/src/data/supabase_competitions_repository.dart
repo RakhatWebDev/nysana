@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import 'competitions_repository.dart';
 import 'models.dart';
+import 'records.dart';
 
 /// [CompetitionsRepository] over a [SupabaseClient]: the public views of
 /// `20260924002100_public_realtime.sql` and the functions of
@@ -148,6 +149,51 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
       return const [];
     }
   }
+
+  @override
+  Future<CountryRecords> countryRecords() => _guard(() async {
+    final raw = await _client.rpc<Object?>('public_country_records');
+    return CountryRecords.fromJson(raw);
+  });
+
+  @override
+  Future<List<RecordHolderEntry>> tournamentRecordHolders(
+    String tournamentId,
+  ) => _guard(() async {
+    final rows = await _rpcRows('public_tournament_record_holders', {
+      'p_tournament': tournamentId,
+    });
+    return [for (final r in rows) RecordHolderEntry.fromJson(r)];
+  });
+
+  @override
+  Future<List<RecordTitle>> recordTitles({String? personId}) =>
+      _guard(() async {
+        if (_client.auth.currentSession == null) return const <RecordTitle>[];
+        final rows = await _rpcRows('person_record_titles', {
+          'p_person': personId,
+        });
+        return [for (final r in rows) RecordTitle.fromJson(r)];
+      });
+
+  @override
+  Future<List<RecordTitle>> publicRecordTitles(int nysanaNo) =>
+      _guard(() async {
+        final rows = await _rpcRows('public_person_record_titles', {
+          'p_nysana_no': nysanaNo,
+        });
+        return [for (final r in rows) RecordTitle.fromJson(r)];
+      });
+
+  @override
+  Future<List<OfficialBest>> officialBests({String? personId}) =>
+      _guard(() async {
+        if (_client.auth.currentSession == null) return const <OfficialBest>[];
+        final rows = await _rpcRows('person_official_bests', {
+          'p_person': personId,
+        });
+        return [for (final r in rows) OfficialBest.fromJson(r)];
+      });
 
   Future<List<Map<String, Object?>>> _rpcRows(
     String fn,

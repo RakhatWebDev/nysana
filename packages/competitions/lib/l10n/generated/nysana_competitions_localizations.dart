@@ -571,6 +571,90 @@ abstract class NysanaCompetitionsLocalizations {
     int losses,
   );
 
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'Kazakhstan records'**
+  String get recordsTitle;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'Best qualification results of major tournaments. Men and women and every target are kept apart.'**
+  String get recordsIntro;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'Men'**
+  String get recordsMen;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'Women'**
+  String get recordsWomen;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'No record yet'**
+  String get recordsNone;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'No records yet. They appear after the first major tournament.'**
+  String get recordsEmpty;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'{total} of {max}'**
+  String recordsOutOf(int total, int max);
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'out of {max}'**
+  String recordsMax(int max);
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'Record history'**
+  String get recordsHistory;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'equalled the record'**
+  String get recordsEqualled;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{stood {days} day} other{stood {days} days}}'**
+  String recordsHeld(int days);
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{standing for {days} day} other{standing for {days} days}}'**
+  String recordsStanding(int days);
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'Kazakhstan record holder'**
+  String get recordsHolderTitle;
+
+  /// Records (country records, record holder title).
+  ///
+  /// In en, this message translates to:
+  /// **'{category}, {result}'**
+  String recordsTitleLine(String category, String result);
+
   /// Tournament day (match card / performance story).
   ///
   /// In en, this message translates to:

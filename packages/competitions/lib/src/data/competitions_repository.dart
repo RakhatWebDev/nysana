@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'records.dart';
 
 /// Why a read of the Competitions section failed.
 enum CompetitionsError {
@@ -50,6 +51,25 @@ abstract interface class CompetitionsRepository {
   /// Trophies and past meetings of the two athletes of bracket match
   /// [matchId] (the match card); empty for hidden names.
   Future<MatchPreview> matchPreview(String matchId);
+
+  /// Country records: every category, and the records that exist (from
+  /// the qualification of major tournaments). Open to a guest.
+  Future<CountryRecords> countryRecords();
+
+  /// Entries of tournament [tournamentId] whose person holds a country
+  /// record now (the badge in its tables). Open to a guest.
+  Future<List<RecordHolderEntry>> tournamentRecordHolders(String tournamentId);
+
+  /// Country records the signed-in person, or a managed profile
+  /// ([personId]), holds now. Empty for a guest.
+  Future<List<RecordTitle>> recordTitles({String? personId});
+
+  /// The same for the public page of [nysanaNo]; empty unless it is open.
+  Future<List<RecordTitle>> publicRecordTitles(int nysanaNo);
+
+  /// The best official qualification in each category of the signed-in
+  /// person or of [personId]. Empty for a guest.
+  Future<List<OfficialBest>> officialBests({String? personId});
 }
 
 /// A build without a server: nothing to show, never an error on the list.
@@ -75,4 +95,22 @@ final class UnconfiguredCompetitionsRepository
   @override
   Future<MatchPreview> matchPreview(String matchId) async =>
       const MatchPreview();
+
+  @override
+  Future<CountryRecords> countryRecords() async => CountryRecords.empty;
+
+  @override
+  Future<List<RecordHolderEntry>> tournamentRecordHolders(
+    String tournamentId,
+  ) async => const [];
+
+  @override
+  Future<List<RecordTitle>> recordTitles({String? personId}) async => const [];
+
+  @override
+  Future<List<RecordTitle>> publicRecordTitles(int nysanaNo) async => const [];
+
+  @override
+  Future<List<OfficialBest>> officialBests({String? personId}) async =>
+      const [];
 }

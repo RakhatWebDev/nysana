@@ -296,6 +296,76 @@ class NysanaCompetitionsLocalizationsRu
   }
 
   @override
+  String get recordsTitle => 'Рекорды Казахстана';
+
+  @override
+  String get recordsIntro =>
+      'Лучшие результаты квалификации больших турниров. Отдельно мужчины и женщины и каждая мишень.';
+
+  @override
+  String get recordsMen => 'Мужчины';
+
+  @override
+  String get recordsWomen => 'Женщины';
+
+  @override
+  String get recordsNone => 'Рекорда пока нет';
+
+  @override
+  String get recordsEmpty =>
+      'Рекордов пока нет. Они появятся после первого большого турнира.';
+
+  @override
+  String recordsOutOf(int total, int max) {
+    return '$total из $max';
+  }
+
+  @override
+  String recordsMax(int max) {
+    return 'из $max';
+  }
+
+  @override
+  String get recordsHistory => 'История рекорда';
+
+  @override
+  String get recordsEqualled => 'повторил рекорд';
+
+  @override
+  String recordsHeld(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'продержался $days дня',
+      many: 'продержался $days дней',
+      few: 'продержался $days дня',
+      one: 'продержался $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recordsStanding(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'держится $days дня',
+      many: 'держится $days дней',
+      few: 'держится $days дня',
+      one: 'держится $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recordsHolderTitle => 'Рекордсмен Казахстана';
+
+  @override
+  String recordsTitleLine(String category, String result) {
+    return '$category, $result';
+  }
+
+  @override
   String get competitionsMatchCardTitle => 'Карточка матча';
 
   @override

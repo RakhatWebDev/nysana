@@ -53,6 +53,15 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
 
     final lang = languageOf(context);
     final own = ownEntryIdsIn(ref, data.tournament.id);
+    // The «рекордсмен» badge: extra, a failed read shows none.
+    final recordHolders = {
+      for (final h
+          in ref
+                  .watch(tournamentRecordHoldersProvider(data.tournament.id))
+                  .value ??
+              const <RecordHolderEntry>[])
+        h.entryId,
+    };
     final my = buildMyTournament(data, own);
     final programs = data.programs;
     final selected =
@@ -136,6 +145,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
                           QualificationTable(
                             lines: view.qualification,
                             own: own,
+                            recordHolders: recordHolders,
                           ),
                           BracketView(
                             key: ValueKey('bracket-$selected'),

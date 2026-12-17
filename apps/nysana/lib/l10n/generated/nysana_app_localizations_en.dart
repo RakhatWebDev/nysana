@@ -2817,4 +2817,51 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String homeEventOn(String when, String title) {
     return '$when · $title';
   }
+
+  @override
+  String get recordsSexMen => 'Men';
+
+  @override
+  String get recordsSexWomen => 'Women';
+
+  @override
+  String recordsOutOf(int total, int max) {
+    return '$total of $max';
+  }
+
+  @override
+  String get recordsHistoryTitle => 'Record history';
+
+  @override
+  String get recordsEqualledShort => 'equalled';
+
+  @override
+  String get clubRecordsTitle => 'Club records';
+
+  @override
+  String get clubRecordsEmpty =>
+      'No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…).';
+
+  @override
+  String get clubRecordHolder => 'Club record holder';
+
+  @override
+  String get personalRecordsTitle => 'Personal records';
+
+  @override
+  String get personalRecordsHint =>
+      'Your best standard round on each target: Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m, Puta 7×9 at 70 m, Orta Asia 9×7 at 40 m.';
+
+  @override
+  String get personalRecordsEmpty =>
+      'Shoot a full standard round and your record appears here.';
+
+  @override
+  String get recordTrustSelf => 'recorded myself';
+
+  @override
+  String get recordTrustClub => 'recorded in the club';
+
+  @override
+  String get recordTrustOfficial => 'official tournament';
 }
