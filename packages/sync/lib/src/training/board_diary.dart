@@ -14,6 +14,34 @@ const boardKind = 'board';
 const maxBoardRounds = 20;
 const maxBoardEnds = 30;
 
+/// Открытый тур недели (спецификация 2026-12-17-open-round-design.md):
+/// каждую неделю все клубы стреляют на общей доске Жамбы, 30 м, 5×5.
+/// Неделя — с понедельника по воскресенье по времени Казахстана (UTC+5).
+const openRoundTarget = 'jamby';
+const openRoundEnds = 5;
+const openRoundArrows = 5;
+const openRoundDistanceM = 30.0;
+
+/// Понедельник недели тура, в которую попадает [at] (дата в UTC, 00:00).
+DateTime openRoundWeekOf(DateTime at) {
+  final kz = at.toUtc().add(const Duration(hours: 5));
+  final day = DateTime.utc(kz.year, kz.month, kz.day);
+  return day.subtract(Duration(days: day.weekday - DateTime.monday));
+}
+
+/// Когда кончается неделя тура [week] (понедельник): следующий понедельник
+/// 00:00 по Казахстану.
+DateTime openRoundWeekEnd(DateTime week) => DateTime.utc(
+  week.year,
+  week.month,
+  week.day + 7,
+).subtract(const Duration(hours: 5));
+
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
 /// Настройки новой доски.
 final class BoardSetup {
   const BoardSetup({
@@ -24,7 +52,12 @@ final class BoardSetup {
     this.distanceM,
     this.ends = 5,
     this.arrows = 5,
+    this.openRound = false,
   });
+
+  /// Доска открытого тура этой недели: мишень, дистанция и формат —
+  /// стандартные ([openRoundTarget], 5×5), [targetKey] и прочее не важны.
+  final bool openRound;
 
   final String clubId;
 
@@ -52,6 +85,9 @@ enum BoardErrorKind {
 
   /// Доска завершена: состав и круги уже не меняются.
   finished,
+
+  /// Доска открытого тура: формат 5×5 в один круг, без сетки.
+  openRound,
 }
 
 final class BoardError implements Exception {
@@ -138,6 +174,13 @@ final class BoardView {
 
   /// Кругов начато; текущий — последний.
   int get rounds => _int(row.data['rounds']) ?? 1;
+
+  /// Понедельник недели открытого тура; `null` — обычная доска.
+  DateTime? get openWeek => switch (row.data['open_week']) {
+    final String s => DateTime.tryParse('${s.substring(0, 10)}T00:00:00Z'),
+    _ => null,
+  };
+  bool get openRound => openWeek != null;
   Scoring get scoring => Scoring.fromWire(row.data['scoring']) ?? Scoring.hits;
   bool get finished =>
       CompStatus.fromWire(row.data['status']) == CompStatus.finished;
@@ -196,6 +239,9 @@ extension BoardDiary on TrainingDiary {
       throw RangeError.range(s.ends, 1, maxBoardEnds);
     }
     if (s.arrows < 1 || s.arrows > 36) throw RangeError.range(s.arrows, 1, 36);
+    if (s.openRound) {
+      return _startOpenRound(s);
+    }
     final target = targetOf(s.targetKey);
     final id = _newId();
     await _channel.save(TrainingTable.comps, {
@@ -215,6 +261,37 @@ extension BoardDiary on TrainingDiary {
       'status': CompStatus.qual.name,
       'shootoffs': const <Object?>[],
       'started_at': _iso(_clock.now()),
+      'finished_at': null,
+      'deleted_at': null,
+    });
+    for (final e in s.entrants) {
+      await _saveEntrant(id, e);
+    }
+    _changed();
+    return id;
+  }
+
+  Future<String> _startOpenRound(BoardSetup s) async {
+    final now = _clock.now();
+    final id = _newId();
+    await _channel.save(TrainingTable.comps, {
+      'id': id,
+      'kind': boardKind,
+      'session_id': null,
+      'club_id': s.clubId,
+      'discipline_key': openRoundTarget,
+      'discipline_label': null,
+      'distance_m': openRoundDistanceM,
+      'ends': openRoundEnds,
+      'arrows': openRoundArrows,
+      'rounds': 1,
+      'scoring': 'hits',
+      'bracket_size': null,
+      'bronze': false,
+      'status': CompStatus.qual.name,
+      'shootoffs': const <Object?>[],
+      'open_week': _ymd(openRoundWeekOf(now)),
+      'started_at': _iso(now),
       'finished_at': null,
       'deleted_at': null,
     });
@@ -324,6 +401,7 @@ extension BoardDiary on TrainingDiary {
   /// «Ещё одна серия» в текущем круге.
   Future<void> addBoardSeries(String boardId) async {
     final v = await _boardOrThrow(boardId);
+    if (v.openRound) throw const BoardError(BoardErrorKind.openRound);
     if (v.finished) throw const BoardError(BoardErrorKind.finished);
     if (v.ends >= maxBoardEnds) {
       throw RangeError.range(v.ends + 1, 1, maxBoardEnds);
@@ -338,6 +416,7 @@ extension BoardDiary on TrainingDiary {
   /// «Ещё круг»: новая таблица в той же доске, серий — как в прошлом круге.
   Future<void> newBoardRound(String boardId) async {
     final v = await _boardOrThrow(boardId);
+    if (v.openRound) throw const BoardError(BoardErrorKind.openRound);
     if (v.finished) throw const BoardError(BoardErrorKind.finished);
     if (!v.entries.any((e) => e.hasRound(v.rounds))) {
       throw const BoardError(BoardErrorKind.roundEmpty);
@@ -382,6 +461,7 @@ extension BoardDiary on TrainingDiary {
     bool bronze = true,
   }) async {
     final v = await _boardOrThrow(boardId);
+    if (v.openRound) throw const BoardError(BoardErrorKind.openRound);
     final last = v.rounds;
     final shooters = [
       for (final e in v.entries)

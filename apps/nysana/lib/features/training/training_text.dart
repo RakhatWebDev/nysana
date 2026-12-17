@@ -85,3 +85,11 @@ String routineHelpedName(NysanaAppLocalizations l10n, RoutineHelped r) =>
       RoutineHelped.no => l10n.trainingRoutineHelpedNo,
       RoutineHelped.skipped => l10n.trainingRoutineHelpedSkipped,
     };
+
+/// «Записал сам» / «Записано в клубе» / «Официальный турнир» (open round
+/// spec: three trust levels).
+String trustText(NysanaAppLocalizations l10n, TrainingTrust t) => switch (t) {
+  TrainingTrust.self => l10n.trustSelf,
+  TrainingTrust.club => l10n.trustClub,
+  TrainingTrust.official => l10n.trustOfficial,
+};

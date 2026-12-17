@@ -1479,4 +1479,120 @@ class AdminLocalizationsKk extends AdminLocalizations {
   String pilotScreenLine(int installs, int views) {
     return 'телефон: $installs, ашылу: $views';
   }
+
+  @override
+  String get pilotTabOpenRound => 'Ашық тур';
+
+  @override
+  String get pilotTabSeasons => 'Тур маусымдары';
+
+  @override
+  String get orIntro =>
+      'Аптаның барлық әрекеттері. Аяқталған тақтадағы бірінші әрекет есептеледі, онда толық 5 сериясы бар кемінде үш клуб мүшесі болуы керек. «Алып тастау» — шағым бойынша.';
+
+  @override
+  String orWeekOf(String from, String to) {
+    return '$from — $to аптасы';
+  }
+
+  @override
+  String get orPrev => 'Өткен апта';
+
+  @override
+  String get orNext => 'Келесі апта';
+
+  @override
+  String get orEmpty => 'Бұл аптада әрекет жоқ';
+
+  @override
+  String get orCounted => 'Есепте';
+
+  @override
+  String orReason(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'not_finished': 'Тақта аяқталмаған',
+      'not_full': '5 серияның бәрі емес',
+      'few_witnesses': 'Үштен аз куә',
+      'excluded': 'Оператор алып тастады',
+      'no_sex': 'Жынысы көрсетілмеген',
+      'later_attempt': 'Аптаның бірінші әрекеті емес',
+      'other': 'Есепке кірмейді',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String orSex(String sex) {
+    String _temp0 = intl.Intl.selectLogic(sex, {
+      'm': 'ер',
+      'f': 'әйел',
+      'other': 'жынысы жоқ',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String orHits(int hits) {
+    return '25-тен $hits';
+  }
+
+  @override
+  String get orExclude => 'Алып тастау';
+
+  @override
+  String get orRestore => 'Қайтару';
+
+  @override
+  String get orExcludeTitle => 'Нәтижені алып тастау';
+
+  @override
+  String get orExcludeReason => 'Себебі (операторларға көрінеді)';
+
+  @override
+  String orError(String code) {
+    return 'Орындалмады: $code';
+  }
+
+  @override
+  String get seasonsIntro =>
+      'Маусым күндері — федерация күнтізбесі бойынша. Маусым кестесіне садақшының ең үздік апталарының қосындысы кіреді; олардың саны осында беріледі. Маусымдар қиылыспайды.';
+
+  @override
+  String get seasonsEmpty => 'Маусымдар әлі жоқ';
+
+  @override
+  String get seasonAdd => 'Маусым қосу';
+
+  @override
+  String get seasonName => 'Атауы';
+
+  @override
+  String get seasonStarts => 'Басы (ЖЖЖЖ-АА-КК)';
+
+  @override
+  String get seasonEnds => 'Соңы (ЖЖЖЖ-АА-КК)';
+
+  @override
+  String get seasonBest => 'Есептелетін үздік апталар';
+
+  @override
+  String get seasonSave => 'Сақтау';
+
+  @override
+  String get seasonDelete => 'Жою';
+
+  @override
+  String seasonLine(String from, String to, int best) {
+    return '$from — $to · үздік апта: $best';
+  }
+
+  @override
+  String seasonError(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'season_overlap': 'Маусым басқасымен қиылысады',
+      'season_invalid': 'Күндер мен апта санын тексер',
+      'other': 'Сақталмады',
+    });
+    return '$_temp0';
+  }
 }

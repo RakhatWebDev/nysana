@@ -9,6 +9,7 @@ import 'package:nysana/features/training/coach/coach_providers.dart';
 import 'package:nysana/features/training/club/club_providers.dart';
 import 'package:nysana/features/training/training_providers.dart';
 import 'package:nysana/shared/config.dart';
+import 'package:nysana/shared/open_round.dart';
 import 'package:nysana/shared/preferences.dart';
 import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_club/coach_testing.dart';
@@ -67,6 +68,7 @@ Future<AppHarness> pumpApp(
   TrainingStore? training,
   ClubRepository? club,
   CoachRepository? coach,
+  OpenRoundRepository? openRound,
   String location = '/',
   AppConfig config = testConfig,
   Map<String, Object> saved = const {},
@@ -104,6 +106,10 @@ Future<AppHarness> pumpApp(
         clubRepositoryProvider.overrideWithValue(club ?? FakeClubRepository()),
         coachRepositoryProvider.overrideWithValue(
           coach ?? FakeCoachRepository(),
+        ),
+        // No server by default: the open round card stays hidden.
+        openRoundRepositoryProvider.overrideWithValue(
+          openRound ?? const UnconfiguredOpenRoundRepository(),
         ),
         // The diary on the phone: in memory (no server, no auto-send).
         trainingStoreProvider.overrideWith(

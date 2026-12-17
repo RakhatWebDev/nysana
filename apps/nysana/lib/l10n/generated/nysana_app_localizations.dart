@@ -4926,6 +4926,252 @@ abstract class NysanaAppLocalizations {
   /// **'{when} · {title}'**
   String homeEventOn(String when, String title);
 
+  /// Weekly open round: button and screen title
+  ///
+  /// In en, this message translates to:
+  /// **'Open round'**
+  String get openRoundTitle;
+
+  /// Home card and board badge
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly open round'**
+  String get openRoundWeekTitle;
+
+  /// The standard open round
+  ///
+  /// In en, this message translates to:
+  /// **'Zhamby · 30 m · 5×5'**
+  String get openRoundFormat;
+
+  /// Rules
+  ///
+  /// In en, this message translates to:
+  /// **'Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board.'**
+  String get openRoundRules;
+
+  /// Open round board setup
+  ///
+  /// In en, this message translates to:
+  /// **'The format is fixed. Guests shoot with everyone but are not in the table.'**
+  String get openRoundSetupHint;
+
+  /// Days left in the week
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{Last day} =1{1 day left} other{{n} days left}}'**
+  String openRoundDaysLeft(int n);
+
+  /// openRoundClubShot
+  ///
+  /// In en, this message translates to:
+  /// **'Your club has shot this week'**
+  String get openRoundClubShot;
+
+  /// openRoundClubNotYet
+  ///
+  /// In en, this message translates to:
+  /// **'Your club hasn\'t shot yet'**
+  String get openRoundClubNotYet;
+
+  /// My counted result
+  ///
+  /// In en, this message translates to:
+  /// **'{hits} of 25 · place {place} of {of}'**
+  String openRoundMine(int hits, int place, int of);
+
+  /// openRoundMineNotCounted
+  ///
+  /// In en, this message translates to:
+  /// **'{hits} of 25 · not counted'**
+  String openRoundMineNotCounted(int hits);
+
+  /// openRoundReasonNotFinished
+  ///
+  /// In en, this message translates to:
+  /// **'The board isn\'t finished yet'**
+  String get openRoundReasonNotFinished;
+
+  /// openRoundReasonNotFull
+  ///
+  /// In en, this message translates to:
+  /// **'Not all 5 ends were recorded'**
+  String get openRoundReasonNotFull;
+
+  /// openRoundReasonFewWitnesses
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer than three full results of club members on the board'**
+  String get openRoundReasonFewWitnesses;
+
+  /// openRoundReasonExcluded
+  ///
+  /// In en, this message translates to:
+  /// **'The operator removed the result'**
+  String get openRoundReasonExcluded;
+
+  /// openRoundReasonNoSex
+  ///
+  /// In en, this message translates to:
+  /// **'Set your sex in the profile to get into the table'**
+  String get openRoundReasonNoSex;
+
+  /// openRoundToProfile
+  ///
+  /// In en, this message translates to:
+  /// **'Open profile'**
+  String get openRoundToProfile;
+
+  /// Tab
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get openRoundWeek;
+
+  /// Tab
+  ///
+  /// In en, this message translates to:
+  /// **'Season'**
+  String get openRoundSeason;
+
+  /// openRoundMen
+  ///
+  /// In en, this message translates to:
+  /// **'Men'**
+  String get openRoundMen;
+
+  /// openRoundWomen
+  ///
+  /// In en, this message translates to:
+  /// **'Women'**
+  String get openRoundWomen;
+
+  /// Week dates
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String openRoundWeekOf(String from, String to);
+
+  /// openRoundPrevWeek
+  ///
+  /// In en, this message translates to:
+  /// **'Previous week'**
+  String get openRoundPrevWeek;
+
+  /// openRoundNextWeek
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get openRoundNextWeek;
+
+  /// openRoundEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No counted results yet'**
+  String get openRoundEmpty;
+
+  /// Name hidden by the operator
+  ///
+  /// In en, this message translates to:
+  /// **'Participant'**
+  String get openRoundHiddenName;
+
+  /// openRoundNoSeason
+  ///
+  /// In en, this message translates to:
+  /// **'The season hasn\'t been announced yet. Its dates follow the federation calendar.'**
+  String get openRoundNoSeason;
+
+  /// openRoundSeasonInfo
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to} · best {best} weeks count'**
+  String openRoundSeasonInfo(String from, String to, int best);
+
+  /// openRoundWeeks
+  ///
+  /// In en, this message translates to:
+  /// **'weeks: {n}'**
+  String openRoundWeeks(int n);
+
+  /// openRoundError
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the table. Check the internet.'**
+  String get openRoundError;
+
+  /// regionCupTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Regions cup'**
+  String get regionCupTitle;
+
+  /// regionCupHint
+  ///
+  /// In en, this message translates to:
+  /// **'A region\'s points are its archers\' open round entries in the month: one archer in one week gives one point. «Top 5» is the average best result of the five best, for reference.'**
+  String get regionCupHint;
+
+  /// Column
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get regionCupPoints;
+
+  /// Column
+  ///
+  /// In en, this message translates to:
+  /// **'Archers'**
+  String get regionCupPeople;
+
+  /// Column
+  ///
+  /// In en, this message translates to:
+  /// **'Top 5'**
+  String get regionCupTop5;
+
+  /// regionCupEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No entries this month yet'**
+  String get regionCupEmpty;
+
+  /// clubRegion
+  ///
+  /// In en, this message translates to:
+  /// **'Region'**
+  String get clubRegion;
+
+  /// clubRegionNotSet
+  ///
+  /// In en, this message translates to:
+  /// **'Not set — needed for the regions cup'**
+  String get clubRegionNotSet;
+
+  /// Region of Kazakhstan by code
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, astana{Astana} almaty{Almaty} shymkent{Shymkent} abai{Abai Region} akmola{Akmola Region} aktobe{Aktobe Region} almaty_region{Almaty Region} atyrau{Atyrau Region} east_kz{East Kazakhstan Region} zhambyl{Zhambyl Region} zhetisu{Zhetisu Region} west_kz{West Kazakhstan Region} karaganda{Karaganda Region} kostanay{Kostanay Region} kyzylorda{Kyzylorda Region} mangystau{Mangystau Region} pavlodar{Pavlodar Region} north_kz{North Kazakhstan Region} turkistan{Turkistan Region} ulytau{Ulytau Region} other{—}}'**
+  String regionName(String code);
+
+  /// Trust level
+  ///
+  /// In en, this message translates to:
+  /// **'Self-recorded'**
+  String get trustSelf;
+
+  /// Trust level
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded in club'**
+  String get trustClub;
+
+  /// Trust level
+  ///
+  /// In en, this message translates to:
+  /// **'Official tournament'**
+  String get trustOfficial;
+
   /// Records: club and personal records.
   ///
   /// In en, this message translates to:

@@ -300,6 +300,13 @@ class _PastCard extends StatelessWidget {
                 ),
                 for (final line in blocks)
                   Text(line, style: theme.textTheme.bodySmall),
+                Text(
+                  trustText(l10n, s.trust),
+                  key: ValueKey('training-trust-${s.id}'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
                 if (s.beforeCompetition)
                   Text(
                     s.competitionLabel == null
