@@ -2769,6 +2769,102 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'{code, select, season_overlap{The season overlaps another} season_invalid{Check the dates and the number of weeks} other{Couldn\'t save}}'**
   String seasonError(String code);
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Media'**
+  String get setupTabMedia;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Moments for the mobilographer and ready video titles, built from the scores entered in Nysana.'**
+  String get mediaIntro;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'The tournament is not public yet: moments appear when spectators can see it.'**
+  String get mediaPrivate;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get mediaReload;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'All days'**
+  String get mediaAllDays;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Perfect rounds'**
+  String get mediaPerfectRounds;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the list'**
+  String get mediaCopyList;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Download CSV'**
+  String get mediaCsv;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'No moments yet'**
+  String get mediaNoMoments;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Title for YouTube'**
+  String get mediaVideoTitle;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'{lang, select, kk{Kazakh} ru{Russian} other{{lang}}}'**
+  String mediaLanguage(String lang);
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'A name is hidden: no public title for this match.'**
+  String get mediaNameHidden;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Copy title'**
+  String get mediaCopyTitle;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Copy description'**
+  String get mediaCopyDescription;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get mediaClose;
+
+  /// Tournament «Медиа» tab (media helper).
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get mediaCopied;
 }
 
 class _AdminLocalizationsDelegate

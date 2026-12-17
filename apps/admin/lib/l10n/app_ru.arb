@@ -444,5 +444,21 @@
   "seasonSave": "Сохранить",
   "seasonDelete": "Удалить",
   "seasonLine": "{from} — {to} · лучших недель: {best}",
-  "seasonError": "{code, select, season_overlap{Сезон пересекается с другим} season_invalid{Проверь даты и число недель} other{Не удалось сохранить}}"
+  "seasonError": "{code, select, season_overlap{Сезон пересекается с другим} season_invalid{Проверь даты и число недель} other{Не удалось сохранить}}",
+  "setupTabMedia": "Медиа",
+  "mediaIntro": "Моменты для мобилографа и готовые названия видео, по счёту, записанному в Nysana.",
+  "mediaPrivate": "Турнир ещё не публичный: моменты появятся, когда его увидят зрители.",
+  "mediaReload": "Обновить",
+  "mediaAllDays": "Все дни",
+  "mediaPerfectRounds": "Идеальные раунды",
+  "mediaCopyList": "Скопировать список",
+  "mediaCsv": "Скачать CSV",
+  "mediaNoMoments": "Моментов пока нет",
+  "mediaVideoTitle": "Название для YouTube",
+  "mediaLanguage": "{lang, select, kk{Казахский} ru{Русский} other{{lang}}}",
+  "mediaNameHidden": "Имя скрыто: публичного названия у этого матча нет.",
+  "mediaCopyTitle": "Скопировать название",
+  "mediaCopyDescription": "Скопировать описание",
+  "mediaClose": "Закрыть",
+  "mediaCopied": "Скопировано"
 }

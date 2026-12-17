@@ -444,5 +444,21 @@
   "seasonSave": "Сақтау",
   "seasonDelete": "Жою",
   "seasonLine": "{from} — {to} · үздік апта: {best}",
-  "seasonError": "{code, select, season_overlap{Маусым басқасымен қиылысады} season_invalid{Күндер мен апта санын тексер} other{Сақталмады}}"
+  "seasonError": "{code, select, season_overlap{Маусым басқасымен қиылысады} season_invalid{Күндер мен апта санын тексер} other{Сақталмады}}",
+  "setupTabMedia": "Медиа",
+  "mediaIntro": "Мобилографқа арналған сәттер мен бейне атаулары, Nysana-да жазылған есеп бойынша.",
+  "mediaPrivate": "Турнир әлі ашық емес: көрермендер көргенде сәттер шығады.",
+  "mediaReload": "Жаңарту",
+  "mediaAllDays": "Барлық күн",
+  "mediaPerfectRounds": "Мінсіз раундтар",
+  "mediaCopyList": "Тізімді көшіру",
+  "mediaCsv": "CSV жүктеу",
+  "mediaNoMoments": "Әзірге сәттер жоқ",
+  "mediaVideoTitle": "YouTube үшін атау",
+  "mediaLanguage": "{lang, select, kk{Қазақша} ru{Орысша} other{{lang}}}",
+  "mediaNameHidden": "Есім жасырылған: бұл сайысқа ашық атау жоқ.",
+  "mediaCopyTitle": "Атауын көшіру",
+  "mediaCopyDescription": "Сипаттамасын көшіру",
+  "mediaClose": "Жабу",
+  "mediaCopied": "Көшірілді"
 }

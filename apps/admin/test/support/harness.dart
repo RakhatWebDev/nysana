@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nysana_admin/app/app.dart';
 import 'package:nysana_admin/app/router.dart';
 import 'package:nysana_admin/data/console_repository.dart';
+import 'package:nysana_admin/data/media_repository.dart';
 import 'package:nysana_admin/data/open_round_repository.dart';
 import 'package:nysana_admin/data/operator_repository.dart';
 import 'package:nysana_admin/data/operator_types.dart';
@@ -52,6 +53,7 @@ Future<GoRouter> pumpAdmin(
   ConsoleRepository? console,
   PilotRepository? pilot,
   OpenRoundAdminRepository? openRound,
+  MediaRepository? media,
   bool settle = true,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -88,6 +90,7 @@ Future<GoRouter> pumpAdmin(
         openRoundAdminRepositoryProvider.overrideWithValue(
           openRound ?? FakeOpenRoundAdminRepository(),
         ),
+        if (media != null) mediaRepositoryProvider.overrideWithValue(media),
         routerProvider.overrideWith((ref) {
           router = createRouter(initialLocation: location);
           ref.onDispose(router.dispose);

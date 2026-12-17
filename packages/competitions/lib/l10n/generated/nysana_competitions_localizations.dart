@@ -876,6 +876,132 @@ abstract class NysanaCompetitionsLocalizations {
   /// In en, this message translates to:
   /// **'New record (record {record})'**
   String competitionsRecordBeaten(int record);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'about {time}'**
+  String competitionsMediaAbout(String time);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'time unknown'**
+  String get competitionsMediaNoTime;
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'under way'**
+  String get competitionsMediaLive;
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'shoot-off after {a}:{b}'**
+  String competitionsMediaShootoff(int a, int b);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'won from {a}:{b} before the last round'**
+  String competitionsMediaComeback(int a, int b);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'decided by one arrow, {a}:{b}'**
+  String competitionsMediaOneArrow(int a, int b);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'seed {a} beat seed {b}'**
+  String competitionsMediaUpset(int a, int b);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'country record in qualification: {total}'**
+  String competitionsMediaRecord(int total);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'country record equalled in qualification: {total}'**
+  String competitionsMediaRecordEqualled(int total);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: perfect round {round}'**
+  String competitionsMediaPerfectRound(String name, int round);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Moments · {tournament}'**
+  String competitionsMediaListTitle(String tournament);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Times are when the score was entered; the shot was a minute or two earlier.'**
+  String get competitionsMediaTimeNote;
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'{a} vs {b} · {round} · {program} · {event}'**
+  String competitionsVideoMatchTitle(
+    String a,
+    String b,
+    String round,
+    String program,
+    String event,
+  );
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Score: {score}'**
+  String competitionsVideoScore(String score);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'By rounds: {rounds}'**
+  String competitionsVideoRounds(String rounds);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Winner: {name}'**
+  String competitionsVideoWinner(String name);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Podium'**
+  String get competitionsVideoPodium;
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Results: {url}'**
+  String competitionsVideoResults(String url);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Match card: {url}'**
+  String competitionsVideoMatchLink(String url);
+
+  /// Media helper (admin «Медиа» tab): moments list and video titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Nysana Live: traditional archery tournaments, results and video.'**
+  String get competitionsVideoFooter;
 }
 
 class _NysanaCompetitionsLocalizationsDelegate
