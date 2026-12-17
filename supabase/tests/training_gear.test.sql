@@ -2,7 +2,7 @@ begin;
 \ir _support/helpers.psql
 select plan(14);
 
--- «Мой лук» (20261228000100, T26): луки, наборы стрел, журнал настройки,
+-- «Мой лук» (20261230000100, T26): луки, наборы стрел, журнал настройки,
 -- лук и набор у блока — через training_push/training_pull.
 create temp table w (k text primary key, v uuid) on commit drop;
 grant all on w to authenticated, anon;
