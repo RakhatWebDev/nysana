@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/club_calendar.dart';
 import '../../shared/preferences.dart';
 
 /// The language (kk, ru, en, each named in itself) and theme choice. Saved on
@@ -56,6 +58,19 @@ class PreferencesSection extends ConsumerWidget {
             ],
           ),
         ),
+        // The phone's own reminders; the web has none.
+        if (!kIsWeb) ...[
+          _Heading(l10n.settingsReminders),
+          SwitchListTile(
+            key: const ValueKey('settings-club-reminders'),
+            title: Text(l10n.settingsClubReminders),
+            subtitle: Text(l10n.settingsClubRemindersHint),
+            value: ref.watch(clubRemindersEnabledProvider),
+            onChanged: (on) => unawaited(
+              ref.read(clubRemindersEnabledProvider.notifier).select(on),
+            ),
+          ),
+        ],
       ],
     );
   }

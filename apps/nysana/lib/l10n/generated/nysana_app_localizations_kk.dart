@@ -2083,6 +2083,88 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get trainingBoardCopy => 'Ортақ тақта';
 
   @override
+  String get clubSchedule => 'Кесте';
+
+  @override
+  String get clubScheduleEmpty => 'Кесте әлі жоқ';
+
+  @override
+  String get clubScheduleAdd => 'Жаттығу қосу';
+
+  @override
+  String get clubScheduleEditTitle => 'Клуб жаттығуы';
+
+  @override
+  String get clubScheduleDays => 'Күндер';
+
+  @override
+  String get clubScheduleTime => 'Уақыты, мысалы 19:00';
+
+  @override
+  String get clubSchedulePlace => 'Орны';
+
+  @override
+  String get clubScheduleNote => 'Белгі, мысалы «Жамбы 30 м»';
+
+  @override
+  String get clubScheduleSave => 'Сақтау';
+
+  @override
+  String get clubScheduleDelete => 'Жою';
+
+  @override
+  String get clubScheduleInvalid =>
+      'Күндерді таңдап, уақытты жазыңыз, мысалы 19:00';
+
+  @override
+  String get clubScheduleHint =>
+      'Клуб мүшелерінің телефоны бір сағат бұрын еске салады';
+
+  @override
+  String get clubScheduleNext => 'Жақындағылар';
+
+  @override
+  String get clubScheduleCancelled => 'болмайды';
+
+  @override
+  String get clubScheduleCancelDay => 'Бұл жаттығуды болдырмау';
+
+  @override
+  String get clubScheduleRestoreDay => 'Жаттығуды қайтару';
+
+  @override
+  String get clubErrorNotLead =>
+      'Кестені клуб жетекшісі немесе жүргізушісі өзгертеді';
+
+  @override
+  String get clubReminderChannel => 'Клуб жаттығулары';
+
+  @override
+  String clubReminderTitle(String club) {
+    return 'Клуб жаттығуы · $club';
+  }
+
+  @override
+  String clubReminderToday(String time) {
+    return 'Бүгін $time';
+  }
+
+  @override
+  String clubReminderTomorrow(String time) {
+    return 'Ертең $time';
+  }
+
+  @override
+  String get settingsReminders => 'Еске салу';
+
+  @override
+  String get settingsClubReminders => 'Клуб жаттығулары';
+
+  @override
+  String get settingsClubRemindersHint =>
+      'Клуб жаттығуы басталардан бір сағат бұрын';
+
+  @override
   String get gearTitle => 'Менің жабдығым';
 
   @override

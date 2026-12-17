@@ -144,7 +144,8 @@ void main() {
       };
       await pumpApp(tester, id: id, profile: profiles, location: '/me');
       await tester.pumpAndSettle();
-      await _tap(tester, find.byType(Switch));
+      // The first switch; the reminders switch sits in the settings below.
+      await _tap(tester, find.byType(Switch).first);
       expect(profiles.calls, ['setPublic(p1, true)']);
       expect(id.calls, ['refresh']);
       expect(find.byKey(const Key('profileQr')), findsOneWidget);

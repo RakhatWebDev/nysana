@@ -8,6 +8,7 @@ on:
       - .github/workflows/app.yml
       - apps/nysana/**
       - "!apps/nysana/edge/**"
+      - packages/club/**
       - packages/competitions/**
       - packages/id/**
       - packages/ui/**
@@ -16,6 +17,7 @@ on:
       - .github/workflows/app.yml
       - apps/nysana/**
       - "!apps/nysana/edge/**"
+      - packages/club/**
       - packages/competitions/**
       - packages/id/**
       - packages/ui/**

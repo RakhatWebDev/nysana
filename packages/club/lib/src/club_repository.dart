@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, SupabaseClient;
 
 import 'club_models.dart';
+import 'club_schedule.dart';
 
 /// Why a club call failed. Codes are the `P0001` exceptions of
 /// `20261219000100_club.sql`.
@@ -11,6 +12,7 @@ enum ClubError implements Exception {
   noPerson,
   notFound,
   notHead,
+  notLead,
   removed,
   headMustTransfer,
   invalid,
@@ -21,6 +23,7 @@ enum ClubError implements Exception {
     'no_person' => noPerson,
     'club_not_found' => notFound,
     'club_not_head' => notHead,
+    'club_not_lead' => notLead,
     'club_removed' => removed,
     'club_head_must_transfer' => headMustTransfer,
     'club_invalid' => invalid,
@@ -49,7 +52,40 @@ abstract interface class ClubRepository {
 
   /// One finished competition: table, bracket, places (members only).
   Future<ClubCompetition> competition(String compId);
+
+  /// The club's recurring trainings (members only).
+  Future<List<ClubTraining>> schedule(String clubId);
+
+  /// The trainings of every club the person is an active member of, with
+  /// the club name: what the phone sets reminders by.
+  Future<List<ClubTraining>> mySchedules();
+
+  /// Adds ([id] null) or changes a schedule row (head and leaders);
+  /// returns its id. [time] is `HH:MM`.
+  Future<String> saveSchedule(
+    String clubId, {
+    required Set<int> weekdays,
+    required String time,
+    String? id,
+    String place = '',
+    String note = '',
+  });
+
+  Future<void> deleteSchedule(String clubId, String id);
+
+  /// Cancels ([skip] true) or brings back one [day] of a schedule row.
+  Future<void> skipDay(
+    String clubId,
+    String id,
+    DateTime day, {
+    required bool skip,
+  });
 }
+
+String _date(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
 /// Calls a Postgres function and returns its JSON result.
 typedef ClubRpc =
@@ -164,6 +200,54 @@ final class ClubRpcRepository implements ClubRepository {
       ClubCompetition.fromJson(
         ((await _call('club_competition', {'p_comp': compId}))! as Map).cast(),
       );
+  List<ClubTraining> _trainings(Object? r) => [
+    for (final x in (r as List<Object?>? ?? const []))
+      ClubTraining.fromJson((x! as Map).cast<String, Object?>()),
+  ];
+
+  @override
+  Future<List<ClubTraining>> schedule(String clubId) async =>
+      _trainings(await _call('club_schedule', {'p_club': clubId}));
+
+  @override
+  Future<List<ClubTraining>> mySchedules() async =>
+      _trainings(await _call('my_club_schedules', const {}));
+
+  @override
+  Future<String> saveSchedule(
+    String clubId, {
+    required Set<int> weekdays,
+    required String time,
+    String? id,
+    String place = '',
+    String note = '',
+  }) async =>
+      (await _call('club_schedule_save', {
+            'p_club': clubId,
+            'p_id': id,
+            'p_weekdays': [...weekdays.toList()..sort()],
+            'p_start_time': time,
+            'p_place': place,
+            'p_note': note,
+          }))!
+          as String;
+
+  @override
+  Future<void> deleteSchedule(String clubId, String id) =>
+      _call('club_schedule_delete', {'p_club': clubId, 'p_id': id});
+
+  @override
+  Future<void> skipDay(
+    String clubId,
+    String id,
+    DateTime day, {
+    required bool skip,
+  }) => _call('club_schedule_skip', {
+    'p_club': clubId,
+    'p_id': id,
+    'p_day': _date(day),
+    'p_skip': skip,
+  });
 }
 
 /// A build without server settings: clubs need the server, so every call
@@ -206,4 +290,26 @@ final class UnconfiguredClubRepository implements ClubRepository {
       _fail();
   @override
   Future<ClubCompetition> competition(String compId) async => _fail();
+  @override
+  Future<List<ClubTraining>> schedule(String clubId) async => _fail();
+  @override
+  Future<List<ClubTraining>> mySchedules() async => _fail();
+  @override
+  Future<String> saveSchedule(
+    String clubId, {
+    required Set<int> weekdays,
+    required String time,
+    String? id,
+    String place = '',
+    String note = '',
+  }) async => _fail();
+  @override
+  Future<void> deleteSchedule(String clubId, String id) async => _fail();
+  @override
+  Future<void> skipDay(
+    String clubId,
+    String id,
+    DateTime day, {
+    required bool skip,
+  }) async => _fail();
 }
