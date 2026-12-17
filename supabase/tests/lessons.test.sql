@@ -2,7 +2,7 @@ begin;
 \ir _support/helpers.psql
 select plan(20);
 
--- «Уроки» (20270105000100): видео-ссылки на казахском и русском, пишет
+-- «Уроки» (20270106000100): видео-ссылки на казахском и русском, пишет
 -- оператор, читают все.
 create temp table w (k text primary key, v uuid) on commit drop;
 grant all on w to authenticated, anon;
