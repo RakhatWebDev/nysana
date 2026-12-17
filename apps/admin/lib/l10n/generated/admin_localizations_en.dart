@@ -1605,6 +1605,119 @@ class AdminLocalizationsEn extends AdminLocalizations {
   }
 
   @override
+  String get navLessons => 'Lessons';
+
+  @override
+  String get lessonsTitle => 'Lessons';
+
+  @override
+  String get lessonsIntro =>
+      'Video lessons for the app. The video itself lives on YouTube, Instagram or TikTok; here is only its link in Kazakh and/or Russian. A hidden lesson is not shown in the app. «Opened» is how many times the lesson was opened in 30 days (anonymous).';
+
+  @override
+  String get lessonsEmpty => 'No lessons yet';
+
+  @override
+  String get lessonAdd => 'Add a lesson';
+
+  @override
+  String get lessonEdit => 'Lesson';
+
+  @override
+  String get lessonTopicLabel => 'Topic';
+
+  @override
+  String lessonTopic(String topic) {
+    String _temp0 = intl.Intl.selectLogic(topic, {
+      'beginner': 'For beginners',
+      'technique': 'Technique',
+      'gear': 'Gear',
+      'rules': 'Discipline rules',
+      'other': 'Other',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get lessonTitleKk => 'Title in Kazakh';
+
+  @override
+  String get lessonTitleRu => 'Title in Russian';
+
+  @override
+  String get lessonDescriptionKk => 'Description in Kazakh';
+
+  @override
+  String get lessonDescriptionRu => 'Description in Russian';
+
+  @override
+  String get lessonUrlKk => 'Video link in Kazakh';
+
+  @override
+  String get lessonUrlRu => 'Video link in Russian';
+
+  @override
+  String get lessonUrlHint =>
+      'At least one link: https://youtu.be/…, youtube.com, instagram.com or tiktok.com';
+
+  @override
+  String get lessonMinutesLabel => 'Length, minutes (optional)';
+
+  @override
+  String get lessonShownInApp => 'Show in the app';
+
+  @override
+  String get lessonSave => 'Save';
+
+  @override
+  String get lessonDelete => 'Delete';
+
+  @override
+  String get lessonDeleteConfirm => 'Delete the lesson?';
+
+  @override
+  String get lessonUp => 'Up';
+
+  @override
+  String get lessonDown => 'Down';
+
+  @override
+  String get lessonShown => 'Shown';
+
+  @override
+  String get lessonHidden => 'Hidden';
+
+  @override
+  String get lessonHasKk => 'kk';
+
+  @override
+  String get lessonHasRu => 'ru';
+
+  @override
+  String lessonMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String lessonOpens(int count) {
+    return 'Opened: $count';
+  }
+
+  @override
+  String lessonError(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'lesson_url':
+          'Link: https only, YouTube, Instagram or TikTok, at least one',
+      'lesson_invalid':
+          'A topic and a title in at least one language are needed; length 1–600 minutes',
+      'unknown_lesson': 'The lesson is gone',
+      'not_authorized': 'No operator rights',
+      'other': 'Failed, check the connection',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get tournamentsVote => 'Who will win? voting';
 
   @override

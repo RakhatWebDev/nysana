@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nysana_id/nysana_id.dart';
 
 import '../features/training/open_round_screen.dart';
+import '../features/training/lessons_screen.dart';
 import '../features/training/coach/coach_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/judge/judge.dart';
@@ -339,6 +340,8 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
     ),
     // «Рекорды Казахстана»: country records, open to a guest.
     GoRoute(path: '/records', builder: (_, _) => const RecordsScreen()),
+    // «Уроки»: video lessons, open to a guest.
+    GoRoute(path: '/lessons', builder: (_, _) => const LessonsScreen()),
     GoRoute(
       path: '/judge',
       builder: (_, _) => const JudgeHomeScreen(),

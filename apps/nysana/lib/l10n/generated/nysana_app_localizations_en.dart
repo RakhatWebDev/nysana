@@ -3072,4 +3072,42 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get recordTrustOfficial => 'official tournament';
+
+  @override
+  String get lessonsTitle => 'Lessons';
+
+  @override
+  String get lessonsHint => 'Video lessons in Kazakh and Russian';
+
+  @override
+  String get lessonsEmpty => 'No lessons yet';
+
+  @override
+  String get lessonsTopicBeginner => 'For beginners';
+
+  @override
+  String get lessonsTopicTechnique => 'Technique';
+
+  @override
+  String get lessonsTopicGear => 'Gear';
+
+  @override
+  String get lessonsTopicRules => 'Discipline rules';
+
+  @override
+  String get lessonsTopicOther => 'Other';
+
+  @override
+  String lessonsMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String get lessonsVideoKk => 'Video in Kazakh';
+
+  @override
+  String get lessonsVideoRu => 'Video in Russian';
+
+  @override
+  String get lessonsOpenFailed => 'Could not open the video';
 }

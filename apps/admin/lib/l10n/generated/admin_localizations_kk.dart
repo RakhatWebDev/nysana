@@ -1597,6 +1597,119 @@ class AdminLocalizationsKk extends AdminLocalizations {
   }
 
   @override
+  String get navLessons => 'Сабақтар';
+
+  @override
+  String get lessonsTitle => 'Сабақтар';
+
+  @override
+  String get lessonsIntro =>
+      'Қосымшаға арналған видеосабақтар. Видеоның өзі YouTube, Instagram немесе TikTok-та, мұнда тек қазақша және/немесе орысша сілтеме. Жасырын сабақ қосымшада көрінбейді. «Ашылды» — соңғы 30 күнде сабақ неше рет ашылды (анонимді).';
+
+  @override
+  String get lessonsEmpty => 'Сабақтар әлі жоқ';
+
+  @override
+  String get lessonAdd => 'Сабақ қосу';
+
+  @override
+  String get lessonEdit => 'Сабақ';
+
+  @override
+  String get lessonTopicLabel => 'Тақырып';
+
+  @override
+  String lessonTopic(String topic) {
+    String _temp0 = intl.Intl.selectLogic(topic, {
+      'beginner': 'Жаңадан бастағандарға',
+      'technique': 'Техника',
+      'gear': 'Жабдық',
+      'rules': 'Ату түрлерінің ережелері',
+      'other': 'Басқа',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get lessonTitleKk => 'Қазақша атауы';
+
+  @override
+  String get lessonTitleRu => 'Орысша атауы';
+
+  @override
+  String get lessonDescriptionKk => 'Қазақша сипаттама';
+
+  @override
+  String get lessonDescriptionRu => 'Орысша сипаттама';
+
+  @override
+  String get lessonUrlKk => 'Қазақша видео сілтемесі';
+
+  @override
+  String get lessonUrlRu => 'Орысша видео сілтемесі';
+
+  @override
+  String get lessonUrlHint =>
+      'Кемінде бір сілтеме: https://youtu.be/…, youtube.com, instagram.com немесе tiktok.com';
+
+  @override
+  String get lessonMinutesLabel => 'Ұзақтығы, минут (міндетті емес)';
+
+  @override
+  String get lessonShownInApp => 'Қосымшада көрсету';
+
+  @override
+  String get lessonSave => 'Сақтау';
+
+  @override
+  String get lessonDelete => 'Жою';
+
+  @override
+  String get lessonDeleteConfirm => 'Сабақты жою керек пе?';
+
+  @override
+  String get lessonUp => 'Жоғары';
+
+  @override
+  String get lessonDown => 'Төмен';
+
+  @override
+  String get lessonShown => 'Көрінеді';
+
+  @override
+  String get lessonHidden => 'Жасырын';
+
+  @override
+  String get lessonHasKk => 'kk';
+
+  @override
+  String get lessonHasRu => 'ru';
+
+  @override
+  String lessonMinutes(int count) {
+    return '$count мин';
+  }
+
+  @override
+  String lessonOpens(int count) {
+    return 'Ашылды: $count';
+  }
+
+  @override
+  String lessonError(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'lesson_url':
+          'Сілтеме: тек https, YouTube, Instagram немесе TikTok, кемінде біреу',
+      'lesson_invalid':
+          'Тақырып және кемінде бір тілде атау керек; ұзақтығы 1–600 минут',
+      'unknown_lesson': 'Сабақ енді жоқ',
+      'not_authorized': 'Оператор құқығы жоқ',
+      'other': 'Болмады, байланысты тексер',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get tournamentsVote => '«Кім жеңеді» дауыс беру';
 
   @override

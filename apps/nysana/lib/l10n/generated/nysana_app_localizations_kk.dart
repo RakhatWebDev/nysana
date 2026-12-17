@@ -3033,4 +3033,42 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get recordTrustOfficial => 'ресми турнир';
+
+  @override
+  String get lessonsTitle => 'Сабақтар';
+
+  @override
+  String get lessonsHint => 'Қазақша және орысша видеосабақтар';
+
+  @override
+  String get lessonsEmpty => 'Сабақтар әлі жоқ';
+
+  @override
+  String get lessonsTopicBeginner => 'Жаңадан бастағандарға';
+
+  @override
+  String get lessonsTopicTechnique => 'Техника';
+
+  @override
+  String get lessonsTopicGear => 'Жабдық';
+
+  @override
+  String get lessonsTopicRules => 'Ату түрлерінің ережелері';
+
+  @override
+  String get lessonsTopicOther => 'Басқа';
+
+  @override
+  String lessonsMinutes(int count) {
+    return '$count мин';
+  }
+
+  @override
+  String get lessonsVideoKk => 'Видео қазақша';
+
+  @override
+  String get lessonsVideoRu => 'Видео орысша';
+
+  @override
+  String get lessonsOpenFailed => 'Видеоны ашу мүмкін болмады';
 }

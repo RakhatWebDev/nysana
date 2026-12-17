@@ -17,6 +17,7 @@ import 'features/judge/judge.dart';
 import 'features/training/club/club_providers.dart';
 import 'features/training/club/club_records.dart';
 import 'features/training/training_providers.dart';
+import 'shared/lessons.dart';
 import 'shared/open_round.dart';
 import 'shared/config.dart';
 import 'shared/judge_work.dart';
@@ -158,6 +159,11 @@ Future<void> main() async {
         if (config.isConfigured)
           clubRecordsRepositoryProvider.overrideWithValue(
             ClubRecordsRpcRepository.supabase(Supabase.instance.client),
+          ),
+        // «Уроки»: on the server only.
+        if (config.isConfigured)
+          lessonsRepositoryProvider.overrideWithValue(
+            RpcLessonsRepository.supabase(Supabase.instance.client),
           ),
         // Coaching (T21): on the server only.
         if (config.isConfigured)

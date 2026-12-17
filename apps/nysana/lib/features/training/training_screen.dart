@@ -6,6 +6,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/club_calendar.dart' show clubsWithNewsProvider;
+import '../../shared/lessons.dart' show lessonsProvider;
 import '../../shared/pilot.dart';
 import 'club/my_club_screen.dart' show NewsDot;
 import 'block_sheet.dart';
@@ -178,6 +179,7 @@ class _DiaryState extends ConsumerState<_Diary> {
         const _JournalEntry(),
         const _ClubEntry(),
         const _GearEntry(),
+        const _LessonsEntry(),
         for (final s in active) ...[
           NysanaCard(
             key: ValueKey('training-active-${s.session.id}'),
@@ -425,6 +427,42 @@ class _GearEntry extends StatelessWidget {
                 children: [
                   Text(l10n.gearTitle, style: theme.textTheme.titleMedium),
                   Text(l10n.gearEntryHint, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «Уроки»: video lessons; hidden while there are none.
+class _LessonsEntry extends ConsumerWidget {
+  const _LessonsEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final lessons = ref.watch(lessonsProvider).value ?? const [];
+    if (lessons.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+      child: NysanaCard(
+        key: const ValueKey('training-lessons'),
+        onTap: () => context.push('/lessons'),
+        child: Row(
+          children: [
+            const Icon(Icons.ondemand_video_outlined),
+            const SizedBox(width: NysanaSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.lessonsTitle, style: theme.textTheme.titleMedium),
+                  Text(l10n.lessonsHint, style: theme.textTheme.bodySmall),
                 ],
               ),
             ),

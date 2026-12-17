@@ -1704,6 +1704,142 @@
       }
     }
   },
+  "navLessons": "Lessons",
+  "@navLessons": {
+    "description": "navLessons"
+  },
+  "lessonsTitle": "Lessons",
+  "@lessonsTitle": {
+    "description": "lessonsTitle"
+  },
+  "lessonsIntro": "Video lessons for the app. The video itself lives on YouTube, Instagram or TikTok; here is only its link in Kazakh and/or Russian. A hidden lesson is not shown in the app. «Opened» is how many times the lesson was opened in 30 days (anonymous).",
+  "@lessonsIntro": {
+    "description": "lessonsIntro"
+  },
+  "lessonsEmpty": "No lessons yet",
+  "@lessonsEmpty": {
+    "description": "lessonsEmpty"
+  },
+  "lessonAdd": "Add a lesson",
+  "@lessonAdd": {
+    "description": "lessonAdd"
+  },
+  "lessonEdit": "Lesson",
+  "@lessonEdit": {
+    "description": "lessonEdit"
+  },
+  "lessonTopicLabel": "Topic",
+  "@lessonTopicLabel": {
+    "description": "lessonTopicLabel"
+  },
+  "lessonTopic": "{topic, select, beginner{For beginners} technique{Technique} gear{Gear} rules{Discipline rules} other{Other}}",
+  "@lessonTopic": {
+    "description": "lessonTopic",
+    "placeholders": {
+      "topic": {
+        "type": "String"
+      }
+    }
+  },
+  "lessonTitleKk": "Title in Kazakh",
+  "@lessonTitleKk": {
+    "description": "lessonTitleKk"
+  },
+  "lessonTitleRu": "Title in Russian",
+  "@lessonTitleRu": {
+    "description": "lessonTitleRu"
+  },
+  "lessonDescriptionKk": "Description in Kazakh",
+  "@lessonDescriptionKk": {
+    "description": "lessonDescriptionKk"
+  },
+  "lessonDescriptionRu": "Description in Russian",
+  "@lessonDescriptionRu": {
+    "description": "lessonDescriptionRu"
+  },
+  "lessonUrlKk": "Video link in Kazakh",
+  "@lessonUrlKk": {
+    "description": "lessonUrlKk"
+  },
+  "lessonUrlRu": "Video link in Russian",
+  "@lessonUrlRu": {
+    "description": "lessonUrlRu"
+  },
+  "lessonUrlHint": "At least one link: https://youtu.be/…, youtube.com, instagram.com or tiktok.com",
+  "@lessonUrlHint": {
+    "description": "lessonUrlHint"
+  },
+  "lessonMinutesLabel": "Length, minutes (optional)",
+  "@lessonMinutesLabel": {
+    "description": "lessonMinutesLabel"
+  },
+  "lessonShownInApp": "Show in the app",
+  "@lessonShownInApp": {
+    "description": "lessonShownInApp"
+  },
+  "lessonSave": "Save",
+  "@lessonSave": {
+    "description": "lessonSave"
+  },
+  "lessonDelete": "Delete",
+  "@lessonDelete": {
+    "description": "lessonDelete"
+  },
+  "lessonDeleteConfirm": "Delete the lesson?",
+  "@lessonDeleteConfirm": {
+    "description": "lessonDeleteConfirm"
+  },
+  "lessonUp": "Up",
+  "@lessonUp": {
+    "description": "lessonUp"
+  },
+  "lessonDown": "Down",
+  "@lessonDown": {
+    "description": "lessonDown"
+  },
+  "lessonShown": "Shown",
+  "@lessonShown": {
+    "description": "lessonShown"
+  },
+  "lessonHidden": "Hidden",
+  "@lessonHidden": {
+    "description": "lessonHidden"
+  },
+  "lessonHasKk": "kk",
+  "@lessonHasKk": {
+    "description": "lessonHasKk"
+  },
+  "lessonHasRu": "ru",
+  "@lessonHasRu": {
+    "description": "lessonHasRu"
+  },
+  "lessonMinutes": "{count} min",
+  "@lessonMinutes": {
+    "description": "lessonMinutes",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonOpens": "Opened: {count}",
+  "@lessonOpens": {
+    "description": "lessonOpens",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonError": "{code, select, lesson_url{Link: https only, YouTube, Instagram or TikTok, at least one} lesson_invalid{A topic and a title in at least one language are needed; length 1–600 minutes} unknown_lesson{The lesson is gone} not_authorized{No operator rights} other{Failed, check the connection}}",
+  "@lessonError": {
+    "description": "lessonError",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "tournamentsVote": "Who will win? voting",
   "@tournamentsVote": {
     "description": "Label of the voting round picker."
