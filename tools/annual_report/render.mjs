@@ -20,7 +20,7 @@ const plural = (n, one, few, many) => {
   const m10 = n % 10, m100 = n % 100;
   return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
 };
-const src = (ctx, i) => (i == null || !ctx.sources?.[i] ? '' : ` <a class="ref" href="${esc(ctx.sources[i].url)}">[${i + 1}]</a>`);
+const src = (ctx, i) => [].concat(i ?? []).filter((k) => ctx.sources?.[k]).map((k) => ` <a class="ref" href="${esc(ctx.sources[k].url)}">[${k + 1}]</a>`).join('');
 
 function target() {
   // Қалқан: красный диск, жёлто-оранжевое кольцо, серый купол; стрелы в диске.
@@ -140,11 +140,11 @@ ol.src{font-size:14px;color:var(--mute);padding-left:1.4em}ol.src li{margin-bott
 ${figures.length ? `<section class="band figs"><div class="in">${figures.map((f) => `<div class="fig"><b>${esc(f.value)}${f.unit ? `<small>${esc(f.unit)}</small>` : ''}</b><span>${esc(f.label)}${f.ref || ''}</span></div>`).join('')}</div></section>` : ''}
 
 <nav class="scroll" aria-label="Разделы">
-  ${ctx.timeline ? '<a href="#year">Год в медалях</a>' : ''}${q.length ? '<a href="#qual">Квалификация</a>' : ''}${totals.total ? '<a href="#people">Кто стреляет</a>' : ''}${m.matches.total ? '<a href="#matches">Матчи</a>' : ''}${ctx.gaps ? '<a href="#gaps">Чего мы не знаем</a>' : ''}${ctx.compare ? '<a href="#compare">Турция</a>' : ''}${ctx.asks ? '<a href="#next">Что сделать в 2027</a>' : ''}<a href="#method">Методика</a>
+  ${ctx.timeline ? '<a href="#year">Год в событиях</a>' : ''}${q.length ? '<a href="#qual">Квалификация</a>' : ''}${totals.total ? '<a href="#people">Кто стреляет</a>' : ''}${m.matches.total ? '<a href="#matches">Матчи</a>' : ''}${ctx.gaps ? '<a href="#gaps">Чего мы не знаем</a>' : ''}${ctx.compare ? '<a href="#compare">Турция</a>' : ''}${ctx.asks ? '<a href="#next">Что сделать в 2027</a>' : ''}<a href="#method">Методика</a>
 </nav>
 
 ${ctx.timeline ? `<section class="band" id="year"><div class="in">
-  <h2>Год в медалях: Казахстан наверху в каждом большом турнире</h2>
+  <h2>${esc(ctx.timeline_title || 'Год в событиях')}</h2>
   <div class="tl">${ctx.timeline.map((t) => `<div><em>${esc(t.when)}</em><span><b>${esc(t.what)}.</b> ${esc(t.fact)}${src(ctx, t.source)}</span></div>`).join('')}</div>
 </div></section>` : ''}
 
