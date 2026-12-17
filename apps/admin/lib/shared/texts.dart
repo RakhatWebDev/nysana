@@ -50,6 +50,8 @@ extension AdminTexts on AdminLocalizations {
     OpError.badRole => opErrorBadRole,
     OpError.judgeScopeRequired => opErrorJudgeScopeRequired,
     OpError.notFound => opErrorNotFound,
+    OpError.prizePoolEmpty => opErrorPrizePoolEmpty,
+    OpError.invalidPrize => opErrorInvalidPrize,
     OpError.unknown => opErrorUnknown,
   };
 

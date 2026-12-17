@@ -503,5 +503,21 @@
   "mediaPlatesAll": "Все матчи",
   "mediaPlatesNone": "Матчей с полуфинала пока нет",
   "mediaPlatesDownload": "Скачать табло (ZIP)",
-  "mediaPlatesObs": "Скопировать ссылку для OBS"
+  "mediaPlatesObs": "Скопировать ссылку для OBS",
+  "opErrorPrizePoolEmpty": "Разыгрывать не среди кого: все, кто забрал профиль, уже выиграли.",
+  "opErrorInvalidPrize": "Напиши название приза (до 100 знаков).",
+  "setupTabPrizes": "Розыгрыш",
+  "prizeIntro": "Участвуют лучники турнира, которые забрали профиль Nysana (вошли по QR). Победителя выбирает сервер и записывает. Кто выиграл, повторно не участвует.",
+  "prizeWholeTournament": "Весь турнир",
+  "prizePool": "В барабане: {eligible}. Участников {participants}, с профилем {owned}.",
+  "prizeName": "Приз",
+  "prizeDraw": "Разыграть",
+  "prizeHistory": "Разыграно",
+  "prizeNone": "Ещё ничего не разыграли",
+  "prizeShow": "На экран",
+  "prizeNotHanded": "Не вручён",
+  "prizeNotHandedConfirm": "Отметить «не вручён»? Этот человек больше не участвует, приз можно разыграть заново.",
+  "prizeCancel": "Отмена",
+  "prizeWinner": "Победитель",
+  "prizeClose": "Закрыть"
 }

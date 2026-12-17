@@ -293,6 +293,26 @@ enum EntryStatus {
   };
 }
 
+/// A prize the person won in a tournament's draw (`person_prizes`, T54).
+@immutable
+final class OwnPrize {
+  const OwnPrize({
+    required this.tournamentId,
+    required this.prize,
+    required this.drawnAt,
+  });
+
+  factory OwnPrize.fromJson(Map<String, Object?> j) => OwnPrize(
+    tournamentId: j['tournament_id']! as String,
+    prize: j['prize']! as String,
+    drawnAt: DateTime.parse(j['drawn_at']! as String),
+  );
+
+  final String tournamentId;
+  final String prize;
+  final DateTime drawnAt;
+}
+
 /// A participant of a programme (`public_entry`).
 @immutable
 final class EntryInfo {

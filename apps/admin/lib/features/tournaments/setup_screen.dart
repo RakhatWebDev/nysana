@@ -12,6 +12,7 @@ import '../../data/setup_types.dart';
 import '../../l10n/generated/admin_localizations.dart';
 import '../../shared/texts.dart';
 import '../media/media_tab.dart';
+import '../media/prize_tab.dart';
 
 /// The tournament constructor (T22 part 1): programmes, participants,
 /// targets and judges of one tournament. A programme whose qualification
@@ -90,7 +91,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         s.programs.where((p) => p.competitionId == _program).firstOrNull ??
         s.programs.firstOrNull;
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -113,6 +114,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
               Tab(text: l10n.setupTabTargets),
               Tab(text: l10n.setupTabStaff),
               Tab(text: l10n.setupTabMedia),
+              Tab(text: l10n.setupTabPrizes),
             ],
           ),
           const SizedBox(height: NysanaSpacing.md),
@@ -124,6 +126,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 _withProgram(context, s, program, lang, _targets),
                 _staff(context, s, lang),
                 MediaTab(tournamentId: widget.tournamentId),
+                PrizeTab(
+                  tournamentId: widget.tournamentId,
+                  programs: {
+                    for (final p in s.programs)
+                      p.competitionId: _programName(p, lang, l10n),
+                  },
+                ),
               ],
             ),
           ),

@@ -9,6 +9,7 @@ import 'package:nysana_admin/app/app.dart';
 import 'package:nysana_admin/app/router.dart';
 import 'package:nysana_admin/data/console_repository.dart';
 import 'package:nysana_admin/data/media_repository.dart';
+import 'package:nysana_admin/data/prize_repository.dart';
 import 'package:nysana_admin/data/lessons_repository.dart';
 import 'package:nysana_admin/data/open_round_repository.dart';
 import 'package:nysana_admin/data/operator_repository.dart';
@@ -56,6 +57,7 @@ Future<GoRouter> pumpAdmin(
   PilotRepository? pilot,
   OpenRoundAdminRepository? openRound,
   MediaRepository? media,
+  PrizeRepository? prizes,
   LessonsAdminRepository? lessons,
   bool settle = true,
 }) async {
@@ -94,6 +96,7 @@ Future<GoRouter> pumpAdmin(
           openRound ?? FakeOpenRoundAdminRepository(),
         ),
         if (media != null) mediaRepositoryProvider.overrideWithValue(media),
+        if (prizes != null) prizeRepositoryProvider.overrideWithValue(prizes),
         lessonsAdminRepositoryProvider.overrideWithValue(
           lessons ?? FakeLessonsAdminRepository(),
         ),

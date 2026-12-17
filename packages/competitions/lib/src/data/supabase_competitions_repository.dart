@@ -119,6 +119,13 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
   });
 
   @override
+  Future<List<OwnPrize>> prizes({String? personId}) => _guard(() async {
+    if (_client.auth.currentSession == null) return const <OwnPrize>[];
+    final rows = await _rpcRows('person_prizes', {'p_person': personId});
+    return [for (final r in rows) OwnPrize.fromJson(r)];
+  });
+
+  @override
   Future<List<Trophy>> trophies({String? personId}) => _guard(() async {
     if (_client.auth.currentSession == null) return const <Trophy>[];
     final rows = await _rpcRows('person_trophies', {'p_person': personId});

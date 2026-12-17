@@ -48,6 +48,8 @@ enum OpError {
   badRole,
   judgeScopeRequired,
   notFound,
+  prizePoolEmpty,
+  invalidPrize,
   unknown,
 }
 

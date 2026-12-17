@@ -40,6 +40,15 @@ final wardEntriesProvider = FutureProvider.autoDispose
       name: 'wardEntriesProvider',
     );
 
+/// Prizes from tournament draws of the signed-in person (`null`) or of a
+/// managed profile.
+final prizesProvider = FutureProvider.autoDispose
+    .family<List<OwnPrize>, String?>(
+      (ref, personId) =>
+          ref.watch(competitionsRepositoryProvider).prizes(personId: personId),
+      name: 'prizesProvider',
+    );
+
 /// Trophies of the signed-in person (`null`) or of a managed profile.
 final trophiesProvider = FutureProvider.autoDispose
     .family<List<Trophy>, String?>(
