@@ -4,6 +4,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 import '../../l10n/generated/nysana_competitions_localizations.dart';
 import '../data/models.dart';
 import '../view/program_view.dart';
+import '../view/record_pace.dart';
 import 'labels.dart';
 import 'records_widgets.dart';
 
@@ -17,6 +18,7 @@ class QualificationTable extends StatelessWidget {
     required this.lines,
     this.own = const {},
     this.recordHolders = const {},
+    this.recordPaces = const {},
   });
 
   final List<QualificationLine> lines;
@@ -24,6 +26,9 @@ class QualificationTable extends StatelessWidget {
 
   /// Entries whose person holds a country record now: a badge by the name.
   final Set<String> recordHolders;
+
+  /// Entries going for the country record (or past it), by entry id.
+  final Map<String, RecordPace> recordPaces;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +47,7 @@ class QualificationTable extends StatelessWidget {
         line: lines[i],
         isOwn: own.contains(lines[i].standing.entryId),
         recordHolder: recordHolders.contains(lines[i].standing.entryId),
+        pace: recordPaces[lines[i].standing.entryId],
       ),
     );
   }
@@ -52,11 +58,13 @@ class _QualificationTile extends StatelessWidget {
     required this.line,
     required this.isOwn,
     this.recordHolder = false,
+    this.pace,
   });
 
   final QualificationLine line;
   final bool isOwn;
   final bool recordHolder;
+  final RecordPace? pace;
 
   @override
   Widget build(BuildContext context) {
@@ -79,11 +87,22 @@ class _QualificationTile extends StatelessWidget {
                 ],
               )
             : Text(entryText(l10n, line.entry, lang)),
-        subtitle: Text(
-          [
-            if (region.isNotEmpty) region,
-            if (s.seed != null) l10n.competitionsSeed(s.seed!),
-          ].join(' · '),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              [
+                if (region.isNotEmpty) region,
+                if (s.seed != null) l10n.competitionsSeed(s.seed!),
+              ].join(' · '),
+            ),
+            if (pace case final p?)
+              _RecordPaceLine(
+                key: ValueKey('record-pace-${s.entryId}'),
+                pace: p,
+              ),
+          ],
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -109,6 +128,49 @@ class _QualificationTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// «Идёт на рекорд: нужно N из M» / «Новый рекорд».
+class _RecordPaceLine extends StatelessWidget {
+  const _RecordPaceLine({super.key, required this.pace});
+
+  final RecordPace pace;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NysanaCompetitionsLocalizations.of(context);
+    final colors = NysanaColors.of(context);
+    final text = switch (pace) {
+      RecordChase(:final need, :final left) => l10n.competitionsRecordChase(
+        need,
+        left,
+      ),
+      RecordBeaten(:final record) => l10n.competitionsRecordBeaten(record),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: NysanaSpacing.xs),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            pace is RecordBeaten ? Icons.emoji_events : Icons.trending_up,
+            size: NysanaSizes.iconSm,
+            color: colors.accent,
+          ),
+          const SizedBox(width: NysanaSpacing.xs),
+          Flexible(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: colors.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

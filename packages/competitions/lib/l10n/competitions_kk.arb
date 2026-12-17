@@ -125,5 +125,7 @@
   "competitionsStoryAccuracy": "Дәлдік {percent} %",
   "competitionsStoryShare": "Бөлісу",
   "competitionsStoryShareFailed": "Суретті жасау мүмкін болмады",
-  "competitionsStoryAccuracyLabel": "Дәлдік"
+  "competitionsStoryAccuracyLabel": "Дәлдік",
+  "competitionsRecordChase": "Рекордқа барады: {left} ішінен {need} керек",
+  "competitionsRecordBeaten": "Жаңа рекорд ({record} болатын)"
 }

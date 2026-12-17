@@ -504,4 +504,14 @@ class NysanaCompetitionsLocalizationsRu
 
   @override
   String get competitionsStoryAccuracyLabel => 'Точность';
+
+  @override
+  String competitionsRecordChase(int need, int left) {
+    return 'Идёт на рекорд: нужно $need из $left';
+  }
+
+  @override
+  String competitionsRecordBeaten(int record) {
+    return 'Новый рекорд (был $record)';
+  }
 }

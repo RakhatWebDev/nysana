@@ -14,6 +14,7 @@ export 'src/view/match_card.dart';
 export 'src/view/my_tournament.dart';
 export 'src/view/performance_story.dart';
 export 'src/view/program_view.dart';
+export 'src/view/record_pace.dart';
 export 'src/widgets/labels.dart';
 export 'src/widgets/league_widgets.dart';
 export 'src/widgets/match_card_page.dart';
