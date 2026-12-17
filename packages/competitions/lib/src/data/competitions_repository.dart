@@ -72,6 +72,10 @@ abstract interface class CompetitionsRepository {
   /// person or of [personId]. Empty for a guest.
   Future<List<OfficialBest>> officialBests({String? personId});
 
+  /// Country and club records the signed-in person held and someone else
+  /// beat in [from]..[to] (at most about five weeks). Empty for a guest.
+  Future<List<BeatenRecord>> recordsBeaten(DateTime from, DateTime to);
+
   /// Votes «Кто победит» of tournament [tournamentId], by match id: every
   /// match with votes or with voting open. Open to a guest.
   Future<Map<String, MatchVotes>> matchVotes(String tournamentId);
@@ -138,6 +142,10 @@ final class UnconfiguredCompetitionsRepository
 
   @override
   Future<List<OfficialBest>> officialBests({String? personId}) async =>
+      const [];
+
+  @override
+  Future<List<BeatenRecord>> recordsBeaten(DateTime from, DateTime to) async =>
       const [];
 
   @override

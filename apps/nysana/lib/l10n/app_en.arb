@@ -2959,6 +2959,51 @@
       }
     }
   },
+  "recordBeatenCountry": "Your Kazakhstan record was beaten: {category} {total} → {by}",
+  "@recordBeatenCountry": {
+    "description": "«Твой рекорд побит» in the weekly summary: Your Kazakhstan record was beaten: {category} {total} → {by}",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      },
+      "by": {
+        "type": "int"
+      }
+    }
+  },
+  "recordBeatenClub": "Your «{club}» club record was beaten: {category} {total} → {by}",
+  "@recordBeatenClub": {
+    "description": "«Твой рекорд побит» in the weekly summary: Your «{club}» club record was beaten: {category} {total} → {by}",
+    "placeholders": {
+      "club": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      },
+      "by": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsBeatenMore": "{line} (+{count})",
+  "@recordsBeatenMore": {
+    "description": "«Твой рекорд побит» in the weekly summary: {line} (+{count})",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsWeeklySummary": "Weekly summary",
   "@settingsWeeklySummary": {
     "description": "Home screen and weekly summary (pilot prep part 2/4): Weekly summary"

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_sync/nysana_sync.dart';
+import 'package:nysana_competitions/nysana_competitions.dart' show BeatenRecord;
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
@@ -13,7 +14,8 @@ import '../../shared/lessons.dart' show lessonsProvider;
 import '../../shared/open_round.dart';
 import '../../shared/training_diary.dart';
 import '../../shared/training_names.dart';
-import '../../shared/weekly_summary.dart' show weekPercentText;
+import '../../shared/weekly_summary.dart'
+    show recordBeatenText, weekPercentText, weekRecordsBeatenProvider;
 
 /// Home (`/`), where every visit starts (pilot prep part 2): what to do now
 /// and how the week went.
@@ -74,6 +76,7 @@ class _SignedInHome extends ConsumerWidget {
     final sessions = ref.watch(trainingSessionsProvider).value;
     final plan = ref.watch(trainingLastPlanProvider).value ?? const [];
     final week = ref.watch(weekSummaryProvider).value;
+    final beaten = ref.watch(weekRecordsBeatenProvider).value ?? const [];
     final clubs = [
       for (final c in ref.watch(myClubsProvider).value ?? const <ClubSummary>[])
         if (c.status == MemberStatus.active) c,
@@ -146,7 +149,7 @@ class _SignedInHome extends ConsumerWidget {
             ),
           ],
         ] else ...[
-          if (week != null) _WeekCard(week: week),
+          if (week != null) _WeekCard(week: week, beaten: beaten),
           const SizedBox(height: NysanaSpacing.lg),
           if (active.isEmpty) ...[
             NysanaButton(
@@ -371,9 +374,12 @@ class _NextClubCard extends ConsumerWidget {
 /// against last week, a match or club competition line. Opens «Мой
 /// прогресс».
 class _WeekCard extends StatelessWidget {
-  const _WeekCard({required this.week});
+  const _WeekCard({required this.week, this.beaten = const []});
 
   final WeekSummary week;
+
+  /// Records of the person beaten this week by someone else.
+  final List<BeatenRecord> beaten;
 
   /// Lines shown on the card; the rest is in «Мой прогресс».
   static const maxLines = 3;
@@ -434,6 +440,18 @@ class _WeekCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: NysanaSpacing.xs),
               child: Text(l10n.homeWeekClubComp(club)),
+            ),
+          for (final b in beaten.take(2))
+            Padding(
+              padding: const EdgeInsets.only(top: NysanaSpacing.xs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.emoji_events_outlined, size: 18),
+                  const SizedBox(width: NysanaSpacing.xs),
+                  Expanded(child: Text(recordBeatenText(l10n, b))),
+                ],
+              ),
             ),
         ],
       ),

@@ -260,3 +260,57 @@ final class RecordHolderEntry {
   final int total;
   final int max;
 }
+
+/// Where a beaten record was held (`my_records_beaten`).
+enum BeatenRecordScope { country, club }
+
+/// A record the signed-in person held and someone else beat in a given
+/// window (`my_records_beaten`): the best they held in that category and
+/// sex. Beating one's own record or equalling it is not here.
+@immutable
+final class BeatenRecord {
+  const BeatenRecord({
+    required this.scope,
+    required this.categoryKey,
+    required this.categoryName,
+    required this.sex,
+    required this.total,
+    required this.beatenBy,
+    required this.max,
+    required this.beatenAt,
+    this.clubId,
+    this.clubName,
+  });
+
+  factory BeatenRecord.fromJson(Map<String, Object?> j) => BeatenRecord(
+    scope: j['scope'] == 'club'
+        ? BeatenRecordScope.club
+        : BeatenRecordScope.country,
+    clubId: j['club_id'] as String?,
+    clubName: j['club_name'] as String?,
+    categoryKey: j['category_key']! as String,
+    categoryName: LocalizedText.fromJson(j['category_name']),
+    sex: RecordSex.parse(j['sex']),
+    total: (j['total']! as num).toInt(),
+    beatenBy: (j['beaten_by']! as num).toInt(),
+    max: (j['max']! as num).toInt(),
+    beatenAt: DateTime.parse(j['beaten_at']! as String),
+  );
+
+  final BeatenRecordScope scope;
+
+  /// The club, for a club record.
+  final String? clubId;
+  final String? clubName;
+  final String categoryKey;
+  final LocalizedText categoryName;
+  final RecordSex sex;
+
+  /// The record the person held.
+  final int total;
+
+  /// The result that beat it.
+  final int beatenBy;
+  final int max;
+  final DateTime beatenAt;
+}

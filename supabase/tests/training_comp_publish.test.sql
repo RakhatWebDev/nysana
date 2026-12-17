@@ -155,7 +155,7 @@ select is(pg_temp.reasons(pg_temp.push('lead', jsonb_build_object('comps', jsonb
 select is(pg_temp.copies('m', 'training_session'), 0, 'deleting the competition deletes the copies');
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.44"'::jsonb, 'schema 4.44');
+  '"4.45"'::jsonb, 'schema 4.45');
 
 select * from finish();
 rollback;
