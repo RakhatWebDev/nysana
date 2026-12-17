@@ -236,5 +236,5 @@ end $$;
 revoke execute on function public.operator_set_vote_from_round(uuid, int) from public;
 grant execute on function public.operator_set_vote_from_round(uuid, int) to authenticated;
 
-insert into public.platform_setting (key, value) values ('schema_version', '"4.40"')
+insert into public.platform_setting (key, value) values ('schema_version', '"4.42"')
   on conflict (key) do update set value = excluded.value;
