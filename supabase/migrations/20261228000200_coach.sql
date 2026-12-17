@@ -1,3 +1,4 @@
+-- nysana:migration expand
 -- Тренер (T21): ученик открывает тренерам клуба свои тренировки, тренер
 -- видит прогресс ученика и даёт ему задания.
 -- Спецификация: docs/superpowers/specs/2026-12-17-gear-club-events-coach-design.md, часть C.
