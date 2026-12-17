@@ -100,6 +100,10 @@ void main() {
         'u3': ('Ержан', <ClubRole>{}, MemberStatus.pending),
       },
     );
+    // A tall phone: «Выйти из клуба» sits under the coach section.
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
     final app = await pumpApp(
       tester,
       id: _withId(),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_id/nysana_id.dart';
 
+import '../features/training/coach/coach_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/judge/judge.dart';
 import '../features/league/league_screen.dart';
@@ -177,9 +178,28 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                             compId: state.pathParameters['compId']!,
                           ),
                         ),
+                        // «Мои ученики» and one student's card (T21).
+                        GoRoute(
+                          path: 'students',
+                          builder: (_, state) => CoachStudentsScreen(
+                            clubId: state.pathParameters['id']!,
+                          ),
+                        ),
+                        GoRoute(
+                          path: 'student/:uid',
+                          builder: (_, state) => CoachStudentScreen(
+                            clubId: state.pathParameters['id']!,
+                            studentId: state.pathParameters['uid']!,
+                          ),
+                        ),
                       ],
                     ),
                   ],
+                ),
+                // «Задания тренера» (T21).
+                GoRoute(
+                  path: 'tasks',
+                  builder: (_, _) => const MyTasksScreen(),
                 ),
                 // A club competition on the leader's phone (T33).
                 GoRoute(

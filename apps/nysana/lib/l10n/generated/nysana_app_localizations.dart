@@ -3839,6 +3839,282 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'{n, plural, =1{1 arrow} other{{n} arrows}}'**
   String gearArrowsInSet(int n);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Coach'**
+  String get coachTitle;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'My students'**
+  String get coachMyStudents;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Show my trainings to the coaches'**
+  String get coachShare;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Every coach of the club sees your arrows and progress. You can turn it off any time.'**
+  String get coachShareHint;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'…and my notes'**
+  String get coachShareNotes;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'No one shows trainings to the coaches yet. A member turns it on in the club.'**
+  String get coachNoStudents;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get coachStudent;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get coachWeekTitle;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{arrows} · {sessions} this week'**
+  String coachWeek(String arrows, String sessions);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{arrows} this month'**
+  String coachMonth(String arrows);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get coachTasks;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Give a task'**
+  String get coachGiveTask;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Give'**
+  String get coachGive;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Recent trainings'**
+  String get coachRecent;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'No trainings yet.'**
+  String get coachNoTrainings;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{day}'**
+  String coachDay(DateTime day);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{n} arrows'**
+  String coachTaskVolume(int n);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} % on {target} (at least {arrows} arrows)'**
+  String coachTaskResult(int percent, String target, int arrows);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{drill} × {times}'**
+  String coachTaskDrill(String drill, int times);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get coachTaskDone;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Not in time'**
+  String get coachTaskMissed;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'by {day}'**
+  String coachTaskDue(DateTime day);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{value} of {goal}'**
+  String coachTaskOf(int value, int goal);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} % so far · {arrows} arrows'**
+  String coachTaskResultSoFar(int percent, int arrows);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the task'**
+  String get coachTaskDelete;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows'**
+  String get coachKindVolume;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get coachKindResult;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Drill'**
+  String get coachKindDrill;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get coachKindFree;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows'**
+  String get coachArrows;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Hits, %'**
+  String get coachPercent;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Over at least, arrows'**
+  String get coachMinArrows;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a drill'**
+  String get coachPickDrill;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Times'**
+  String get coachTimes;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'What to do'**
+  String get coachWhat;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Time to do it'**
+  String get coachDueIn;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{n} days'**
+  String coachDays(int n);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get coachComment;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Coach\'s tasks'**
+  String get coachMyTasks;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{All done} =1{1 open} other{{n} open}}'**
+  String coachOpenTasks(int n);
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks from a coach.'**
+  String get coachNoTasks;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Try again later.'**
+  String get coachErrorNetwork;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'The student closed their trainings.'**
+  String get coachErrorNotShared;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Only a coach of the club can do this.'**
+  String get coachErrorNotCoach;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Check the task fields.'**
+  String get coachErrorInvalid;
+
+  /// Coach (T21).
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong.'**
+  String get coachErrorUnknown;
 }
 
 class _NysanaAppLocalizationsDelegate

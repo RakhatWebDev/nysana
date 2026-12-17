@@ -2799,5 +2799,264 @@
         "type": "int"
       }
     }
+  },
+  "coachTitle": "Coach",
+  "@coachTitle": {
+    "description": "Coach (T21)."
+  },
+  "coachMyStudents": "My students",
+  "@coachMyStudents": {
+    "description": "Coach (T21)."
+  },
+  "coachShare": "Show my trainings to the coaches",
+  "@coachShare": {
+    "description": "Coach (T21)."
+  },
+  "coachShareHint": "Every coach of the club sees your arrows and progress. You can turn it off any time.",
+  "@coachShareHint": {
+    "description": "Coach (T21)."
+  },
+  "coachShareNotes": "…and my notes",
+  "@coachShareNotes": {
+    "description": "Coach (T21)."
+  },
+  "coachNoStudents": "No one shows trainings to the coaches yet. A member turns it on in the club.",
+  "@coachNoStudents": {
+    "description": "Coach (T21)."
+  },
+  "coachStudent": "Student",
+  "@coachStudent": {
+    "description": "Coach (T21)."
+  },
+  "coachWeekTitle": "This week",
+  "@coachWeekTitle": {
+    "description": "Coach (T21)."
+  },
+  "coachWeek": "{arrows} · {sessions} this week",
+  "@coachWeek": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "arrows": {
+        "type": "String"
+      },
+      "sessions": {
+        "type": "String"
+      }
+    }
+  },
+  "coachMonth": "{arrows} this month",
+  "@coachMonth": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "arrows": {
+        "type": "String"
+      }
+    }
+  },
+  "coachTasks": "Tasks",
+  "@coachTasks": {
+    "description": "Coach (T21)."
+  },
+  "coachGiveTask": "Give a task",
+  "@coachGiveTask": {
+    "description": "Coach (T21)."
+  },
+  "coachGive": "Give",
+  "@coachGive": {
+    "description": "Coach (T21)."
+  },
+  "coachRecent": "Recent trainings",
+  "@coachRecent": {
+    "description": "Coach (T21)."
+  },
+  "coachNoTrainings": "No trainings yet.",
+  "@coachNoTrainings": {
+    "description": "Coach (T21)."
+  },
+  "coachDay": "{day}",
+  "@coachDay": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "day": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
+  "coachTaskVolume": "{n} arrows",
+  "@coachTaskVolume": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskResult": "{percent} % on {target} (at least {arrows} arrows)",
+  "@coachTaskResult": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "target": {
+        "type": "String"
+      },
+      "arrows": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskDrill": "{drill} × {times}",
+  "@coachTaskDrill": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "drill": {
+        "type": "String"
+      },
+      "times": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskDone": "Done",
+  "@coachTaskDone": {
+    "description": "Coach (T21)."
+  },
+  "coachTaskMissed": "Not in time",
+  "@coachTaskMissed": {
+    "description": "Coach (T21)."
+  },
+  "coachTaskDue": "by {day}",
+  "@coachTaskDue": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "day": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
+  "coachTaskOf": "{value} of {goal}",
+  "@coachTaskOf": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskResultSoFar": "{percent} % so far · {arrows} arrows",
+  "@coachTaskResultSoFar": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "arrows": {
+        "type": "int"
+      }
+    }
+  },
+  "coachTaskDelete": "Delete the task",
+  "@coachTaskDelete": {
+    "description": "Coach (T21)."
+  },
+  "coachKindVolume": "Arrows",
+  "@coachKindVolume": {
+    "description": "Coach (T21)."
+  },
+  "coachKindResult": "Result",
+  "@coachKindResult": {
+    "description": "Coach (T21)."
+  },
+  "coachKindDrill": "Drill",
+  "@coachKindDrill": {
+    "description": "Coach (T21)."
+  },
+  "coachKindFree": "Other",
+  "@coachKindFree": {
+    "description": "Coach (T21)."
+  },
+  "coachArrows": "Arrows",
+  "@coachArrows": {
+    "description": "Coach (T21)."
+  },
+  "coachPercent": "Hits, %",
+  "@coachPercent": {
+    "description": "Coach (T21)."
+  },
+  "coachMinArrows": "Over at least, arrows",
+  "@coachMinArrows": {
+    "description": "Coach (T21)."
+  },
+  "coachPickDrill": "Pick a drill",
+  "@coachPickDrill": {
+    "description": "Coach (T21)."
+  },
+  "coachTimes": "Times",
+  "@coachTimes": {
+    "description": "Coach (T21)."
+  },
+  "coachWhat": "What to do",
+  "@coachWhat": {
+    "description": "Coach (T21)."
+  },
+  "coachDueIn": "Time to do it",
+  "@coachDueIn": {
+    "description": "Coach (T21)."
+  },
+  "coachDays": "{n} days",
+  "@coachDays": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "coachComment": "Comment",
+  "@coachComment": {
+    "description": "Coach (T21)."
+  },
+  "coachMyTasks": "Coach's tasks",
+  "@coachMyTasks": {
+    "description": "Coach (T21)."
+  },
+  "coachOpenTasks": "{n, plural, =0{All done} =1{1 open} other{{n} open}}",
+  "@coachOpenTasks": {
+    "description": "Coach (T21).",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "coachNoTasks": "No tasks from a coach.",
+  "@coachNoTasks": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorNetwork": "No connection. Try again later.",
+  "@coachErrorNetwork": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorNotShared": "The student closed their trainings.",
+  "@coachErrorNotShared": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorNotCoach": "Only a coach of the club can do this.",
+  "@coachErrorNotCoach": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorInvalid": "Check the task fields.",
+  "@coachErrorInvalid": {
+    "description": "Coach (T21)."
+  },
+  "coachErrorUnknown": "Something went wrong.",
+  "@coachErrorUnknown": {
+    "description": "Coach (T21)."
   }
 }

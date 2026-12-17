@@ -2185,4 +2185,181 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get coachTitle => 'Тренер';
+
+  @override
+  String get coachMyStudents => 'Мои ученики';
+
+  @override
+  String get coachShare => 'Показывать тренерам мои тренировки';
+
+  @override
+  String get coachShareHint =>
+      'Все тренеры клуба увидят твои стрелы и прогресс. Выключить можно в любой момент.';
+
+  @override
+  String get coachShareNotes => '…и мои заметки';
+
+  @override
+  String get coachNoStudents =>
+      'Пока никто не открыл тренировки тренерам. Ученик включает это в клубе.';
+
+  @override
+  String get coachStudent => 'Ученик';
+
+  @override
+  String get coachWeekTitle => 'Эта неделя';
+
+  @override
+  String coachWeek(String arrows, String sessions) {
+    return '$arrows · $sessions за неделю';
+  }
+
+  @override
+  String coachMonth(String arrows) {
+    return '$arrows за месяц';
+  }
+
+  @override
+  String get coachTasks => 'Задания';
+
+  @override
+  String get coachGiveTask => 'Дать задание';
+
+  @override
+  String get coachGive => 'Дать';
+
+  @override
+  String get coachRecent => 'Последние тренировки';
+
+  @override
+  String get coachNoTrainings => 'Тренировок пока нет.';
+
+  @override
+  String coachDay(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString';
+  }
+
+  @override
+  String coachTaskVolume(int n) {
+    return '$n стрел';
+  }
+
+  @override
+  String coachTaskResult(int percent, String target, int arrows) {
+    return '$percent % на $target (от $arrows стрел)';
+  }
+
+  @override
+  String coachTaskDrill(String drill, int times) {
+    return '$drill × $times';
+  }
+
+  @override
+  String get coachTaskDone => 'Выполнено';
+
+  @override
+  String get coachTaskMissed => 'Не успел';
+
+  @override
+  String coachTaskDue(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'до $dayString';
+  }
+
+  @override
+  String coachTaskOf(int value, int goal) {
+    return '$value из $goal';
+  }
+
+  @override
+  String coachTaskResultSoFar(int percent, int arrows) {
+    return 'пока $percent % · $arrows стрел';
+  }
+
+  @override
+  String get coachTaskDelete => 'Удалить задание';
+
+  @override
+  String get coachKindVolume => 'Объём';
+
+  @override
+  String get coachKindResult => 'Результат';
+
+  @override
+  String get coachKindDrill => 'Упражнение';
+
+  @override
+  String get coachKindFree => 'Другое';
+
+  @override
+  String get coachArrows => 'Стрел';
+
+  @override
+  String get coachPercent => 'Попаданий, %';
+
+  @override
+  String get coachMinArrows => 'Не меньше стрел';
+
+  @override
+  String get coachPickDrill => 'Выбери упражнение';
+
+  @override
+  String get coachTimes => 'Раз';
+
+  @override
+  String get coachWhat => 'Что сделать';
+
+  @override
+  String get coachDueIn => 'Срок';
+
+  @override
+  String coachDays(int n) {
+    return '$n дн.';
+  }
+
+  @override
+  String get coachComment => 'Комментарий';
+
+  @override
+  String get coachMyTasks => 'Задания тренера';
+
+  @override
+  String coachOpenTasks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n открыто',
+      many: '$n открыто',
+      few: '$n открыто',
+      one: '$n открыто',
+      zero: 'Всё выполнено',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachNoTasks => 'Заданий от тренера нет.';
+
+  @override
+  String get coachErrorNetwork => 'Нет связи. Попробуй позже.';
+
+  @override
+  String get coachErrorNotShared => 'Ученик закрыл доступ к тренировкам.';
+
+  @override
+  String get coachErrorNotCoach => 'Это может только тренер клуба.';
+
+  @override
+  String get coachErrorInvalid => 'Проверь поля задания.';
+
+  @override
+  String get coachErrorUnknown => 'Что-то пошло не так.';
 }

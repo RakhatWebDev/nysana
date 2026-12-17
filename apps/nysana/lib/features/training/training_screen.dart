@@ -8,6 +8,7 @@ import '../../l10n/generated/nysana_app_localizations.dart';
 import 'block_sheet.dart';
 import 'match_sheet.dart';
 import 'mood_scale.dart';
+import 'coach/coach_screens.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
 
@@ -122,6 +123,7 @@ class _Diary extends ConsumerWidget {
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       children: [
         const _SyncLine(),
+        const CoachTasksEntry(),
         const _ProgressEntry(),
         const _RoutineEntry(),
         const _DrillsEntry(),

@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'features/training/coach/coach_providers.dart';
 import 'features/judge/judge.dart';
 import 'features/training/club/club_providers.dart';
 import 'features/training/training_providers.dart';
@@ -122,6 +123,11 @@ Future<void> main() async {
         if (config.isConfigured)
           clubRepositoryProvider.overrideWithValue(
             ClubRpcRepository.supabase(Supabase.instance.client),
+          ),
+        // Coaching (T21): on the server only.
+        if (config.isConfigured)
+          coachRepositoryProvider.overrideWithValue(
+            CoachRpcRepository.supabase(Supabase.instance.client),
           ),
         // The training diary is sent to the same server (T14, T15); a
         // build without server settings keeps it on the phone.

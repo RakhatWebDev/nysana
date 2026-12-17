@@ -9,6 +9,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../l10n/generated/nysana_app_localizations.dart';
+import '../coach/coach_screens.dart';
 import '../../../shared/config.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
@@ -124,6 +125,8 @@ class ClubScreen extends ConsumerWidget {
                       ? () => _memberSheet(context, ref, m)
                       : null,
                 ),
+            if (!offline && club != null && club.status == MemberStatus.active)
+              CoachClubSection(club: club),
             if (!isHead && club != null && !offline) ...[
               const SizedBox(height: NysanaSpacing.lg),
               NysanaButton(

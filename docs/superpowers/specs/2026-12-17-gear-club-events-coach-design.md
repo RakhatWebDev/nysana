@@ -32,3 +32,12 @@
 3. C: миграция (доступ тренера — RPC, не RLS дневника) + клиент.
 
 Обезличивание: снаряжение удаляет триггер на мягком удалении входа (`auth.users.deleted_at`), не правка `operator_anonymize_person`.
+
+## Тренер — как сделано (миграция 20261224000200_coach.sql)
+
+- `coach_share (club_id, user_id, with_notes)` — ученик включает «Показывать тренерам мои тренировки» в клубе (`coach_share_set`), «и мои заметки» — `with_notes`. Видят все активные тренеры клуба. Ушёл из клуба — строка удаляется триггером, вернулся — включает заново.
+- `coach_student_pull(club, student, after, limit)` — тот же формат, что `training_pull`, только тренировки, блоки, серии и отметки упражнений ученика; без `with_notes` — без `note`, `reflection_note`, `reflection_tags`; фото — никогда. Телефон тренера складывает строки в память (`MemoryTrainingStore`), на диск не пишет, и считает прогресс той же `computeTrainingProgress`.
+- `coach_task` — задания (volume / result / drill / free), срок `starts_on…due_on`; пишет только тренер клуба открывшему доступ ученику (`coach_task_save`/`coach_task_delete`), ученик видит свои (`my_coach_tasks`) и отмечает «Сделал» (`coach_task_done`). Прогресс считает телефон (`task_progress.dart`): объём — стрелы за срок, результат — % на мишени не меньше чем на N стрелах, упражнение — отметки «Сделал», свободное — отметка ученика. Срок прошёл — «Не успел», без упрёков.
+- Обезличивание удаляет доступы и задания человека (триггер на `auth.users.deleted_at`).
+- Клиент: `packages/club/lib/src/coach.dart` (`CoachRepository`, фейк `coach_testing.dart`), экраны `apps/nysana/lib/features/training/coach/`: в клубе — переключатели и «Мои ученики» (`/training/club/:id/students`), карточка ученика (`/training/club/:id/student/:uid`), «Задания тренера» (`/training/tasks`, карточка на «Тренировках»).
+- До переезда в Казахстан — только на тестовых лучниках (решение 2026-12-17).
