@@ -5,6 +5,7 @@ import '../../l10n/generated/nysana_competitions_localizations.dart';
 import '../data/models.dart';
 import '../view/program_view.dart';
 import 'labels.dart';
+import 'records_widgets.dart';
 
 /// Rows of [entryIds] are highlighted as the athlete's own.
 typedef OwnEntries = Set<String>;
@@ -15,10 +16,14 @@ class QualificationTable extends StatelessWidget {
     super.key,
     required this.lines,
     this.own = const {},
+    this.recordHolders = const {},
   });
 
   final List<QualificationLine> lines;
   final OwnEntries own;
+
+  /// Entries whose person holds a country record now: a badge by the name.
+  final Set<String> recordHolders;
 
   @override
   Widget build(BuildContext context) {
@@ -36,16 +41,22 @@ class QualificationTable extends StatelessWidget {
       itemBuilder: (context, i) => _QualificationTile(
         line: lines[i],
         isOwn: own.contains(lines[i].standing.entryId),
+        recordHolder: recordHolders.contains(lines[i].standing.entryId),
       ),
     );
   }
 }
 
 class _QualificationTile extends StatelessWidget {
-  const _QualificationTile({required this.line, required this.isOwn});
+  const _QualificationTile({
+    required this.line,
+    required this.isOwn,
+    this.recordHolder = false,
+  });
 
   final QualificationLine line;
   final bool isOwn;
+  final bool recordHolder;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +70,15 @@ class _QualificationTile extends StatelessWidget {
       color: isOwn ? theme.colorScheme.secondaryContainer : null,
       child: ListTile(
         leading: _PlaceBadge(place: s.rank, shared: s.tieGroup != null),
-        title: Text(entryText(l10n, line.entry, lang)),
+        title: recordHolder
+            ? Row(
+                children: [
+                  Flexible(child: Text(entryText(l10n, line.entry, lang))),
+                  const SizedBox(width: NysanaSpacing.xs),
+                  RecordBadge(key: ValueKey('record-badge-${s.entryId}')),
+                ],
+              )
+            : Text(entryText(l10n, line.entry, lang)),
         subtitle: Text(
           [
             if (region.isNotEmpty) region,

@@ -104,7 +104,17 @@ class TournamentsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.shellTabTournaments)),
+      appBar: AppBar(
+        title: Text(l10n.shellTabTournaments),
+        actions: [
+          IconButton(
+            key: const ValueKey('open-records'),
+            icon: const Icon(Icons.emoji_events_outlined),
+            tooltip: NysanaCompetitionsLocalizations.of(context).recordsTitle,
+            onPressed: () => context.push('/records'),
+          ),
+        ],
+      ),
       body: body,
     );
   }

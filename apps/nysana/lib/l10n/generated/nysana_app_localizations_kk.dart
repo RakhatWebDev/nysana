@@ -2632,4 +2632,51 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get coachErrorUnknown => 'Бірдеңе дұрыс болмады.';
+
+  @override
+  String get recordsSexMen => 'Ерлер';
+
+  @override
+  String get recordsSexWomen => 'Әйелдер';
+
+  @override
+  String recordsOutOf(int total, int max) {
+    return '$total / $max';
+  }
+
+  @override
+  String get recordsHistoryTitle => 'Рекорд тарихы';
+
+  @override
+  String get recordsEqualledShort => 'қайталады';
+
+  @override
+  String get clubRecordsTitle => 'Клуб рекордтары';
+
+  @override
+  String get clubRecordsEmpty =>
+      'Клуб рекордтары әзірге жоқ. Олар стандартты раундтағы аяқталған тақтадан немесе жарыстан кейін пайда болады (Жамбы 30 м-де 5×5, Қалқан 50 м-де 7×9…).';
+
+  @override
+  String get clubRecordHolder => 'Клуб рекордсмені';
+
+  @override
+  String get personalRecordsTitle => 'Жеке рекордтар';
+
+  @override
+  String get personalRecordsHint =>
+      'Әр нысанадағы ең үздік стандартты раундың: Жамбы 30 м-де 5×5, Қалқан 50 м-де 7×9, Пута 70 м-де 7×9, Орта Азия 40 м-де 9×7.';
+
+  @override
+  String get personalRecordsEmpty =>
+      'Толық стандартты раунд ат — рекордың осында пайда болады.';
+
+  @override
+  String get recordTrustSelf => 'өзім жаздым';
+
+  @override
+  String get recordTrustClub => 'клубта жазылды';
+
+  @override
+  String get recordTrustOfficial => 'ресми турнир';
 }

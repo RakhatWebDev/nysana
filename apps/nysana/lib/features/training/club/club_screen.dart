@@ -15,6 +15,7 @@ import '../training_providers.dart';
 import '../training_text.dart';
 import 'club_comp_result_screen.dart';
 import 'club_providers.dart';
+import 'club_records.dart';
 import 'club_schedule_section.dart';
 import 'club_text.dart';
 
@@ -40,6 +41,9 @@ class ClubScreen extends ConsumerWidget {
       _ => null,
     };
     final isHead = club?.isHead ?? false;
+    final recordHolders = club?.status == MemberStatus.active
+        ? clubRecordHoldersOf(ref, clubId)
+        : const <String>{};
     return Scaffold(
       appBar: AppBar(title: Text(club?.name ?? l10n.clubMine)),
       body: switch (roster) {
@@ -122,6 +126,10 @@ class ClubScreen extends ConsumerWidget {
                     club != null &&
                     club.status == MemberStatus.active)
                   _ClubResults(clubId: clubId),
+                if (!offline &&
+                    club != null &&
+                    club.status == MemberStatus.active)
+                  ClubRecordsSection(clubId: clubId),
                 const SizedBox(height: NysanaSpacing.lg),
                 Text(l10n.clubRoster, style: theme.textTheme.titleMedium),
                 for (final m in members)
@@ -130,6 +138,11 @@ class ClubScreen extends ConsumerWidget {
                       key: ValueKey('club-member-${m.userId}'),
                       contentPadding: EdgeInsets.zero,
                       title: Text(m.label),
+                      trailing: recordHolders.contains(m.userId)
+                          ? ClubRecordBadge(
+                              key: ValueKey('club-record-badge-${m.userId}'),
+                            )
+                          : null,
                       subtitle: Text(
                         [
                           m.nysanaNo,

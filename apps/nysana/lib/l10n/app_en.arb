@@ -3529,5 +3529,69 @@
   "coachErrorUnknown": "Something went wrong.",
   "@coachErrorUnknown": {
     "description": "Coach (T21)."
+  },
+  "recordsSexMen": "Men",
+  "@recordsSexMen": {
+    "description": "Records: club and personal records."
+  },
+  "recordsSexWomen": "Women",
+  "@recordsSexWomen": {
+    "description": "Records: club and personal records."
+  },
+  "recordsOutOf": "{total} of {max}",
+  "@recordsOutOf": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    },
+    "description": "Records: club and personal records."
+  },
+  "recordsHistoryTitle": "Record history",
+  "@recordsHistoryTitle": {
+    "description": "Records: club and personal records."
+  },
+  "recordsEqualledShort": "equalled",
+  "@recordsEqualledShort": {
+    "description": "Records: club and personal records."
+  },
+  "clubRecordsTitle": "Club records",
+  "@clubRecordsTitle": {
+    "description": "Records: club and personal records."
+  },
+  "clubRecordsEmpty": "No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…).",
+  "@clubRecordsEmpty": {
+    "description": "Records: club and personal records."
+  },
+  "clubRecordHolder": "Club record holder",
+  "@clubRecordHolder": {
+    "description": "Records: club and personal records."
+  },
+  "personalRecordsTitle": "Personal records",
+  "@personalRecordsTitle": {
+    "description": "Records: club and personal records."
+  },
+  "personalRecordsHint": "Your best standard round on each target: Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m, Puta 7×9 at 70 m, Orta Asia 9×7 at 40 m.",
+  "@personalRecordsHint": {
+    "description": "Records: club and personal records."
+  },
+  "personalRecordsEmpty": "Shoot a full standard round and your record appears here.",
+  "@personalRecordsEmpty": {
+    "description": "Records: club and personal records."
+  },
+  "recordTrustSelf": "recorded myself",
+  "@recordTrustSelf": {
+    "description": "Records: club and personal records."
+  },
+  "recordTrustClub": "recorded in the club",
+  "@recordTrustClub": {
+    "description": "Records: club and personal records."
+  },
+  "recordTrustOfficial": "official tournament",
+  "@recordTrustOfficial": {
+    "description": "Records: club and personal records."
   }
 }

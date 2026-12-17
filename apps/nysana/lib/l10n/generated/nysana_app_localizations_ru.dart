@@ -2690,4 +2690,51 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get coachErrorUnknown => 'Что-то пошло не так.';
+
+  @override
+  String get recordsSexMen => 'Мужчины';
+
+  @override
+  String get recordsSexWomen => 'Женщины';
+
+  @override
+  String recordsOutOf(int total, int max) {
+    return '$total из $max';
+  }
+
+  @override
+  String get recordsHistoryTitle => 'История рекорда';
+
+  @override
+  String get recordsEqualledShort => 'повторил';
+
+  @override
+  String get clubRecordsTitle => 'Рекорды клуба';
+
+  @override
+  String get clubRecordsEmpty =>
+      'Рекордов клуба пока нет. Они появятся после завершённой доски или соревнования на стандартном раунде (Жамбы 5×5 на 30 м, Қалқан 7×9 на 50 м…).';
+
+  @override
+  String get clubRecordHolder => 'Рекордсмен клуба';
+
+  @override
+  String get personalRecordsTitle => 'Личные рекорды';
+
+  @override
+  String get personalRecordsHint =>
+      'Твой лучший стандартный раунд на каждой мишени: Жамбы 5×5 на 30 м, Қалқан 7×9 на 50 м, Пута 7×9 на 70 м, Орта Азия 9×7 на 40 м.';
+
+  @override
+  String get personalRecordsEmpty =>
+      'Отстреляй полный стандартный раунд — здесь появится твой рекорд.';
+
+  @override
+  String get recordTrustSelf => 'записал сам';
+
+  @override
+  String get recordTrustClub => 'записано в клубе';
+
+  @override
+  String get recordTrustOfficial => 'официальный турнир';
 }

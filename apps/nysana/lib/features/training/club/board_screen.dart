@@ -11,6 +11,7 @@ import '../score_pads.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
 import 'club_providers.dart';
+import 'club_records.dart';
 
 /// «Общая доска» on the phone that keeps it (`/training/board/:id`, pilot
 /// prep part 3): a row per archer, a column per end, the round total and
@@ -155,6 +156,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
             onClear: (e, n) =>
                 _write((d) => d.deleteBoardEnd(e.id, n, round: round)),
             onPerson: v.finished ? null : (e) => _person(e),
+            recordHolders: clubRecordHoldersOf(ref, v.clubId),
           ),
           if (!v.finished && current) ...[
             TextButton.icon(
@@ -427,6 +429,7 @@ class _Grid extends StatelessWidget {
     required this.onCell,
     required this.onClear,
     this.onPerson,
+    this.recordHolders = const {},
   });
 
   final BoardView view;
@@ -434,6 +437,9 @@ class _Grid extends StatelessWidget {
   final void Function(BoardEntry e, int endNo) onCell;
   final void Function(BoardEntry e, int endNo) onClear;
   final void Function(BoardEntry e)? onPerson;
+
+  /// Members (user ids) holding a club record: a badge by the name.
+  final Set<String> recordHolders;
 
   @override
   Widget build(BuildContext context) {
@@ -499,10 +505,22 @@ class _Grid extends StatelessWidget {
                     onTap: onPerson == null ? null : () => onPerson!(e),
                     child: Padding(
                       padding: const EdgeInsets.only(right: NysanaSpacing.sm),
-                      child: Text(
-                        e.guest ? '${e.name} · ${l10n.compGuest}' : e.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              e.guest
+                                  ? '${e.name} · ${l10n.compGuest}'
+                                  : e.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (recordHolders.contains(e.memberUserId))
+                            ClubRecordBadge(
+                              key: ValueKey('board-record-${e.id}'),
+                            ),
+                        ],
                       ),
                     ),
                   ),

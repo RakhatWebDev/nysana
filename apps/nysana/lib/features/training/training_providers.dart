@@ -96,6 +96,14 @@ final trainingMatchStatsProvider = FutureProvider<MatchStats>((ref) async {
   return computeMatchStats([for (final s in sessions) s.view]);
 }, name: 'trainingMatchStatsProvider');
 
+/// Personal records: the best standard round per target, from the diary.
+final trainingPersonalRecordsProvider = FutureProvider<List<PersonalRecord>>((
+  ref,
+) async {
+  final sessions = await ref.watch(trainingSessionsProvider.future);
+  return computePersonalRecords([for (final s in sessions) s.view]);
+}, name: 'trainingPersonalRecordsProvider');
+
 /// «Журнал» (T31): trainings, their matches and drills, newest first.
 final trainingJournalProvider = FutureProvider<List<JournalEntry>>((ref) async {
   final sessions = await ref.watch(trainingSessionsProvider.future);
