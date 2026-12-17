@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_competitions/nysana_competitions.dart'
+    show OfficialBest, officialBestsProvider;
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
@@ -130,8 +132,70 @@ class _ProgressView extends ConsumerWidget {
             style: theme.textTheme.bodyMedium,
           ),
         ],
+        const _RecordsCard(),
         const _MatchesCard(),
       ],
+    );
+  }
+}
+
+/// «Личные рекорды»: the best standard round on each target, by how it was
+/// recorded (myself, in the club) and the best official qualification.
+class _RecordsCard extends ConsumerWidget {
+  const _RecordsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final mine = ref.watch(trainingPersonalRecordsProvider).value;
+    if (mine == null) return const SizedBox.shrink();
+    // Official results are extra: offline or a guest — none.
+    final official = {
+      for (final b
+          in ref.watch(officialBestsProvider).value ?? const <OfficialBest>[])
+        b.categoryKey: b,
+    };
+    final byKey = {for (final r in mine) r.target.key: r};
+    final targets = [
+      for (final t in trainingTargets)
+        if (byKey.containsKey(t.key) || official.containsKey(t.key)) t,
+    ];
+    String line(int points, int max, String how) =>
+        '${l10n.recordsOutOf(points, max)} · $how';
+    return Padding(
+      padding: const EdgeInsets.only(top: NysanaSpacing.lg),
+      child: NysanaCard(
+        key: const ValueKey('training-progress-records'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.personalRecordsTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: NysanaSpacing.xs),
+            Text(
+              targets.isEmpty
+                  ? l10n.personalRecordsEmpty
+                  : l10n.personalRecordsHint,
+              style: theme.textTheme.bodySmall,
+            ),
+            for (final t in targets) ...[
+              const SizedBox(height: NysanaSpacing.md),
+              Text(
+                '${disciplineName(l10n, t.key)} · '
+                '${distanceText(l10n, t.distanceM)}',
+                key: ValueKey('personal-record-${t.key}'),
+                style: theme.textTheme.titleSmall,
+              ),
+              if (byKey[t.key]?.self case final b?)
+                Text(line(b.points, b.max, l10n.recordTrustSelf)),
+              if (byKey[t.key]?.club case final b?)
+                Text(line(b.points, b.max, l10n.recordTrustClub)),
+              if (official[t.key] case final b?)
+                Text(line(b.total, b.max, l10n.recordTrustOfficial)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

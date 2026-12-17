@@ -12,6 +12,7 @@ import 'match.dart';
 import 'model.dart';
 import 'photos.dart';
 import 'progress.dart';
+import 'records.dart';
 import 'routine.dart';
 import 'store.dart';
 import 'targets.dart';
@@ -38,7 +39,7 @@ enum BlockKind {
   bool get isScored => this != count;
 }
 
-/// Как отмечается подход: «попал или нет» (Жамбы, Қалқан қазақ, Пұта) —
+/// Как отмечается подход: «попал или нет» (Жамбы, Қалқан қазақ, Пута) —
 /// число попаданий; зоны — очки каждой стрелы (Қалқан түрік, «Орта Азия»;
 /// у старых блоков без мишени каталога — 0–10).
 enum Scoring {
@@ -653,6 +654,10 @@ final class TrainingDiary {
       filter: filter,
     );
   }
+
+  /// Личные рекорды по мишеням каталога (`records.dart`).
+  Future<List<PersonalRecord>> personalRecords() async =>
+      computePersonalRecords([for (final s in await sessions()) s.view]);
 
   /// Недельная сводка недели, в которую попадает [at] (по умолчанию —
   /// сейчас).

@@ -19,6 +19,7 @@ import '../features/profile/sign_in_screen.dart';
 import '../features/profile/ward_screen.dart';
 import '../features/profile/wards_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
+import '../features/tournaments/records_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
 import '../features/training/club/board_screen.dart';
@@ -53,8 +54,9 @@ import 'shell_scaffold.dart';
 ///   («Мой ритуал», T29), `/training/drills[/:id]` («Упражнения», T30), `/training/journal`
 ///   («Журнал», T31).
 /// * Outside the shell, without the bottom bar: `/sign-in`, `/p/:no`
-///   (a person's public page by Nysana ID number) and `/c/:code` (taking a
-///   profile with the claim code of an accreditation card).
+///   (a person's public page by Nysana ID number), `/c/:code` (taking a
+///   profile with the claim code of an accreditation card) and `/records`
+///   (country records).
 ///
 /// * Judge mode (T22), outside the shell: `/judge` («Судейство») and
 ///   `/judge/:assignment/:competition` («Мои мишени», with the bracket)
@@ -317,6 +319,8 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       ],
     ),
     GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+    // «Рекорды Казахстана»: country records, open to a guest.
+    GoRoute(path: '/records', builder: (_, _) => const RecordsScreen()),
     GoRoute(
       path: '/judge',
       builder: (_, _) => const JudgeHomeScreen(),

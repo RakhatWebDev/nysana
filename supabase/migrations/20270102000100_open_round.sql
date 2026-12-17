@@ -887,6 +887,6 @@ begin
   end loop;
 end $$;
 
--- 12. Версия схемы: аддитивное изменение (4.34 — события клуба, PR 88).
-insert into public.platform_setting (key, value) values ('schema_version', '"4.35"')
+-- 12. Версия схемы: аддитивное изменение (4.36 — рекорды, PR 91).
+insert into public.platform_setting (key, value) values ('schema_version', '"4.37"')
   on conflict (key) do update set value = excluded.value;

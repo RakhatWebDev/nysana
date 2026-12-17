@@ -286,4 +286,68 @@ class NysanaCompetitionsLocalizationsKk
   ) {
     return 'Сериялар $sets · тию $hits · Ж-Т-Ұ $wins-$draws-$losses';
   }
+
+  @override
+  String get recordsTitle => 'Қазақстан рекордтары';
+
+  @override
+  String get recordsIntro =>
+      'Ірі турнирлердің іріктеуіндегі ең үздік нәтижелер. Ерлер мен әйелдер және әр нысана бөлек.';
+
+  @override
+  String get recordsMen => 'Ерлер';
+
+  @override
+  String get recordsWomen => 'Әйелдер';
+
+  @override
+  String get recordsNone => 'Рекорд әзірге жоқ';
+
+  @override
+  String get recordsEmpty =>
+      'Әзірге рекорд жоқ. Олар алғашқы ірі турнирден кейін пайда болады.';
+
+  @override
+  String recordsOutOf(int total, int max) {
+    return '$total / $max';
+  }
+
+  @override
+  String recordsMax(int max) {
+    return 'ең көбі $max';
+  }
+
+  @override
+  String get recordsHistory => 'Рекорд тарихы';
+
+  @override
+  String get recordsEqualled => 'рекордты қайталады';
+
+  @override
+  String recordsHeld(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days күн тұрды',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recordsStanding(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days күннен бері тұр',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recordsHolderTitle => 'Қазақстан рекордсмені';
+
+  @override
+  String recordsTitleLine(String category, String result) {
+    return '$category, $result';
+  }
 }

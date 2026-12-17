@@ -5171,6 +5171,90 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Official tournament'**
   String get trustOfficial;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Men'**
+  String get recordsSexMen;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Women'**
+  String get recordsSexWomen;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} of {max}'**
+  String recordsOutOf(int total, int max);
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Record history'**
+  String get recordsHistoryTitle;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'equalled'**
+  String get recordsEqualledShort;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Club records'**
+  String get clubRecordsTitle;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…).'**
+  String get clubRecordsEmpty;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Club record holder'**
+  String get clubRecordHolder;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal records'**
+  String get personalRecordsTitle;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Your best standard round on each target: Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m, Puta 7×9 at 70 m, Orta Asia 9×7 at 40 m.'**
+  String get personalRecordsHint;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'Shoot a full standard round and your record appears here.'**
+  String get personalRecordsEmpty;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'recorded myself'**
+  String get recordTrustSelf;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'recorded in the club'**
+  String get recordTrustClub;
+
+  /// Records: club and personal records.
+  ///
+  /// In en, this message translates to:
+  /// **'official tournament'**
+  String get recordTrustOfficial;
 }
 
 class _NysanaAppLocalizationsDelegate

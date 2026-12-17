@@ -15,6 +15,7 @@ import 'app/app.dart';
 import 'features/training/coach/coach_providers.dart';
 import 'features/judge/judge.dart';
 import 'features/training/club/club_providers.dart';
+import 'features/training/club/club_records.dart';
 import 'features/training/training_providers.dart';
 import 'shared/open_round.dart';
 import 'shared/config.dart';
@@ -152,6 +153,11 @@ Future<void> main() async {
         if (config.isConfigured)
           openRoundRepositoryProvider.overrideWithValue(
             OpenRoundRpcRepository.supabase(Supabase.instance.client),
+          ),
+        // Club records: on the server only.
+        if (config.isConfigured)
+          clubRecordsRepositoryProvider.overrideWithValue(
+            ClubRecordsRpcRepository.supabase(Supabase.instance.client),
           ),
         // Coaching (T21): on the server only.
         if (config.isConfigured)

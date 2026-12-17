@@ -199,4 +199,45 @@ void main() {
     expect(find.text('Чаще уходит вниз и влево'), findsOneWidget);
     expect(find.text('Отметок: 12 · мимо без места: 3'), findsOneWidget);
   });
+
+  testWidgets('«Личные рекорды»: the best standard round per target', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = (await tester.runAsync(() async {
+      final store = MemoryTrainingStore();
+      final diary = TrainingDiary(
+        ownerId: 'u1',
+        store: store,
+        channel: TrainingChannel(
+          ownerId: 'u1',
+          store: store,
+          transport: _Offline(),
+        ),
+        autoSync: false,
+      );
+      final id = await diary.startSession(first: BlockSetup.forTarget('jamby'));
+      final block = (await diary.session(id))!.current!.id;
+      for (final h in [5, 5, 4, 4, 3]) {
+        await diary.addEnd(block, hits: h);
+      }
+      await diary.finish(id);
+      await diary.close();
+      return store;
+    }))!;
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training/progress',
+    );
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('training-progress-records'));
+    await tester.ensureVisible(card);
+    expect(find.text('Личные рекорды'), findsOneWidget);
+    expect(find.byKey(const ValueKey('personal-record-jamby')), findsOneWidget);
+    expect(find.text('21 из 25 · записал сам'), findsOneWidget);
+  });
 }
