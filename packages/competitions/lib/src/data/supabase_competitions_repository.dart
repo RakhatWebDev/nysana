@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'competitions_repository.dart';
 import 'models.dart';
 import 'records.dart';
+import 'votes.dart';
 
 /// [CompetitionsRepository] over a [SupabaseClient]: the public views of
 /// `20260924002100_public_realtime.sql` and the functions of
@@ -140,6 +141,70 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
     );
     return MatchPreview.fromJson(raw);
   });
+
+  @override
+  Future<Map<String, MatchVotes>> matchVotes(String tournamentId) => _guard(
+    () async {
+      final rows = await _rpcRows('match_vote_tally', {
+        'p_tournament': tournamentId,
+      });
+      return {
+        for (final r in rows) r['match_id']! as String: MatchVotes.fromJson(r),
+      };
+    },
+  );
+
+  @override
+  Future<void> vote(String matchId, String? entryId) => _write(
+    () => _client.rpc<Object?>(
+      'vote_match',
+      params: {'p_match': matchId, 'p_entry': entryId},
+    ),
+  );
+
+  @override
+  Future<String?> myPredictorAlias() => _guard(() async {
+    if (_client.auth.currentSession == null) return null;
+    return await _client.rpc<Object?>('my_predictor_alias') as String?;
+  });
+
+  @override
+  Future<String> setPredictorAlias(String alias) => _write(
+    () async =>
+        await _client.rpc<Object?>(
+              'set_predictor_alias',
+              params: {'p_alias': alias},
+            )
+            as String? ??
+        alias.trim(),
+  );
+
+  @override
+  Future<List<PredictorRow>> predictorTable(String tournamentId) =>
+      _guard(() async {
+        final rows = await _rpcRows('predictor_table', {
+          'p_tournament': tournamentId,
+        });
+        return [for (final r in rows) PredictorRow.fromJson(r)];
+      });
+
+  /// A write of the vote: a refusal of the server becomes [VoteException]
+  /// with its reason, anything else [VoteError.failed].
+  Future<T> _write<T>(Future<T> Function() body) async {
+    if (_client.auth.currentSession == null) {
+      throw const VoteException(VoteError.signedOut);
+    }
+    try {
+      return await body();
+    } on PostgrestException catch (e) {
+      final error = VoteError.parse(e.message);
+      if (error == VoteError.failed) _onError?.call(e, StackTrace.current);
+      throw VoteException(error, e);
+    } catch (e, st) {
+      _onError?.call(e, st);
+      throw VoteException(VoteError.failed, e);
+    }
+  }
 
   /// Like [_rpcRows], but a failure (e.g. a server without the function
   /// yet) gives no rows: the page still shows everything else.

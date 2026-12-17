@@ -516,6 +516,81 @@ class NysanaCompetitionsLocalizationsRu
   }
 
   @override
+  String get competitionsVoteTitle => 'Кто победит?';
+
+  @override
+  String competitionsVotePoints(int points) {
+    return 'За верный прогноз — $points оч.';
+  }
+
+  @override
+  String get competitionsVoteSignIn => 'Войдите, чтобы проголосовать';
+
+  @override
+  String get competitionsVoteMine => 'Ваш голос';
+
+  @override
+  String get competitionsVoteChange => 'Изменить голос';
+
+  @override
+  String competitionsVoteCount(int count) {
+    return 'Голосов: $count';
+  }
+
+  @override
+  String get competitionsVoteClosed => 'Голосование закрыто';
+
+  @override
+  String get competitionsVoteInvite => 'Кто победит? Голосуйте';
+
+  @override
+  String competitionsVoteShares(int p1, int p2) {
+    return 'Голоса: $p1% – $p2%';
+  }
+
+  @override
+  String get competitionsVoteFailed =>
+      'Не удалось сохранить голос. Попробуйте ещё раз';
+
+  @override
+  String get competitionsVoteClosedNow =>
+      'Голосование по этому матчу уже закрыто';
+
+  @override
+  String get competitionsAliasTitle => 'Ваше имя в таблице прогнозистов';
+
+  @override
+  String get competitionsAliasHint =>
+      '2–24 знака, его увидят все вместо вашего имени';
+
+  @override
+  String get competitionsAliasTaken => 'Это имя уже занято';
+
+  @override
+  String get competitionsAliasInvalid => 'От 2 до 24 знаков';
+
+  @override
+  String get competitionsAliasSave => 'Сохранить и проголосовать';
+
+  @override
+  String get competitionsPredictorsTitle => 'Прогнозисты';
+
+  @override
+  String get competitionsPredictorsEmpty => 'Голосов пока нет';
+
+  @override
+  String competitionsPredictorsLine(int correct, int decided, int votes) {
+    return 'Угадано $correct из $decided · голосов: $votes';
+  }
+
+  @override
+  String get competitionsPredictorsRules =>
+      'Финал — 3 очка, полуфинал и бронза — 2, ранние круги — 1. Без денег, просто интерес.';
+
+  @override
+  String get competitionsPredictorsMe => 'Вы';
+
+  @override
   String competitionsMediaAbout(String time) {
     return 'около $time';
   }

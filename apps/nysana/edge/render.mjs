@@ -228,9 +228,11 @@ function matchHtml(m, view, lang) {
     m.status === 'inProgress'
       ? `<div class="livebadge">● ${esc(m.liveRound == null ? t(lang, 'live') : t(lang, 'matchLive', { round: m.liveRound }))}</div>`
       : '';
+  const v = view.votes?.get(m.id);
+  const votes = v ? `<div class="how vote">${esc(t(lang, 'votes', { p1: v.p1, p2: v.p2, n: v.total }))}</div>` : '';
   return `<div class="match">${live}${sideHtml(m, 1, view, lang)}${sideHtml(m, 2, view, lang)}${
     how ? `<div class="how">${esc(how)}</div>` : ''
-  }</div>`;
+  }${votes}</div>`;
 }
 
 function bracketSection(view, lang) {

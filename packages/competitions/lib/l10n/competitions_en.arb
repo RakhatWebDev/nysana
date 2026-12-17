@@ -763,6 +763,119 @@
       }
     }
   },
+  "competitionsVoteTitle": "Who will win?",
+  "@competitionsVoteTitle": {
+    "description": "Vote block on a bracket match."
+  },
+  "competitionsVotePoints": "A right guess: {points} pts",
+  "@competitionsVotePoints": {
+    "description": "How many points a right guess gives.",
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsVoteSignIn": "Sign in to vote",
+  "@competitionsVoteSignIn": {
+    "description": "Button for a guest."
+  },
+  "competitionsVoteMine": "Your vote",
+  "@competitionsVoteMine": {
+    "description": "Mark at the side the person voted for."
+  },
+  "competitionsVoteChange": "Change vote",
+  "@competitionsVoteChange": {
+    "description": "Button: pick the other side again."
+  },
+  "competitionsVoteCount": "Votes: {count}",
+  "@competitionsVoteCount": {
+    "description": "Total votes on a match.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsVoteClosed": "Voting closed",
+  "@competitionsVoteClosed": {
+    "description": "The match has a score: no more votes."
+  },
+  "competitionsVoteInvite": "Who will win? Vote",
+  "@competitionsVoteInvite": {
+    "description": "Line under a bracket match while voting is open."
+  },
+  "competitionsVoteShares": "Votes: {p1}% – {p2}%",
+  "@competitionsVoteShares": {
+    "description": "Line under a bracket match: shares of the two sides.",
+    "placeholders": {
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsVoteFailed": "Could not save the vote. Try again",
+  "@competitionsVoteFailed": {
+    "description": "Snack bar."
+  },
+  "competitionsVoteClosedNow": "Voting on this match is already closed",
+  "@competitionsVoteClosedNow": {
+    "description": "Snack bar: closed meanwhile."
+  },
+  "competitionsAliasTitle": "Your name in the predictors table",
+  "@competitionsAliasTitle": {
+    "description": "Dialog title before the first vote."
+  },
+  "competitionsAliasHint": "2–24 characters, seen by everyone instead of your name",
+  "@competitionsAliasHint": {
+    "description": "Dialog helper text."
+  },
+  "competitionsAliasTaken": "This name is taken",
+  "@competitionsAliasTaken": {
+    "description": "Alias error."
+  },
+  "competitionsAliasInvalid": "From 2 to 24 characters",
+  "@competitionsAliasInvalid": {
+    "description": "Alias error."
+  },
+  "competitionsAliasSave": "Save and vote",
+  "@competitionsAliasSave": {
+    "description": "Dialog button."
+  },
+  "competitionsPredictorsTitle": "Predictors",
+  "@competitionsPredictorsTitle": {
+    "description": "Predictors table screen title and app bar action."
+  },
+  "competitionsPredictorsEmpty": "No votes yet",
+  "@competitionsPredictorsEmpty": {
+    "description": "Predictors table empty state."
+  },
+  "competitionsPredictorsLine": "Guessed {correct} of {decided} · votes: {votes}",
+  "@competitionsPredictorsLine": {
+    "description": "Predictors row subtitle.",
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "decided": {
+        "type": "int"
+      },
+      "votes": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsPredictorsRules": "Final 3 points, semifinal and bronze 2, earlier rounds 1. No money, just for fun.",
+  "@competitionsPredictorsRules": {
+    "description": "Predictors screen: how points are counted."
+  },
+  "competitionsPredictorsMe": "You",
+  "@competitionsPredictorsMe": {
+    "description": "Mark on own row."
+  },
   "competitionsMediaAbout": "about {time}",
   "@competitionsMediaAbout": {
     "description": "Media helper (admin «Медиа» tab): moments list and video titles.",

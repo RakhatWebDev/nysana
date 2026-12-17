@@ -1,6 +1,7 @@
 import '../data/competitions_repository.dart';
 import '../data/models.dart';
 import '../data/records.dart';
+import '../data/votes.dart';
 
 /// An in-memory [CompetitionsRepository]. Set [error] to make every read
 /// fail with it; [reads] counts `tournament` reads (to check refreshes).
@@ -15,7 +16,11 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
     this.recordHolders = const {},
     this.titlesOf = const {},
     this.bestsOf = const {},
-  }) : data = {for (final t in tournaments) t.tournament.slug: t};
+    Map<String, MatchVotes>? votes,
+    this.alias,
+    this.predictors = const {},
+  }) : votes = votes ?? {},
+       data = {for (final t in tournaments) t.tournament.slug: t};
 
   /// By slug; tests may replace an entry between reads.
   final Map<String, TournamentData> data;
@@ -48,6 +53,22 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   Map<String, List<OfficialBest>> bestsOf;
   CompetitionsException? error;
   int reads = 0;
+
+  /// Votes by match id (any tournament); [vote] changes them like the
+  /// server: one vote of «me», refused when closed or without [alias].
+  final Map<String, MatchVotes> votes;
+
+  /// The signed-in person's pseudonym.
+  String? alias;
+
+  /// Pseudonyms someone else has ([setPredictorAlias] refuses them).
+  Set<String> takenAliases = {};
+
+  /// What [predictorTable] returns, by tournament id.
+  Map<String, List<PredictorRow>> predictors;
+
+  /// Makes [vote] and [setPredictorAlias] fail with it.
+  VoteError? voteError;
 
   @override
   Future<List<TournamentSummary>> tournaments() async {
@@ -118,5 +139,64 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   Future<List<OfficialBest>> officialBests({String? personId}) async {
     if (error != null) throw error!;
     return bestsOf[personId ?? ''] ?? const [];
+  }
+
+  @override
+  Future<Map<String, MatchVotes>> matchVotes(String tournamentId) async {
+    if (error != null) throw error!;
+    final ids = {
+      for (final t in data.values)
+        if (t.tournament.id == tournamentId)
+          for (final m in t.matches) m.id,
+    };
+    return {
+      for (final e in votes.entries)
+        if (ids.contains(e.key)) e.key: e.value,
+    };
+  }
+
+  @override
+  Future<void> vote(String matchId, String? entryId) async {
+    if (voteError != null) throw VoteException(voteError!);
+    if (alias == null) throw const VoteException(VoteError.aliasRequired);
+    final v = votes[matchId];
+    if (v == null || !v.open) throw const VoteException(VoteError.closed);
+    final match = [
+      for (final t in data.values)
+        for (final m in t.matches)
+          if (m.id == matchId) m,
+    ].first;
+    int count(int side, String? entry) =>
+        entry == (side == 1 ? match.entry1 : match.entry2) ? 1 : 0;
+    votes[matchId] = MatchVotes(
+      matchId: matchId,
+      votes1: v.votes1 - count(1, v.myEntry) + count(1, entryId),
+      votes2: v.votes2 - count(2, v.myEntry) + count(2, entryId),
+      myEntry: entryId,
+      open: v.open,
+      points: v.points,
+    );
+  }
+
+  @override
+  Future<String?> myPredictorAlias() async => alias;
+
+  @override
+  Future<String> setPredictorAlias(String alias) async {
+    if (voteError != null) throw VoteException(voteError!);
+    final a = alias.trim();
+    if (a.length < 2 || a.length > 24) {
+      throw const VoteException(VoteError.aliasInvalid);
+    }
+    if (takenAliases.any((t) => t.toLowerCase() == a.toLowerCase())) {
+      throw const VoteException(VoteError.aliasTaken);
+    }
+    return this.alias = a;
+  }
+
+  @override
+  Future<List<PredictorRow>> predictorTable(String tournamentId) async {
+    if (error != null) throw error!;
+    return predictors[tournamentId] ?? const [];
   }
 }

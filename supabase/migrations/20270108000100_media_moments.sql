@@ -81,5 +81,5 @@ revoke execute on function public.operator_media_feed(uuid) from public, anon;
 grant execute on function public.operator_media_feed(uuid) to authenticated;
 
 -- Версия схемы: аддитивное изменение.
-insert into public.platform_setting (key, value) values ('schema_version', '"4.42"')
+insert into public.platform_setting (key, value) values ('schema_version', '"4.43"')
   on conflict (key) do update set value = excluded.value;

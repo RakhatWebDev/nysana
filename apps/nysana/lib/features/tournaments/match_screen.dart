@@ -5,6 +5,7 @@ import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import 'live_refresh.dart';
+import 'own_entries.dart';
 
 /// How often the commentator's card reads the results again.
 const commentatorRefreshPeriod = Duration(seconds: 10);
@@ -51,6 +52,7 @@ class _MatchScreenState extends ConsumerState<MatchScreen> with LiveRefresh {
       body = RefreshIndicator(
         onRefresh: () {
           ref.invalidate(matchPreviewProvider(widget.matchId));
+          ref.invalidate(matchVotesProvider(data.tournament.id));
           return ref.refresh(tournamentDataProvider(slug).future);
         },
         child: MatchCardPage(
@@ -59,6 +61,15 @@ class _MatchScreenState extends ConsumerState<MatchScreen> with LiveRefresh {
           // A failed preview shows as «no meetings»: the rest is there.
           preview: preview.hasError ? const MatchPreview() : preview.value,
           big: widget.big,
+          vote: widget.big
+              ? null
+              : MatchVoteSection(
+                  tournamentId: data.tournament.id,
+                  match: view.match,
+                  entries: data.entries,
+                  signedIn: ref.watch(isSignedInProvider),
+                  onSignIn: () => context.push('/sign-in'),
+                ),
           recordHolders: {
             for (final h
                 in ref

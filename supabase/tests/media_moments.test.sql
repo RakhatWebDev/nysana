@@ -2,7 +2,7 @@ begin;
 \ir _support/helpers.psql
 select plan(9);
 
--- Медиа-помощник, шаг 1 (20270107000100): время подходов для списка
+-- Медиа-помощник, шаг 1 (20270108000100): время подходов для списка
 -- моментов. Журнал пишем в обход приёма (tests.raw_event).
 do $$
 declare v_op uuid; v_m uuid; v_r1 uuid; v_r2 uuid; v_so uuid; v_end uuid;
@@ -76,7 +76,7 @@ select is(tests.val('feed')::jsonb -> 'qualification',
 select is(tests.val('feed')::jsonb -> 'records', '[]'::jsonb, 'no records here');
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.42"'::jsonb, 'schema 4.42');
+  '"4.43"'::jsonb, 'schema 4.43');
 
 select * from finish();
 rollback;

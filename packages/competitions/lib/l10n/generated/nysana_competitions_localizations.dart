@@ -877,6 +877,132 @@ abstract class NysanaCompetitionsLocalizations {
   /// **'New record (record {record})'**
   String competitionsRecordBeaten(int record);
 
+  /// Vote block on a bracket match.
+  ///
+  /// In en, this message translates to:
+  /// **'Who will win?'**
+  String get competitionsVoteTitle;
+
+  /// How many points a right guess gives.
+  ///
+  /// In en, this message translates to:
+  /// **'A right guess: {points} pts'**
+  String competitionsVotePoints(int points);
+
+  /// Button for a guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to vote'**
+  String get competitionsVoteSignIn;
+
+  /// Mark at the side the person voted for.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vote'**
+  String get competitionsVoteMine;
+
+  /// Button: pick the other side again.
+  ///
+  /// In en, this message translates to:
+  /// **'Change vote'**
+  String get competitionsVoteChange;
+
+  /// Total votes on a match.
+  ///
+  /// In en, this message translates to:
+  /// **'Votes: {count}'**
+  String competitionsVoteCount(int count);
+
+  /// The match has a score: no more votes.
+  ///
+  /// In en, this message translates to:
+  /// **'Voting closed'**
+  String get competitionsVoteClosed;
+
+  /// Line under a bracket match while voting is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Who will win? Vote'**
+  String get competitionsVoteInvite;
+
+  /// Line under a bracket match: shares of the two sides.
+  ///
+  /// In en, this message translates to:
+  /// **'Votes: {p1}% – {p2}%'**
+  String competitionsVoteShares(int p1, int p2);
+
+  /// Snack bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the vote. Try again'**
+  String get competitionsVoteFailed;
+
+  /// Snack bar: closed meanwhile.
+  ///
+  /// In en, this message translates to:
+  /// **'Voting on this match is already closed'**
+  String get competitionsVoteClosedNow;
+
+  /// Dialog title before the first vote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name in the predictors table'**
+  String get competitionsAliasTitle;
+
+  /// Dialog helper text.
+  ///
+  /// In en, this message translates to:
+  /// **'2–24 characters, seen by everyone instead of your name'**
+  String get competitionsAliasHint;
+
+  /// Alias error.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is taken'**
+  String get competitionsAliasTaken;
+
+  /// Alias error.
+  ///
+  /// In en, this message translates to:
+  /// **'From 2 to 24 characters'**
+  String get competitionsAliasInvalid;
+
+  /// Dialog button.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and vote'**
+  String get competitionsAliasSave;
+
+  /// Predictors table screen title and app bar action.
+  ///
+  /// In en, this message translates to:
+  /// **'Predictors'**
+  String get competitionsPredictorsTitle;
+
+  /// Predictors table empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'No votes yet'**
+  String get competitionsPredictorsEmpty;
+
+  /// Predictors row subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guessed {correct} of {decided} · votes: {votes}'**
+  String competitionsPredictorsLine(int correct, int decided, int votes);
+
+  /// Predictors screen: how points are counted.
+  ///
+  /// In en, this message translates to:
+  /// **'Final 3 points, semifinal and bronze 2, earlier rounds 1. No money, just for fun.'**
+  String get competitionsPredictorsRules;
+
+  /// Mark on own row.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get competitionsPredictorsMe;
+
   /// Media helper (admin «Медиа» tab): moments list and video titles.
   ///
   /// In en, this message translates to:
