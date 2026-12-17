@@ -74,3 +74,35 @@ final clubScheduleProvider = FutureProvider.autoDispose
         ];
       }
     }, name: 'clubScheduleProvider');
+
+/// A club's events from 30 days ago: from the server, or (offline) the
+/// saved upcoming events of this club.
+final clubEventsProvider = FutureProvider.autoDispose
+    .family<List<ClubEvent>, String>((ref, clubId) async {
+      try {
+        return await ref.watch(clubRepositoryProvider).events(clubId);
+      } on ClubError catch (e) {
+        final saved = e == ClubError.network
+            ? ref.read(eventCacheProvider).load()
+            : null;
+        if (saved == null) rethrow;
+        return [
+          for (final x in saved)
+            if (x.clubId == clubId) x,
+        ];
+      }
+    }, name: 'clubEventsProvider');
+
+/// A club's announcements, the pinned one first.
+final clubPostsProvider = FutureProvider.autoDispose
+    .family<List<ClubPost>, String>(
+      (ref, clubId) => ref.watch(clubRepositoryProvider).posts(clubId),
+      name: 'clubPostsProvider',
+    );
+
+/// Who answered «Иду / Не иду» to an event.
+final eventPeopleProvider = FutureProvider.autoDispose
+    .family<List<EventPerson>, String>(
+      (ref, eventId) => ref.watch(clubRepositoryProvider).eventPeople(eventId),
+      name: 'eventPeopleProvider',
+    );

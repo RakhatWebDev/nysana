@@ -353,6 +353,309 @@ final class FakeClubRepository implements ClubRepository {
       skips: skip ? {...t.skips, d} : ({...t.skips}..remove(d)),
     );
   }
+
+  // События и объявления.
+  final _events = <String, _Event>{};
+  final _posts = <String, List<_Post>>{};
+  final _news = <String, ({DateTime? post, DateTime? event})>{};
+
+  /// Time the fake stamps new events and posts with.
+  DateTime Function() clock = DateTime.now;
+
+  bool _active(_Club c) => c.members[me]?.status == MemberStatus.active;
+
+  bool _canPost(_Club c) {
+    final r = c.members[me]?.roles ?? const {};
+    return _active(c) &&
+        (r.contains(ClubRole.head) ||
+            r.contains(ClubRole.leader) ||
+            r.contains(ClubRole.coach));
+  }
+
+  bool _canLead(_Club c) {
+    final r = c.members[me]?.roles ?? const {};
+    return _active(c) &&
+        (r.contains(ClubRole.head) || r.contains(ClubRole.leader));
+  }
+
+  /// An event of club [clubId]; [answers] maps user id → going.
+  String seedEvent(
+    String clubId,
+    ClubEventDraft draft, {
+    Map<String, bool> answers = const {},
+    bool cancelled = false,
+    DateTime? createdAt,
+  }) {
+    final id = 'ev${_next++}';
+    _events[id] = _Event(id, clubId, draft, createdAt ?? clock())
+      ..answers.addAll(answers)
+      ..cancelled = cancelled;
+    return id;
+  }
+
+  /// An announcement of club [clubId].
+  String seedPost(
+    String clubId,
+    String body, {
+    bool pinned = false,
+    String? author,
+    DateTime? at,
+  }) {
+    final id = 'post${_next++}';
+    (_posts[clubId] ??= []).add(
+      _Post(id, body, at ?? clock(), author ?? meName)..pinned = pinned,
+    );
+    return id;
+  }
+
+  ClubEvent _view(_Event e) {
+    final c = _clubs[e.clubId]!;
+    int count(bool going) => e.answers.entries
+        .where(
+          (a) =>
+              a.value == going &&
+              c.members[a.key]?.status == MemberStatus.active,
+        )
+        .length;
+    return ClubEvent(
+      id: e.id,
+      clubId: e.clubId,
+      clubName: c.name,
+      kind: e.draft.kind,
+      title: e.draft.title.trim(),
+      startsAt: e.draft.startsAt,
+      endsAt: e.draft.endsAt,
+      place: e.draft.place.trim(),
+      note: e.draft.note.trim(),
+      packing: [
+        for (final p in e.draft.packing)
+          if (p.trim().isNotEmpty) p.trim(),
+      ],
+      cancelled: e.cancelled,
+      myGoing: e.answers[me],
+      going: count(true),
+      notGoing: count(false),
+      canEdit: _canLead(c),
+      createdAt: e.createdAt,
+    );
+  }
+
+  _Event _event(String id) {
+    final e = _events[id];
+    if (e == null || !_active(_club(e.clubId))) throw ClubError.notFound;
+    return e;
+  }
+
+  List<ClubEvent> _sorted(Iterable<_Event> es) =>
+      [for (final e in es) _view(e)]
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+
+  @override
+  Future<List<ClubEvent>> events(String clubId) async {
+    _guard();
+    if (!_active(_club(clubId))) throw ClubError.notFound;
+    final from = clock().subtract(const Duration(days: 30));
+    return _sorted(
+      _events.values.where(
+        (e) =>
+            e.clubId == clubId &&
+            !(e.draft.endsAt ?? e.draft.startsAt).isBefore(from),
+      ),
+    );
+  }
+
+  @override
+  Future<List<ClubEvent>> myEvents() async {
+    _guard();
+    final from = clock().subtract(const Duration(days: 1));
+    return _sorted(
+      _events.values.where(
+        (e) =>
+            _active(_clubs[e.clubId]!) &&
+            !(e.draft.endsAt ?? e.draft.startsAt).isBefore(from),
+      ),
+    );
+  }
+
+  @override
+  Future<String> saveEvent(
+    String clubId,
+    ClubEventDraft draft, {
+    String? id,
+  }) async {
+    _guard();
+    calls.add('saveEvent(${id ?? 'new'}, ${draft.kind.name}, ${draft.title})');
+    final c = _club(clubId);
+    if (!_canLead(c)) throw ClubError.notLead;
+    if (draft.title.trim().isEmpty ||
+        (draft.endsAt != null && draft.endsAt!.isBefore(draft.startsAt))) {
+      throw ClubError.invalid;
+    }
+    if (id == null) {
+      final at = clock();
+      _news[clubId] = (post: _news[clubId]?.post, event: at);
+      return seedEvent(clubId, draft, createdAt: at);
+    }
+    final e = _events[id];
+    if (e == null || e.clubId != clubId) throw ClubError.notFound;
+    e.draft = draft;
+    return id;
+  }
+
+  @override
+  Future<void> cancelEvent(String id, {required bool cancel}) async {
+    _guard();
+    calls.add('cancelEvent($id, $cancel)');
+    final e = _event(id);
+    if (!_canLead(_club(e.clubId))) throw ClubError.notFound;
+    e.cancelled = cancel;
+  }
+
+  @override
+  Future<void> deleteEvent(String id) async {
+    _guard();
+    calls.add('deleteEvent($id)');
+    final e = _event(id);
+    if (!_canLead(_club(e.clubId))) throw ClubError.notFound;
+    _events.remove(id);
+  }
+
+  @override
+  Future<void> rsvp(String eventId, bool? going) async {
+    _guard();
+    calls.add('rsvp($eventId, $going)');
+    final e = _event(eventId);
+    if (going == null) {
+      e.answers.remove(me);
+    } else {
+      e.answers[me] = going;
+    }
+  }
+
+  @override
+  Future<List<EventPerson>> eventPeople(String eventId) async {
+    _guard();
+    final e = _event(eventId);
+    final c = _club(e.clubId);
+    return [
+      for (final a in e.answers.entries)
+        if (c.members[a.key] case final m? when m.status == MemberStatus.active)
+          EventPerson(
+            userId: m.id,
+            displayName: m.name,
+            nysanaNo: 'KZ-${10000 + m.id.hashCode % 9000}',
+            going: a.value,
+          ),
+    ]..sort((a, b) {
+      if (a.going != b.going) return a.going ? -1 : 1;
+      return (a.displayName ?? '').compareTo(b.displayName ?? '');
+    });
+  }
+
+  @override
+  Future<List<ClubPost>> posts(String clubId) async {
+    _guard();
+    final c = _club(clubId);
+    if (!_active(c)) throw ClubError.notFound;
+    final list = [...?_posts[clubId]]
+      ..sort((a, b) {
+        if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+        return b.at.compareTo(a.at);
+      });
+    return [
+      for (final p in list.take(50))
+        ClubPost(
+          id: p.id,
+          body: p.body,
+          pinned: p.pinned,
+          createdAt: p.at,
+          authorName: p.author,
+          canEdit: _canPost(c),
+        ),
+    ];
+  }
+
+  @override
+  Future<String> savePost(
+    String clubId,
+    String body, {
+    String? id,
+    bool pinned = false,
+  }) async {
+    _guard();
+    calls.add('savePost(${id ?? 'new'}, $pinned)');
+    final c = _club(clubId);
+    if (!_canPost(c)) throw ClubError.notLead;
+    if (body.trim().isEmpty) throw ClubError.invalid;
+    final list = _posts[clubId] ??= [];
+    if (pinned) {
+      for (final p in list) {
+        if (p.id != id) p.pinned = false;
+      }
+    }
+    if (id == null) {
+      final at = clock();
+      _news[clubId] = (post: at, event: _news[clubId]?.event);
+      return seedPost(clubId, body.trim(), pinned: pinned, at: at);
+    }
+    final p = list.where((p) => p.id == id).firstOrNull;
+    if (p == null) throw ClubError.notFound;
+    p
+      ..body = body.trim()
+      ..pinned = pinned;
+    return id;
+  }
+
+  @override
+  Future<void> deletePost(String id) async {
+    _guard();
+    calls.add('deletePost($id)');
+    for (final MapEntry(:key, :value) in _posts.entries) {
+      if (value.any((p) => p.id == id)) {
+        if (!_canPost(_club(key))) throw ClubError.notFound;
+        value.removeWhere((p) => p.id == id);
+        return;
+      }
+    }
+    throw ClubError.notFound;
+  }
+
+  /// Sets what [news] answers for club [clubId].
+  void seedNews(String clubId, {DateTime? post, DateTime? event}) =>
+      _news[clubId] = (post: post, event: event);
+
+  @override
+  Future<List<ClubNews>> news() async {
+    _guard();
+    return [
+      for (final c in _clubs.values)
+        if (_active(c))
+          (
+            clubId: c.id,
+            lastPost: _news[c.id]?.post,
+            lastEvent: _news[c.id]?.event,
+          ),
+    ];
+  }
+}
+
+final class _Event {
+  _Event(this.id, this.clubId, this.draft, this.createdAt);
+  final String id;
+  final String clubId;
+  ClubEventDraft draft;
+  final DateTime createdAt;
+  bool cancelled = false;
+  final Map<String, bool> answers = {};
+}
+
+final class _Post {
+  _Post(this.id, this.body, this.at, this.author);
+  final String id;
+  String body;
+  final DateTime at;
+  final String? author;
+  bool pinned = false;
 }
 
 final class _Club {
