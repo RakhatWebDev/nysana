@@ -2826,5 +2826,133 @@
   "settingsClubRemindersHint": "An hour before a club training starts",
   "@settingsClubRemindersHint": {
     "description": "Club schedule and reminders: An hour before a club training starts"
+  },
+  "homeHello": "Hi, {name}!",
+  "@homeHello": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Hi, {name}!",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeFirstTraining": "Record your first training",
+  "@homeFirstTraining": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Record your first training"
+  },
+  "homeFirstTrainingHint": "Target, distance, hits. Half a minute.",
+  "@homeFirstTrainingHint": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Target, distance, hits. Half a minute."
+  },
+  "homeJoinClub": "Join a club",
+  "@homeJoinClub": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Join a club"
+  },
+  "homeJoinClubHint": "Scan the QR code of the club's head.",
+  "@homeJoinClubHint": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Scan the QR code of the club's head."
+  },
+  "homeClubToday": "Today {time} · club training «{club}»",
+  "@homeClubToday": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Today {time} · club training «{club}»",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "club": {
+        "type": "String"
+      }
+    }
+  },
+  "homeClubTomorrow": "Tomorrow {time} · club training «{club}»",
+  "@homeClubTomorrow": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Tomorrow {time} · club training «{club}»",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "club": {
+        "type": "String"
+      }
+    }
+  },
+  "homeClubOn": "{when} · club training «{club}»",
+  "@homeClubOn": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): {when} · club training «{club}»",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "club": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWeek": "This week",
+  "@homeWeek": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): This week"
+  },
+  "homeWeekEmpty": "No arrows yet this week",
+  "@homeWeekEmpty": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): No arrows yet this week"
+  },
+  "homeWeekLastWeek": "last week {arrows}",
+  "@homeWeekLastWeek": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): last week {arrows}",
+    "placeholders": {
+      "arrows": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWeekMatches": "Matches: won {wins}, lost {losses}",
+  "@homeWeekMatches": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Matches: won {wins}, lost {losses}",
+    "placeholders": {
+      "wins": {
+        "type": "int"
+      },
+      "losses": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWeekClubComp": "Club competition · {club}",
+  "@homeWeekClubComp": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Club competition · {club}",
+    "placeholders": {
+      "club": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRepeatLast": "Repeat the last one",
+  "@homeRepeatLast": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Repeat the last one"
+  },
+  "weeklySummaryChannel": "Weekly summary",
+  "@weeklySummaryChannel": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Weekly summary"
+  },
+  "weeklySummaryTitle": "Your week in Nysana",
+  "@weeklySummaryTitle": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Your week in Nysana"
+  },
+  "weeklySummaryBody": "Last week: {arrows}",
+  "@weeklySummaryBody": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Last week: {arrows}",
+    "placeholders": {
+      "arrows": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWeeklySummary": "Weekly summary",
+  "@settingsWeeklySummary": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Weekly summary"
+  },
+  "settingsWeeklySummaryHint": "Mondays at 9:00: arrows and hits of the week",
+  "@settingsWeeklySummaryHint": {
+    "description": "Home screen and weekly summary (pilot prep part 2/4): Mondays at 9:00: arrows and hits of the week"
   }
 }

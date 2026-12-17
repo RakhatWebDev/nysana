@@ -8,6 +8,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/club_calendar.dart';
 import '../../shared/preferences.dart';
+import '../../shared/weekly_summary.dart';
 
 /// The language (kk, ru, en, each named in itself) and theme choice. Saved on
 /// the device; shown on Profile for everyone, guests included.
@@ -68,6 +69,15 @@ class PreferencesSection extends ConsumerWidget {
             value: ref.watch(clubRemindersEnabledProvider),
             onChanged: (on) => unawaited(
               ref.read(clubRemindersEnabledProvider.notifier).select(on),
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey('settings-weekly-summary'),
+            title: Text(l10n.settingsWeeklySummary),
+            subtitle: Text(l10n.settingsWeeklySummaryHint),
+            value: ref.watch(weeklySummaryEnabledProvider),
+            onChanged: (on) => unawaited(
+              ref.read(weeklySummaryEnabledProvider.notifier).select(on),
             ),
           ),
         ],

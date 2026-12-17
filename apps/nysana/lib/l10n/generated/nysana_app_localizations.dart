@@ -3876,6 +3876,120 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'An hour before a club training starts'**
   String get settingsClubRemindersHint;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Hi, {name}!
+  ///
+  /// In en, this message translates to:
+  /// **'Hi, {name}!'**
+  String homeHello(String name);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Record your first training
+  ///
+  /// In en, this message translates to:
+  /// **'Record your first training'**
+  String get homeFirstTraining;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Target, distance, hits. Half a minute.
+  ///
+  /// In en, this message translates to:
+  /// **'Target, distance, hits. Half a minute.'**
+  String get homeFirstTrainingHint;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Join a club
+  ///
+  /// In en, this message translates to:
+  /// **'Join a club'**
+  String get homeJoinClub;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Scan the QR code of the club's head.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the QR code of the club\'s head.'**
+  String get homeJoinClubHint;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Today {time} · club training «{club}»
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time} · club training «{club}»'**
+  String homeClubToday(String time, String club);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Tomorrow {time} · club training «{club}»
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow {time} · club training «{club}»'**
+  String homeClubTomorrow(String time, String club);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): {when} · club training «{club}»
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · club training «{club}»'**
+  String homeClubOn(String when, String club);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): This week
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get homeWeek;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): No arrows yet this week
+  ///
+  /// In en, this message translates to:
+  /// **'No arrows yet this week'**
+  String get homeWeekEmpty;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): last week {arrows}
+  ///
+  /// In en, this message translates to:
+  /// **'last week {arrows}'**
+  String homeWeekLastWeek(String arrows);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Matches: won {wins}, lost {losses}
+  ///
+  /// In en, this message translates to:
+  /// **'Matches: won {wins}, lost {losses}'**
+  String homeWeekMatches(int wins, int losses);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Club competition · {club}
+  ///
+  /// In en, this message translates to:
+  /// **'Club competition · {club}'**
+  String homeWeekClubComp(String club);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Repeat the last one
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the last one'**
+  String get homeRepeatLast;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Weekly summary
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly summary'**
+  String get weeklySummaryChannel;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Your week in Nysana
+  ///
+  /// In en, this message translates to:
+  /// **'Your week in Nysana'**
+  String get weeklySummaryTitle;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Last week: {arrows}
+  ///
+  /// In en, this message translates to:
+  /// **'Last week: {arrows}'**
+  String weeklySummaryBody(String arrows);
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Weekly summary
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly summary'**
+  String get settingsWeeklySummary;
+
+  /// Home screen and weekly summary (pilot prep part 2/4): Mondays at 9:00: arrows and hits of the week
+  ///
+  /// In en, this message translates to:
+  /// **'Mondays at 9:00: arrows and hits of the week'**
+  String get settingsWeeklySummaryHint;
 }
 
 class _NysanaAppLocalizationsDelegate

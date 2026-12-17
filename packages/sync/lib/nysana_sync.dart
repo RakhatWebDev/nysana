@@ -35,3 +35,4 @@ export 'src/training/marks.dart';
 export 'src/training/photos.dart';
 export 'src/training/targets.dart';
 export 'src/training/progress.dart';
+export 'src/training/week_summary.dart';

@@ -18,8 +18,15 @@ import 'training_text.dart';
 /// «Сменить дистанцию»), «Начать
 /// тренировку», the training that is going on, and past trainings. Works
 /// without the network; what is not sent yet is said below.
+///
+/// [start] comes from Home's buttons (`/training?start=new|repeat`): the
+/// screen opens the start sheet (or repeats the last training) once and
+/// drops the query.
 class TrainingScreen extends ConsumerWidget {
-  const TrainingScreen({super.key});
+  const TrainingScreen({this.start, super.key});
+
+  /// `new` — «Начать тренировку», `repeat` — «Повторить прошлую».
+  final String? start;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,7 +39,7 @@ class TrainingScreen extends ConsumerWidget {
         actionLabel: l10n.profileSignIn,
         onAction: () => context.push('/sign-in'),
       ),
-      AsyncData() => const _Diary(),
+      AsyncData() => _Diary(start: start),
       AsyncError() => EmptyState(
         icon: Icons.error_outline,
         title: l10n.trainingLoadError,
@@ -48,8 +55,45 @@ class TrainingScreen extends ConsumerWidget {
   }
 }
 
-class _Diary extends ConsumerWidget {
-  const _Diary();
+class _Diary extends ConsumerStatefulWidget {
+  const _Diary({this.start});
+
+  final String? start;
+
+  @override
+  ConsumerState<_Diary> createState() => _DiaryState();
+}
+
+class _DiaryState extends ConsumerState<_Diary> {
+  @override
+  void initState() {
+    super.initState();
+    _startFromHome();
+  }
+
+  @override
+  void didUpdateWidget(_Diary old) {
+    super.didUpdateWidget(old);
+    if (widget.start != old.start) _startFromHome();
+  }
+
+  /// Home's «Начать тренировку» / «Повторить прошлую»: once, then the query
+  /// is dropped so a rebuild does not start again.
+  void _startFromHome() {
+    final mode = widget.start;
+    if (mode != 'new' && mode != 'repeat') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      GoRouter.of(context).go('/training');
+      BlockSetup? setup;
+      if (mode == 'repeat') {
+        final plan = await ref.read(trainingLastPlanProvider.future);
+        setup = plan.isEmpty ? null : plan.first;
+      }
+      if (!mounted) return;
+      await _start(context, ref, setup: setup);
+    });
+  }
 
   Future<void> _start(
     BuildContext context,
@@ -104,7 +148,7 @@ class _Diary extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
     final sessions = ref.watch(trainingSessionsProvider).value;

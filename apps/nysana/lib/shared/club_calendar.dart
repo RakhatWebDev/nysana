@@ -51,6 +51,12 @@ final _signedInUserProvider = Provider<String?>(
   name: '_signedInUserProvider',
 );
 
+/// The clubs of the signed-in person (active and pending).
+final myClubsProvider = FutureProvider.autoDispose<List<ClubSummary>>((ref) {
+  if (ref.watch(_signedInUserProvider) == null) return const [];
+  return ref.watch(clubRepositoryProvider).myClubs();
+}, name: 'myClubsProvider');
+
 /// The recurring trainings of every club the person is an active member
 /// of: from the server (and then saved), or the saved ones with [offline]
 /// set when the server cannot be reached. Empty for a guest.
