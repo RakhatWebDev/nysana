@@ -5,6 +5,7 @@ import '../../l10n/generated/nysana_competitions_localizations.dart';
 import '../data/models.dart';
 import '../view/match_card.dart';
 import 'labels.dart';
+import 'records_widgets.dart';
 
 /// The text of a match card fact.
 String factText(
@@ -31,12 +32,17 @@ class MatchCardPage extends StatelessWidget {
     required this.entries,
     this.preview,
     this.big = false,
+    this.recordHolders = const {},
   });
 
   final MatchCardView view;
   final Map<String, EntryInfo> entries;
   final MatchPreview? preview;
   final bool big;
+
+  /// Entries whose person holds a country record now: «Рекордсмен» by the
+  /// name.
+  final Set<String> recordHolders;
 
   @override
   Widget build(BuildContext context) {
@@ -53,12 +59,14 @@ class MatchCardPage extends StatelessWidget {
         trophies: preview?.trophies1,
         big: big,
         fieldSize: view.qualificationSize,
+        recordHolder: recordHolders.contains(view.side1.entry?.id),
       );
       final s2 = _SideColumn(
         side: view.side2,
         trophies: preview?.trophies2,
         big: big,
         fieldSize: view.qualificationSize,
+        recordHolder: recordHolders.contains(view.side2.entry?.id),
       );
       if (c.maxWidth >= 720) {
         return Row(
@@ -239,9 +247,11 @@ class _SideColumn extends StatelessWidget {
     required this.trophies,
     required this.big,
     required this.fieldSize,
+    this.recordHolder = false,
   });
 
   final MatchSideView side;
+  final bool recordHolder;
 
   /// Participants of the qualification table.
   final int fieldSize;
@@ -275,6 +285,23 @@ class _SideColumn extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (recordHolder)
+            Row(
+              key: ValueKey('match-record-holder-${side.side}'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const RecordBadge(),
+                const SizedBox(width: NysanaSpacing.xs),
+                Flexible(
+                  child: Text(
+                    l10n.recordsHolderTitle,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: NysanaColors.of(context).accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           if (region.isNotEmpty || (entry.country ?? '').isNotEmpty)
             Text(
               [

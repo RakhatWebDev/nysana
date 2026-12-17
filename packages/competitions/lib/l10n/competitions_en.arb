@@ -741,5 +741,26 @@
   "competitionsStoryAccuracyLabel": "Accuracy",
   "@competitionsStoryAccuracyLabel": {
     "description": "Label of the accuracy number on the share picture."
+  },
+  "competitionsRecordChase": "On record pace: needs {need} of {left}",
+  "@competitionsRecordChase": {
+    "description": "Qualification row: a total on its way past the country record (T47).",
+    "placeholders": {
+      "need": {
+        "type": "int"
+      },
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "competitionsRecordBeaten": "New record (record {record})",
+  "@competitionsRecordBeaten": {
+    "description": "Qualification row: the total is above the country record; official after the protocol.",
+    "placeholders": {
+      "record": {
+        "type": "int"
+      }
+    }
   }
 }

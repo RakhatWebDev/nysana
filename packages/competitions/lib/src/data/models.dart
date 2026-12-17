@@ -768,7 +768,9 @@ final class TournamentData {
     required List<FinalPlace> finalPlaces,
     required this.loadedAt,
     List<ProgramFormat> formats = const [],
+    Map<String, int> endsShot = const {},
   }) : formats = {for (final f in formats) f.competitionId: f},
+       endsShot = Map.unmodifiable(endsShot),
        programs = List.unmodifiable(programs),
        stages = List.unmodifiable(stages),
        entries = {for (final e in entries) e.id: e},
@@ -792,6 +794,10 @@ final class TournamentData {
   /// How each programme is shot, by competition id; a programme may have
   /// none (an older server, or no params).
   final Map<String, ProgramFormat> formats;
+
+  /// Qualification ends with a score, by entry id (`qualification_progress`);
+  /// empty on an older server.
+  final Map<String, int> endsShot;
 
   List<StageInfo> stagesOf(String competitionId) => [
     for (final s in stages)

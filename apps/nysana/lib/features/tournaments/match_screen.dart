@@ -59,6 +59,16 @@ class _MatchScreenState extends ConsumerState<MatchScreen> with LiveRefresh {
           // A failed preview shows as «no meetings»: the rest is there.
           preview: preview.hasError ? const MatchPreview() : preview.value,
           big: widget.big,
+          recordHolders: {
+            for (final h
+                in ref
+                        .watch(
+                          tournamentRecordHoldersProvider(data.tournament.id),
+                        )
+                        .value ??
+                    const <RecordHolderEntry>[])
+              h.entryId,
+          },
         ),
       );
     } else if (async.hasError) {

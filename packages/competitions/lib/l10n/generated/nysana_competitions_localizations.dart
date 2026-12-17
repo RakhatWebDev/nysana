@@ -864,6 +864,18 @@ abstract class NysanaCompetitionsLocalizations {
   /// In en, this message translates to:
   /// **'Accuracy'**
   String get competitionsStoryAccuracyLabel;
+
+  /// Qualification row: a total on its way past the country record (T47).
+  ///
+  /// In en, this message translates to:
+  /// **'On record pace: needs {need} of {left}'**
+  String competitionsRecordChase(int need, int left);
+
+  /// Qualification row: the total is above the country record; official after the protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'New record (record {record})'**
+  String competitionsRecordBeaten(int record);
 }
 
 class _NysanaCompetitionsLocalizationsDelegate

@@ -73,6 +73,11 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
               ? null
               : programs.first.competitionId);
     final view = selected == null ? null : buildProgramView(data, selected);
+    // «Идёт на рекорд»: extra too, no records read — no line.
+    final records = ref.watch(countryRecordsProvider).value;
+    final paces = selected == null || records == null
+        ? const <String, RecordPace>{}
+        : recordPaces(data, selected, records);
 
     return Scaffold(
       appBar: AppBar(
@@ -146,6 +151,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
                             lines: view.qualification,
                             own: own,
                             recordHolders: recordHolders,
+                            recordPaces: paces,
                           ),
                           BracketView(
                             key: ValueKey('bracket-$selected'),
