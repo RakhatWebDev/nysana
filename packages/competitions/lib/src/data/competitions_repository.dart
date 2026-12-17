@@ -46,6 +46,10 @@ abstract interface class CompetitionsRepository {
   /// The same for the public page of Nysana ID [nysanaNo]; empty unless
   /// that page is open.
   Future<List<Trophy>> publicTrophies(int nysanaNo);
+
+  /// Trophies and past meetings of the two athletes of bracket match
+  /// [matchId] (the match card); empty for hidden names.
+  Future<MatchPreview> matchPreview(String matchId);
 }
 
 /// A build without a server: nothing to show, never an error on the list.
@@ -67,4 +71,8 @@ final class UnconfiguredCompetitionsRepository
 
   @override
   Future<List<Trophy>> publicTrophies(int nysanaNo) async => const [];
+
+  @override
+  Future<MatchPreview> matchPreview(String matchId) async =>
+      const MatchPreview();
 }

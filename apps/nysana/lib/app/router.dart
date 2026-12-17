@@ -17,6 +17,7 @@ import '../features/profile/report_screen.dart';
 import '../features/profile/sign_in_screen.dart';
 import '../features/profile/ward_screen.dart';
 import '../features/profile/wards_screen.dart';
+import '../features/tournaments/match_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
@@ -51,7 +52,9 @@ import 'shell_scaffold.dart';
 ///   `/training/progress` («Мой прогресс», T16), `/training/routine`
 ///   («Мой ритуал», T29), `/training/drills[/:id]` («Упражнения», T30), `/training/journal`
 ///   («Журнал», T31).
-/// * Outside the shell, without the bottom bar: `/sign-in`, `/p/:no`
+/// * Outside the shell, without the bottom bar: `/sign-in`,
+///   `/match/:slug/:id` (a bracket match's card; `?big=1` — the
+///   commentator's mode), `/p/:no`
 ///   (a person's public page by Nysana ID number) and `/c/:code` (taking a
 ///   profile with the claim code of an accreditation card).
 ///
@@ -303,6 +306,15 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       ],
     ),
     GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+    // The match card; `?big=1` — the commentator's mode.
+    GoRoute(
+      path: '/match/:slug/:id',
+      builder: (_, state) => MatchScreen(
+        slug: state.pathParameters['slug']!,
+        matchId: state.pathParameters['id']!,
+        big: state.uri.queryParameters['big'] == '1',
+      ),
+    ),
     GoRoute(
       path: '/judge',
       builder: (_, _) => const JudgeHomeScreen(),

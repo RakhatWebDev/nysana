@@ -9,6 +9,7 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
     this.own = const [],
     this.wards = const {},
     this.trophiesOf = const {},
+    this.previews = const {},
   }) : data = {for (final t in tournaments) t.tournament.slug: t};
 
   /// By slug; tests may replace an entry between reads.
@@ -24,6 +25,9 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   /// What [trophies] and [publicTrophies] return: by person id, `''` for
   /// the signed-in person, `'#<number>'` for a public page.
   Map<String, List<Trophy>> trophiesOf;
+
+  /// What [matchPreview] returns, by match id (none: empty).
+  Map<String, MatchPreview> previews;
   CompetitionsException? error;
   int reads = 0;
 
@@ -58,5 +62,11 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   Future<List<Trophy>> publicTrophies(int nysanaNo) async {
     if (error != null) throw error!;
     return trophiesOf['#$nysanaNo'] ?? const [];
+  }
+
+  @override
+  Future<MatchPreview> matchPreview(String matchId) async {
+    if (error != null) throw error!;
+    return previews[matchId] ?? const MatchPreview();
   }
 }

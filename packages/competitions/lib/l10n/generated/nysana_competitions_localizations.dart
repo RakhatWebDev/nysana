@@ -570,6 +570,216 @@ abstract class NysanaCompetitionsLocalizations {
     int draws,
     int losses,
   );
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Match card'**
+  String get competitionsMatchCardTitle;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Match not found'**
+  String get competitionsMatchCardNotFound;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Commentator mode'**
+  String get competitionsMatchCardCommentator;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification: {total}, place {rank} of {count}'**
+  String competitionsMatchCardQual(int total, int rank, int count);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification: {total}'**
+  String competitionsMatchCardQualNoRank(int total);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Path in the bracket'**
+  String get competitionsMatchCardPath;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'First match in the bracket'**
+  String get competitionsMatchCardPathEmpty;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy {percent} % ({hits} of {possible})'**
+  String competitionsMatchCardAccuracy(int percent, int hits, int possible);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Trophies'**
+  String get competitionsMatchCardTrophies;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Head to head'**
+  String get competitionsMatchCardHeadToHead;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'They have not met before'**
+  String get competitionsMatchCardHeadToHeadNone;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Last time: {tournament}'**
+  String competitionsMatchCardHeadToHeadLast(String tournament);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Facts'**
+  String get competitionsMatchCardFacts;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'vs'**
+  String get competitionsMatchCardVs;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Match card'**
+  String get competitionsMatchCardOpen;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Best qualification score'**
+  String get competitionsFactBestQualification;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Rounds in the bracket without a loss: {count}'**
+  String competitionsFactNoRoundLost(int count);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Perfect rounds: {count}'**
+  String competitionsFactPerfectRounds(int count);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Beat seed No. {seed}'**
+  String competitionsFactBeatHigherSeed(int seed);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy {mine} % against {theirs} %'**
+  String competitionsFactBetterAccuracy(int mine, int theirs);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Met {played} times, {won1}–{won2}'**
+  String competitionsFactHeadToHead(int played, int won1, int won2);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'My performance'**
+  String get competitionsStoryTitle;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification {total} of {max}, place {rank}.'**
+  String competitionsStoryQual(int total, int max, int rank);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Qualification {total}, place {rank}.'**
+  String competitionsStoryQualNoMax(int total, int rank);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Won: {rounds}.'**
+  String competitionsStoryWon(String rounds);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Lost in: {round}.'**
+  String competitionsStoryLost(String round);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Lost in: {round}, to the future champion.'**
+  String competitionsStoryLostToChampion(String round);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Won the final.'**
+  String get competitionsStoryChampion;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Won the bronze match.'**
+  String get competitionsStoryBronze;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Final place: {place}.'**
+  String competitionsStoryPlace(int place);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Best round {best} of {max}'**
+  String competitionsStoryBestRound(int best, int max);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy {percent} %'**
+  String competitionsStoryAccuracy(int percent);
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get competitionsStoryShare;
+
+  /// Tournament day (match card / performance story).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not make the picture'**
+  String get competitionsStoryShareFailed;
+
+  /// Label of the accuracy number on the share picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy'**
+  String get competitionsStoryAccuracyLabel;
 }
 
 class _NysanaCompetitionsLocalizationsDelegate

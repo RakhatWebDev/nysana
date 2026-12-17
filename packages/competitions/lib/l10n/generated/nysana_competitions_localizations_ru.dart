@@ -294,4 +294,144 @@ class NysanaCompetitionsLocalizationsRu
   ) {
     return 'Подходы $sets · попадания $hits · В-Н-П $wins-$draws-$losses';
   }
+
+  @override
+  String get competitionsMatchCardTitle => 'Карточка матча';
+
+  @override
+  String get competitionsMatchCardNotFound => 'Матч не найден';
+
+  @override
+  String get competitionsMatchCardCommentator => 'Режим комментатора';
+
+  @override
+  String competitionsMatchCardQual(int total, int rank, int count) {
+    return 'Квалификация: $total, $rank место из $count';
+  }
+
+  @override
+  String competitionsMatchCardQualNoRank(int total) {
+    return 'Квалификация: $total';
+  }
+
+  @override
+  String get competitionsMatchCardPath => 'Путь по сетке';
+
+  @override
+  String get competitionsMatchCardPathEmpty => 'Первый матч в сетке';
+
+  @override
+  String competitionsMatchCardAccuracy(int percent, int hits, int possible) {
+    return 'Точность $percent % ($hits из $possible)';
+  }
+
+  @override
+  String get competitionsMatchCardTrophies => 'Трофеи';
+
+  @override
+  String get competitionsMatchCardHeadToHead => 'Личные встречи';
+
+  @override
+  String get competitionsMatchCardHeadToHeadNone => 'Раньше не встречались';
+
+  @override
+  String competitionsMatchCardHeadToHeadLast(String tournament) {
+    return 'В последний раз: $tournament';
+  }
+
+  @override
+  String get competitionsMatchCardFacts => 'Факты';
+
+  @override
+  String get competitionsMatchCardVs => 'против';
+
+  @override
+  String get competitionsMatchCardOpen => 'Карточка матча';
+
+  @override
+  String get competitionsFactBestQualification =>
+      'Лучший результат квалификации';
+
+  @override
+  String competitionsFactNoRoundLost(int count) {
+    return 'Раундов в сетке без поражений: $count';
+  }
+
+  @override
+  String competitionsFactPerfectRounds(int count) {
+    return 'Идеальных раундов: $count';
+  }
+
+  @override
+  String competitionsFactBeatHigherSeed(int seed) {
+    return 'Победа над посевом № $seed';
+  }
+
+  @override
+  String competitionsFactBetterAccuracy(int mine, int theirs) {
+    return 'Точность $mine % против $theirs %';
+  }
+
+  @override
+  String competitionsFactHeadToHead(int played, int won1, int won2) {
+    return 'Встречались: $played, счёт $won1–$won2';
+  }
+
+  @override
+  String get competitionsStoryTitle => 'Моё выступление';
+
+  @override
+  String competitionsStoryQual(int total, int max, int rank) {
+    return 'Квалификация $total из $max, $rank-е место.';
+  }
+
+  @override
+  String competitionsStoryQualNoMax(int total, int rank) {
+    return 'Квалификация $total, $rank-е место.';
+  }
+
+  @override
+  String competitionsStoryWon(String rounds) {
+    return 'Победы: $rounds.';
+  }
+
+  @override
+  String competitionsStoryLost(String round) {
+    return 'Поражение: $round.';
+  }
+
+  @override
+  String competitionsStoryLostToChampion(String round) {
+    return 'Поражение: $round, от будущего чемпиона.';
+  }
+
+  @override
+  String get competitionsStoryChampion => 'Победа в финале.';
+
+  @override
+  String get competitionsStoryBronze => 'Победа в матче за 3-е место.';
+
+  @override
+  String competitionsStoryPlace(int place) {
+    return 'Итог — $place-е место.';
+  }
+
+  @override
+  String competitionsStoryBestRound(int best, int max) {
+    return 'Лучший раунд $best из $max';
+  }
+
+  @override
+  String competitionsStoryAccuracy(int percent) {
+    return 'Точность $percent %';
+  }
+
+  @override
+  String get competitionsStoryShare => 'Поделиться';
+
+  @override
+  String get competitionsStoryShareFailed => 'Не удалось сделать картинку';
+
+  @override
+  String get competitionsStoryAccuracyLabel => 'Точность';
 }

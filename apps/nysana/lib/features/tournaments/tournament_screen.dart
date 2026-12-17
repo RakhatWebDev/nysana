@@ -142,6 +142,8 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
                             rounds: view.bracket,
                             entries: data.entries,
                             own: own,
+                            onOpenMatch: (m) =>
+                                context.push('/match/$slug/${m.id}'),
                           ),
                           FinalPlacesList(places: view.places, own: own),
                         ],
