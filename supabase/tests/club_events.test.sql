@@ -84,8 +84,8 @@ select is(pg_temp.err('b', format($$select public.club_event_rsvp(%L, true)$$, p
 select is(pg_temp.err('coach', format($$select public.club_event_rsvp(%L, false)$$, pg_temp.k('e1'))), null, 'the coach is not going');
 select is(pg_temp.err('x', format($$select public.club_event_rsvp(%L, true)$$, pg_temp.k('e1'))),
   'club_event_not_found', 'a non-member cannot answer');
-select is(pg_temp.as_user('b', format($$select e from public.club_events(%L) e where e ->> 'id' = %L$$, pg_temp.club(), pg_temp.k('e1'))) -> 'e'
-            - 'id' - 'club_id' - 'starts_at' - 'ends_at' - 'created_at' - 'updated_at' - 'title' - 'place'
+select is((pg_temp.as_user('b', format($$select e from public.club_events(%L) e where e ->> 'id' = %L$$, pg_temp.club(), pg_temp.k('e1'))) -> 'e')
+            - 'id'::text - 'club_id' - 'starts_at' - 'ends_at' - 'created_at' - 'updated_at' - 'title' - 'place'
             - 'note' - 'packing' - 'kind' - 'club_name' - 'cancelled_at',
   '{"my_going": true, "going": 1, "not_going": 1, "can_edit": false}'::jsonb,
   'the event carries my answer and the counts');
