@@ -21,6 +21,7 @@ import 'week_summary.dart';
 part 'board_diary.dart';
 part 'club_comp_diary.dart';
 part 'gear_diary.dart';
+part 'knockout_diary.dart';
 
 /// Вид блока: «только стрелы» (разминка, пристрелка, техника), подходы
 /// с результатом или матч один на один (подходы с результатом и соперник).

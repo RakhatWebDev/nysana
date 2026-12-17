@@ -258,7 +258,7 @@ extension ClubCompDiary on TrainingDiary {
   /// Соревнование [compId]; нет или удалено — `null`.
   Future<CompView?> comp(String compId) async {
     final c = await _store.row(ownerId, TrainingTable.comps, compId);
-    if (c == null || c.deleted || c.data['kind'] == boardKind) return null;
+    if (c == null || c.deleted || !_isComp(c)) return null;
     return _compView(c);
   }
 
@@ -266,7 +266,7 @@ extension ClubCompDiary on TrainingDiary {
   Future<List<CompView>> comps({String? clubId}) async {
     final out = <CompView>[];
     for (final c in await _store.rows(ownerId, TrainingTable.comps)) {
-      if (c.deleted || c.data['kind'] == boardKind) continue;
+      if (c.deleted || !_isComp(c)) continue;
       if (clubId != null && c.data['club_id'] != clubId) continue;
       out.add(await _compView(c));
     }
@@ -542,6 +542,12 @@ extension ClubCompDiary on TrainingDiary {
   }
 
   // ---- внутреннее ----
+
+  /// Соревнование с сеткой или лесенкой (не доска и не выбывание).
+  static bool _isComp(TrainingRow c) {
+    final k = c.data['kind'];
+    return k == null || k == 'comp';
+  }
 
   Future<CompView> _compView(TrainingRow c) async {
     final compId = c.key;

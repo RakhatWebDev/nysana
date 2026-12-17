@@ -667,3 +667,149 @@ List<FinalPlace> ladderPlaces(
   }
   return result;
 }
+
+// ---- Жамбы на выбывание ----
+
+/// Потолок дистанции выбывания (как `distance_m` в базе).
+const knockoutMaxDistanceM = 150.0;
+
+/// Кругов не больше (как `end_no` подхода в базе).
+const knockoutMaxRounds = 60;
+
+/// Один круг выбывания.
+final class KnockoutRound {
+  const KnockoutRound({
+    required this.no,
+    required this.distanceM,
+    required this.shooters,
+    required this.hit,
+    required this.decided,
+  });
+
+  /// Номер круга (с 1).
+  final int no;
+  final double distanceM;
+
+  /// Кто стреляет в этом круге (оставшиеся к его началу).
+  final List<String> shooters;
+
+  /// Кто попал (хотя бы одной стрелой).
+  final Set<String> hit;
+
+  /// Все стрелки записаны: круг решён.
+  final bool decided;
+
+  /// Промахнулись все: никто не выбыл, круг повторяется на этой дистанции.
+  bool get allMissed => decided && hit.isEmpty;
+}
+
+/// Ход выбывания по записанным кругам.
+final class KnockoutState {
+  const KnockoutState({
+    required this.rounds,
+    required this.alive,
+    required this.outRound,
+    required this.reachedM,
+  });
+
+  /// Круги по порядку; последний — текущий, если он ещё не решён.
+  final List<KnockoutRound> rounds;
+
+  /// Кто ещё в игре.
+  final List<String> alive;
+
+  /// В каком круге выбыл участник.
+  final Map<String, int> outRound;
+
+  /// Последняя дистанция, где участник попал (не попал ни разу — нет).
+  final Map<String, double> reachedM;
+
+  /// Победитель: остался один.
+  String? get winner => alive.length == 1 ? alive.single : null;
+
+  /// Текущий (нерешённый) круг; `null` — игра окончена.
+  KnockoutRound? get current =>
+      winner != null || rounds.isEmpty || rounds.last.decided
+      ? null
+      : rounds.last;
+
+  /// Решено ли хоть что-то (есть с чем завершать).
+  bool get anyDecided => rounds.any((r) => r.decided);
+}
+
+/// Ход игры: [entries] — все участники, [hits] — попадания по (участник,
+/// круг). Записи выбывших в поздних кругах не учитываются.
+KnockoutState knockoutState(
+  List<String> entries,
+  Map<(String, int), int> hits, {
+  required double startM,
+  required double stepM,
+}) {
+  var alive = [...entries];
+  final rounds = <KnockoutRound>[];
+  final outRound = <String, int>{};
+  final reached = <String, double>{};
+  var steps = 0;
+  for (var r = 1; r <= knockoutMaxRounds && alive.length > 1; r++) {
+    final d = (startM + stepM * steps)
+        .clamp(0, knockoutMaxDistanceM)
+        .toDouble();
+    final shot = [
+      for (final id in alive)
+        if (hits.containsKey((id, r))) id,
+    ];
+    final hit = {
+      for (final id in shot)
+        if (hits[(id, r)]! > 0) id,
+    };
+    final decided = shot.length == alive.length;
+    rounds.add(
+      KnockoutRound(
+        no: r,
+        distanceM: d,
+        shooters: alive,
+        hit: hit,
+        decided: decided,
+      ),
+    );
+    if (!decided) break;
+    if (hit.isEmpty) continue; // все мимо: повтор на той же дистанции
+    for (final id in hit) {
+      reached[id] = d;
+    }
+    for (final id in alive) {
+      if (!hit.contains(id)) outRound[id] = r;
+    }
+    alive = [
+      for (final id in alive)
+        if (hit.contains(id)) id,
+    ];
+    steps++;
+  }
+  // Последний решённый круг дал победителя — нового круга нет.
+  return KnockoutState(
+    rounds: rounds,
+    alive: alive,
+    outRound: outRound,
+    reachedM: reached,
+  );
+}
+
+/// Места: оставшиеся делят 1-е (один — победитель); дальше — кто выбыл
+/// позже, тот выше; выбывшие в одном круге делят место.
+List<FinalPlace> knockoutPlaces(KnockoutState s) {
+  final out = <FinalPlace>[
+    for (final id in s.alive) FinalPlace(entryId: id, place: 1),
+  ];
+  final byRound = <int, List<String>>{};
+  for (final e in s.outRound.entries) {
+    (byRound[e.value] ??= []).add(e.key);
+  }
+  for (final r in byRound.keys.toList()..sort((a, b) => b.compareTo(a))) {
+    final place = out.length + 1;
+    for (final id in byRound[r]!..sort()) {
+      out.add(FinalPlace(entryId: id, place: place));
+    }
+  }
+  return out;
+}
