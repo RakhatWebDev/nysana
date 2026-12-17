@@ -2769,6 +2769,180 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'{code, select, season_overlap{The season overlaps another} season_invalid{Check the dates and the number of weeks} other{Couldn\'t save}}'**
   String seasonError(String code);
+
+  /// navLessons
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get navLessons;
+
+  /// lessonsTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get lessonsTitle;
+
+  /// lessonsIntro
+  ///
+  /// In en, this message translates to:
+  /// **'Video lessons for the app. The video itself lives on YouTube, Instagram or TikTok; here is only its link in Kazakh and/or Russian. A hidden lesson is not shown in the app. «Opened» is how many times the lesson was opened in 30 days (anonymous).'**
+  String get lessonsIntro;
+
+  /// lessonsEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons yet'**
+  String get lessonsEmpty;
+
+  /// lessonAdd
+  ///
+  /// In en, this message translates to:
+  /// **'Add a lesson'**
+  String get lessonAdd;
+
+  /// lessonEdit
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson'**
+  String get lessonEdit;
+
+  /// lessonTopicLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Topic'**
+  String get lessonTopicLabel;
+
+  /// lessonTopic
+  ///
+  /// In en, this message translates to:
+  /// **'{topic, select, beginner{For beginners} technique{Technique} gear{Gear} rules{Discipline rules} other{Other}}'**
+  String lessonTopic(String topic);
+
+  /// lessonTitleKk
+  ///
+  /// In en, this message translates to:
+  /// **'Title in Kazakh'**
+  String get lessonTitleKk;
+
+  /// lessonTitleRu
+  ///
+  /// In en, this message translates to:
+  /// **'Title in Russian'**
+  String get lessonTitleRu;
+
+  /// lessonDescriptionKk
+  ///
+  /// In en, this message translates to:
+  /// **'Description in Kazakh'**
+  String get lessonDescriptionKk;
+
+  /// lessonDescriptionRu
+  ///
+  /// In en, this message translates to:
+  /// **'Description in Russian'**
+  String get lessonDescriptionRu;
+
+  /// lessonUrlKk
+  ///
+  /// In en, this message translates to:
+  /// **'Video link in Kazakh'**
+  String get lessonUrlKk;
+
+  /// lessonUrlRu
+  ///
+  /// In en, this message translates to:
+  /// **'Video link in Russian'**
+  String get lessonUrlRu;
+
+  /// lessonUrlHint
+  ///
+  /// In en, this message translates to:
+  /// **'At least one link: https://youtu.be/…, youtube.com, instagram.com or tiktok.com'**
+  String get lessonUrlHint;
+
+  /// lessonMinutesLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Length, minutes (optional)'**
+  String get lessonMinutesLabel;
+
+  /// lessonShownInApp
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the app'**
+  String get lessonShownInApp;
+
+  /// lessonSave
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get lessonSave;
+
+  /// lessonDelete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get lessonDelete;
+
+  /// lessonDeleteConfirm
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the lesson?'**
+  String get lessonDeleteConfirm;
+
+  /// lessonUp
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get lessonUp;
+
+  /// lessonDown
+  ///
+  /// In en, this message translates to:
+  /// **'Down'**
+  String get lessonDown;
+
+  /// lessonShown
+  ///
+  /// In en, this message translates to:
+  /// **'Shown'**
+  String get lessonShown;
+
+  /// lessonHidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get lessonHidden;
+
+  /// lessonHasKk
+  ///
+  /// In en, this message translates to:
+  /// **'kk'**
+  String get lessonHasKk;
+
+  /// lessonHasRu
+  ///
+  /// In en, this message translates to:
+  /// **'ru'**
+  String get lessonHasRu;
+
+  /// lessonMinutes
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String lessonMinutes(int count);
+
+  /// lessonOpens
+  ///
+  /// In en, this message translates to:
+  /// **'Opened: {count}'**
+  String lessonOpens(int count);
+
+  /// lessonError
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, lesson_url{Link: https only, YouTube, Instagram or TikTok, at least one} lesson_invalid{A topic and a title in at least one language are needed; length 1–600 minutes} unknown_lesson{The lesson is gone} not_authorized{No operator rights} other{Failed, check the connection}}'**
+  String lessonError(String code);
 }
 
 class _AdminLocalizationsDelegate

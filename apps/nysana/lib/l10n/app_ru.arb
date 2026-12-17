@@ -857,5 +857,17 @@
   "personalRecordsEmpty": "Отстреляй полный стандартный раунд — здесь появится твой рекорд.",
   "recordTrustSelf": "записал сам",
   "recordTrustClub": "записано в клубе",
-  "recordTrustOfficial": "официальный турнир"
+  "recordTrustOfficial": "официальный турнир",
+  "lessonsTitle": "Уроки",
+  "lessonsHint": "Видеоуроки на казахском и русском",
+  "lessonsEmpty": "Уроков пока нет",
+  "lessonsTopicBeginner": "Для новичков",
+  "lessonsTopicTechnique": "Техника",
+  "lessonsTopicGear": "Снаряжение",
+  "lessonsTopicRules": "Правила дисциплин",
+  "lessonsTopicOther": "Другое",
+  "lessonsMinutes": "{count} мин",
+  "lessonsVideoKk": "Видео на казахском",
+  "lessonsVideoRu": "Видео на русском",
+  "lessonsOpenFailed": "Не получилось открыть видео"
 }

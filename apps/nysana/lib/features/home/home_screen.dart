@@ -9,6 +9,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/club_calendar.dart';
+import '../../shared/lessons.dart' show lessonsProvider;
 import '../../shared/open_round.dart';
 import '../../shared/training_diary.dart';
 import '../../shared/training_names.dart';
@@ -37,11 +38,21 @@ class HomeScreen extends ConsumerWidget {
       SignedInSession(:final profile) => _SignedInHome(profile: profile),
       SessionRestoring() ||
       null => const Center(child: CircularProgressIndicator()),
-      _ => EmptyState(
-        icon: Icons.home_outlined,
-        title: l10n.homeTagline,
-        actionLabel: l10n.profileSignIn,
-        onAction: () => context.push('/sign-in'),
+      _ => Column(
+        children: [
+          Expanded(
+            child: EmptyState(
+              icon: Icons.home_outlined,
+              title: l10n.homeTagline,
+              actionLabel: l10n.profileSignIn,
+              onAction: () => context.push('/sign-in'),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(NysanaSpacing.lg),
+            child: _LessonsCard(),
+          ),
+        ],
       ),
     };
     return Scaffold(
@@ -217,6 +228,25 @@ class _FindSelfCard extends StatelessWidget {
             hint: l10n.profileNoneInvite,
             onTap: () => context.push('/me/find'),
           );
+  }
+}
+
+/// «Уроки»: video lessons, for a guest too; hidden while there are none.
+class _LessonsCard extends ConsumerWidget {
+  const _LessonsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final lessons = ref.watch(lessonsProvider).value ?? const [];
+    if (lessons.isEmpty) return const SizedBox.shrink();
+    return _ActionCard(
+      key: const ValueKey('home-lessons'),
+      icon: Icons.ondemand_video_outlined,
+      title: l10n.lessonsTitle,
+      hint: l10n.lessonsHint,
+      onTap: () => context.push('/lessons'),
+    );
   }
 }
 

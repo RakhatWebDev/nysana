@@ -4027,5 +4027,26 @@
   "recordTrustOfficial": "official tournament",
   "@recordTrustOfficial": {
     "description": "Records: club and personal records."
-  }
+  },
+  "lessonsTitle": "Lessons",
+  "lessonsHint": "Video lessons in Kazakh and Russian",
+  "lessonsEmpty": "No lessons yet",
+  "lessonsTopicBeginner": "For beginners",
+  "lessonsTopicTechnique": "Technique",
+  "lessonsTopicGear": "Gear",
+  "lessonsTopicRules": "Discipline rules",
+  "lessonsTopicOther": "Other",
+  "lessonsMinutes": "{count} min",
+  "@lessonsMinutes": {
+    "description": "Length of a video lesson in minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "lessonsVideoKk": "Video in Kazakh",
+  "lessonsVideoRu": "Video in Russian",
+  "lessonsOpenFailed": "Could not open the video"
 }
