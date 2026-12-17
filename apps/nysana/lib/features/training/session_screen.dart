@@ -8,6 +8,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/pilot.dart';
 import 'block_sheet.dart';
 import 'end_photo.dart';
 import 'end_timer_screen.dart';
@@ -184,6 +185,7 @@ class _SessionViewState extends ConsumerState<_SessionView> {
         competitionLabel: input.competitionLabel,
       ),
     );
+    ref.read(pilotProvider).event(PilotEvents.trainingFinished);
   }
 
   Future<void> _delete() async {
@@ -396,7 +398,12 @@ class _CopyCard extends ConsumerWidget {
             spacing: NysanaSpacing.sm,
             runSpacing: NysanaSpacing.sm,
             children: [
-              StatusChip(label: l10n.trainingClubComp, kind: StatusKind.info),
+              StatusChip(
+                label: session.fromBoard
+                    ? l10n.trainingBoardCopy
+                    : l10n.trainingClubComp,
+                kind: StatusKind.info,
+              ),
               if (session.place case final club?)
                 StatusChip(label: club, kind: StatusKind.neutral),
             ],

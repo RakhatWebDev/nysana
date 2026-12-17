@@ -1920,6 +1920,169 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
       'Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз.';
 
   @override
+  String get reportOpen => 'Мәселе туралы хабарлау';
+
+  @override
+  String get reportTitle => 'Мәселе туралы хабарлау';
+
+  @override
+  String get reportHint =>
+      'Не дұрыс болмағанын бірер сөзбен жаз. Әр хабарды оқимыз.';
+
+  @override
+  String get reportTextLabel => 'Не болды';
+
+  @override
+  String get reportShotAdd => 'Экран суретін тіркеу';
+
+  @override
+  String get reportShotRemove => 'Суретті алып тастау';
+
+  @override
+  String get reportShotNotImage => 'Бұл сурет емес: экран суретін таңда';
+
+  @override
+  String get reportShotTooBig => 'Сурет тым үлкен: басқасын таңда';
+
+  @override
+  String get reportAutoAttached =>
+      'Қолданба нұсқасы, телефон моделі және сен келген экран өздігінен тіркеледі.';
+
+  @override
+  String get reportSend => 'Жіберу';
+
+  @override
+  String get reportSent => 'Рақмет! Хабар жіберілді';
+
+  @override
+  String get reportQueued => 'Сақталды: интернет пайда болғанда жіберіледі';
+
+  @override
+  String get reportUnavailable =>
+      'Бұл нұсқа серверге қосылмаған — хабар жіберу мүмкін емес';
+
+  @override
+  String get boardTitle => 'Ортақ тақта';
+
+  @override
+  String get boardHint =>
+      'Бір телефон бүкіл топтың есебін жүргізеді. «Аяқтау» басылғанда жаттығу тақтадағы әр клуб мүшесінде пайда болады.';
+
+  @override
+  String get boardNew => 'Тақтаны бастау';
+
+  @override
+  String get boardWho => 'Кім атады';
+
+  @override
+  String get boardMe => 'мен';
+
+  @override
+  String boardEnds(int n) {
+    return 'Шеңбердегі серия: $n';
+  }
+
+  @override
+  String boardArrows(int n) {
+    return 'Сериядағы жебе: $n';
+  }
+
+  @override
+  String get boardNeedOne => 'Кемінде бір адамды белгілеңіз';
+
+  @override
+  String boardRound(int n) {
+    return '$n-шеңбер';
+  }
+
+  @override
+  String boardEndN(int n) {
+    return '$n-серия';
+  }
+
+  @override
+  String get boardTotal => 'Барлығы';
+
+  @override
+  String get boardPlace => 'Орын';
+
+  @override
+  String boardEnter(int n) {
+    return '$n-серия: енгізу';
+  }
+
+  @override
+  String get boardAddPerson => 'Адам қосу';
+
+  @override
+  String get boardMoreEnd => 'Тағы серия';
+
+  @override
+  String get boardMoreRound => 'Тағы шеңбер';
+
+  @override
+  String get boardFinish => 'Аяқтау';
+
+  @override
+  String get boardAllRounds => 'Жаттығу бойынша';
+
+  @override
+  String get boardBracket => 'Тор ойнау';
+
+  @override
+  String get boardBracketHint =>
+      'Соңғы шеңбер клуб жарысының іріктеуі болады. Оны клуб басшысы немесе жүргізушісі жүргізе алады.';
+
+  @override
+  String get boardDelete => 'Тақтаны өшіру';
+
+  @override
+  String get boardDeleteTitle => 'Тақтаны өшіру керек пе?';
+
+  @override
+  String get boardDeleteMessage =>
+      'Барлық серия өшеді, қатысушылардағы көшірмелер де жоғалады. Мұны қайтару мүмкін емес.';
+
+  @override
+  String get boardFinished => 'Аяқталды: жаттығу тақтадағы әр клуб мүшесінде';
+
+  @override
+  String get boardRejected =>
+      'Сервер тақтаны қабылдамады: сіз бұл клубта енді жоқсыз';
+
+  @override
+  String get boardUnsent => 'Әлі жіберілмеді — байланыс болғанда кетеді';
+
+  @override
+  String get boardRoundEmpty =>
+      'Алдымен осы шеңбердің кемінде бір сериясын жазыңыз';
+
+  @override
+  String get boardEmpty => 'Әлі бір де серия жазылмады';
+
+  @override
+  String get boardNeedTwo => 'Тор үшін соңғы шеңберде атқан екі адам керек';
+
+  @override
+  String get boardRemovePerson => 'Тақтадан алып тастау';
+
+  @override
+  String get boardOpen => 'Жүріп жатыр';
+
+  @override
+  String boardPeople(int n) {
+    return '$n адам';
+  }
+
+  @override
+  String boardOf(String name, int n, int i, int count) {
+    return '$name · $n-серия · $i/$count';
+  }
+
+  @override
+  String get trainingBoardCopy => 'Ортақ тақта';
+
+  @override
   String get gearTitle => 'Менің жабдығым';
 
   @override

@@ -2484,6 +2484,238 @@
     }
   },
   "judgeCompleteHintLeague": "All ends are in. Finish the match so it counts in the table.",
+  "reportOpen": "Report a problem",
+  "@reportOpen": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportTitle": "Report a problem",
+  "@reportTitle": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportHint": "Tell us in a few words what went wrong. We read every message.",
+  "@reportHint": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportTextLabel": "What happened",
+  "@reportTextLabel": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotAdd": "Attach a screenshot",
+  "@reportShotAdd": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotRemove": "Remove the screenshot",
+  "@reportShotRemove": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotNotImage": "This file is not a picture: choose a screenshot",
+  "@reportShotNotImage": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportShotTooBig": "The screenshot is too large: choose another one",
+  "@reportShotTooBig": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportAutoAttached": "The app version, the phone model and the screen you came from are attached automatically.",
+  "@reportAutoAttached": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportSend": "Send",
+  "@reportSend": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportSent": "Thank you! The message has been sent",
+  "@reportSent": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportQueued": "Saved: it will be sent when the internet is back",
+  "@reportQueued": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "reportUnavailable": "This build is not connected to the server, so messages cannot be sent",
+  "@reportUnavailable": {
+    "description": "Pilot feedback: «Сообщить о проблеме»."
+  },
+  "boardTitle": "Shared board",
+  "@boardTitle": {
+    "description": "Shared board (pilot prep): Shared board"
+  },
+  "boardHint": "One phone keeps the whole group's score. After «Finish» the training appears for every club member on the board.",
+  "@boardHint": {
+    "description": "Shared board (pilot prep): One phone keeps the whole group's score. After «Finish» the training appears for every club member on the board."
+  },
+  "boardNew": "Start a board",
+  "@boardNew": {
+    "description": "Shared board (pilot prep): Start a board"
+  },
+  "boardWho": "Who shoots",
+  "@boardWho": {
+    "description": "Shared board (pilot prep): Who shoots"
+  },
+  "boardMe": "me",
+  "@boardMe": {
+    "description": "Shared board (pilot prep): me"
+  },
+  "boardEnds": "Ends per round: {n}",
+  "@boardEnds": {
+    "description": "Shared board (pilot prep): Ends per round: {n}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardArrows": "Arrows per end: {n}",
+  "@boardArrows": {
+    "description": "Shared board (pilot prep): Arrows per end: {n}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardNeedOne": "Tick at least one person",
+  "@boardNeedOne": {
+    "description": "Shared board (pilot prep): Tick at least one person"
+  },
+  "boardRound": "Round {n}",
+  "@boardRound": {
+    "description": "Shared board (pilot prep): Round {n}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardEndN": "End {n}",
+  "@boardEndN": {
+    "description": "Shared board (pilot prep): End {n}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardTotal": "Total",
+  "@boardTotal": {
+    "description": "Shared board (pilot prep): Total"
+  },
+  "boardPlace": "Place",
+  "@boardPlace": {
+    "description": "Shared board (pilot prep): Place"
+  },
+  "boardEnter": "End {n}: enter",
+  "@boardEnter": {
+    "description": "Shared board (pilot prep): End {n}: enter",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardAddPerson": "Add a person",
+  "@boardAddPerson": {
+    "description": "Shared board (pilot prep): Add a person"
+  },
+  "boardMoreEnd": "One more end",
+  "@boardMoreEnd": {
+    "description": "Shared board (pilot prep): One more end"
+  },
+  "boardMoreRound": "Another round",
+  "@boardMoreRound": {
+    "description": "Shared board (pilot prep): Another round"
+  },
+  "boardFinish": "Finish",
+  "@boardFinish": {
+    "description": "Shared board (pilot prep): Finish"
+  },
+  "boardAllRounds": "Whole training",
+  "@boardAllRounds": {
+    "description": "Shared board (pilot prep): Whole training"
+  },
+  "boardBracket": "Play a bracket",
+  "@boardBracket": {
+    "description": "Shared board (pilot prep): Play a bracket"
+  },
+  "boardBracketHint": "The last round becomes the qualification of a club competition. The club head or a leader runs it.",
+  "@boardBracketHint": {
+    "description": "Shared board (pilot prep): The last round becomes the qualification of a club competition. The club head or a leader runs it."
+  },
+  "boardDelete": "Delete the board",
+  "@boardDelete": {
+    "description": "Shared board (pilot prep): Delete the board"
+  },
+  "boardDeleteTitle": "Delete the board?",
+  "@boardDeleteTitle": {
+    "description": "Shared board (pilot prep): Delete the board?"
+  },
+  "boardDeleteMessage": "All ends are deleted and the members' copies disappear. This cannot be undone.",
+  "@boardDeleteMessage": {
+    "description": "Shared board (pilot prep): All ends are deleted and the members' copies disappear. This cannot be undone."
+  },
+  "boardFinished": "Finished: every club member on the board has the training",
+  "@boardFinished": {
+    "description": "Shared board (pilot prep): Finished: every club member on the board has the training"
+  },
+  "boardRejected": "The server rejected the board: you are no longer in this club",
+  "@boardRejected": {
+    "description": "Shared board (pilot prep): The server rejected the board: you are no longer in this club"
+  },
+  "boardUnsent": "Not sent yet — it goes when there is a connection",
+  "@boardUnsent": {
+    "description": "Shared board (pilot prep): Not sent yet — it goes when there is a connection"
+  },
+  "boardRoundEmpty": "First record at least one end of this round",
+  "@boardRoundEmpty": {
+    "description": "Shared board (pilot prep): First record at least one end of this round"
+  },
+  "boardEmpty": "No ends recorded yet",
+  "@boardEmpty": {
+    "description": "Shared board (pilot prep): No ends recorded yet"
+  },
+  "boardNeedTwo": "A bracket needs two people who shot in the last round",
+  "@boardNeedTwo": {
+    "description": "Shared board (pilot prep): A bracket needs two people who shot in the last round"
+  },
+  "boardRemovePerson": "Remove from the board",
+  "@boardRemovePerson": {
+    "description": "Shared board (pilot prep): Remove from the board"
+  },
+  "boardOpen": "In progress",
+  "@boardOpen": {
+    "description": "Shared board (pilot prep): In progress"
+  },
+  "boardPeople": "{n, plural, one{{n} person} other{{n} people}}",
+  "@boardPeople": {
+    "description": "Shared board (pilot prep): {n, plural, one{{n} person} other{{n} people}}",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardOf": "{name} · end {n} · {i} of {count}",
+  "@boardOf": {
+    "description": "Shared board (pilot prep): {name} · end {n} · {i} of {count}",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "i": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingBoardCopy": "Shared board",
+  "@trainingBoardCopy": {
+    "description": "Shared board (pilot prep): Shared board"
+  },
   "gearTitle": "My gear",
   "@gearTitle": {
     "description": "My gear (T26)."

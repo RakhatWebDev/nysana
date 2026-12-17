@@ -11,6 +11,7 @@ import 'package:nysana_admin/data/console_repository.dart';
 import 'package:nysana_admin/data/operator_repository.dart';
 import 'package:nysana_admin/data/operator_types.dart';
 import 'package:nysana_admin/data/participant_lists_repository.dart';
+import 'package:nysana_admin/data/pilot_repository.dart';
 import 'package:nysana_admin/data/setup_repository.dart';
 import 'package:nysana_admin/shared/config.dart';
 import 'package:nysana_admin/shared/files/file_access.dart';
@@ -21,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fake_console_repository.dart';
 import 'fake_operator_repository.dart';
 import 'fake_participant_lists.dart';
+import 'fake_pilot_repository.dart';
 import 'fake_setup_repository.dart';
 
 const testConfig = AppConfig(
@@ -46,6 +48,7 @@ Future<GoRouter> pumpAdmin(
   FileAccess? files,
   SetupRepository? setup,
   ConsoleRepository? console,
+  PilotRepository? pilot,
   bool settle = true,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -75,6 +78,9 @@ Future<GoRouter> pumpAdmin(
         ),
         consoleRepositoryProvider.overrideWithValue(
           console ?? FakeConsoleRepository(),
+        ),
+        pilotRepositoryProvider.overrideWithValue(
+          pilot ?? FakePilotRepository(),
         ),
         routerProvider.overrideWith((ref) {
           router = createRouter(initialLocation: location);

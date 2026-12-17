@@ -5,6 +5,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/pilot.dart';
 import 'block_sheet.dart';
 import 'match_sheet.dart';
 import 'mood_scale.dart';
@@ -90,6 +91,7 @@ class _Diary extends ConsumerWidget {
       } else {
         id = await diary.startSession(first: first);
       }
+      ref.read(pilotProvider).event(PilotEvents.trainingStarted);
       router.go('/training/s/$id');
     } catch (_) {
       if (context.mounted) {

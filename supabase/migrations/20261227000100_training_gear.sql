@@ -120,7 +120,7 @@ create trigger training_gear_purge after update of deleted_at on auth.users
   for each row when (old.deleted_at is null and new.deleted_at is not null)
   execute function nysana_private.training_gear_purge();
 
--- 6. Отправка: та же функция (20261222000500_training_photos.sql, п. 4),
+-- 6. Отправка: та же функция (20261226000100_training_board.sql, п. 4),
 -- разделы bows, arrow_sets, bow_changes; у блока — bow_id, arrow_set_id
 -- (в копии клубного соревнования — только они).
 create or replace function public.training_push(p_changes jsonb) returns jsonb
@@ -137,6 +137,7 @@ declare
   v_club uuid;
   v_comps uuid[] := '{}';
   v_comp uuid;
+  v_kind text;
 begin
   if v_owner is null then
     raise exception 'not_authenticated' using errcode = 'P0001';
@@ -358,7 +359,16 @@ begin
           where t.owner_id = v_owner;
         when 'comps' then
           v_club := (v_row ->> 'club_id')::uuid;
-          perform nysana_private.training_comp_require_leader(v_club, v_owner);
+          -- Вид (соревнование или общая доска) задаётся при создании и не
+          -- меняется: доску ведёт любой член клуба, соревнование — ведущий.
+          v_kind := coalesce(
+            (select c.kind from public.training_comp c
+              where c.id = v_id::uuid and c.owner_id = v_owner),
+            v_row ->> 'kind', 'comp');
+          if coalesce(v_row ->> 'kind', v_kind) <> v_kind then
+            raise exception 'training_invalid' using errcode = 'P0001';
+          end if;
+          perform nysana_private.training_comp_require_writer(v_club, v_owner, v_kind);
           if exists (select 1 from public.training_comp c
                       where c.id = v_id::uuid and c.owner_id = v_owner
                         and c.club_id is distinct from v_club) then
@@ -367,12 +377,12 @@ begin
           insert into public.training_comp as t
             (id, owner_id, session_id, club_id, discipline_key, discipline_label, distance_m,
              ends, arrows, scoring, bracket_size, bronze, status, shootoffs, results,
-             started_at, finished_at, client_updated_at, deleted_at)
+             kind, rounds, started_at, finished_at, client_updated_at, deleted_at)
           select r.id, v_owner, r.session_id, r.club_id, r.discipline_key, r.discipline_label,
                  r.distance_m, r.ends, r.arrows, r.scoring, r.bracket_size,
                  coalesce(r.bronze, true), coalesce(r.status, 'qual'),
-                 coalesce(r.shootoffs, '[]'), r.results, r.started_at, r.finished_at,
-                 r.client_updated_at, r.deleted_at
+                 coalesce(r.shootoffs, '[]'), r.results, v_kind, coalesce(r.rounds, 1),
+                 r.started_at, r.finished_at, r.client_updated_at, r.deleted_at
             from jsonb_populate_record(null::public.training_comp, v_row) r
           on conflict (id) do update set
             session_id = excluded.session_id,
@@ -380,14 +390,15 @@ begin
             distance_m = excluded.distance_m, ends = excluded.ends, arrows = excluded.arrows,
             scoring = excluded.scoring, bracket_size = excluded.bracket_size,
             bronze = excluded.bronze, status = excluded.status, shootoffs = excluded.shootoffs,
-            results = excluded.results,
+            results = excluded.results, rounds = excluded.rounds,
             started_at = excluded.started_at, finished_at = excluded.finished_at,
             client_updated_at = excluded.client_updated_at, deleted_at = excluded.deleted_at
           where t.owner_id = v_owner;
           v_comps := v_comps || v_id::uuid;
         when 'comp_entries' then
           v_club := nysana_private.training_comp_club((v_row ->> 'comp_id')::uuid, v_owner);
-          perform nysana_private.training_comp_require_leader(v_club, v_owner);
+          perform nysana_private.training_comp_require_writer(v_club, v_owner,
+            nysana_private.training_comp_kind((v_row ->> 'comp_id')::uuid, v_owner));
           if (v_row ->> 'member_user_id') is not null
              and not nysana_private.club_has(v_club, (v_row ->> 'member_user_id')::uuid) then
             raise exception 'club_not_member' using errcode = 'P0001';
@@ -408,14 +419,19 @@ begin
           v_club := nysana_private.training_comp_club(
             (select e.comp_id from public.training_comp_entry e
               where e.id = (v_row ->> 'entry_id')::uuid and e.owner_id = v_owner), v_owner);
-          perform nysana_private.training_comp_require_leader(v_club, v_owner);
+          perform nysana_private.training_comp_require_writer(v_club, v_owner,
+            nysana_private.training_comp_kind(
+              (select e.comp_id from public.training_comp_entry e
+                where e.id = (v_row ->> 'entry_id')::uuid and e.owner_id = v_owner), v_owner));
           insert into public.training_comp_end as t
-            (id, owner_id, entry_id, end_no, arrows, hits, scores, client_updated_at, deleted_at)
-          select r.id, v_owner, r.entry_id, r.end_no, r.arrows, r.hits, r.scores,
-                 r.client_updated_at, r.deleted_at
+            (id, owner_id, entry_id, round_no, end_no, arrows, hits, scores, client_updated_at,
+             deleted_at)
+          select r.id, v_owner, r.entry_id, coalesce(r.round_no, 1), r.end_no, r.arrows, r.hits,
+                 r.scores, r.client_updated_at, r.deleted_at
             from jsonb_populate_record(null::public.training_comp_end, v_row) r
           on conflict (id) do update set
-            entry_id = excluded.entry_id, end_no = excluded.end_no, arrows = excluded.arrows,
+            entry_id = excluded.entry_id, round_no = excluded.round_no,
+            end_no = excluded.end_no, arrows = excluded.arrows,
             hits = excluded.hits, scores = excluded.scores,
             client_updated_at = excluded.client_updated_at, deleted_at = excluded.deleted_at
           where t.owner_id = v_owner;
@@ -424,6 +440,10 @@ begin
                                     and e.owner_id = v_owner);
         else
           v_club := nysana_private.training_comp_club((v_row ->> 'comp_id')::uuid, v_owner);
+          -- У общей доски сетки нет: «Сыграть сетку» заводит соревнование.
+          if nysana_private.training_comp_kind((v_row ->> 'comp_id')::uuid, v_owner) = 'board' then
+            raise exception 'training_invalid' using errcode = 'P0001';
+          end if;
           perform nysana_private.training_comp_require_leader(v_club, v_owner);
           insert into public.training_comp_match as t
             (id, owner_id, comp_id, round, slot, entry_a, entry_b, ends_a, ends_b,
@@ -479,13 +499,19 @@ begin
   -- Завершённые (или удалённые) соревнования, которых коснулась пачка:
   -- копии участникам пересобираются.
   for v_comp in select distinct c from unnest(v_comps) c where c is not null loop
-    perform nysana_private.training_comp_publish(v_comp);
+    if (select c.kind from public.training_comp c where c.id = v_comp) = 'board' then
+      perform nysana_private.training_board_publish(v_comp);
+    else
+      perform nysana_private.training_comp_publish(v_comp);
+    end if;
   end loop;
 
   return jsonb_build_object('server_now', now(), 'rejected', v_rejected);
 end $$;
 revoke execute on function public.training_push(jsonb) from public, anon;
 grant execute on function public.training_push(jsonb) to authenticated;
+
+
 
 
 -- 7. Получение: + три раздела (тело как в 20261220000100_training_comp.sql, п. 4).

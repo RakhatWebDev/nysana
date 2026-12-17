@@ -87,7 +87,17 @@ class MeScreen extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: NysanaSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [state, const PreferencesSection()],
+          children: [
+            state,
+            const PreferencesSection(),
+            // Pilot feedback: for everyone, guests included.
+            ListTile(
+              leading: const Icon(Icons.feedback_outlined),
+              title: Text(l10n.reportOpen),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/me/report'),
+            ),
+          ],
         ),
       ),
     );

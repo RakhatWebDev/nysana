@@ -345,5 +345,5 @@ begin
 end $$;
 
 -- 9. Версия схемы: аддитивное изменение.
-insert into public.platform_setting (key, value) values ('schema_version', '"4.33"')
+insert into public.platform_setting (key, value) values ('schema_version', '"4.32"')
   on conflict (key) do update set value = excluded.value;

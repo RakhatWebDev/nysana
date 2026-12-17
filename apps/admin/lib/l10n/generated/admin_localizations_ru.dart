@@ -1383,4 +1383,100 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get leagueStatusUnconfirmed => 'ждёт подтверждения';
+
+  @override
+  String get navPilot => 'Пилот';
+
+  @override
+  String get pilotTitle => 'Пилот';
+
+  @override
+  String get pilotIntro =>
+      'Что сообщают лучники пилота, что падает в приложении и сколько людей им пользуются по неделям. Смотреть раз в день.';
+
+  @override
+  String get pilotTabOpen => 'Новые';
+
+  @override
+  String get pilotTabResolved => 'Разобранные';
+
+  @override
+  String get pilotTabErrors => 'Падения';
+
+  @override
+  String get pilotTabWeekly => 'По неделям';
+
+  @override
+  String get pilotOpenEmpty => 'Новых сообщений нет';
+
+  @override
+  String get pilotResolvedEmpty => 'Разобранных пока нет';
+
+  @override
+  String get pilotGuest => 'гость';
+
+  @override
+  String pilotFromScreen(String screen) {
+    return 'с экрана $screen';
+  }
+
+  @override
+  String get pilotOpenPerson => 'Человек';
+
+  @override
+  String get pilotResolve => 'Разобрано';
+
+  @override
+  String get pilotReopen => 'Вернуть в новые';
+
+  @override
+  String get pilotShowShot => 'Показать снимок';
+
+  @override
+  String get pilotErrorsEmpty => 'За 7 дней падений нет';
+
+  @override
+  String get pilotErrorsIntro =>
+      'Последние 7 дней, одинаковые ошибки сложены вместе, частые сверху. Записи хранятся 90 дней.';
+
+  @override
+  String pilotErrorInstalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'на $count телефонах',
+      one: 'на $count телефоне',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pilotErrorLast(String when) {
+    return 'последнее $when';
+  }
+
+  @override
+  String get pilotWeeklyEmpty => 'Данных пока нет';
+
+  @override
+  String get pilotWeeklyIntro =>
+      'Анонимный счётчик: телефоны (установки), без имён. Неделя — с понедельника по воскресенье, время Казахстана.';
+
+  @override
+  String pilotWeekOf(String date) {
+    return 'Неделя с $date';
+  }
+
+  @override
+  String pilotWeekActive(int active, int trained) {
+    return 'Открывали приложение: $active · записали тренировку: $trained';
+  }
+
+  @override
+  String get pilotTopScreens => 'Чаще всего открывают';
+
+  @override
+  String pilotScreenLine(int installs, int views) {
+    return 'телефонов: $installs, открытий: $views';
+  }
 }

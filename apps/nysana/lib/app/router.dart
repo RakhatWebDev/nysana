@@ -13,12 +13,15 @@ import '../features/profile/me_screen.dart';
 import '../features/profile/nysana_no.dart';
 import '../features/profile/onboarding/find_self_screen.dart';
 import '../features/profile/public_person_screen.dart';
+import '../features/profile/report_screen.dart';
 import '../features/profile/sign_in_screen.dart';
 import '../features/profile/ward_screen.dart';
 import '../features/profile/wards_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
+import '../features/training/club/board_screen.dart';
+import '../features/training/club/board_setup_screen.dart';
 import '../features/training/club/club_comp_result_screen.dart';
 import '../features/training/club/club_join_screen.dart';
 import '../features/training/club/club_screen.dart';
@@ -171,6 +174,13 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                             clubId: state.pathParameters['id']!,
                           ),
                         ),
+                        // A new shared board (pilot prep part 3).
+                        GoRoute(
+                          path: 'board',
+                          builder: (_, state) => BoardSetupScreen(
+                            clubId: state.pathParameters['id']!,
+                          ),
+                        ),
                         // A finished competition for every member (T34).
                         GoRoute(
                           path: 'result/:compId',
@@ -207,6 +217,12 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                   builder: (_, state) =>
                       CompScreen(compId: state.pathParameters['id']!),
                 ),
+                // A shared board on the phone that keeps it.
+                GoRoute(
+                  path: 'board/:id',
+                  builder: (_, state) =>
+                      BoardScreen(boardId: state.pathParameters['id']!),
+                ),
                 // One training: its blocks and the next end (T15).
                 GoRoute(
                   path: 's/:id',
@@ -231,6 +247,11 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                 GoRoute(
                   path: 'find',
                   builder: (_, _) => const FindSelfScreen(),
+                ),
+                // «Сообщить о проблеме» (pilot feedback).
+                GoRoute(
+                  path: 'report',
+                  builder: (_, _) => const ReportScreen(),
                 ),
                 GoRoute(
                   path: 'wards',

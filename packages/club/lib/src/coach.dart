@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'club_repository.dart' show ClubRpc;
 
 /// Why a coach call failed. Codes are the `P0001` exceptions of
-/// `20261224000200_coach.sql`.
+/// `20261227000200_coach.sql`.
 enum CoachError implements Exception {
   notCoach,
   notShared,

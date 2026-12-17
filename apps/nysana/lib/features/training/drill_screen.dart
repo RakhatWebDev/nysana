@@ -7,6 +7,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/pilot.dart';
 import 'breathing.dart';
 import 'drills.dart';
 import 'drills_screen.dart';
@@ -82,6 +83,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       final String id;
       if (active == null) {
         id = await diary.startSession(first: setup);
+        ref.read(pilotProvider).event(PilotEvents.trainingStarted);
       } else {
         id = active.id;
         await diary.addBlock(id, setup);
