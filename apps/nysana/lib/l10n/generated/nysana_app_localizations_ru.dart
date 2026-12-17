@@ -1957,4 +1957,232 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   @override
   String get judgeCompleteHintLeague =>
       'Все подходы введены. Завершите матч, чтобы он вошёл в таблицу.';
+
+  @override
+  String get gearTitle => 'Моё снаряжение';
+
+  @override
+  String get gearEntryHint => 'Луки, наборы стрел, настройка';
+
+  @override
+  String get gearHint =>
+      'Заведи луки и наборы стрел один раз: тренировки подставят их сами, а процент попаданий накопится по каждому.';
+
+  @override
+  String get gearBows => 'Луки';
+
+  @override
+  String get gearArrowSets => 'Наборы стрел';
+
+  @override
+  String get gearAddBow => 'Добавить лук';
+
+  @override
+  String get gearAddSet => 'Добавить набор';
+
+  @override
+  String get gearCompare => 'Сравнить';
+
+  @override
+  String get gearCompareNeedTwo =>
+      'Для сравнения нужны два лука или два набора стрел.';
+
+  @override
+  String get gearCompareNoCommon =>
+      'Пока нет мишени и дистанции, где стрелял обоими.';
+
+  @override
+  String get gearShowArchived => 'Показать архив';
+
+  @override
+  String get gearArchived => 'В архиве';
+
+  @override
+  String get gearNoArrowsYet => 'Пока ни одной стрелы с ним.';
+
+  @override
+  String get gearNotFound => 'Не найдено';
+
+  @override
+  String get gearEdit => 'Изменить';
+
+  @override
+  String get gearDelete => 'Удалить';
+
+  @override
+  String get gearSave => 'Сохранить';
+
+  @override
+  String get gearTotals => 'По мишеням и дистанциям';
+
+  @override
+  String get gearTuning => 'Настройка лука';
+
+  @override
+  String get gearTuningHint =>
+      'Что и когда менял. Под каждым изменением: последние 300 стрел до него и первые 300 после.';
+
+  @override
+  String get gearAddChange => 'Добавить изменение';
+
+  @override
+  String get gearTuningNoData => 'Пока нет стрел этим луком и до, и после.';
+
+  @override
+  String gearBeforeAfter(
+    String before,
+    int beforeArrows,
+    String after,
+    int afterArrows,
+  ) {
+    return 'До $before ($beforeArrows стрел) → после $after ($afterArrows стрел)';
+  }
+
+  @override
+  String get gearBefore => 'до';
+
+  @override
+  String get gearAfter => 'после';
+
+  @override
+  String gearVerdictTooFew(int n) {
+    return 'Меньше $n стрел: разница пока случайна';
+  }
+
+  @override
+  String get gearVerdictSame => 'Разницы не видно';
+
+  @override
+  String gearVerdictBetter(String name, int points) {
+    return '$name лучше на $points п.';
+  }
+
+  @override
+  String get gearNewBow => 'Новый лук';
+
+  @override
+  String get gearNewSet => 'Новый набор стрел';
+
+  @override
+  String get gearName => 'Название';
+
+  @override
+  String get gearDrawWeight => 'Натяжение, фунты';
+
+  @override
+  String get gearDrawLength => 'На растяжке, дюймы';
+
+  @override
+  String get gearNote => 'Заметка';
+
+  @override
+  String get gearArchive => 'В архиве';
+
+  @override
+  String get gearArchiveHint =>
+      'Не предлагается в тренировке, история остаётся';
+
+  @override
+  String get gearArrowCount => 'Стрел в наборе';
+
+  @override
+  String get gearLength => 'Длина, дюймы';
+
+  @override
+  String get gearSpine => 'Спайн';
+
+  @override
+  String get gearPoint => 'Наконечник, гран';
+
+  @override
+  String get gearChangeValue => 'Новое значение';
+
+  @override
+  String get gearPickForBlock => 'Отметить лук и стрелы';
+
+  @override
+  String get gearForBlock => 'Лук и стрелы этого блока';
+
+  @override
+  String get gearNone => 'Нет';
+
+  @override
+  String get gearBowKazakh => 'Казахский';
+
+  @override
+  String get gearBowTurkish => 'Турецкий';
+
+  @override
+  String get gearBowKorean => 'Корейский';
+
+  @override
+  String get gearBowMongolian => 'Монгольский';
+
+  @override
+  String get gearOther => 'Другое';
+
+  @override
+  String get gearBamboo => 'Бамбук';
+
+  @override
+  String get gearWood => 'Дерево';
+
+  @override
+  String get gearCarbon => 'Карбон';
+
+  @override
+  String get gearAluminium => 'Алюминий';
+
+  @override
+  String get gearParamBraceHeight => 'Высота тетивы';
+
+  @override
+  String get gearParamNockPoint => 'Точка гнезда';
+
+  @override
+  String get gearParamString => 'Тетива';
+
+  @override
+  String get gearParamDrawWeight => 'Натяжение';
+
+  @override
+  String get gearParamTiller => 'Тиллер';
+
+  @override
+  String gearLbs(String lbs) {
+    return '$lbs фунтов';
+  }
+
+  @override
+  String gearLbsAt(String lbs, String length) {
+    return '$lbs фунтов на $length дюймах';
+  }
+
+  @override
+  String gearLengthValue(String length) {
+    return 'длина $length дюймов';
+  }
+
+  @override
+  String gearPointValue(int grains) {
+    return 'наконечник $grains гран';
+  }
+
+  @override
+  String gearSpineShort(String spine) {
+    return 'спайн $spine';
+  }
+
+  @override
+  String gearArrowsInSet(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n стрелы',
+      many: '$n стрел',
+      few: '$n стрелы',
+      one: '$n стрела',
+    );
+    return '$_temp0';
+  }
 }

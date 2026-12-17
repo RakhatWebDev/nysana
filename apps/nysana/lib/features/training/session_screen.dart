@@ -12,6 +12,7 @@ import 'block_sheet.dart';
 import 'end_photo.dart';
 import 'end_timer_screen.dart';
 import 'finish_sheet.dart';
+import 'gear_screen.dart';
 import 'match_sheet.dart';
 import 'mood_scale.dart';
 import 'reset_strip.dart';
@@ -579,6 +580,7 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
               Text(blockResult(l10n, b), style: theme.textTheme.titleMedium),
             ],
           ),
+          BlockGearLine(block: b),
           if (b.kind == BlockKind.ends && b.ends.isNotEmpty) ...[
             const SizedBox(height: NysanaSpacing.sm),
             Wrap(

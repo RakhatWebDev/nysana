@@ -3450,6 +3450,395 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'All ends are in. Finish the match so it counts in the table.'**
   String get judgeCompleteHintLeague;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'My gear'**
+  String get gearTitle;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Bows, arrow sets, tuning'**
+  String get gearEntryHint;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Add your bows and arrow sets once: trainings pick them up by themselves, and hit rates add up for each.'**
+  String get gearHint;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Bows'**
+  String get gearBows;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow sets'**
+  String get gearArrowSets;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Add a bow'**
+  String get gearAddBow;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Add an arrow set'**
+  String get gearAddSet;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get gearCompare;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'To compare you need two bows or two arrow sets.'**
+  String get gearCompareNeedTwo;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'No target and distance shot with both yet.'**
+  String get gearCompareNoCommon;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Show archived'**
+  String get gearShowArchived;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'In the archive'**
+  String get gearArchived;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'No arrows with it yet.'**
+  String get gearNoArrowsYet;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Not found'**
+  String get gearNotFound;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get gearEdit;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get gearDelete;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get gearSave;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'By target and distance'**
+  String get gearTotals;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Tuning log'**
+  String get gearTuning;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'What you changed and when. Under each change: the last 300 arrows before it and the first 300 after.'**
+  String get gearTuningHint;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Add a change'**
+  String get gearAddChange;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'No arrows with this bow both before and after yet.'**
+  String get gearTuningNoData;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Before {before} ({beforeArrows} arrows) → after {after} ({afterArrows} arrows)'**
+  String gearBeforeAfter(
+    String before,
+    int beforeArrows,
+    String after,
+    int afterArrows,
+  );
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'before'**
+  String get gearBefore;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'after'**
+  String get gearAfter;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer than {n} arrows: the difference is still chance'**
+  String gearVerdictTooFew(int n);
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'No visible difference'**
+  String get gearVerdictSame;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is better by {points} points'**
+  String gearVerdictBetter(String name, int points);
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'New bow'**
+  String get gearNewBow;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'New arrow set'**
+  String get gearNewSet;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get gearName;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Draw weight, lb'**
+  String get gearDrawWeight;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'At draw length, in'**
+  String get gearDrawLength;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get gearNote;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'In the archive'**
+  String get gearArchive;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Not offered in trainings, history stays'**
+  String get gearArchiveHint;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows in the set'**
+  String get gearArrowCount;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Length, in'**
+  String get gearLength;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Spine'**
+  String get gearSpine;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Point, gr'**
+  String get gearPoint;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'New value'**
+  String get gearChangeValue;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Mark the bow and arrows'**
+  String get gearPickForBlock;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Bow and arrows of this block'**
+  String get gearForBlock;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get gearNone;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Kazakh'**
+  String get gearBowKazakh;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Turkish'**
+  String get gearBowTurkish;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Korean'**
+  String get gearBowKorean;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Mongolian'**
+  String get gearBowMongolian;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get gearOther;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Bamboo'**
+  String get gearBamboo;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Wood'**
+  String get gearWood;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Carbon'**
+  String get gearCarbon;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Aluminium'**
+  String get gearAluminium;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Brace height'**
+  String get gearParamBraceHeight;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Nocking point'**
+  String get gearParamNockPoint;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'String'**
+  String get gearParamString;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Draw weight'**
+  String get gearParamDrawWeight;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'Tiller'**
+  String get gearParamTiller;
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'{lbs} lb'**
+  String gearLbs(String lbs);
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'{lbs} lb at {length} in'**
+  String gearLbsAt(String lbs, String length);
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'{length} in long'**
+  String gearLengthValue(String length);
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'point {grains} gr'**
+  String gearPointValue(int grains);
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'spine {spine}'**
+  String gearSpineShort(String spine);
+
+  /// My gear (T26).
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 arrow} other{{n} arrows}}'**
+  String gearArrowsInSet(int n);
 }
 
 class _NysanaAppLocalizationsDelegate

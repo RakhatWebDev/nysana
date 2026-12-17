@@ -1918,4 +1918,224 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   @override
   String get judgeCompleteHintLeague =>
       'Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз.';
+
+  @override
+  String get gearTitle => 'Менің жабдығым';
+
+  @override
+  String get gearEntryHint => 'Садақтар, жебе жиынтықтары, баптау';
+
+  @override
+  String get gearHint =>
+      'Садақтар мен жебе жиынтықтарын бір рет қос: жаттығулар оларды өзі қояды, әрқайсысына дәлдік пайызы жинақталады.';
+
+  @override
+  String get gearBows => 'Садақтар';
+
+  @override
+  String get gearArrowSets => 'Жебе жиынтықтары';
+
+  @override
+  String get gearAddBow => 'Садақ қосу';
+
+  @override
+  String get gearAddSet => 'Жиынтық қосу';
+
+  @override
+  String get gearCompare => 'Салыстыру';
+
+  @override
+  String get gearCompareNeedTwo =>
+      'Салыстыру үшін екі садақ не екі жиынтық керек.';
+
+  @override
+  String get gearCompareNoCommon =>
+      'Екеуімен де атқан нысана мен қашықтық әзірге жоқ.';
+
+  @override
+  String get gearShowArchived => 'Мұрағатты көрсету';
+
+  @override
+  String get gearArchived => 'Мұрағатта';
+
+  @override
+  String get gearNoArrowsYet => 'Әзірге бірде-бір жебе жоқ.';
+
+  @override
+  String get gearNotFound => 'Табылмады';
+
+  @override
+  String get gearEdit => 'Өзгерту';
+
+  @override
+  String get gearDelete => 'Жою';
+
+  @override
+  String get gearSave => 'Сақтау';
+
+  @override
+  String get gearTotals => 'Нысана мен қашықтық бойынша';
+
+  @override
+  String get gearTuning => 'Садақты баптау';
+
+  @override
+  String get gearTuningHint =>
+      'Не және қашан өзгерткенің. Әр өзгерістің астында: оған дейінгі соңғы 300 жебе және кейінгі алғашқы 300 жебе.';
+
+  @override
+  String get gearAddChange => 'Өзгеріс қосу';
+
+  @override
+  String get gearTuningNoData =>
+      'Бұл садақпен әзірге өзгеріске дейін де, кейін де жебе жоқ.';
+
+  @override
+  String gearBeforeAfter(
+    String before,
+    int beforeArrows,
+    String after,
+    int afterArrows,
+  ) {
+    return 'Дейін $before ($beforeArrows жебе) → кейін $after ($afterArrows жебе)';
+  }
+
+  @override
+  String get gearBefore => 'дейін';
+
+  @override
+  String get gearAfter => 'кейін';
+
+  @override
+  String gearVerdictTooFew(int n) {
+    return '$n жебеден аз: айырма әзірге кездейсоқ';
+  }
+
+  @override
+  String get gearVerdictSame => 'Айырма байқалмайды';
+
+  @override
+  String gearVerdictBetter(String name, int points) {
+    return '$name $points пунктке жақсы';
+  }
+
+  @override
+  String get gearNewBow => 'Жаңа садақ';
+
+  @override
+  String get gearNewSet => 'Жаңа жебе жиынтығы';
+
+  @override
+  String get gearName => 'Атауы';
+
+  @override
+  String get gearDrawWeight => 'Тартылу күші, фунт';
+
+  @override
+  String get gearDrawLength => 'Созу ұзындығы, дюйм';
+
+  @override
+  String get gearNote => 'Ескертпе';
+
+  @override
+  String get gearArchive => 'Мұрағатта';
+
+  @override
+  String get gearArchiveHint => 'Жаттығуда ұсынылмайды, тарихы сақталады';
+
+  @override
+  String get gearArrowCount => 'Жиынтықтағы жебе саны';
+
+  @override
+  String get gearLength => 'Ұзындығы, дюйм';
+
+  @override
+  String get gearSpine => 'Спайн';
+
+  @override
+  String get gearPoint => 'Ұшы, гран';
+
+  @override
+  String get gearChangeValue => 'Жаңа мәні';
+
+  @override
+  String get gearPickForBlock => 'Садақ пен жебені белгілеу';
+
+  @override
+  String get gearForBlock => 'Осы блоктың садағы мен жебесі';
+
+  @override
+  String get gearNone => 'Жоқ';
+
+  @override
+  String get gearBowKazakh => 'Қазақ';
+
+  @override
+  String get gearBowTurkish => 'Түрік';
+
+  @override
+  String get gearBowKorean => 'Корей';
+
+  @override
+  String get gearBowMongolian => 'Моңғол';
+
+  @override
+  String get gearOther => 'Басқа';
+
+  @override
+  String get gearBamboo => 'Бамбук';
+
+  @override
+  String get gearWood => 'Ағаш';
+
+  @override
+  String get gearCarbon => 'Карбон';
+
+  @override
+  String get gearAluminium => 'Алюминий';
+
+  @override
+  String get gearParamBraceHeight => 'Кіріс биіктігі';
+
+  @override
+  String get gearParamNockPoint => 'Ұя нүктесі';
+
+  @override
+  String get gearParamString => 'Кіріс';
+
+  @override
+  String get gearParamDrawWeight => 'Тартылу күші';
+
+  @override
+  String get gearParamTiller => 'Тиллер';
+
+  @override
+  String gearLbs(String lbs) {
+    return '$lbs фунт';
+  }
+
+  @override
+  String gearLbsAt(String lbs, String length) {
+    return '$length дюймда $lbs фунт';
+  }
+
+  @override
+  String gearLengthValue(String length) {
+    return 'ұзындығы $length дюйм';
+  }
+
+  @override
+  String gearPointValue(int grains) {
+    return 'ұшы $grains гран';
+  }
+
+  @override
+  String gearSpineShort(String spine) {
+    return 'спайн $spine';
+  }
+
+  @override
+  String gearArrowsInSet(int n) {
+    return '$n жебе';
+  }
 }

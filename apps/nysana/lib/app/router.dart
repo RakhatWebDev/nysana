@@ -28,6 +28,7 @@ import '../features/training/progress_screen.dart';
 import '../features/training/routine_screen.dart';
 import '../features/training/drill_screen.dart';
 import '../features/training/drills_screen.dart';
+import '../features/training/gear_screen.dart';
 import '../features/training/journal_screen.dart';
 import '../features/training/session_screen.dart';
 import '../features/training/training_screen.dart';
@@ -113,6 +114,27 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                 GoRoute(
                   path: 'routine',
                   builder: (_, _) => const RoutineScreen(),
+                ),
+                // «Моё снаряжение» (T26): a bow, a set, a comparison.
+                GoRoute(
+                  path: 'gear',
+                  builder: (_, _) => const GearScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'bow/:id',
+                      builder: (_, state) =>
+                          BowScreen(bowId: state.pathParameters['id']!),
+                    ),
+                    GoRoute(
+                      path: 'set/:id',
+                      builder: (_, state) =>
+                          ArrowSetScreen(setId: state.pathParameters['id']!),
+                    ),
+                    GoRoute(
+                      path: 'compare',
+                      builder: (_, _) => const GearCompareScreen(),
+                    ),
+                  ],
                 ),
                 // «Журнал» (T31).
                 GoRoute(
