@@ -258,7 +258,8 @@ class _ActionCard extends StatelessWidget {
   }
 }
 
-/// «Сегодня 19:00 · тренировка клуба «Алтын жебе»»; a tap opens the club.
+/// «Сегодня 19:00 · тренировка клуба «Алтын жебе»» or a club event
+/// («Завтра 10:00 · Кубок клуба»); a tap opens the club or the event.
 class _NextClubCard extends ConsumerWidget {
   const _NextClubCard({required this.item});
 
@@ -277,20 +278,29 @@ class _NextClubCard extends ConsumerWidget {
       day.month,
       day.day,
     ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-    final title = switch (days) {
-      0 => l10n.homeClubToday(time, item.clubName),
-      1 => l10n.homeClubTomorrow(time, item.clubName),
-      _ => l10n.homeClubOn(
-        '${DateFormat.MMMEd(locale).format(item.start)}, $time',
-        item.clubName,
-      ),
-    };
+    final event = item.kind == ClubItemKind.event;
+    final on = '${DateFormat.MMMEd(locale).format(item.start)}, $time';
+    final title = event
+        ? switch (days) {
+            0 => l10n.homeEventToday(time, item.title),
+            1 => l10n.homeEventTomorrow(time, item.title),
+            _ => l10n.homeEventOn(on, item.title),
+          }
+        : switch (days) {
+            0 => l10n.homeClubToday(time, item.clubName),
+            1 => l10n.homeClubTomorrow(time, item.clubName),
+            _ => l10n.homeClubOn(on, item.clubName),
+          };
     return _ActionCard(
       key: const ValueKey('home-next-club'),
-      icon: Icons.event_outlined,
+      icon: event ? Icons.emoji_events_outlined : Icons.event_outlined,
       title: title,
-      hint: [item.place, item.note].where((s) => s.isNotEmpty).join(' · '),
-      onTap: () => context.go('/training/club/${item.clubId}'),
+      hint: [
+        if (event) item.clubName,
+        item.place,
+        item.note,
+      ].where((s) => s.isNotEmpty).join(' · '),
+      onTap: () => context.go(item.path),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, SupabaseClient;
 
+import 'club_events.dart';
 import 'club_models.dart';
 import 'club_schedule.dart';
 
@@ -21,7 +22,9 @@ enum ClubError implements Exception {
 
   static ClubError ofCode(String? code) => switch (code) {
     'no_person' => noPerson,
-    'club_not_found' => notFound,
+    'club_not_found' ||
+    'club_event_not_found' ||
+    'club_post_not_found' => notFound,
     'club_not_head' => notHead,
     'club_not_lead' => notLead,
     'club_removed' => removed,
@@ -80,6 +83,42 @@ abstract interface class ClubRepository {
     DateTime day, {
     required bool skip,
   });
+
+  /// One-off events of the club from 30 days ago, by start (members only).
+  Future<List<ClubEvent>> events(String clubId);
+
+  /// Events of every club of the person that are not over yet, with the
+  /// club name: the calendar and the reminders go by them.
+  Future<List<ClubEvent>> myEvents();
+
+  /// Adds ([id] null) or changes an event (head and leaders); returns its id.
+  Future<String> saveEvent(String clubId, ClubEventDraft draft, {String? id});
+
+  /// Cancels ([cancel] true) or brings back an event.
+  Future<void> cancelEvent(String id, {required bool cancel});
+  Future<void> deleteEvent(String id);
+
+  /// My answer: going, not going, or `null` to take it back.
+  Future<void> rsvp(String eventId, bool? going);
+
+  /// Who answered, going first.
+  Future<List<EventPerson>> eventPeople(String eventId);
+
+  /// Announcements: the pinned one first, then newest, at most 50.
+  Future<List<ClubPost>> posts(String clubId);
+
+  /// Adds ([id] null) or changes an announcement (head, leaders, coaches).
+  /// Pinning it unpins the one pinned before.
+  Future<String> savePost(
+    String clubId,
+    String body, {
+    String? id,
+    bool pinned = false,
+  });
+  Future<void> deletePost(String id);
+
+  /// When something last appeared in each club of the person.
+  Future<List<ClubNews>> news();
 }
 
 String _date(DateTime d) =>
@@ -248,6 +287,88 @@ final class ClubRpcRepository implements ClubRepository {
     'p_day': _date(day),
     'p_skip': skip,
   });
+
+  List<ClubEvent> _events(Object? r) => [
+    for (final x in (r as List<Object?>? ?? const []))
+      ClubEvent.fromJson((x! as Map).cast<String, Object?>()),
+  ];
+
+  @override
+  Future<List<ClubEvent>> events(String clubId) async =>
+      _events(await _call('club_events', {'p_club': clubId}));
+
+  @override
+  Future<List<ClubEvent>> myEvents() async =>
+      _events(await _call('my_club_events', const {}));
+
+  @override
+  Future<String> saveEvent(
+    String clubId,
+    ClubEventDraft draft, {
+    String? id,
+  }) async =>
+      (await _call('club_event_save', {'p_event': draft.toJson(clubId, id)}))!
+          as String;
+
+  @override
+  Future<void> cancelEvent(String id, {required bool cancel}) =>
+      _call('club_event_cancel', {'p_id': id, 'p_cancel': cancel});
+
+  @override
+  Future<void> deleteEvent(String id) =>
+      _call('club_event_delete', {'p_id': id});
+
+  @override
+  Future<void> rsvp(String eventId, bool? going) =>
+      _call('club_event_rsvp', {'p_event': eventId, 'p_going': going});
+
+  @override
+  Future<List<EventPerson>> eventPeople(String eventId) async => [
+    for (final r in _rows(
+      await _call('club_event_people', {'p_event': eventId}),
+    ))
+      EventPerson.fromJson(r),
+  ];
+
+  @override
+  Future<List<ClubPost>> posts(String clubId) async => [
+    for (final r in _rows(await _call('club_posts', {'p_club': clubId})))
+      ClubPost.fromJson(r),
+  ];
+
+  @override
+  Future<String> savePost(
+    String clubId,
+    String body, {
+    String? id,
+    bool pinned = false,
+  }) async =>
+      (await _call('club_post_save', {
+            'p_club': clubId,
+            'p_id': id,
+            'p_body': body,
+            'p_pinned': pinned,
+          }))!
+          as String;
+
+  @override
+  Future<void> deletePost(String id) => _call('club_post_delete', {'p_id': id});
+
+  @override
+  Future<List<ClubNews>> news() async => [
+    for (final r in _rows(await _call('my_club_news', const {})))
+      (
+        clubId: r['club_id']! as String,
+        lastPost: switch (r['last_post_at']) {
+          final String s => DateTime.parse(s).toLocal(),
+          _ => null,
+        },
+        lastEvent: switch (r['last_event_at']) {
+          final String s => DateTime.parse(s).toLocal(),
+          _ => null,
+        },
+      ),
+  ];
 }
 
 /// A build without server settings: clubs need the server, so every call
@@ -312,4 +433,35 @@ final class UnconfiguredClubRepository implements ClubRepository {
     DateTime day, {
     required bool skip,
   }) async => _fail();
+  @override
+  Future<List<ClubEvent>> events(String clubId) async => _fail();
+  @override
+  Future<List<ClubEvent>> myEvents() async => _fail();
+  @override
+  Future<String> saveEvent(
+    String clubId,
+    ClubEventDraft draft, {
+    String? id,
+  }) async => _fail();
+  @override
+  Future<void> cancelEvent(String id, {required bool cancel}) async => _fail();
+  @override
+  Future<void> deleteEvent(String id) async => _fail();
+  @override
+  Future<void> rsvp(String eventId, bool? going) async => _fail();
+  @override
+  Future<List<EventPerson>> eventPeople(String eventId) async => _fail();
+  @override
+  Future<List<ClubPost>> posts(String clubId) async => _fail();
+  @override
+  Future<String> savePost(
+    String clubId,
+    String body, {
+    String? id,
+    bool pinned = false,
+  }) async => _fail();
+  @override
+  Future<void> deletePost(String id) async => _fail();
+  @override
+  Future<List<ClubNews>> news() async => _fail();
 }

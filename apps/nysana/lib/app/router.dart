@@ -23,6 +23,7 @@ import '../features/tournaments/tournaments_screen.dart';
 import '../features/training/club/board_screen.dart';
 import '../features/training/club/board_setup_screen.dart';
 import '../features/training/club/club_comp_result_screen.dart';
+import '../features/training/club/club_event_screen.dart';
 import '../features/training/club/club_join_screen.dart';
 import '../features/training/club/club_screen.dart';
 import '../features/training/club/comp_screen.dart';
@@ -174,6 +175,15 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                           path: 'comp',
                           builder: (_, state) => CompSetupScreen(
                             clubId: state.pathParameters['id']!,
+                            fromEvent: state.uri.queryParameters['event'],
+                          ),
+                        ),
+                        // A club event (T39).
+                        GoRoute(
+                          path: 'event/:eventId',
+                          builder: (_, state) => ClubEventScreen(
+                            clubId: state.pathParameters['id']!,
+                            eventId: state.pathParameters['eventId']!,
                           ),
                         ),
                         // A new shared board (pilot prep part 3).

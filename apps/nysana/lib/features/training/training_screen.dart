@@ -5,7 +5,9 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/club_calendar.dart' show clubsWithNewsProvider;
 import '../../shared/pilot.dart';
+import 'club/my_club_screen.dart' show NewsDot;
 import 'block_sheet.dart';
 import 'match_sheet.dart';
 import 'mood_scale.dart';
@@ -315,13 +317,15 @@ class _PastCard extends StatelessWidget {
   }
 }
 
-/// «Мой клуб» (T32): the roster, invites and club competitions.
-class _ClubEntry extends StatelessWidget {
+/// «Мой клуб» (T32): the roster, invites and club competitions; a dot when
+/// a club has a new announcement or event (T39).
+class _ClubEntry extends ConsumerWidget {
   const _ClubEntry();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = NysanaAppLocalizations.of(context);
+    final news = ref.watch(clubsWithNewsProvider).value ?? const {};
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
@@ -341,6 +345,8 @@ class _ClubEntry extends StatelessWidget {
                 ],
               ),
             ),
+            if (news.isNotEmpty)
+              const NewsDot(key: ValueKey('training-club-news')),
             const Icon(Icons.chevron_right),
           ],
         ),

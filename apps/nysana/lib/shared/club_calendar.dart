@@ -80,8 +80,66 @@ final myClubSchedulesProvider = FutureProvider.autoDispose<ClubSchedules>((
   }
 }, name: 'myClubSchedulesProvider');
 
-/// What a club calendar item is. Only recurring trainings today; one-off
-/// club events join later as another kind.
+/// The last `my_club_events` answer on this phone.
+final eventCacheProvider = Provider<EventCache>(
+  (ref) => EventCache(_Prefs(ref.watch(sharedPreferencesProvider))),
+  name: 'eventCacheProvider',
+);
+
+/// Ticks of event packing lists, on this phone only.
+final packingTicksProvider = Provider<PackingTicks>(
+  (ref) => PackingTicks(_Prefs(ref.watch(sharedPreferencesProvider))),
+  name: 'packingTicksProvider',
+);
+
+/// When the person last opened each club page.
+final clubSeenProvider = Provider<ClubSeen>(
+  (ref) => ClubSeen(_Prefs(ref.watch(sharedPreferencesProvider))),
+  name: 'clubSeenProvider',
+);
+
+/// One-off events of every club the person is an active member of that
+/// are not over: from the server (and then saved), or the saved ones with
+/// [offline] set. Empty for a guest.
+typedef ClubEvents = ({List<ClubEvent> events, bool offline});
+
+final myClubEventsProvider = FutureProvider.autoDispose<ClubEvents>((
+  ref,
+) async {
+  if (ref.watch(_signedInUserProvider) == null) {
+    return (events: const <ClubEvent>[], offline: false);
+  }
+  final cache = ref.watch(eventCacheProvider);
+  try {
+    final events = await ref.watch(clubRepositoryProvider).myEvents();
+    await cache.save(events);
+    return (events: events, offline: false);
+  } on ClubError catch (e) {
+    final saved = e == ClubError.network ? cache.load() : null;
+    if (saved == null) rethrow;
+    return (events: saved, offline: true);
+  }
+}, name: 'myClubEventsProvider');
+
+/// Ids of the clubs with an announcement or event newer than the last
+/// visit of their page: the dot on «Мой клуб». Empty offline.
+final clubsWithNewsProvider = FutureProvider.autoDispose<Set<String>>((
+  ref,
+) async {
+  if (ref.watch(_signedInUserProvider) == null) return const {};
+  final seen = ref.watch(clubSeenProvider);
+  try {
+    final news = await ref.watch(clubRepositoryProvider).news();
+    return {
+      for (final n in news)
+        if (hasNews(n, seen.load(n.clubId))) n.clubId,
+    };
+  } on ClubError {
+    return const {};
+  }
+}, name: 'clubsWithNewsProvider');
+
+/// What a club calendar item is: a recurring training or a one-off event.
 enum ClubItemKind { training, event }
 
 /// One upcoming item of a club calendar.
@@ -94,6 +152,8 @@ final class UpcomingClubItem {
     this.place = '',
     this.note = '',
     this.cancelled = false,
+    this.title = '',
+    this.eventId,
   });
 
   factory UpcomingClubItem.ofSession(ClubSession s) => UpcomingClubItem(
@@ -106,6 +166,17 @@ final class UpcomingClubItem {
     cancelled: s.cancelled,
   );
 
+  factory UpcomingClubItem.ofEvent(ClubEvent e) => UpcomingClubItem(
+    kind: ClubItemKind.event,
+    clubId: e.clubId,
+    clubName: e.clubName ?? '',
+    start: e.startsAt,
+    place: e.place,
+    cancelled: e.cancelled,
+    title: e.title,
+    eventId: e.id,
+  );
+
   final ClubItemKind kind;
   final String clubId;
   final String clubName;
@@ -113,20 +184,35 @@ final class UpcomingClubItem {
   final String place;
   final String note;
   final bool cancelled;
+
+  /// An event's title; empty for a training.
+  final String title;
+  final String? eventId;
+
+  /// Where a tap goes: the event page or the club page.
+  String get path => eventId == null
+      ? '/training/club/$clubId'
+      : '/training/club/$clubId/event/$eventId';
 }
 
-/// The person's club items in the next two weeks, in start order,
-/// cancelled ones included. Empty while loading or on an error.
+/// The person's club items (trainings and events) in the next two weeks,
+/// in start order, cancelled ones included. Empty while loading or on an error.
 final upcomingClubItemsProvider = Provider.autoDispose<List<UpcomingClubItem>>((
   ref,
 ) {
   final schedules = ref.watch(myClubSchedulesProvider).value;
-  if (schedules == null) return const [];
+  final events = ref.watch(myClubEventsProvider).value;
+  if (schedules == null && events == null) return const [];
   final now = ref.watch(clockProvider)();
+  final today = DateTime(now.year, now.month, now.day);
+  final until = DateTime(today.year, today.month, today.day + 14);
   return [
-    for (final s in upcomingSessions(schedules.trainings, now))
+    for (final s in upcomingSessions(schedules?.trainings ?? const [], now))
       UpcomingClubItem.ofSession(s),
-  ];
+    for (final e in events?.events ?? const <ClubEvent>[])
+      if (e.startsAt.isAfter(now) && e.startsAt.isBefore(until))
+        UpcomingClubItem.ofEvent(e),
+  ]..sort((a, b) => a.start.compareTo(b.start));
 }, name: 'upcomingClubItemsProvider');
 
 /// The next club item that is not cancelled (home screen), or `null`.
