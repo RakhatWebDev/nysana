@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_id/nysana_id.dart';
-import 'package:nysana_sync/nysana_sync.dart' show CompStatus;
+import 'package:nysana_sync/nysana_sync.dart' show BoardView, CompStatus;
 import 'package:nysana_ui/nysana_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -98,6 +98,10 @@ class ClubScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+            ],
+            if (club != null && club.status == MemberStatus.active) ...[
+              const SizedBox(height: NysanaSpacing.lg),
+              _ClubBoards(clubId: clubId),
             ],
             if (club?.canLead ?? false) ...[
               const SizedBox(height: NysanaSpacing.lg),
@@ -279,6 +283,53 @@ class ClubScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// «Общая доска»: any member starts one (pilot prep part 3); boards kept
+/// on this phone, open ones first.
+class _ClubBoards extends ConsumerWidget {
+  const _ClubBoards({required this.clubId});
+
+  final String clubId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final boards = [
+      ...ref.watch(trainingClubBoardsProvider(clubId)).value ?? <BoardView>[],
+    ]..sort((a, b) => a.finished == b.finished ? 0 : (a.finished ? 1 : -1));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.boardTitle, style: Theme.of(context).textTheme.titleMedium),
+        for (final b in boards.take(5))
+          ListTile(
+            key: ValueKey('club-board-${b.id}'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(sessionWhen(context, b.startedAt)),
+            subtitle: Text(
+              [
+                disciplineName(l10n, b.targetKey) ?? b.targetLabel ?? '',
+                l10n.boardPeople(b.entries.length),
+                if (!b.finished) l10n.boardOpen,
+              ].where((s) => s.isNotEmpty).join(' · '),
+            ),
+            trailing: b.finished
+                ? const Icon(Icons.flag)
+                : const Icon(Icons.chevron_right),
+            onTap: () => context.push('/training/board/${b.id}'),
+          ),
+        const SizedBox(height: NysanaSpacing.sm),
+        NysanaButton(
+          key: const ValueKey('club-board-new'),
+          label: l10n.boardNew,
+          icon: Icons.grid_on,
+          variant: NysanaButtonVariant.secondary,
+          onPressed: () => context.push('/training/club/$clubId/board'),
+        ),
+      ],
     );
   }
 }

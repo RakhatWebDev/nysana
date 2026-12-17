@@ -395,7 +395,12 @@ class _CopyCard extends ConsumerWidget {
             spacing: NysanaSpacing.sm,
             runSpacing: NysanaSpacing.sm,
             children: [
-              StatusChip(label: l10n.trainingClubComp, kind: StatusKind.info),
+              StatusChip(
+                label: session.fromBoard
+                    ? l10n.trainingBoardCopy
+                    : l10n.trainingClubComp,
+                kind: StatusKind.info,
+              ),
               if (session.place case final club?)
                 StatusChip(label: club, kind: StatusKind.neutral),
             ],

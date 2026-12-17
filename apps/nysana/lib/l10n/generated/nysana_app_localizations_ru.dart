@@ -1957,4 +1957,135 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   @override
   String get judgeCompleteHintLeague =>
       'Все подходы введены. Завершите матч, чтобы он вошёл в таблицу.';
+
+  @override
+  String get boardTitle => 'Общая доска';
+
+  @override
+  String get boardHint =>
+      'Один телефон ведёт счёт всей группы. После «Завершить» тренировка появится у каждого члена клуба на доске.';
+
+  @override
+  String get boardNew => 'Начать доску';
+
+  @override
+  String get boardWho => 'Кто стреляет';
+
+  @override
+  String get boardMe => 'я';
+
+  @override
+  String boardEnds(int n) {
+    return 'Серий в круге: $n';
+  }
+
+  @override
+  String boardArrows(int n) {
+    return 'Стрел в серии: $n';
+  }
+
+  @override
+  String get boardNeedOne => 'Отметьте хотя бы одного человека';
+
+  @override
+  String boardRound(int n) {
+    return 'Круг $n';
+  }
+
+  @override
+  String boardEndN(int n) {
+    return 'Серия $n';
+  }
+
+  @override
+  String get boardTotal => 'Итог';
+
+  @override
+  String get boardPlace => 'Место';
+
+  @override
+  String boardEnter(int n) {
+    return 'Серия $n: ввести';
+  }
+
+  @override
+  String get boardAddPerson => 'Добавить человека';
+
+  @override
+  String get boardMoreEnd => 'Ещё серия';
+
+  @override
+  String get boardMoreRound => 'Ещё круг';
+
+  @override
+  String get boardFinish => 'Завершить';
+
+  @override
+  String get boardAllRounds => 'За тренировку';
+
+  @override
+  String get boardBracket => 'Сыграть сетку';
+
+  @override
+  String get boardBracketHint =>
+      'Последний круг станет квалификацией клубного соревнования. Вести его может глава или ведущий клуба.';
+
+  @override
+  String get boardDelete => 'Удалить доску';
+
+  @override
+  String get boardDeleteTitle => 'Удалить доску?';
+
+  @override
+  String get boardDeleteMessage =>
+      'Все серии удалятся, а копии у участников пропадут. Это нельзя отменить.';
+
+  @override
+  String get boardFinished =>
+      'Завершено: тренировка у каждого члена клуба на доске';
+
+  @override
+  String get boardRejected =>
+      'Сервер не принял доску: вы больше не в этом клубе';
+
+  @override
+  String get boardUnsent => 'Ещё не отправлено — уйдёт, когда появится связь';
+
+  @override
+  String get boardRoundEmpty =>
+      'Сначала запишите хотя бы одну серию этого круга';
+
+  @override
+  String get boardEmpty => 'Ни одной серии ещё не записано';
+
+  @override
+  String get boardNeedTwo =>
+      'Для сетки нужны двое, кто стрелял в последнем круге';
+
+  @override
+  String get boardRemovePerson => 'Убрать с доски';
+
+  @override
+  String get boardOpen => 'Идёт';
+
+  @override
+  String boardPeople(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n человека',
+      many: '$n человек',
+      few: '$n человека',
+      one: '$n человек',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String boardOf(String name, int n, int i, int count) {
+    return '$name · серия $n · $i из $count';
+  }
+
+  @override
+  String get trainingBoardCopy => 'Общая доска';
 }

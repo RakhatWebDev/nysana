@@ -15,6 +15,7 @@ import 'routine.dart';
 import 'store.dart';
 import 'targets.dart';
 
+part 'board_diary.dart';
 part 'club_comp_diary.dart';
 
 /// Вид блока: «только стрелы» (разминка, пристрелка, техника), подходы
@@ -256,6 +257,9 @@ final class TrainingSessionInfo {
 
   /// Копия только для чтения.
   bool get readOnly => originCompId != null;
+
+  /// Копия общей доски (а не клубного соревнования).
+  bool get fromBoard => row.data['origin_kind'] == 'board';
 
   /// «Не учитывать в статистике»: не идёт в «Мой прогресс» и «Матчи».
   bool get statsHidden => row.data['stats_hidden'] == true;

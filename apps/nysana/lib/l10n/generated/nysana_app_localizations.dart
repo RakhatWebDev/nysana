@@ -3450,6 +3450,210 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'All ends are in. Finish the match so it counts in the table.'**
   String get judgeCompleteHintLeague;
+
+  /// Shared board (pilot prep): Shared board
+  ///
+  /// In en, this message translates to:
+  /// **'Shared board'**
+  String get boardTitle;
+
+  /// Shared board (pilot prep): One phone keeps the whole group's score. After «Finish» the training appears for every club member on the board.
+  ///
+  /// In en, this message translates to:
+  /// **'One phone keeps the whole group\'s score. After «Finish» the training appears for every club member on the board.'**
+  String get boardHint;
+
+  /// Shared board (pilot prep): Start a board
+  ///
+  /// In en, this message translates to:
+  /// **'Start a board'**
+  String get boardNew;
+
+  /// Shared board (pilot prep): Who shoots
+  ///
+  /// In en, this message translates to:
+  /// **'Who shoots'**
+  String get boardWho;
+
+  /// Shared board (pilot prep): me
+  ///
+  /// In en, this message translates to:
+  /// **'me'**
+  String get boardMe;
+
+  /// Shared board (pilot prep): Ends per round: {n}
+  ///
+  /// In en, this message translates to:
+  /// **'Ends per round: {n}'**
+  String boardEnds(int n);
+
+  /// Shared board (pilot prep): Arrows per end: {n}
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows per end: {n}'**
+  String boardArrows(int n);
+
+  /// Shared board (pilot prep): Tick at least one person
+  ///
+  /// In en, this message translates to:
+  /// **'Tick at least one person'**
+  String get boardNeedOne;
+
+  /// Shared board (pilot prep): Round {n}
+  ///
+  /// In en, this message translates to:
+  /// **'Round {n}'**
+  String boardRound(int n);
+
+  /// Shared board (pilot prep): End {n}
+  ///
+  /// In en, this message translates to:
+  /// **'End {n}'**
+  String boardEndN(int n);
+
+  /// Shared board (pilot prep): Total
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get boardTotal;
+
+  /// Shared board (pilot prep): Place
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get boardPlace;
+
+  /// Shared board (pilot prep): End {n}: enter
+  ///
+  /// In en, this message translates to:
+  /// **'End {n}: enter'**
+  String boardEnter(int n);
+
+  /// Shared board (pilot prep): Add a person
+  ///
+  /// In en, this message translates to:
+  /// **'Add a person'**
+  String get boardAddPerson;
+
+  /// Shared board (pilot prep): One more end
+  ///
+  /// In en, this message translates to:
+  /// **'One more end'**
+  String get boardMoreEnd;
+
+  /// Shared board (pilot prep): Another round
+  ///
+  /// In en, this message translates to:
+  /// **'Another round'**
+  String get boardMoreRound;
+
+  /// Shared board (pilot prep): Finish
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get boardFinish;
+
+  /// Shared board (pilot prep): Whole training
+  ///
+  /// In en, this message translates to:
+  /// **'Whole training'**
+  String get boardAllRounds;
+
+  /// Shared board (pilot prep): Play a bracket
+  ///
+  /// In en, this message translates to:
+  /// **'Play a bracket'**
+  String get boardBracket;
+
+  /// Shared board (pilot prep): The last round becomes the qualification of a club competition. The club head or a leader runs it.
+  ///
+  /// In en, this message translates to:
+  /// **'The last round becomes the qualification of a club competition. The club head or a leader runs it.'**
+  String get boardBracketHint;
+
+  /// Shared board (pilot prep): Delete the board
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the board'**
+  String get boardDelete;
+
+  /// Shared board (pilot prep): Delete the board?
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the board?'**
+  String get boardDeleteTitle;
+
+  /// Shared board (pilot prep): All ends are deleted and the members' copies disappear. This cannot be undone.
+  ///
+  /// In en, this message translates to:
+  /// **'All ends are deleted and the members\' copies disappear. This cannot be undone.'**
+  String get boardDeleteMessage;
+
+  /// Shared board (pilot prep): Finished: every club member on the board has the training
+  ///
+  /// In en, this message translates to:
+  /// **'Finished: every club member on the board has the training'**
+  String get boardFinished;
+
+  /// Shared board (pilot prep): The server rejected the board: you are no longer in this club
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected the board: you are no longer in this club'**
+  String get boardRejected;
+
+  /// Shared board (pilot prep): Not sent yet — it goes when there is a connection
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent yet — it goes when there is a connection'**
+  String get boardUnsent;
+
+  /// Shared board (pilot prep): First record at least one end of this round
+  ///
+  /// In en, this message translates to:
+  /// **'First record at least one end of this round'**
+  String get boardRoundEmpty;
+
+  /// Shared board (pilot prep): No ends recorded yet
+  ///
+  /// In en, this message translates to:
+  /// **'No ends recorded yet'**
+  String get boardEmpty;
+
+  /// Shared board (pilot prep): A bracket needs two people who shot in the last round
+  ///
+  /// In en, this message translates to:
+  /// **'A bracket needs two people who shot in the last round'**
+  String get boardNeedTwo;
+
+  /// Shared board (pilot prep): Remove from the board
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from the board'**
+  String get boardRemovePerson;
+
+  /// Shared board (pilot prep): In progress
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get boardOpen;
+
+  /// Shared board (pilot prep): {n, plural, one{{n} person} other{{n} people}}
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} person} other{{n} people}}'**
+  String boardPeople(int n);
+
+  /// Shared board (pilot prep): {name} · end {n} · {i} of {count}
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · end {n} · {i} of {count}'**
+  String boardOf(String name, int n, int i, int count);
+
+  /// Shared board (pilot prep): Shared board
+  ///
+  /// In en, this message translates to:
+  /// **'Shared board'**
+  String get trainingBoardCopy;
 }
 
 class _NysanaAppLocalizationsDelegate
