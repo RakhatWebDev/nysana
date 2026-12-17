@@ -55,6 +55,12 @@ final operatorTournamentsProvider = FutureProvider.autoDispose(
   name: 'operatorTournamentsProvider',
 );
 
+/// «Кто победит?»: from which round voting is open, by tournament id.
+final voteSettingsProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(operatorRepositoryProvider).voteSettings(),
+  name: 'voteSettingsProvider',
+);
+
 /// After a change: every list and card is read again.
 void invalidateOperatorData(WidgetRef ref) {
   ref
@@ -63,6 +69,7 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(peopleSearchProvider)
     ..invalidate(personCardProvider)
     ..invalidate(operatorTournamentsProvider)
+    ..invalidate(voteSettingsProvider)
     ..invalidate(participantListsProvider)
     ..invalidate(participantListProvider)
     ..invalidate(tournamentSetupProvider)

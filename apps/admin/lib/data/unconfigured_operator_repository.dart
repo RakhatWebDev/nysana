@@ -66,6 +66,16 @@ final class UnconfiguredOperatorRepository implements OperatorRepository {
   }) async => const OpFailed(_no);
 
   @override
+  Future<OpResult<Map<String, int?>>> voteSettings() async =>
+      const OpFailed(_no);
+
+  @override
+  Future<OpResult<void>> setVoteFromRound(
+    String tournamentId,
+    int? fromEnd,
+  ) async => const OpFailed(_no);
+
+  @override
   Future<OpResult<void>> anonymize(
     String personId, {
     required String reason,

@@ -2769,6 +2769,54 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'{code, select, season_overlap{The season overlaps another} season_invalid{Check the dates and the number of weeks} other{Couldn\'t save}}'**
   String seasonError(String code);
+
+  /// Label of the voting round picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Who will win? voting'**
+  String get tournamentsVote;
+
+  /// Voting open in every bracket round.
+  ///
+  /// In en, this message translates to:
+  /// **'All rounds'**
+  String get tournamentsVoteAll;
+
+  /// Voting only in the final.
+  ///
+  /// In en, this message translates to:
+  /// **'Final only'**
+  String get tournamentsVoteFrom1;
+
+  /// Voting from the semifinal (and bronze).
+  ///
+  /// In en, this message translates to:
+  /// **'From the semifinal'**
+  String get tournamentsVoteFrom2;
+
+  /// Voting from the quarterfinal.
+  ///
+  /// In en, this message translates to:
+  /// **'From the quarterfinal'**
+  String get tournamentsVoteFrom3;
+
+  /// Voting from 1/8.
+  ///
+  /// In en, this message translates to:
+  /// **'From 1/8'**
+  String get tournamentsVoteFrom4;
+
+  /// Voting from 1/16.
+  ///
+  /// In en, this message translates to:
+  /// **'From 1/16'**
+  String get tournamentsVoteFrom5;
+
+  /// Snack bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Voting round saved'**
+  String get voteSavedToast;
 }
 
 class _AdminLocalizationsDelegate

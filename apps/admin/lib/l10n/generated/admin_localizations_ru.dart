@@ -1595,4 +1595,28 @@ class AdminLocalizationsRu extends AdminLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get tournamentsVote => 'Голосование «Кто победит»';
+
+  @override
+  String get tournamentsVoteAll => 'Со всех кругов';
+
+  @override
+  String get tournamentsVoteFrom1 => 'Только финал';
+
+  @override
+  String get tournamentsVoteFrom2 => 'С полуфинала';
+
+  @override
+  String get tournamentsVoteFrom3 => 'С 1/4 финала';
+
+  @override
+  String get tournamentsVoteFrom4 => 'С 1/8 финала';
+
+  @override
+  String get tournamentsVoteFrom5 => 'С 1/16 финала';
+
+  @override
+  String get voteSavedToast => 'Круг голосования сохранён';
 }

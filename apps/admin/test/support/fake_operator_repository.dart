@@ -108,6 +108,22 @@ final class FakeOperatorRepository implements OperatorRepository {
     return commandResult;
   }
 
+  /// What [voteSettings] returns.
+  Map<String, int?> votes = {};
+
+  @override
+  Future<OpResult<Map<String, int?>>> voteSettings() async => OpOk(votes);
+
+  @override
+  Future<OpResult<void>> setVoteFromRound(
+    String tournamentId,
+    int? fromEnd,
+  ) async {
+    calls.add('setVoteFromRound($tournamentId, $fromEnd)');
+    if (commandResult is OpOk) votes = {...votes, tournamentId: fromEnd};
+    return commandResult;
+  }
+
   @override
   Future<OpResult<void>> anonymize(
     String personId, {

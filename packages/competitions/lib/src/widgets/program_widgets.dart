@@ -3,10 +3,12 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_competitions_localizations.dart';
 import '../data/models.dart';
+import '../data/votes.dart';
 import '../view/program_view.dart';
 import '../view/record_pace.dart';
 import 'labels.dart';
 import 'records_widgets.dart';
+import 'vote_widgets.dart';
 
 /// Rows of [entryIds] are highlighted as the athlete's own.
 typedef OwnEntries = Set<String>;
@@ -212,6 +214,7 @@ class BracketView extends StatefulWidget {
     required this.entries,
     this.own = const {},
     this.onOpenMatch,
+    this.votes = const {},
   });
 
   final List<BracketRound> rounds;
@@ -220,6 +223,9 @@ class BracketView extends StatefulWidget {
 
   /// Opens a match's card; null — matches are not tappable.
   final ValueChanged<BracketMatch>? onOpenMatch;
+
+  /// «Кто победит?» by match id.
+  final Map<String, MatchVotes> votes;
 
   @override
   State<BracketView> createState() => _BracketViewState();
@@ -297,6 +303,7 @@ class _BracketViewState extends State<BracketView> {
               onTap: widget.onOpenMatch == null
                   ? null
                   : () => widget.onOpenMatch!(m),
+              votes: widget.votes[m.id],
             ),
           ),
       ],
@@ -313,11 +320,15 @@ class MatchCard extends StatelessWidget {
     this.own = const {},
     this.title,
     this.onTap,
+    this.votes,
   });
 
   final BracketMatch match;
   final Map<String, EntryInfo> entries;
   final OwnEntries own;
+
+  /// «Кто победит?» of this match: an invitation or the shares.
+  final MatchVotes? votes;
 
   /// Opens the match card; null — not tappable.
   final VoidCallback? onTap;
@@ -333,6 +344,7 @@ class MatchCard extends StatelessWidget {
     final method = m.status == MatchStatus.decided
         ? methodText(l10n, m.method)
         : null;
+    final vote = voteLine(l10n, votes);
     return NysanaCard(
       key: ValueKey('match-${m.id}'),
       onTap: onTap,
@@ -373,6 +385,29 @@ class MatchCard extends StatelessWidget {
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
+              ),
+            ),
+          if (vote != null)
+            Padding(
+              key: ValueKey('match-vote-line-${m.id}'),
+              padding: const EdgeInsets.only(top: NysanaSpacing.xs),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.how_to_vote_outlined,
+                    size: NysanaSizes.iconSm,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: NysanaSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      vote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
         ],

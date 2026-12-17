@@ -1595,4 +1595,28 @@ class AdminLocalizationsKk extends AdminLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get tournamentsVote => '«Кім жеңеді» дауыс беру';
+
+  @override
+  String get tournamentsVoteAll => 'Барлық айналымнан';
+
+  @override
+  String get tournamentsVoteFrom1 => 'Тек финал';
+
+  @override
+  String get tournamentsVoteFrom2 => 'Жартылай финалдан';
+
+  @override
+  String get tournamentsVoteFrom3 => '1/4 финалдан';
+
+  @override
+  String get tournamentsVoteFrom4 => '1/8 финалдан';
+
+  @override
+  String get tournamentsVoteFrom5 => '1/16 финалдан';
+
+  @override
+  String get voteSavedToast => 'Дауыс беру айналымы сақталды';
 }

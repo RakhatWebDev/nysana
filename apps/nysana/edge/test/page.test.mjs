@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { dateRange, participants, pickLanguage } from '../i18n.mjs';
 import { esc, renderMessagePage, renderTournamentPage } from '../render.mjs';
-import { buildProgramView, defaultSection, entryName, entryTeam, roundName } from '../view.mjs';
+import { buildProgramView, defaultSection, entryName, entryTeam, roundName, voteShares } from '../view.mjs';
 import { C1, C2, sampleData } from './fixture.mjs';
 
 const NOW = new Date('2026-10-10T07:30:00Z');
@@ -140,6 +140,20 @@ test('page: a live tournament refreshes itself and says when it was read', () =>
   assert.match(html, /class="chip live">Идёт/);
   assert.match(html, /Обновлено в 12:30/); // Asia/Atyrau is UTC+5
   assert.match(html, /Сейчас раунд 3/);
+});
+
+test('page: spectators\' vote shares under a match, none without votes', () => {
+  const data = sampleData();
+  data.votes = [
+    { match_id: 'm3', votes1: 2, votes2: 1 },
+    { match_id: 'm1', votes1: 0, votes2: 0 },
+  ];
+  const html = renderTournamentPage({ data, lang: 'ru', program: null, origin: 'https://x.dev', now: NOW });
+  assert.match(html, /Голоса зрителей: 67% – 33% \(3\)/);
+  assert.equal(html.match(/class="how vote"/g).length, 1);
+  assert.doesNotMatch(render(), /Голоса зрителей/);
+  assert.deepEqual(voteShares({ votes1: 1, votes2: 2 }), { p1: 33, p2: 67, total: 3 });
+  assert.equal(voteShares({}), null);
 });
 
 test('message pages', () => {

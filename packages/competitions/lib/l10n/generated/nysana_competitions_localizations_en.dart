@@ -508,4 +508,78 @@ class NysanaCompetitionsLocalizationsEn
   String competitionsRecordBeaten(int record) {
     return 'New record (record $record)';
   }
+
+  @override
+  String get competitionsVoteTitle => 'Who will win?';
+
+  @override
+  String competitionsVotePoints(int points) {
+    return 'A right guess: $points pts';
+  }
+
+  @override
+  String get competitionsVoteSignIn => 'Sign in to vote';
+
+  @override
+  String get competitionsVoteMine => 'Your vote';
+
+  @override
+  String get competitionsVoteChange => 'Change vote';
+
+  @override
+  String competitionsVoteCount(int count) {
+    return 'Votes: $count';
+  }
+
+  @override
+  String get competitionsVoteClosed => 'Voting closed';
+
+  @override
+  String get competitionsVoteInvite => 'Who will win? Vote';
+
+  @override
+  String competitionsVoteShares(int p1, int p2) {
+    return 'Votes: $p1% – $p2%';
+  }
+
+  @override
+  String get competitionsVoteFailed => 'Could not save the vote. Try again';
+
+  @override
+  String get competitionsVoteClosedNow =>
+      'Voting on this match is already closed';
+
+  @override
+  String get competitionsAliasTitle => 'Your name in the predictors table';
+
+  @override
+  String get competitionsAliasHint =>
+      '2–24 characters, seen by everyone instead of your name';
+
+  @override
+  String get competitionsAliasTaken => 'This name is taken';
+
+  @override
+  String get competitionsAliasInvalid => 'From 2 to 24 characters';
+
+  @override
+  String get competitionsAliasSave => 'Save and vote';
+
+  @override
+  String get competitionsPredictorsTitle => 'Predictors';
+
+  @override
+  String get competitionsPredictorsEmpty => 'No votes yet';
+
+  @override
+  String competitionsPredictorsLine(int correct, int decided, int votes) {
+    return 'Guessed $correct of $decided · votes: $votes';
+  }
+
+  @override
+  String get competitionsPredictorsRules =>
+      'Final 3 points, semifinal and bronze 2, earlier rounds 1. No money, just for fun.';
+
+  @override
+  String get competitionsPredictorsMe => 'You';
 }

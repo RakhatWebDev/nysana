@@ -1603,4 +1603,28 @@ class AdminLocalizationsEn extends AdminLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get tournamentsVote => 'Who will win? voting';
+
+  @override
+  String get tournamentsVoteAll => 'All rounds';
+
+  @override
+  String get tournamentsVoteFrom1 => 'Final only';
+
+  @override
+  String get tournamentsVoteFrom2 => 'From the semifinal';
+
+  @override
+  String get tournamentsVoteFrom3 => 'From the quarterfinal';
+
+  @override
+  String get tournamentsVoteFrom4 => 'From 1/8';
+
+  @override
+  String get tournamentsVoteFrom5 => 'From 1/16';
+
+  @override
+  String get voteSavedToast => 'Voting round saved';
 }

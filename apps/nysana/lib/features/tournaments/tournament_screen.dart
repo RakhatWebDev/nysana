@@ -73,6 +73,9 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
               ? null
               : programs.first.competitionId);
     final view = selected == null ? null : buildProgramView(data, selected);
+    final votes =
+        ref.watch(matchVotesProvider(data.tournament.id)).value ??
+        const <String, MatchVotes>{};
     // «Идёт на рекорд»: extra too, no records read — no line.
     final records = ref.watch(countryRecordsProvider).value;
     final paces = selected == null || records == null
@@ -84,10 +87,19 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
         title: Text(data.tournament.name.resolve(lang)),
         actions: [
           IconButton(
+            key: const ValueKey('open-predictors'),
+            tooltip: c.competitionsPredictorsTitle,
+            onPressed: () => context.go('/tournaments/$slug/predictors'),
+            icon: const Icon(Icons.how_to_vote_outlined),
+          ),
+          IconButton(
             tooltip: MaterialLocalizations.of(
               context,
             ).refreshIndicatorSemanticLabel,
-            onPressed: () => ref.invalidate(tournamentDataProvider(slug)),
+            onPressed: () {
+              ref.invalidate(tournamentDataProvider(slug));
+              ref.invalidate(matchVotesProvider(data.tournament.id));
+            },
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -160,6 +172,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
                             own: own,
                             onOpenMatch: (m) =>
                                 context.push('/match/$slug/${m.id}'),
+                            votes: votes,
                           ),
                           FinalPlacesList(places: view.places, own: own),
                         ],

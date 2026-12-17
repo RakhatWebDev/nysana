@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../view/match_card.dart';
 import 'labels.dart';
 import 'records_widgets.dart';
+import 'vote_widgets.dart' show MatchVoteSection;
 
 /// The text of a match card fact.
 String factText(
@@ -33,6 +34,7 @@ class MatchCardPage extends StatelessWidget {
     this.preview,
     this.big = false,
     this.recordHolders = const {},
+    this.vote,
   });
 
   final MatchCardView view;
@@ -43,6 +45,9 @@ class MatchCardPage extends StatelessWidget {
   /// Entries whose person holds a country record now: «Рекордсмен» by the
   /// name.
   final Set<String> recordHolders;
+
+  /// «Кто победит?» under the athletes (the app's [MatchVoteSection]).
+  final Widget? vote;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +113,10 @@ class MatchCardPage extends StatelessWidget {
             const SizedBox(height: NysanaSpacing.lg),
             sides(c),
             const SizedBox(height: NysanaSpacing.lg),
+            if (vote case final v?) ...[
+              v,
+              const SizedBox(height: NysanaSpacing.lg),
+            ],
             NysanaCard(
               key: const ValueKey('match-h2h'),
               child: Column(

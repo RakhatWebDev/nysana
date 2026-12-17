@@ -444,5 +444,13 @@
   "seasonSave": "Сохранить",
   "seasonDelete": "Удалить",
   "seasonLine": "{from} — {to} · лучших недель: {best}",
-  "seasonError": "{code, select, season_overlap{Сезон пересекается с другим} season_invalid{Проверь даты и число недель} other{Не удалось сохранить}}"
+  "seasonError": "{code, select, season_overlap{Сезон пересекается с другим} season_invalid{Проверь даты и число недель} other{Не удалось сохранить}}",
+  "tournamentsVote": "Голосование «Кто победит»",
+  "tournamentsVoteAll": "Со всех кругов",
+  "tournamentsVoteFrom1": "Только финал",
+  "tournamentsVoteFrom2": "С полуфинала",
+  "tournamentsVoteFrom3": "С 1/4 финала",
+  "tournamentsVoteFrom4": "С 1/8 финала",
+  "tournamentsVoteFrom5": "С 1/16 финала",
+  "voteSavedToast": "Круг голосования сохранён"
 }
