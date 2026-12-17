@@ -203,6 +203,7 @@ final class ClubCompetition {
     this.disciplineKey,
     this.disciplineLabel,
     this.distanceM,
+    this.ladder = false,
   });
 
   factory ClubCompetition.fromJson(Map<String, Object?> j) {
@@ -217,6 +218,7 @@ final class ClubCompetition {
       disciplineLabel: j['discipline_label'] as String?,
       distanceM: (j['distance_m'] as num?)?.toDouble(),
       bracketSize: i(j['bracket_size']),
+      ladder: j['final_format'] == 'ladder',
       entries: [
         for (final r in rows(j['entries']))
           ClubCompetitionEntry(
@@ -252,6 +254,9 @@ final class ClubCompetition {
   final String? disciplineLabel;
   final double? distanceM;
   final int bracketSize;
+
+  /// Финал лесенкой: матч — ступень (`round`), [bracketSize] — мест в ней.
+  final bool ladder;
   final List<ClubCompetitionEntry> entries;
   final List<ClubCompetitionMatch> matches;
   final List<({String entryId, int place})> places;

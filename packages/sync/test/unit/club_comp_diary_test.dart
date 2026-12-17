@@ -290,6 +290,88 @@ void main() {
         },
       );
 
+      test('a ladder of 4: the lowest seed climbs to the final', () async {
+        final c = await diary.startComp(
+          CompSetup(
+            clubId: 'club-1',
+            targetKey: 'jamby',
+            ends: 2,
+            arrows: 5,
+            finalFormat: FinalFormat.ladder,
+            ladderSize: 4,
+            entrants: six().entrants,
+          ),
+        );
+        await qualify(c, {
+          'Ерлан': 10,
+          'Арман': 9,
+          'Данияр': 8,
+          'Нурлан': 7,
+          'Бауыржан': 5,
+          'Гость Асет': 3,
+        });
+        await diary.buildCompBracket(c);
+        var v = (await diary.comp(c))!;
+        expect(v.isLadder, isTrue);
+        expect(v.finalSize, 4);
+        expect(v.bronze, isFalse);
+        final id = await ids(c);
+        expect(v.bracket!.map((m) => (m.round, m.slot)), [
+          (0, 0),
+          (1, 0),
+          (2, 0),
+        ]);
+        expect(v.bracket!.first.a, id['Данияр']);
+        expect(v.bracket!.first.b, id['Нурлан']);
+        expect(v.bracket![1].ready, isFalse);
+
+        await play(c, 0, 0, 1, 3); // Нурлан поднимается
+        v = (await diary.comp(c))!;
+        expect((v.bracket![1].a, v.bracket![1].b), (id['Арман'], id['Нурлан']));
+        await play(c, 1, 0, 2, 2); // ничья
+        await diary.setMatchShootoff(c, 1, 0, 'b'); // Нурлан ближе
+        await play(c, 2, 0, 3, 2); // Ерлан держит первое место
+
+        // Правка уже сыгранной ступени, меняющая следующего соперника, —
+        // нельзя.
+        await expectLater(
+          diary.setMatchShootoff(c, 1, 0, 'a'),
+          throwsA(isA<CompError>()),
+        );
+
+        await diary.finishComp(c);
+        v = (await diary.comp(c))!;
+        expect(v.places!.map((p) => (v.entry(p.entryId)!.name, p.place)), [
+          ('Ерлан', 1),
+          ('Нурлан', 2),
+          ('Арман', 3),
+          ('Данияр', 4),
+          ('Бауыржан', 5),
+          ('Гость Асет', 6),
+        ]);
+        await diary.sync();
+        final row = server.of(owner)[('comps', c)]!;
+        expect(row['final_format'], 'ladder');
+        expect(row['bracket_size'], 4);
+      });
+
+      test('a ladder needs three entrants', () async {
+        await expectLater(
+          diary.startComp(
+            const CompSetup(
+              clubId: 'club-1',
+              targetKey: 'jamby',
+              finalFormat: FinalFormat.ladder,
+              entrants: [
+                CompEntrant(displayName: 'A', memberUserId: 'm1'),
+                CompEntrant(displayName: 'B', memberUserId: 'm2'),
+              ],
+            ),
+          ),
+          throwsArgumentError,
+        );
+      });
+
       test(
         'a zones target: scores per arrow, centre arrows break ties',
         () async {

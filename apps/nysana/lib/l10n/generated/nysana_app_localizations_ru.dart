@@ -1399,6 +1399,41 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get compBronze => 'Матч за 3-е место';
 
   @override
+  String get compFinalFormat => 'Финал';
+
+  @override
+  String get compLadder => 'Лесенка';
+
+  @override
+  String get compLadderSetupHint =>
+      'Лучшие по квалификации идут снизу вверх: последний стреляет с предпоследним, победитель — со следующим, и так до первого номера. Последний матч — финал.';
+
+  @override
+  String compLadderSize(int n) {
+    return 'Мест в лесенке: $n';
+  }
+
+  @override
+  String get compLadderNeedThree => 'Для лесенки нужно хотя бы три участника';
+
+  @override
+  String compLadderCutLine(int n) {
+    return 'Черта: $n проходят в лесенку';
+  }
+
+  @override
+  String get compBuildLadder => 'Построить лесенку';
+
+  @override
+  String get compLadderHint =>
+      'Сверху финал с первым номером, снизу первая ступень';
+
+  @override
+  String compLadderSeed(int n) {
+    return '№$n';
+  }
+
+  @override
   String get compStart => 'Начать';
 
   @override

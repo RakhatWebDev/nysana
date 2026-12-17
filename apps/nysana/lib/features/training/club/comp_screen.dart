@@ -8,6 +8,7 @@ import '../../../l10n/generated/nysana_app_localizations.dart';
 import '../score_pads.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
+import 'club_text.dart';
 import 'comp_setup_screen.dart';
 
 /// A club competition on the leader's phone (`/training/comp/:id`, T33):
@@ -72,8 +73,8 @@ class _CompScreenState extends ConsumerState<CompScreen> {
               ),
       );
     }
-    final cutN = v.bracketSize.slots < v.entries.length
-        ? v.bracketSize.slots
+    final cutN = v.finalSize < v.entries.length
+        ? v.finalSize
         : v.entries.length;
     final finished = v.status == CompStatus.finished;
     // После перестрелки победитель — над чертой (тестовый вечер).
@@ -92,7 +93,7 @@ class _CompScreenState extends ConsumerState<CompScreen> {
             [
               disciplineName(l10n, v.targetKey) ?? v.targetLabel ?? '',
               if (v.distanceM case final d?) distanceText(l10n, d),
-              bracketName(v.bracketSize),
+              if (v.isLadder) l10n.compLadder else bracketName(v.bracketSize),
               _statusText(l10n, v.status),
             ].where((s) => s.isNotEmpty).join(' · '),
             key: const ValueKey('comp-header'),
@@ -143,7 +144,9 @@ class _CompScreenState extends ConsumerState<CompScreen> {
                         horizontal: NysanaSpacing.sm,
                       ),
                       child: Text(
-                        l10n.compCutLine(cutN),
+                        v.isLadder
+                            ? l10n.compLadderCutLine(cutN)
+                            : l10n.compCutLine(cutN),
                         style: theme.textTheme.labelSmall,
                       ),
                     ),
@@ -179,12 +182,29 @@ class _CompScreenState extends ConsumerState<CompScreen> {
             const SizedBox(height: NysanaSpacing.md),
             NysanaButton(
               key: const ValueKey('comp-build'),
-              label: l10n.compBuildBracket,
-              icon: Icons.account_tree_outlined,
+              label: v.isLadder ? l10n.compBuildLadder : l10n.compBuildBracket,
+              icon: v.isLadder
+                  ? Icons.stairs_outlined
+                  : Icons.account_tree_outlined,
               onPressed: () => _write((d) => d.buildCompBracket(widget.compId)),
             ),
           ],
-          if (v.bracket case final bracket?) ...[
+          if (v.bracket case final bracket? when v.isLadder) ...[
+            const SizedBox(height: NysanaSpacing.lg),
+            Text(l10n.compLadder, style: theme.textTheme.titleMedium),
+            Text(
+              l10n.compLadderHint,
+              key: const ValueKey('comp-ladder-hint'),
+              style: theme.textTheme.bodySmall,
+            ),
+            // Сверху финал (посев 1), снизу первая ступень.
+            for (final m in bracket.reversed)
+              _MatchTile(
+                view: v,
+                match: m,
+                onTap: m.ready && !finished ? () => _match(v, m) : null,
+              ),
+          ] else if (v.bracket case final bracket?) ...[
             const SizedBox(height: NysanaSpacing.lg),
             Text(l10n.compBracket, style: theme.textTheme.titleMedium),
             for (var r = 0; r < v.bracketSize.rounds; r++) ...[
@@ -275,6 +295,9 @@ String _statusText(NysanaAppLocalizations l10n, CompStatus s) => switch (s) {
 
 /// «1/4», «1/2», «Финал», «За 3-е место» for a match.
 String roundName(NysanaAppLocalizations l10n, CompView v, BracketMatch m) {
+  if (v.isLadder) {
+    return ladderStepName(l10n, v.finalSize, v.bracket?.length ?? 0, m.round);
+  }
   if (m.bronze) return l10n.compRoundBronze;
   final left = v.bracketSize.rounds - m.round;
   return switch (left) {
