@@ -19,6 +19,8 @@ import '../features/profile/wards_screen.dart';
 import '../features/tournaments/my_tournament_screen.dart';
 import '../features/tournaments/tournament_screen.dart';
 import '../features/tournaments/tournaments_screen.dart';
+import '../features/training/club/board_screen.dart';
+import '../features/training/club/board_setup_screen.dart';
 import '../features/training/club/club_comp_result_screen.dart';
 import '../features/training/club/club_join_screen.dart';
 import '../features/training/club/club_screen.dart';
@@ -149,6 +151,13 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                             clubId: state.pathParameters['id']!,
                           ),
                         ),
+                        // A new shared board (pilot prep part 3).
+                        GoRoute(
+                          path: 'board',
+                          builder: (_, state) => BoardSetupScreen(
+                            clubId: state.pathParameters['id']!,
+                          ),
+                        ),
                         // A finished competition for every member (T34).
                         GoRoute(
                           path: 'result/:compId',
@@ -165,6 +174,12 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                   path: 'comp/:id',
                   builder: (_, state) =>
                       CompScreen(compId: state.pathParameters['id']!),
+                ),
+                // A shared board on the phone that keeps it.
+                GoRoute(
+                  path: 'board/:id',
+                  builder: (_, state) =>
+                      BoardScreen(boardId: state.pathParameters['id']!),
                 ),
                 // One training: its blocks and the next end (T15).
                 GoRoute(

@@ -222,6 +222,24 @@ final trainingClubCompsProvider = FutureProvider.family<List<CompView>, String>(
   name: 'trainingClubCompsProvider',
 );
 
+/// A shared board run from this phone; `null` — none or deleted.
+final trainingBoardProvider = FutureProvider.family<BoardView?, String>((
+  ref,
+  id,
+) async {
+  ref.watch(_trainingTickProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return diary?.board(id);
+}, name: 'trainingBoardProvider');
+
+/// The club's shared boards run from this phone, newest first.
+final trainingClubBoardsProvider =
+    FutureProvider.family<List<BoardView>, String>((ref, clubId) async {
+      ref.watch(_trainingTickProvider);
+      final diary = await ref.watch(trainingDiaryProvider.future);
+      return await diary?.boards(clubId: clubId) ?? const [];
+    }, name: 'trainingClubBoardsProvider');
+
 /// Takes a photo of the target (T20): the camera on a phone, a file or the
 /// camera in a browser. Widget tests override it.
 typedef TrainingPhotoPicker = Future<Uint8List?> Function();
