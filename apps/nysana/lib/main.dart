@@ -17,6 +17,7 @@ import 'features/training/club/club_providers.dart';
 import 'features/training/training_providers.dart';
 import 'shared/config.dart';
 import 'shared/judge_work.dart';
+import 'shared/pilot.dart';
 import 'shared/preferences.dart';
 
 Future<void> main() async {
@@ -39,10 +40,31 @@ Future<void> main() async {
       publishableKey: config.anonKey,
     );
   }
+  // The pilot's counter, crash records and reports (our own server only).
+  final pilot = config.isConfigured
+      ? PilotTelemetry(
+          prefs: prefs,
+          transport: SupabasePilotTransport(Supabase.instance.client),
+          meta: await PilotTelemetry.readMeta(prefs),
+        )
+      : PilotTelemetry.disabled();
+  if (pilot.enabled) {
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) {
+      pilot.error(details.exception, details.stack);
+      previous?.call(details);
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      pilot.error(error, stack);
+      // Not handled here: the default report (the console) still runs.
+      return false;
+    };
+  }
   runApp(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        pilotProvider.overrideWithValue(pilot),
         if (config.isConfigured)
           idRepositoryProvider.overrideWith((ref) {
             final repo = BackendIdRepository(

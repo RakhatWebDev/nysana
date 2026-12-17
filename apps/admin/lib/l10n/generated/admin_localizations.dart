@@ -2457,6 +2457,156 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'to confirm'**
   String get leagueStatusUnconfirmed;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot'**
+  String get navPilot;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot'**
+  String get pilotTitle;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'What the pilot\'s archers report, what crashes in the app and how many people use it each week. Look through it once a day.'**
+  String get pilotIntro;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get pilotTabOpen;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved'**
+  String get pilotTabResolved;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Crashes'**
+  String get pilotTabErrors;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'By week'**
+  String get pilotTabWeekly;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'No new reports'**
+  String get pilotOpenEmpty;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing resolved yet'**
+  String get pilotResolvedEmpty;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'guest'**
+  String get pilotGuest;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'from {screen}'**
+  String pilotFromScreen(String screen);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get pilotOpenPerson;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved'**
+  String get pilotResolve;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to new'**
+  String get pilotReopen;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the screenshot'**
+  String get pilotShowShot;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'No crashes in the last 7 days'**
+  String get pilotErrorsEmpty;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'The last 7 days, the same error grouped, most frequent first. Records are kept for 90 days.'**
+  String get pilotErrorsIntro;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{on 1 phone} other{on {count} phones}}'**
+  String pilotErrorInstalls(int count);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'last {when}'**
+  String pilotErrorLast(String when);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'No data yet'**
+  String get pilotWeeklyEmpty;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'The anonymous counter: phones (installs), no names. Week is Monday to Sunday, Kazakhstan time.'**
+  String get pilotWeeklyIntro;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Week of {date}'**
+  String pilotWeekOf(String date);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened the app: {active} · recorded a training: {trained}'**
+  String pilotWeekActive(int active, int trained);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Most opened screens'**
+  String get pilotTopScreens;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'{installs} phones, {views} views'**
+  String pilotScreenLine(int installs, int views);
 }
 
 class _AdminLocalizationsDelegate

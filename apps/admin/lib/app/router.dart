@@ -5,6 +5,7 @@ import '../features/lists/import_screen.dart';
 import '../features/lists/list_screen.dart';
 import '../features/lists/lists_screen.dart';
 import '../features/people/people_screen.dart';
+import '../features/pilot/pilot_screen.dart';
 import '../features/people/person_screen.dart';
 import '../features/requests/requests_screen.dart';
 import '../features/console/console_list_screen.dart';
@@ -69,6 +70,13 @@ GoRouter createRouter({String initialLocation = '/requests'}) => GoRouter(
                   ConsoleScreen(competitionId: state.pathParameters['id']!),
             ),
           ],
+        ),
+        // «Пилот»: reports, crashes, the weekly counter.
+        GoRoute(
+          path: '/pilot',
+          builder: (_, state) => PilotScreen(
+            tab: PilotTab.fromQuery(state.uri.queryParameters['tab']),
+          ),
         ),
         GoRoute(
           path: '/lists',

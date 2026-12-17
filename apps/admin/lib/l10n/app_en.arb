@@ -1415,5 +1415,141 @@
   "@leagueStatusDraw": {
     "description": "T23: league in the constructor and the head judge console."
   },
-  "leagueStatusUnconfirmed": "to confirm"
+  "leagueStatusUnconfirmed": "to confirm",
+  "navPilot": "Pilot",
+  "@navPilot": {
+    "description": "«Пилот» section."
+  },
+  "pilotTitle": "Pilot",
+  "@pilotTitle": {
+    "description": "«Пилот» section."
+  },
+  "pilotIntro": "What the pilot's archers report, what crashes in the app and how many people use it each week. Look through it once a day.",
+  "@pilotIntro": {
+    "description": "«Пилот» section."
+  },
+  "pilotTabOpen": "New",
+  "@pilotTabOpen": {
+    "description": "«Пилот» section."
+  },
+  "pilotTabResolved": "Resolved",
+  "@pilotTabResolved": {
+    "description": "«Пилот» section."
+  },
+  "pilotTabErrors": "Crashes",
+  "@pilotTabErrors": {
+    "description": "«Пилот» section."
+  },
+  "pilotTabWeekly": "By week",
+  "@pilotTabWeekly": {
+    "description": "«Пилот» section."
+  },
+  "pilotOpenEmpty": "No new reports",
+  "@pilotOpenEmpty": {
+    "description": "«Пилот» section."
+  },
+  "pilotResolvedEmpty": "Nothing resolved yet",
+  "@pilotResolvedEmpty": {
+    "description": "«Пилот» section."
+  },
+  "pilotGuest": "guest",
+  "@pilotGuest": {
+    "description": "«Пилот» section."
+  },
+  "pilotFromScreen": "from {screen}",
+  "@pilotFromScreen": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "screen": {
+        "type": "String"
+      }
+    }
+  },
+  "pilotOpenPerson": "Person",
+  "@pilotOpenPerson": {
+    "description": "«Пилот» section."
+  },
+  "pilotResolve": "Resolved",
+  "@pilotResolve": {
+    "description": "«Пилот» section."
+  },
+  "pilotReopen": "Back to new",
+  "@pilotReopen": {
+    "description": "«Пилот» section."
+  },
+  "pilotShowShot": "Show the screenshot",
+  "@pilotShowShot": {
+    "description": "«Пилот» section."
+  },
+  "pilotErrorsEmpty": "No crashes in the last 7 days",
+  "@pilotErrorsEmpty": {
+    "description": "«Пилот» section."
+  },
+  "pilotErrorsIntro": "The last 7 days, the same error grouped, most frequent first. Records are kept for 90 days.",
+  "@pilotErrorsIntro": {
+    "description": "«Пилот» section."
+  },
+  "pilotErrorInstalls": "{count, plural, =1{on 1 phone} other{on {count} phones}}",
+  "@pilotErrorInstalls": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pilotErrorLast": "last {when}",
+  "@pilotErrorLast": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "pilotWeeklyEmpty": "No data yet",
+  "@pilotWeeklyEmpty": {
+    "description": "«Пилот» section."
+  },
+  "pilotWeeklyIntro": "The anonymous counter: phones (installs), no names. Week is Monday to Sunday, Kazakhstan time.",
+  "@pilotWeeklyIntro": {
+    "description": "«Пилот» section."
+  },
+  "pilotWeekOf": "Week of {date}",
+  "@pilotWeekOf": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pilotWeekActive": "Opened the app: {active} · recorded a training: {trained}",
+  "@pilotWeekActive": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "trained": {
+        "type": "int"
+      }
+    }
+  },
+  "pilotTopScreens": "Most opened screens",
+  "@pilotTopScreens": {
+    "description": "«Пилот» section."
+  },
+  "pilotScreenLine": "{installs} phones, {views} views",
+  "@pilotScreenLine": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "installs": {
+        "type": "int"
+      },
+      "views": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -12,6 +12,7 @@ import 'app/app.dart';
 import 'data/console_repository.dart';
 import 'data/operator_repository.dart';
 import 'data/participant_lists_repository.dart';
+import 'data/pilot_repository.dart';
 import 'data/setup_repository.dart';
 import 'data/supabase_operator_repository.dart';
 import 'data/unconfigured_operator_repository.dart';
@@ -75,6 +76,9 @@ Future<void> main() async {
           setupRepositoryProvider.overrideWithValue(
             SupabaseSetupRepository(Supabase.instance.client, onError: log),
           ),
+          pilotRepositoryProvider.overrideWithValue(
+            SupabasePilotRepository(Supabase.instance.client, onError: log),
+          ),
           consoleRepositoryProvider.overrideWithValue(
             SupabaseConsoleRepository(Supabase.instance.client, onError: log),
           ),
@@ -90,6 +94,9 @@ Future<void> main() async {
           ),
           setupRepositoryProvider.overrideWithValue(
             const UnconfiguredSetupRepository(),
+          ),
+          pilotRepositoryProvider.overrideWithValue(
+            const UnconfiguredPilotRepository(),
           ),
           consoleRepositoryProvider.overrideWithValue(
             const UnconfiguredConsoleRepository(),

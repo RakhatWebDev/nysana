@@ -557,5 +557,18 @@
   "judgeMatchDraw": "Тең",
   "judgeLeagueMatches": "{count, plural, other{Лиганың {count} матчы}}",
   "judgeEndN": "{n}-серия",
-  "judgeCompleteHintLeague": "Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз."
+  "judgeCompleteHintLeague": "Барлық сериялар енгізілді. Кестеге кіруі үшін матчты аяқтаңыз.",
+  "reportOpen": "Мәселе туралы хабарлау",
+  "reportTitle": "Мәселе туралы хабарлау",
+  "reportHint": "Не дұрыс болмағанын бірер сөзбен жаз. Әр хабарды оқимыз.",
+  "reportTextLabel": "Не болды",
+  "reportShotAdd": "Экран суретін тіркеу",
+  "reportShotRemove": "Суретті алып тастау",
+  "reportShotNotImage": "Бұл сурет емес: экран суретін таңда",
+  "reportShotTooBig": "Сурет тым үлкен: басқасын таңда",
+  "reportAutoAttached": "Қолданба нұсқасы, телефон моделі және сен келген экран өздігінен тіркеледі.",
+  "reportSend": "Жіберу",
+  "reportSent": "Рақмет! Хабар жіберілді",
+  "reportQueued": "Сақталды: интернет пайда болғанда жіберіледі",
+  "reportUnavailable": "Бұл нұсқа серверге қосылмаған — хабар жіберу мүмкін емес"
 }

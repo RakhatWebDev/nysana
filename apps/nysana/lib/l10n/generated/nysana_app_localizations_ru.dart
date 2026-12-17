@@ -1957,4 +1957,46 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   @override
   String get judgeCompleteHintLeague =>
       'Все подходы введены. Завершите матч, чтобы он вошёл в таблицу.';
+
+  @override
+  String get reportOpen => 'Сообщить о проблеме';
+
+  @override
+  String get reportTitle => 'Сообщить о проблеме';
+
+  @override
+  String get reportHint =>
+      'Напиши в паре слов, что пошло не так. Мы читаем каждое сообщение.';
+
+  @override
+  String get reportTextLabel => 'Что случилось';
+
+  @override
+  String get reportShotAdd => 'Приложить снимок экрана';
+
+  @override
+  String get reportShotRemove => 'Убрать снимок';
+
+  @override
+  String get reportShotNotImage => 'Это не картинка: выбери снимок экрана';
+
+  @override
+  String get reportShotTooBig => 'Снимок слишком большой: выбери другой';
+
+  @override
+  String get reportAutoAttached =>
+      'Версия приложения, модель телефона и экран, с которого ты пришёл, приложатся сами.';
+
+  @override
+  String get reportSend => 'Отправить';
+
+  @override
+  String get reportSent => 'Спасибо! Сообщение отправлено';
+
+  @override
+  String get reportQueued => 'Сохранено: уйдёт, когда появится интернет';
+
+  @override
+  String get reportUnavailable =>
+      'Эта сборка не подключена к серверу — сообщение не отправить';
 }

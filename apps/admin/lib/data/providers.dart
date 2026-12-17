@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../shared/preferences.dart';
 import 'operator_repository.dart';
 import 'operator_types.dart';
+import 'pilot_repository.dart';
 import 'participant_list_types.dart';
 import 'console_repository.dart';
 import 'console_types.dart';
@@ -67,7 +68,11 @@ void invalidateOperatorData(WidgetRef ref) {
     ..invalidate(tournamentSetupProvider)
     ..invalidate(consoleTournamentsProvider)
     ..invalidate(consoleCompetitionProvider)
-    ..invalidate(consoleQueueProvider);
+    ..invalidate(consoleQueueProvider)
+    ..invalidate(pilotReportsProvider)
+    ..invalidate(pilotErrorsProvider)
+    ..invalidate(pilotWeeklyProvider)
+    ..invalidate(pilotOpenCountProvider);
 }
 
 /// Tournaments whose console the signed-in person may open (T22 part 2).
