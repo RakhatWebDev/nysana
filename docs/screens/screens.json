@@ -1,7 +1,7 @@
 {
   "title": "Карта экранов Nysana",
   "app": "Приложение лучника (apps/nysana)",
-  "updated": "2026-12-15",
+  "updated": "2026-12-17",
   "how": "Скриншоты сняты с веб-сборки на локальной базе с тестовыми лучниками (телефон 390×844, русский). Пунктир — экрана ещё нет, он есть в роадмапе. PR, который добавляет или меняет экран, обновляет этот файл и скриншот.",
   "lanes": [
     {"id": "profile", "name": "Вход и профиль"},
@@ -64,7 +64,8 @@
     {"id": "drill", "lane": "match", "col": 8, "title": "Упражнение", "route": "/training/drills/:id", "status": "built", "shot": "m_drill_run"},
 
     {"id": "myclub", "lane": "club", "col": 1, "title": "Мой клуб", "route": "/training/club", "status": "built", "shot": "m_myclub", "note": "Создать клуб или вступить по коду (листы)."},
-    {"id": "club", "lane": "club", "col": 2, "title": "Клуб", "route": "/training/club/:id", "status": "built", "shot": "m_club", "note": "Состав, роли, соревнования и результаты клуба."},
+    {"id": "club", "lane": "club", "col": 2, "title": "Клуб", "route": "/training/club/:id", "status": "built", "shot": "m_club", "note": "Расписание и ближайшие тренировки, состав, роли, соревнования и результаты клуба."},
+    {"id": "club_schedule", "lane": "club", "col": 3, "row": 2, "title": "Тренировка в расписании", "kind": "sheet", "status": "built", "shot": "club_schedule", "note": "Руководитель или ведущий: дни, время, место; телефон напомнит за час."},
     {"id": "club_invite", "lane": "club", "col": 3, "title": "Пригласить: QR и код", "kind": "sheet", "status": "built", "shot": "club_invite"},
     {"id": "club_requests", "lane": "club", "col": 3, "row": 1, "title": "Заявки в клуб", "kind": "state", "status": "built", "shot": "club_requests"},
     {"id": "clubjoin", "lane": "club", "col": 4, "row": 1, "title": "Вступление в клуб", "route": "/club/join/:code", "status": "built", "shot": "g_clubjoin", "note": "По QR; нужен Nysana ID."},
@@ -105,7 +106,8 @@
     ["training", "progress"], ["progress", "goal"], ["training", "journal"], ["journal", "session_done"], ["journal", "drill"], ["training", "signin"],
     ["session", "arrow_plot"], ["progress", "grouping"], ["session", "end_photo"], ["block_sheet", "my_bow"], ["my_bow", "bow_compare"],
     ["block_sheet", "match_setup", "Матч"], ["match_setup", "match"], ["match", "match_end"], ["match_end", "reflect"], ["training", "routine"], ["routine", "timer"], ["training", "drills"], ["drills", "drill"],
-    ["training", "myclub"], ["myclub", "club"], ["myclub", "signin"], ["club", "club_invite"], ["club", "club_requests"], ["club_invite", "clubjoin", "QR"], ["clubjoin", "signin"], ["clubjoin", "find_self"],
+    ["training", "myclub"], ["myclub", "club"], ["myclub", "signin"], ["club", "club_invite"],
+    ["club", "club_schedule"], ["club", "club_requests"], ["club_invite", "clubjoin", "QR"], ["clubjoin", "signin"], ["clubjoin", "find_self"],
     ["club", "comp_setup"], ["comp_setup", "comp"], ["comp", "comp_score"], ["comp", "comp_shootoff"], ["comp", "comp_finished"], ["club", "comp_result"], ["comp_finished", "member_copy"], ["club", "club_news"],
     ["league", "league_table"], ["league_table", "league_tour"], ["league_tour", "league_judge_list"], ["league_judge_list", "league_judge_match"], ["league_judge_match", "league_console", "таблица"],
     ["club", "coach_students"], ["coach_students", "coach_student"], ["coach_student", "coach_task"], ["coach_task", "my_tasks"],

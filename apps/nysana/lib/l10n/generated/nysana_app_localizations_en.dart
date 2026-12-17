@@ -1945,4 +1945,84 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   @override
   String get judgeCompleteHintLeague =>
       'All ends are in. Finish the match so it counts in the table.';
+
+  @override
+  String get clubSchedule => 'Schedule';
+
+  @override
+  String get clubScheduleEmpty => 'No trainings scheduled yet';
+
+  @override
+  String get clubScheduleAdd => 'Add a training';
+
+  @override
+  String get clubScheduleEditTitle => 'Club training';
+
+  @override
+  String get clubScheduleDays => 'Days';
+
+  @override
+  String get clubScheduleTime => 'Time, e.g. 19:00';
+
+  @override
+  String get clubSchedulePlace => 'Place';
+
+  @override
+  String get clubScheduleNote => 'Note, e.g. Zhamby 30 m';
+
+  @override
+  String get clubScheduleSave => 'Save';
+
+  @override
+  String get clubScheduleDelete => 'Delete';
+
+  @override
+  String get clubScheduleInvalid => 'Pick the days and a time such as 19:00';
+
+  @override
+  String get clubScheduleHint => 'Members\' phones remind an hour before';
+
+  @override
+  String get clubScheduleNext => 'Coming up';
+
+  @override
+  String get clubScheduleCancelled => 'cancelled';
+
+  @override
+  String get clubScheduleCancelDay => 'Cancel this training';
+
+  @override
+  String get clubScheduleRestoreDay => 'Bring this training back';
+
+  @override
+  String get clubErrorNotLead =>
+      'Only the head or a leader of the club changes the schedule';
+
+  @override
+  String get clubReminderChannel => 'Club trainings';
+
+  @override
+  String clubReminderTitle(String club) {
+    return 'Club training · $club';
+  }
+
+  @override
+  String clubReminderToday(String time) {
+    return 'Today at $time';
+  }
+
+  @override
+  String clubReminderTomorrow(String time) {
+    return 'Tomorrow at $time';
+  }
+
+  @override
+  String get settingsReminders => 'Reminders';
+
+  @override
+  String get settingsClubReminders => 'Club trainings';
+
+  @override
+  String get settingsClubRemindersHint =>
+      'An hour before a club training starts';
 }

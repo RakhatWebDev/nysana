@@ -3450,6 +3450,150 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'All ends are in. Finish the match so it counts in the table.'**
   String get judgeCompleteHintLeague;
+
+  /// Club schedule and reminders: Schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get clubSchedule;
+
+  /// Club schedule and reminders: No trainings scheduled yet
+  ///
+  /// In en, this message translates to:
+  /// **'No trainings scheduled yet'**
+  String get clubScheduleEmpty;
+
+  /// Club schedule and reminders: Add a training
+  ///
+  /// In en, this message translates to:
+  /// **'Add a training'**
+  String get clubScheduleAdd;
+
+  /// Club schedule and reminders: Club training
+  ///
+  /// In en, this message translates to:
+  /// **'Club training'**
+  String get clubScheduleEditTitle;
+
+  /// Club schedule and reminders: Days
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get clubScheduleDays;
+
+  /// Club schedule and reminders: Time, e.g. 19:00
+  ///
+  /// In en, this message translates to:
+  /// **'Time, e.g. 19:00'**
+  String get clubScheduleTime;
+
+  /// Club schedule and reminders: Place
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get clubSchedulePlace;
+
+  /// Club schedule and reminders: Note, e.g. Zhamby 30 m
+  ///
+  /// In en, this message translates to:
+  /// **'Note, e.g. Zhamby 30 m'**
+  String get clubScheduleNote;
+
+  /// Club schedule and reminders: Save
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get clubScheduleSave;
+
+  /// Club schedule and reminders: Delete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get clubScheduleDelete;
+
+  /// Club schedule and reminders: Pick the days and a time such as 19:00
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the days and a time such as 19:00'**
+  String get clubScheduleInvalid;
+
+  /// Club schedule and reminders: Members' phones remind an hour before
+  ///
+  /// In en, this message translates to:
+  /// **'Members\' phones remind an hour before'**
+  String get clubScheduleHint;
+
+  /// Club schedule and reminders: Coming up
+  ///
+  /// In en, this message translates to:
+  /// **'Coming up'**
+  String get clubScheduleNext;
+
+  /// Club schedule and reminders: cancelled
+  ///
+  /// In en, this message translates to:
+  /// **'cancelled'**
+  String get clubScheduleCancelled;
+
+  /// Club schedule and reminders: Cancel this training
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this training'**
+  String get clubScheduleCancelDay;
+
+  /// Club schedule and reminders: Bring this training back
+  ///
+  /// In en, this message translates to:
+  /// **'Bring this training back'**
+  String get clubScheduleRestoreDay;
+
+  /// Club schedule and reminders: Only the head or a leader of the club changes the schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Only the head or a leader of the club changes the schedule'**
+  String get clubErrorNotLead;
+
+  /// Club schedule and reminders: Club trainings
+  ///
+  /// In en, this message translates to:
+  /// **'Club trainings'**
+  String get clubReminderChannel;
+
+  /// Club schedule and reminders: Club training · {club}
+  ///
+  /// In en, this message translates to:
+  /// **'Club training · {club}'**
+  String clubReminderTitle(String club);
+
+  /// Club schedule and reminders: Today at {time}
+  ///
+  /// In en, this message translates to:
+  /// **'Today at {time}'**
+  String clubReminderToday(String time);
+
+  /// Club schedule and reminders: Tomorrow at {time}
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow at {time}'**
+  String clubReminderTomorrow(String time);
+
+  /// Club schedule and reminders: Reminders
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get settingsReminders;
+
+  /// Club schedule and reminders: Club trainings
+  ///
+  /// In en, this message translates to:
+  /// **'Club trainings'**
+  String get settingsClubReminders;
+
+  /// Club schedule and reminders: An hour before a club training starts
+  ///
+  /// In en, this message translates to:
+  /// **'An hour before a club training starts'**
+  String get settingsClubRemindersHint;
 }
 
 class _NysanaAppLocalizationsDelegate

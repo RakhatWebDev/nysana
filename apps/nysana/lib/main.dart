@@ -17,6 +17,7 @@ import 'features/training/club/club_providers.dart';
 import 'features/training/training_providers.dart';
 import 'shared/config.dart';
 import 'shared/judge_work.dart';
+import 'shared/local_reminders.dart';
 import 'shared/preferences.dart';
 
 Future<void> main() async {
@@ -123,6 +124,10 @@ Future<void> main() async {
           clubRepositoryProvider.overrideWithValue(
             ClubRpcRepository.supabase(Supabase.instance.client),
           ),
+        // Club training reminders: the phone's own notifications (Android;
+        // the web shows the schedule only).
+        if (!kIsWeb)
+          reminderSchedulerProvider.overrideWithValue(LocalReminderScheduler()),
         // The training diary is sent to the same server (T14, T15); a
         // build without server settings keeps it on the phone.
         if (config.isConfigured)

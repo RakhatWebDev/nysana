@@ -3,14 +3,10 @@ import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../shared/club_calendar.dart';
 import '../../../shared/preferences.dart';
 
-/// Clubs on the server. A build without server settings and widget tests
-/// override it; unset, every call fails as offline.
-final clubRepositoryProvider = Provider<ClubRepository>(
-  (ref) => const UnconfiguredClubRepository(),
-  name: 'clubRepositoryProvider',
-);
+export '../../../shared/club_calendar.dart' show clubRepositoryProvider;
 
 final class _Prefs implements KeyValue {
   _Prefs(this._prefs);
@@ -78,3 +74,21 @@ final clubCompetitionProvider = FutureProvider.autoDispose
       (ref, compId) => ref.watch(clubRepositoryProvider).competition(compId),
       name: 'clubCompetitionProvider',
     );
+
+/// A club's recurring trainings: from the server, or (offline) the saved
+/// rows of this club from the person's schedules.
+final clubScheduleProvider = FutureProvider.autoDispose
+    .family<List<ClubTraining>, String>((ref, clubId) async {
+      try {
+        return await ref.watch(clubRepositoryProvider).schedule(clubId);
+      } on ClubError catch (e) {
+        final saved = e == ClubError.network
+            ? ref.read(scheduleCacheProvider).load()
+            : null;
+        if (saved == null) rethrow;
+        return [
+          for (final t in saved)
+            if (t.clubId == clubId) t,
+        ];
+      }
+    }, name: 'clubScheduleProvider');
