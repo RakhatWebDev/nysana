@@ -1394,6 +1394,41 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get compBronze => '3-орын үшін матч';
 
   @override
+  String get compFinalFormat => 'Финал';
+
+  @override
+  String get compLadder => 'Баспалдақ';
+
+  @override
+  String get compLadderSetupHint =>
+      'Іріктеудің үздіктері төменнен жоғары көтеріледі: соңғысы соңғының алдындағымен атады, жеңімпаз келесісімен, солай бірінші нөмірге дейін. Соңғы матч — финал.';
+
+  @override
+  String compLadderSize(int n) {
+    return 'Баспалдақта орын: $n';
+  }
+
+  @override
+  String get compLadderNeedThree => 'Баспалдаққа кемінде үш қатысушы керек';
+
+  @override
+  String compLadderCutLine(int n) {
+    return 'Сызық: $n баспалдаққа өтеді';
+  }
+
+  @override
+  String get compBuildLadder => 'Баспалдақ құру';
+
+  @override
+  String get compLadderHint =>
+      'Жоғарыда бірінші нөмірмен финал, төменде бірінші саты';
+
+  @override
+  String compLadderSeed(int n) {
+    return '№$n';
+  }
+
+  @override
   String get compStart => 'Бастау';
 
   @override

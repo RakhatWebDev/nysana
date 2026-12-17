@@ -40,6 +40,8 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
   int _ends = trainingTargets.first.ends;
   int _arrows = trainingTargets.first.arrowsPerEnd;
   BracketSize? _bracket;
+  bool _ladder = false;
+  int? _ladderSize;
   bool _bronze = true;
   bool _busy = false;
 
@@ -75,6 +77,12 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
       ).showSnackBar(SnackBar(content: Text(l10n.compNeedTwo)));
       return;
     }
+    if (_ladder && entrants.length < ladderMin) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.compLadderNeedThree)));
+      return;
+    }
     setState(() => _busy = true);
     try {
       final diary = await ref.read(trainingDiaryProvider.future);
@@ -87,6 +95,8 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
           arrows: _arrows,
           bracket: _bracket ?? suggestBracket(entrants.length),
           bronze: _bronze,
+          finalFormat: _ladder ? FinalFormat.ladder : FinalFormat.bracket,
+          ladderSize: _ladder ? _ladderSizeFor(entrants.length) : null,
           entrants: entrants,
         ),
       );
@@ -100,6 +110,12 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Мест в лесенке: выбранное, но не больше участников.
+  int _ladderSizeFor(int entrants) {
+    final max = entrants.clamp(ladderMin, ladderMax);
+    return (_ladderSize ?? suggestLadder(entrants)).clamp(ladderMin, max);
   }
 
   @override
@@ -236,7 +252,7 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
             'comp-arrows',
             (v) => setState(() => _arrows = v),
           ),
-          label(l10n.compBracket),
+          label(l10n.compFinalFormat),
           Wrap(
             spacing: NysanaSpacing.sm,
             children: [
@@ -244,24 +260,50 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
                 ChoiceChip(
                   key: ValueKey('comp-bracket-${b.slots}'),
                   label: Text(bracketName(b)),
-                  selected: bracket == b,
-                  onSelected: (_) => setState(() => _bracket = b),
+                  selected: !_ladder && bracket == b,
+                  onSelected: (_) => setState(() {
+                    _bracket = b;
+                    _ladder = false;
+                  }),
                 ),
+              ChoiceChip(
+                key: const ValueKey('comp-ladder'),
+                avatar: const Icon(Icons.stairs_outlined, size: 18),
+                label: Text(l10n.compLadder),
+                selected: _ladder,
+                onSelected: (_) => setState(() => _ladder = true),
+              ),
             ],
           ),
           const SizedBox(height: NysanaSpacing.sm),
-          Text(
-            l10n.compBracketHint(entrants.length, bracketName(suggested)),
-            key: const ValueKey('comp-bracket-hint'),
-            style: theme.textTheme.bodySmall,
-          ),
-          SwitchListTile(
-            key: const ValueKey('comp-bronze'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.compBronze),
-            value: _bronze,
-            onChanged: (v) => setState(() => _bronze = v),
-          ),
+          if (_ladder) ...[
+            Text(
+              l10n.compLadderSetupHint,
+              key: const ValueKey('comp-ladder-setup-hint'),
+              style: theme.textTheme.bodySmall,
+            ),
+            stepper(
+              l10n.compLadderSize(_ladderSizeFor(entrants.length)),
+              _ladderSizeFor(entrants.length),
+              ladderMin,
+              entrants.length.clamp(ladderMin, ladderMax),
+              'comp-ladder-size',
+              (v) => setState(() => _ladderSize = v),
+            ),
+          ] else ...[
+            Text(
+              l10n.compBracketHint(entrants.length, bracketName(suggested)),
+              key: const ValueKey('comp-bracket-hint'),
+              style: theme.textTheme.bodySmall,
+            ),
+            SwitchListTile(
+              key: const ValueKey('comp-bronze'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.compBronze),
+              value: _bronze,
+              onChanged: (v) => setState(() => _bronze = v),
+            ),
+          ],
           const SizedBox(height: NysanaSpacing.lg),
           NysanaButton(
             key: const ValueKey('comp-start'),
