@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'data/lessons_repository.dart';
 import 'data/open_round_repository.dart';
 import 'data/console_repository.dart';
 import 'data/operator_repository.dart';
@@ -82,6 +83,12 @@ Future<void> main() async {
           ),
           openRoundAdminRepositoryProvider.overrideWithValue(
             SupabaseOpenRoundAdminRepository(
+              Supabase.instance.client,
+              onError: log,
+            ),
+          ),
+          lessonsAdminRepositoryProvider.overrideWithValue(
+            SupabaseLessonsAdminRepository(
               Supabase.instance.client,
               onError: log,
             ),

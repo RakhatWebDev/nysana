@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/lessons/lessons_screen.dart';
 import '../features/lists/import_screen.dart';
 import '../features/lists/list_screen.dart';
 import '../features/lists/lists_screen.dart';
@@ -78,6 +79,8 @@ GoRouter createRouter({String initialLocation = '/requests'}) => GoRouter(
             tab: PilotTab.fromQuery(state.uri.queryParameters['tab']),
           ),
         ),
+        // «Уроки»: video lessons of the app.
+        GoRoute(path: '/lessons', builder: (_, _) => const LessonsScreen()),
         GoRoute(
           path: '/lists',
           builder: (_, _) => const ListsScreen(),
