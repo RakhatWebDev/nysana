@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/competitions_repository.dart';
 import 'data/models.dart';
+import 'data/records.dart';
 
 /// The app's [CompetitionsRepository]. Throws until the app overrides it
 /// (`SupabaseCompetitionsRepository`, or
@@ -54,3 +55,44 @@ final publicTrophiesProvider = FutureProvider.autoDispose
           ref.watch(competitionsRepositoryProvider).publicTrophies(nysanaNo),
       name: 'publicTrophiesProvider',
     );
+
+/// Country records (`/records`). Read afresh each time the screen opens.
+final countryRecordsProvider = FutureProvider.autoDispose<CountryRecords>(
+  (ref) => ref.watch(competitionsRepositoryProvider).countryRecords(),
+  name: 'countryRecordsProvider',
+);
+
+/// Entries of a tournament (by id) whose person holds a country record:
+/// the badge in its tables.
+final tournamentRecordHoldersProvider = FutureProvider.autoDispose
+    .family<List<RecordHolderEntry>, String>(
+      (ref, tournamentId) => ref
+          .watch(competitionsRepositoryProvider)
+          .tournamentRecordHolders(tournamentId),
+      name: 'tournamentRecordHoldersProvider',
+    );
+
+/// Country records held now by the signed-in person (`null`) or a managed
+/// profile.
+final recordTitlesProvider = FutureProvider.autoDispose
+    .family<List<RecordTitle>, String?>(
+      (ref, personId) => ref
+          .watch(competitionsRepositoryProvider)
+          .recordTitles(personId: personId),
+      name: 'recordTitlesProvider',
+    );
+
+/// The same on the public page of a Nysana ID number.
+final publicRecordTitlesProvider = FutureProvider.autoDispose
+    .family<List<RecordTitle>, int>(
+      (ref, nysanaNo) => ref
+          .watch(competitionsRepositoryProvider)
+          .publicRecordTitles(nysanaNo),
+      name: 'publicRecordTitlesProvider',
+    );
+
+/// The signed-in person's best official qualification per category.
+final officialBestsProvider = FutureProvider.autoDispose<List<OfficialBest>>(
+  (ref) => ref.watch(competitionsRepositoryProvider).officialBests(),
+  name: 'officialBestsProvider',
+);

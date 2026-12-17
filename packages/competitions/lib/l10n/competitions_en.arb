@@ -396,5 +396,92 @@
         "type": "int"
       }
     }
+  },
+  "recordsTitle": "Kazakhstan records",
+  "@recordsTitle": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsIntro": "Best qualification results of major tournaments. Men and women and every target are kept apart.",
+  "@recordsIntro": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsMen": "Men",
+  "@recordsMen": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsWomen": "Women",
+  "@recordsWomen": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsNone": "No record yet",
+  "@recordsNone": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsEmpty": "No records yet. They appear after the first major tournament.",
+  "@recordsEmpty": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsOutOf": "{total} of {max}",
+  "@recordsOutOf": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    },
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsMax": "out of {max}",
+  "@recordsMax": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    },
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsHistory": "Record history",
+  "@recordsHistory": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsEqualled": "equalled the record",
+  "@recordsEqualled": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsHeld": "{days, plural, one{stood {days} day} other{stood {days} days}}",
+  "@recordsHeld": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    },
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsStanding": "{days, plural, one{standing for {days} day} other{standing for {days} days}}",
+  "@recordsStanding": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    },
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsHolderTitle": "Kazakhstan record holder",
+  "@recordsHolderTitle": {
+    "description": "Records (country records, record holder title)."
+  },
+  "recordsTitleLine": "{category}, {result}",
+  "@recordsTitleLine": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    },
+    "description": "Records (country records, record holder title)."
   }
 }

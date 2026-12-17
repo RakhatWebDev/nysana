@@ -76,5 +76,19 @@
   "competitionsTour": "Тур {no}",
   "competitionsTarget": "Мишень {no}",
   "competitionsLeaguePoints": "{points} очк.",
-  "competitionsLeagueLine": "Подходы {sets} · попадания {hits} · В-Н-П {wins}-{draws}-{losses}"
+  "competitionsLeagueLine": "Подходы {sets} · попадания {hits} · В-Н-П {wins}-{draws}-{losses}",
+  "recordsTitle": "Рекорды Казахстана",
+  "recordsIntro": "Лучшие результаты квалификации больших турниров. Отдельно мужчины и женщины и каждая мишень.",
+  "recordsMen": "Мужчины",
+  "recordsWomen": "Женщины",
+  "recordsNone": "Рекорда пока нет",
+  "recordsEmpty": "Рекордов пока нет. Они появятся после первого большого турнира.",
+  "recordsOutOf": "{total} из {max}",
+  "recordsMax": "из {max}",
+  "recordsHistory": "История рекорда",
+  "recordsEqualled": "повторил рекорд",
+  "recordsHeld": "{days, plural, one{продержался {days} день} few{продержался {days} дня} many{продержался {days} дней} other{продержался {days} дня}}",
+  "recordsStanding": "{days, plural, one{держится {days} день} few{держится {days} дня} many{держится {days} дней} other{держится {days} дня}}",
+  "recordsHolderTitle": "Рекордсмен Казахстана",
+  "recordsTitleLine": "{category}, {result}"
 }

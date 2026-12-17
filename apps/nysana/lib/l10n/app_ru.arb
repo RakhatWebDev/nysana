@@ -802,5 +802,19 @@
   "clubEventReminderTitle": "{title} · {club}",
   "homeEventToday": "Сегодня {time} · {title}",
   "homeEventTomorrow": "Завтра {time} · {title}",
-  "homeEventOn": "{when} · {title}"
+  "homeEventOn": "{when} · {title}",
+  "recordsSexMen": "Мужчины",
+  "recordsSexWomen": "Женщины",
+  "recordsOutOf": "{total} из {max}",
+  "recordsHistoryTitle": "История рекорда",
+  "recordsEqualledShort": "повторил",
+  "clubRecordsTitle": "Рекорды клуба",
+  "clubRecordsEmpty": "Рекордов клуба пока нет. Они появятся после завершённой доски или соревнования на стандартном раунде (Жамбы 5×5 на 30 м, Қалқан 7×9 на 50 м…).",
+  "clubRecordHolder": "Рекордсмен клуба",
+  "personalRecordsTitle": "Личные рекорды",
+  "personalRecordsHint": "Твой лучший стандартный раунд на каждой мишени: Жамбы 5×5 на 30 м, Қалқан 7×9 на 50 м, Пута 7×9 на 70 м, Орта Азия 9×7 на 40 м.",
+  "personalRecordsEmpty": "Отстреляй полный стандартный раунд — здесь появится твой рекорд.",
+  "recordTrustSelf": "записал сам",
+  "recordTrustClub": "записано в клубе",
+  "recordTrustOfficial": "официальный турнир"
 }

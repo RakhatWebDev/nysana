@@ -12,6 +12,7 @@ import 'match.dart';
 import 'model.dart';
 import 'photos.dart';
 import 'progress.dart';
+import 'records.dart';
 import 'routine.dart';
 import 'store.dart';
 import 'targets.dart';
@@ -643,6 +644,10 @@ final class TrainingDiary {
       filter: filter,
     );
   }
+
+  /// Личные рекорды по мишеням каталога (`records.dart`).
+  Future<List<PersonalRecord>> personalRecords() async =>
+      computePersonalRecords([for (final s in await sessions()) s.view]);
 
   /// Недельная сводка недели, в которую попадает [at] (по умолчанию —
   /// сейчас).

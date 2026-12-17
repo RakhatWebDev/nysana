@@ -1,5 +1,6 @@
 import '../data/competitions_repository.dart';
 import '../data/models.dart';
+import '../data/records.dart';
 
 /// An in-memory [CompetitionsRepository]. Set [error] to make every read
 /// fail with it; [reads] counts `tournament` reads (to check refreshes).
@@ -9,6 +10,10 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
     this.own = const [],
     this.wards = const {},
     this.trophiesOf = const {},
+    this.records = CountryRecords.empty,
+    this.recordHolders = const {},
+    this.titlesOf = const {},
+    this.bestsOf = const {},
   }) : data = {for (final t in tournaments) t.tournament.slug: t};
 
   /// By slug; tests may replace an entry between reads.
@@ -24,6 +29,19 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   /// What [trophies] and [publicTrophies] return: by person id, `''` for
   /// the signed-in person, `'#<number>'` for a public page.
   Map<String, List<Trophy>> trophiesOf;
+
+  /// What [countryRecords] returns.
+  CountryRecords records;
+
+  /// What [tournamentRecordHolders] returns, by tournament id.
+  Map<String, List<RecordHolderEntry>> recordHolders;
+
+  /// What [recordTitles] and [publicRecordTitles] return, keyed like
+  /// [trophiesOf].
+  Map<String, List<RecordTitle>> titlesOf;
+
+  /// What [officialBests] returns, by person id (`''` — signed-in person).
+  Map<String, List<OfficialBest>> bestsOf;
   CompetitionsException? error;
   int reads = 0;
 
@@ -58,5 +76,37 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   Future<List<Trophy>> publicTrophies(int nysanaNo) async {
     if (error != null) throw error!;
     return trophiesOf['#$nysanaNo'] ?? const [];
+  }
+
+  @override
+  Future<CountryRecords> countryRecords() async {
+    if (error != null) throw error!;
+    return records;
+  }
+
+  @override
+  Future<List<RecordHolderEntry>> tournamentRecordHolders(
+    String tournamentId,
+  ) async {
+    if (error != null) throw error!;
+    return recordHolders[tournamentId] ?? const [];
+  }
+
+  @override
+  Future<List<RecordTitle>> recordTitles({String? personId}) async {
+    if (error != null) throw error!;
+    return titlesOf[personId ?? ''] ?? const [];
+  }
+
+  @override
+  Future<List<RecordTitle>> publicRecordTitles(int nysanaNo) async {
+    if (error != null) throw error!;
+    return titlesOf['#$nysanaNo'] ?? const [];
+  }
+
+  @override
+  Future<List<OfficialBest>> officialBests({String? personId}) async {
+    if (error != null) throw error!;
+    return bestsOf[personId ?? ''] ?? const [];
   }
 }
