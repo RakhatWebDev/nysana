@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(13);
+select plan(14);
 
 -- «Мой лук» (20261228000100, T26): луки, наборы стрел, журнал настройки,
 -- лук и набор у блока — через training_push/training_pull.
@@ -115,9 +115,17 @@ insert into public.training_block (id, owner_id, session_id, position, kind, pur
   values (pg_temp.w('cb'), pg_temp.w('a'), pg_temp.w('cs'), 1, 'ends', 'work', 'jamby', 30,
           'hits', 5, 5, pg_temp.w('comp'), '2026-12-16T12:00:00Z', 0);
 
+create function pg_temp.copy_block(p_extra jsonb) returns jsonb language sql as $$
+  select to_jsonb(b) - 'owner_id' - 'server_seq' - 'server_updated_at'
+         || jsonb_build_object('bow_id', pg_temp.w('bow'), 'arrow_set_id', pg_temp.w('set'),
+                               'client_updated_at', '2026-12-17T07:00:00Z') || p_extra
+    from public.training_block b where b.id = pg_temp.w('cb')
+$$;
 select is(pg_temp.reasons(pg_temp.push('a', jsonb_build_object('blocks', jsonb_build_array(
-    pg_temp.block('cb', 'cs', pg_temp.w('bow'), pg_temp.w('set'), '2026-12-17T07:00:00Z')
-      || jsonb_build_object('distance_m', 70))))),
+    pg_temp.copy_block('{"distance_m": 70}'))))),
+  '{training_read_only}'::text[], 'the copy''s block refuses any other change');
+select is(pg_temp.reasons(pg_temp.push('a', jsonb_build_object('blocks', jsonb_build_array(
+    pg_temp.copy_block('{}'))))),
   '{}'::text[], 'the copy''s block takes a bow and set');
 select is((select array[bow_id::text, arrow_set_id::text, distance_m::text]
              from public.training_block where id = pg_temp.w('cb')),

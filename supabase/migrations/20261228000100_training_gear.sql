@@ -261,8 +261,16 @@ begin
                       where b.id = v_id::uuid and b.owner_id = v_owner
                         and b.origin_comp_id is not null) then
             -- Блок копии клубного соревнования: участник ставит только своё
-            -- снаряжение.
-            if v_row ->> 'deleted_at' is not null then
+            -- снаряжение; любая другая правка — только чтение.
+            if v_row ->> 'deleted_at' is not null or exists (
+                 select 1 from public.training_block b
+                  where b.id = v_id::uuid and b.owner_id = v_owner
+                    and (to_jsonb(jsonb_populate_record(b, v_row))
+                           - array['bow_id', 'arrow_set_id', 'client_updated_at',
+                                   'server_seq', 'server_updated_at', 'owner_id'])
+                        is distinct from
+                        (to_jsonb(b) - array['bow_id', 'arrow_set_id', 'client_updated_at',
+                                             'server_seq', 'server_updated_at', 'owner_id'])) then
               raise exception 'training_read_only' using errcode = 'P0001';
             end if;
             update public.training_block t
