@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
@@ -5,6 +7,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../l10n/generated/nysana_app_localizations.dart';
+import '../shared/club_reminder_sync.dart';
 import '../shared/pilot.dart';
 import '../shared/preferences.dart';
 import '../features/profile/claim_screen.dart';
@@ -30,12 +33,16 @@ class NysanaApp extends ConsumerWidget {
       locale: ref.watch(appLocaleProvider),
       // A session ended elsewhere, a failed Google return: one SnackBar.
       // A claim code waiting through a sign-in that left the page.
-      // The pilot's screen counter follows the router (anonymous).
+      // The pilot's screen counter follows the router (anonymous). Club
+      // training reminders follow the club schedules (a tap opens the club).
       builder: (context, child) => PilotObserver(
         router: router,
         telemetry: ref.watch(pilotProvider),
         child: IdNoticeListener(
-          child: PendingClaimCodeRedirect(router: router, child: child!),
+          child: ClubReminderSync(
+            onOpen: (path) => unawaited(router.push<void>(path)),
+            child: PendingClaimCodeRedirect(router: router, child: child!),
+          ),
         ),
       ),
       supportedLocales: NysanaAppLocalizations.supportedLocales,

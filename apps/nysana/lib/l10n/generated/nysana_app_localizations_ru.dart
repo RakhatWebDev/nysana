@@ -2130,4 +2130,84 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get trainingBoardCopy => 'Общая доска';
+
+  @override
+  String get clubSchedule => 'Расписание';
+
+  @override
+  String get clubScheduleEmpty => 'Расписания пока нет';
+
+  @override
+  String get clubScheduleAdd => 'Добавить тренировку';
+
+  @override
+  String get clubScheduleEditTitle => 'Тренировка клуба';
+
+  @override
+  String get clubScheduleDays => 'Дни';
+
+  @override
+  String get clubScheduleTime => 'Время, например 19:00';
+
+  @override
+  String get clubSchedulePlace => 'Место';
+
+  @override
+  String get clubScheduleNote => 'Подпись, например «Жамбы 30 м»';
+
+  @override
+  String get clubScheduleSave => 'Сохранить';
+
+  @override
+  String get clubScheduleDelete => 'Удалить';
+
+  @override
+  String get clubScheduleInvalid =>
+      'Выберите дни и укажите время, например 19:00';
+
+  @override
+  String get clubScheduleHint => 'Телефоны членов клуба напомнят за час';
+
+  @override
+  String get clubScheduleNext => 'Ближайшие';
+
+  @override
+  String get clubScheduleCancelled => 'отменена';
+
+  @override
+  String get clubScheduleCancelDay => 'Отменить эту тренировку';
+
+  @override
+  String get clubScheduleRestoreDay => 'Вернуть тренировку';
+
+  @override
+  String get clubErrorNotLead =>
+      'Расписание меняет руководитель или ведущий клуба';
+
+  @override
+  String get clubReminderChannel => 'Тренировки клуба';
+
+  @override
+  String clubReminderTitle(String club) {
+    return 'Тренировка клуба · $club';
+  }
+
+  @override
+  String clubReminderToday(String time) {
+    return 'Сегодня в $time';
+  }
+
+  @override
+  String clubReminderTomorrow(String time) {
+    return 'Завтра в $time';
+  }
+
+  @override
+  String get settingsReminders => 'Напоминания';
+
+  @override
+  String get settingsClubReminders => 'Тренировки клуба';
+
+  @override
+  String get settingsClubRemindersHint => 'За час до начала тренировки клуба';
 }

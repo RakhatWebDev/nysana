@@ -238,6 +238,121 @@ final class FakeClubRepository implements ClubRepository {
     }
     throw ClubError.notFound;
   }
+
+  final _schedules = <String, List<ClubTraining>>{};
+
+  void _requireLead(_Club c) {
+    final r = c.members[me]?.roles ?? const {};
+    if (c.members[me]?.status != MemberStatus.active ||
+        !(r.contains(ClubRole.head) || r.contains(ClubRole.leader))) {
+      throw ClubError.notLead;
+    }
+  }
+
+  /// A schedule row of club [clubId] for [schedule] and [mySchedules].
+  void seedSchedule(ClubTraining t) => (_schedules[t.clubId] ??= []).add(t);
+
+  @override
+  Future<List<ClubTraining>> schedule(String clubId) async {
+    _guard();
+    final c = _club(clubId);
+    if (c.members[me]?.status != MemberStatus.active) throw ClubError.notFound;
+    return [...?_schedules[clubId]];
+  }
+
+  @override
+  Future<List<ClubTraining>> mySchedules() async {
+    _guard();
+    return [
+      for (final MapEntry(:key, :value) in _schedules.entries)
+        if (_clubs[key]?.members[me]?.status == MemberStatus.active)
+          for (final t in value)
+            ClubTraining(
+              id: t.id,
+              clubId: t.clubId,
+              clubName: _clubs[key]!.name,
+              weekdays: t.weekdays,
+              hour: t.hour,
+              minute: t.minute,
+              place: t.place,
+              note: t.note,
+              skips: t.skips,
+            ),
+    ];
+  }
+
+  @override
+  Future<String> saveSchedule(
+    String clubId, {
+    required Set<int> weekdays,
+    required String time,
+    String? id,
+    String place = '',
+    String note = '',
+  }) async {
+    _guard();
+    calls.add(
+      'saveSchedule(${id ?? 'new'}, ${[...weekdays.toList()..sort()]}, $time)',
+    );
+    final c = _club(clubId);
+    _requireLead(c);
+    if (weekdays.isEmpty) throw ClubError.invalid;
+    final parts = time.split(':');
+    final list = _schedules[clubId] ??= [];
+    final old = list.indexWhere((t) => t.id == id);
+    final row = ClubTraining(
+      id: id ?? 'sch${_next++}',
+      clubId: clubId,
+      weekdays: weekdays,
+      hour: int.parse(parts[0]),
+      minute: int.parse(parts[1]),
+      place: place.trim(),
+      note: note.trim(),
+      skips: old >= 0 ? list[old].skips : const {},
+    );
+    if (old >= 0) {
+      list[old] = row;
+    } else {
+      if (id != null) throw ClubError.notFound;
+      list.add(row);
+    }
+    return row.id;
+  }
+
+  @override
+  Future<void> deleteSchedule(String clubId, String id) async {
+    _guard();
+    calls.add('deleteSchedule($id)');
+    _requireLead(_club(clubId));
+    _schedules[clubId]?.removeWhere((t) => t.id == id);
+  }
+
+  @override
+  Future<void> skipDay(
+    String clubId,
+    String id,
+    DateTime day, {
+    required bool skip,
+  }) async {
+    _guard();
+    calls.add('skipDay($id, ${day.month}-${day.day}, $skip)');
+    _requireLead(_club(clubId));
+    final list = _schedules[clubId] ?? (throw ClubError.notFound);
+    final i = list.indexWhere((t) => t.id == id);
+    if (i < 0) throw ClubError.notFound;
+    final t = list[i];
+    final d = dayOf(day);
+    list[i] = ClubTraining(
+      id: t.id,
+      clubId: t.clubId,
+      weekdays: t.weekdays,
+      hour: t.hour,
+      minute: t.minute,
+      place: t.place,
+      note: t.note,
+      skips: skip ? {...t.skips, d} : ({...t.skips}..remove(d)),
+    );
+  }
 }
 
 final class _Club {

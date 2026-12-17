@@ -14,6 +14,7 @@ import '../training_providers.dart';
 import '../training_text.dart';
 import 'club_comp_result_screen.dart';
 import 'club_providers.dart';
+import 'club_schedule_section.dart';
 import 'club_text.dart';
 
 /// One club (`/training/club/:id`, T32): the roster, the head's requests,
@@ -41,107 +42,123 @@ class ClubScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(club?.name ?? l10n.clubMine)),
       body: switch (roster) {
-        AsyncData(value: (:final members, :final offline)) => ListView(
-          padding: const EdgeInsets.all(NysanaSpacing.lg),
-          children: [
-            if (offline)
-              Padding(
-                padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-                child: Text(
-                  l10n.clubOffline,
-                  key: const ValueKey('club-offline'),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            if (club != null) Text(club.city, style: theme.textTheme.bodySmall),
-            if (club?.joinCode case final code?) ...[
-              const SizedBox(height: NysanaSpacing.md),
-              NysanaButton(
-                key: const ValueKey('club-invite'),
-                label: l10n.clubInvite,
-                icon: Icons.qr_code_2,
-                onPressed: () => _invite(context, ref, code),
-              ),
-            ],
-            if (isHead &&
-                members.any((m) => m.status == MemberStatus.pending)) ...[
-              const SizedBox(height: NysanaSpacing.lg),
-              Text(l10n.clubRequests, style: theme.textTheme.titleMedium),
-              for (final m in members)
-                if (m.status == MemberStatus.pending)
-                  ListTile(
-                    key: ValueKey('club-request-${m.userId}'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(m.label),
-                    subtitle: Text(m.nysanaNo),
-                    trailing: Wrap(
-                      spacing: NysanaSpacing.sm,
-                      children: [
-                        TextButton(
-                          key: ValueKey('club-decline-${m.userId}'),
-                          onPressed: () => _act(
-                            context,
-                            ref,
-                            (r) => r.decide(clubId, m.userId, accept: false),
-                          ),
-                          child: Text(l10n.clubDecline),
-                        ),
-                        FilledButton(
-                          key: ValueKey('club-accept-${m.userId}'),
-                          onPressed: () => _act(
-                            context,
-                            ref,
-                            (r) => r.decide(clubId, m.userId, accept: true),
-                          ),
-                          child: Text(l10n.clubAccept),
-                        ),
-                      ],
+        // Every row built at once (the club is small): the roster stays
+        // findable below the schedule.
+        AsyncData(value: (:final members, :final offline)) =>
+          SingleChildScrollView(
+            padding: const EdgeInsets.all(NysanaSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (offline)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
+                    child: Text(
+                      l10n.clubOffline,
+                      key: const ValueKey('club-offline'),
+                      style: theme.textTheme.bodySmall,
                     ),
                   ),
-            ],
-            if (club != null && club.status == MemberStatus.active) ...[
-              const SizedBox(height: NysanaSpacing.lg),
-              _ClubBoards(clubId: clubId),
-            ],
-            if (club?.canLead ?? false) ...[
-              const SizedBox(height: NysanaSpacing.lg),
-              _ClubComps(clubId: clubId),
-            ],
-            if (!offline && club != null && club.status == MemberStatus.active)
-              _ClubResults(clubId: clubId),
-            const SizedBox(height: NysanaSpacing.lg),
-            Text(l10n.clubRoster, style: theme.textTheme.titleMedium),
-            for (final m in members)
-              if (m.status == MemberStatus.active)
-                ListTile(
-                  key: ValueKey('club-member-${m.userId}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(m.label),
-                  subtitle: Text(
-                    [
-                      m.nysanaNo,
-                      for (final r in ClubRole.values)
-                        if (m.roles.contains(r)) clubRoleText(l10n, r),
-                    ].join(' · '),
+                if (club != null)
+                  Text(club.city, style: theme.textTheme.bodySmall),
+                if (club?.joinCode case final code?) ...[
+                  const SizedBox(height: NysanaSpacing.md),
+                  NysanaButton(
+                    key: const ValueKey('club-invite'),
+                    label: l10n.clubInvite,
+                    icon: Icons.qr_code_2,
+                    onPressed: () => _invite(context, ref, code),
                   ),
-                  onTap: isHead && m.userId != me && !offline
-                      ? () => _memberSheet(context, ref, m)
-                      : null,
-                ),
-            if (!isHead && club != null && !offline) ...[
-              const SizedBox(height: NysanaSpacing.lg),
-              NysanaButton(
-                key: const ValueKey('club-leave'),
-                label: l10n.clubLeave,
-                variant: NysanaButtonVariant.text,
-                onPressed: () async {
-                  final ok = await _act(context, ref, (r) => r.leave(clubId));
-                  if (ok && context.mounted) context.go('/training/club');
-                },
-              ),
-            ],
-          ],
-        ),
+                ],
+                if (isHead &&
+                    members.any((m) => m.status == MemberStatus.pending)) ...[
+                  const SizedBox(height: NysanaSpacing.lg),
+                  Text(l10n.clubRequests, style: theme.textTheme.titleMedium),
+                  for (final m in members)
+                    if (m.status == MemberStatus.pending)
+                      ListTile(
+                        key: ValueKey('club-request-${m.userId}'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(m.label),
+                        subtitle: Text(m.nysanaNo),
+                        trailing: Wrap(
+                          spacing: NysanaSpacing.sm,
+                          children: [
+                            TextButton(
+                              key: ValueKey('club-decline-${m.userId}'),
+                              onPressed: () => _act(
+                                context,
+                                ref,
+                                (r) =>
+                                    r.decide(clubId, m.userId, accept: false),
+                              ),
+                              child: Text(l10n.clubDecline),
+                            ),
+                            FilledButton(
+                              key: ValueKey('club-accept-${m.userId}'),
+                              onPressed: () => _act(
+                                context,
+                                ref,
+                                (r) => r.decide(clubId, m.userId, accept: true),
+                              ),
+                              child: Text(l10n.clubAccept),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+                if (club != null && club.status == MemberStatus.active)
+                  ClubScheduleSection(clubId: clubId, canEdit: club.canLead),
+                if (club != null && club.status == MemberStatus.active) ...[
+                  const SizedBox(height: NysanaSpacing.lg),
+                  _ClubBoards(clubId: clubId),
+                ],
+                if (club?.canLead ?? false) ...[
+                  const SizedBox(height: NysanaSpacing.lg),
+                  _ClubComps(clubId: clubId),
+                ],
+                if (!offline &&
+                    club != null &&
+                    club.status == MemberStatus.active)
+                  _ClubResults(clubId: clubId),
+                const SizedBox(height: NysanaSpacing.lg),
+                Text(l10n.clubRoster, style: theme.textTheme.titleMedium),
+                for (final m in members)
+                  if (m.status == MemberStatus.active)
+                    ListTile(
+                      key: ValueKey('club-member-${m.userId}'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(m.label),
+                      subtitle: Text(
+                        [
+                          m.nysanaNo,
+                          for (final r in ClubRole.values)
+                            if (m.roles.contains(r)) clubRoleText(l10n, r),
+                        ].join(' · '),
+                      ),
+                      onTap: isHead && m.userId != me && !offline
+                          ? () => _memberSheet(context, ref, m)
+                          : null,
+                    ),
+                if (!isHead && club != null && !offline) ...[
+                  const SizedBox(height: NysanaSpacing.lg),
+                  NysanaButton(
+                    key: const ValueKey('club-leave'),
+                    label: l10n.clubLeave,
+                    variant: NysanaButtonVariant.text,
+                    onPressed: () async {
+                      final ok = await _act(
+                        context,
+                        ref,
+                        (r) => r.leave(clubId),
+                      );
+                      if (ok && context.mounted) context.go('/training/club');
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
         AsyncError(:final error) => Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,

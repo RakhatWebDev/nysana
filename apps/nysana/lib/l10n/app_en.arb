@@ -2715,5 +2715,116 @@
   "trainingBoardCopy": "Shared board",
   "@trainingBoardCopy": {
     "description": "Shared board (pilot prep): Shared board"
+  },
+  "clubSchedule": "Schedule",
+  "@clubSchedule": {
+    "description": "Club schedule and reminders: Schedule"
+  },
+  "clubScheduleEmpty": "No trainings scheduled yet",
+  "@clubScheduleEmpty": {
+    "description": "Club schedule and reminders: No trainings scheduled yet"
+  },
+  "clubScheduleAdd": "Add a training",
+  "@clubScheduleAdd": {
+    "description": "Club schedule and reminders: Add a training"
+  },
+  "clubScheduleEditTitle": "Club training",
+  "@clubScheduleEditTitle": {
+    "description": "Club schedule and reminders: Club training"
+  },
+  "clubScheduleDays": "Days",
+  "@clubScheduleDays": {
+    "description": "Club schedule and reminders: Days"
+  },
+  "clubScheduleTime": "Time, e.g. 19:00",
+  "@clubScheduleTime": {
+    "description": "Club schedule and reminders: Time, e.g. 19:00"
+  },
+  "clubSchedulePlace": "Place",
+  "@clubSchedulePlace": {
+    "description": "Club schedule and reminders: Place"
+  },
+  "clubScheduleNote": "Note, e.g. Zhamby 30 m",
+  "@clubScheduleNote": {
+    "description": "Club schedule and reminders: Note, e.g. Zhamby 30 m"
+  },
+  "clubScheduleSave": "Save",
+  "@clubScheduleSave": {
+    "description": "Club schedule and reminders: Save"
+  },
+  "clubScheduleDelete": "Delete",
+  "@clubScheduleDelete": {
+    "description": "Club schedule and reminders: Delete"
+  },
+  "clubScheduleInvalid": "Pick the days and a time such as 19:00",
+  "@clubScheduleInvalid": {
+    "description": "Club schedule and reminders: Pick the days and a time such as 19:00"
+  },
+  "clubScheduleHint": "Members' phones remind an hour before",
+  "@clubScheduleHint": {
+    "description": "Club schedule and reminders: Members' phones remind an hour before"
+  },
+  "clubScheduleNext": "Coming up",
+  "@clubScheduleNext": {
+    "description": "Club schedule and reminders: Coming up"
+  },
+  "clubScheduleCancelled": "cancelled",
+  "@clubScheduleCancelled": {
+    "description": "Club schedule and reminders: cancelled"
+  },
+  "clubScheduleCancelDay": "Cancel this training",
+  "@clubScheduleCancelDay": {
+    "description": "Club schedule and reminders: Cancel this training"
+  },
+  "clubScheduleRestoreDay": "Bring this training back",
+  "@clubScheduleRestoreDay": {
+    "description": "Club schedule and reminders: Bring this training back"
+  },
+  "clubErrorNotLead": "Only the head or a leader of the club changes the schedule",
+  "@clubErrorNotLead": {
+    "description": "Club schedule and reminders: Only the head or a leader of the club changes the schedule"
+  },
+  "clubReminderChannel": "Club trainings",
+  "@clubReminderChannel": {
+    "description": "Club schedule and reminders: Club trainings"
+  },
+  "clubReminderTitle": "Club training · {club}",
+  "@clubReminderTitle": {
+    "description": "Club schedule and reminders: Club training · {club}",
+    "placeholders": {
+      "club": {
+        "type": "String"
+      }
+    }
+  },
+  "clubReminderToday": "Today at {time}",
+  "@clubReminderToday": {
+    "description": "Club schedule and reminders: Today at {time}",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "clubReminderTomorrow": "Tomorrow at {time}",
+  "@clubReminderTomorrow": {
+    "description": "Club schedule and reminders: Tomorrow at {time}",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsReminders": "Reminders",
+  "@settingsReminders": {
+    "description": "Club schedule and reminders: Reminders"
+  },
+  "settingsClubReminders": "Club trainings",
+  "@settingsClubReminders": {
+    "description": "Club schedule and reminders: Club trainings"
+  },
+  "settingsClubRemindersHint": "An hour before a club training starts",
+  "@settingsClubRemindersHint": {
+    "description": "Club schedule and reminders: An hour before a club training starts"
   }
 }
