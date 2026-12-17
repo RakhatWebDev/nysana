@@ -6,6 +6,7 @@
 import defaults from './config.mjs';
 import { SLUG_RE, UUID_RE, loadSummary, loadTournament } from './data.mjs';
 import { pickLanguage } from './i18n.mjs';
+import { MATCH_ID_RE, OVERLAY_JS, OVERLAY_REFRESH_S, buildOverlay, renderOverlayPage } from './overlay.mjs';
 import {
   SHARE_JS,
   esc,
@@ -26,6 +27,10 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/// The scoreboard plate may be framed by nothing either, but its live
+/// script reads the page again (connect-src).
+const OVERLAY_CSP = CSP.replace("img-src 'self'", "img-src 'self'; connect-src 'self'");
+
 /// Seconds a rendered page may be served from the edge cache: short while
 /// the tournament runs, longer once it is over.
 export const CACHE_LIVE = 30;
@@ -38,12 +43,12 @@ export function configOf(env) {
   };
 }
 
-function html(body, status, maxAge) {
+function html(body, status, maxAge, csp = CSP) {
   return new Response(body, {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': CSP,
+      'Content-Security-Policy': csp,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Cache-Control': maxAge > 0 ? `public, max-age=${maxAge}` : 'no-store',
@@ -95,6 +100,41 @@ async function tournamentPage(request, url, slug, env, deps) {
   return res;
 }
 
+/// /o/<slug>/<matchId>: the scoreboard plate for OBS and editing (T53).
+async function overlayPage(request, url, slug, matchId, env, deps) {
+  const lang = pickLanguage(url.searchParams.get('lang'), request.headers.get('Accept-Language'));
+  const rawRound = url.searchParams.get('round');
+  const upTo = rawRound != null && /^\d{1,2}$/.test(rawRound) ? Number(rawRound) : null;
+  const green = url.searchParams.get('bg') === 'green';
+  const page = (overlay, status, maxAge, refresh = false) =>
+    html(renderOverlayPage({ overlay, lang, green, refresh }), status, maxAge, OVERLAY_CSP);
+  const config = configOf(env);
+  if (!config.apiUrl || !config.anonKey) return page(null, 503, 0);
+
+  const q = new URLSearchParams({ lang });
+  if (upTo != null) q.set('round', String(upTo));
+  if (green) q.set('bg', 'green');
+  const cache = deps.cache;
+  const cacheKey = new Request(`${url.origin}/o/${encodeURIComponent(slug)}/${matchId}?${q}`);
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+  let data;
+  try {
+    data = await loadTournament({ ...config, fetchImpl: deps.fetch }, slug);
+  } catch (e) {
+    deps.log?.(e);
+    return page(null, 502, 0);
+  }
+  const overlay = data ? buildOverlay(data, matchId, lang, upTo) : null;
+  if (!overlay) return page(null, 404, 60);
+  const live = data.tournament.status === 'running' && upTo == null;
+  const res = page(overlay, 200, live ? OVERLAY_REFRESH_S : CACHE_DONE, live);
+  if (cache) deps.waitUntil(cache.put(cacheKey, res.clone()));
+  return res;
+}
+
 async function appPageWithPreview(request, url, slug, env, deps) {
   const page = await env.ASSETS.fetch(request);
   const type = page.headers.get('Content-Type') ?? '';
@@ -140,6 +180,29 @@ export async function handle(request, env, deps) {
         'X-Content-Type-Options': 'nosniff',
       },
     });
+  }
+  if (isRead && path === '/o/overlay.js') {
+    return new Response(OVERLAY_JS, {
+      headers: {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+  const o = /^\/o\/([^/]+)\/([^/]+)\/?$/.exec(path);
+  if (isRead && o) {
+    let slug;
+    try {
+      slug = decodeURIComponent(o[1]).toLowerCase();
+    } catch {
+      slug = '';
+    }
+    if (!SLUG_RE.test(slug) || !MATCH_ID_RE.test(o[2])) {
+      const lang = pickLanguage(url.searchParams.get('lang'), null);
+      return html(renderOverlayPage({ overlay: null, lang }), 404, 60, OVERLAY_CSP);
+    }
+    return overlayPage(request, url, slug, o[2], env, deps);
   }
   if (isRead && (path === '/t' || path === '/t/')) {
     return Response.redirect(`${url.origin}/tournaments`, 302);

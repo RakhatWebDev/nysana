@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:archive/archive.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,9 +21,10 @@ const _defaultPublicUrl = 'https://nysana-live.pages.dev';
 /// Languages of the ready video titles.
 const videoLanguages = ['kk', 'ru'];
 
-/// «Медиа» of one tournament (media helper, step 1): the moments with
-/// their times for the mobilographer, as a list to copy or a CSV, and a
-/// ready YouTube title and description for every listed match.
+/// «Медиа» of one tournament: the moments with their times for the
+/// mobilographer, as a list to copy or a CSV, and a ready YouTube title and
+/// description for every listed match (step 1); the scoreboard plates of
+/// the matches for the edit and the OBS link (step 2).
 class MediaTab extends ConsumerStatefulWidget {
   const MediaTab({super.key, required this.tournamentId});
 
@@ -35,6 +38,15 @@ class _MediaTabState extends ConsumerState<MediaTab> {
   /// The day shown; null — every day.
   DateTime? _day;
   bool _perfect = false;
+
+  /// Plates of every match, not only from the semifinals on.
+  bool _allMatches = false;
+
+  /// Language of the plates.
+  String _plateLang = videoLanguages.first;
+
+  /// The match whose plates are being drawn.
+  String? _drawing;
 
   void _reload() => ref.invalidate(mediaDataProvider(widget.tournamentId));
 
@@ -152,8 +164,176 @@ class _MediaTabState extends ConsumerState<MediaTab> {
           EmptyState(icon: Icons.movie_outlined, title: l10n.mediaNoMoments)
         else
           for (final m in shown) _tile(context, c, data, media.feed, m, lang),
+        const SizedBox(height: NysanaSpacing.lg),
+        ..._plates(context, data, media.feed.slug, lang),
       ],
     );
+  }
+
+  /// «Табло для монтажа и OBS»: from the semifinals on (the show matches),
+  /// or every match.
+  List<Widget> _plates(
+    BuildContext context,
+    TournamentData data,
+    String slug,
+    String lang,
+  ) {
+    final l10n = AdminLocalizations.of(context);
+    final c = lookupNysanaCompetitionsLocalizations(Locale(lang));
+    final roundsOf = <String, int>{};
+    for (final m in data.matches) {
+      if (m.kind == BracketKind.main && m.round > (roundsOf[m.stageId] ?? 0)) {
+        roundsOf[m.stageId] = m.round;
+      }
+    }
+    final stageComp = {for (final s in data.stages) s.id: s.competitionId};
+    final programs = [for (final p in data.programs) p.competitionId];
+    final matches =
+        [
+          for (final m in data.matches)
+            if (m.entry1 != null &&
+                m.entry2 != null &&
+                m.status != MatchStatus.voided &&
+                (_allMatches ||
+                    m.kind == BracketKind.third ||
+                    m.round >= (roundsOf[m.stageId] ?? 0) - 1))
+              m,
+        ]..sort((a, b) {
+          final pa = programs.indexOf(stageComp[a.stageId] ?? '');
+          final pb = programs.indexOf(stageComp[b.stageId] ?? '');
+          if (pa != pb) return pa.compareTo(pb);
+          if (a.round != b.round) return b.round.compareTo(a.round);
+          if (a.kind != b.kind) return a.kind == BracketKind.main ? -1 : 1;
+          return a.position.compareTo(b.position);
+        });
+    return [
+      Text(l10n.mediaPlates, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: NysanaSpacing.xs),
+      Text(l10n.mediaPlatesIntro),
+      const SizedBox(height: NysanaSpacing.sm),
+      Wrap(
+        spacing: NysanaSpacing.sm,
+        runSpacing: NysanaSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final l in videoLanguages)
+            ChoiceChip(
+              key: Key('plate-lang-$l'),
+              label: Text(l10n.mediaLanguage(l)),
+              selected: _plateLang == l,
+              onSelected: (_) => setState(() => _plateLang = l),
+            ),
+          FilterChip(
+            key: const Key('plate-all'),
+            label: Text(l10n.mediaPlatesAll),
+            selected: _allMatches,
+            onSelected: (v) => setState(() => _allMatches = v),
+          ),
+        ],
+      ),
+      const SizedBox(height: NysanaSpacing.sm),
+      if (matches.isEmpty)
+        Text(l10n.mediaPlatesNone)
+      else
+        for (final m in matches) _plateTile(context, c, data, slug, m, lang),
+    ];
+  }
+
+  Widget _plateTile(
+    BuildContext context,
+    NysanaCompetitionsLocalizations c,
+    TournamentData data,
+    String slug,
+    BracketMatch m,
+    String lang,
+  ) {
+    final l10n = AdminLocalizations.of(context);
+    final stage = data.stages.where((s) => s.id == m.stageId).firstOrNull;
+    final program = data.programs
+        .where((p) => p.competitionId == stage?.competitionId)
+        .firstOrNull;
+    final rounds = data.matches
+        .where((x) => x.stageId == m.stageId && x.kind == BracketKind.main)
+        .fold<int>(m.round, (r, x) => x.round > r ? x.round : r);
+    final where = [
+      if (program != null) program.label(lang),
+      roundText(c, roundLabel(kind: m.kind, round: m.round, rounds: rounds)),
+    ].join(' · ');
+    final score = roundsShot(m) == 0
+        ? ''
+        : ' · ${m.total1 ?? 0}:${m.total2 ?? 0}';
+    final drawing = _drawing == m.id;
+    return ListTile(
+      key: ValueKey('plate-${m.id}'),
+      title: Text(where),
+      subtitle: Text('${pairText(c, data, m, lang)}$score'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (drawing)
+            const Padding(
+              padding: EdgeInsets.all(NysanaSpacing.sm),
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            IconButton(
+              key: Key('plate-zip-${m.id}'),
+              tooltip: l10n.mediaPlatesDownload,
+              icon: const Icon(Icons.download),
+              onPressed: roundsShot(m) == 0 || _drawing != null
+                  ? null
+                  : () => _downloadPlates(data, slug, m),
+            ),
+          IconButton(
+            key: Key('plate-obs-${m.id}'),
+            tooltip: l10n.mediaPlatesObs,
+            icon: const Icon(Icons.cast),
+            onPressed: () => _copy(
+              context,
+              '${_publicBase()}/o/$slug/${m.id}?lang=$_plateLang',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One plate after each round shot, as a ZIP of transparent PNGs.
+  Future<void> _downloadPlates(
+    TournamentData data,
+    String slug,
+    BracketMatch m,
+  ) async {
+    final lang = _plateLang;
+    final c = lookupNysanaCompetitionsLocalizations(Locale(lang));
+    final files = ref.read(fileAccessProvider);
+    setState(() => _drawing = m.id);
+    try {
+      final archive = Archive();
+      for (var r = 1; r <= roundsShot(m); r++) {
+        final png = await renderScoreboardImage(
+          scoreboardPlateFor(c, data, m, r, lang),
+        );
+        archive.addFile(ArchiveFile('round-$r.png', png.length, png));
+      }
+      final zip = ZipEncoder().encode(archive)!;
+      files.save(
+        'scoreboard-$slug-${m.id}-$lang.zip',
+        Uint8List.fromList(zip),
+        mimeType: 'application/zip',
+      );
+    } finally {
+      if (mounted) setState(() => _drawing = null);
+    }
+  }
+
+  String _publicBase() {
+    final configured = ref.read(appConfigProvider).publicUrl;
+    final base = configured.isEmpty ? _defaultPublicUrl : configured;
+    return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
   }
 
   Widget _tile(
@@ -213,9 +393,7 @@ class _MediaTabState extends ConsumerState<MediaTab> {
     BracketMatch match,
   ) {
     final l10n = AdminLocalizations.of(context);
-    final configured = ref.read(appConfigProvider).publicUrl;
-    var base = configured.isEmpty ? _defaultPublicUrl : configured;
-    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+    final base = _publicBase();
     final texts = {
       for (final lang in videoLanguages)
         lang: videoTextFor(

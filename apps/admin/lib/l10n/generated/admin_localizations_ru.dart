@@ -1790,4 +1790,23 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get mediaCopied => 'Скопировано';
+
+  @override
+  String get mediaPlates => 'Табло для монтажа и OBS';
+
+  @override
+  String get mediaPlatesIntro =>
+      'Архив — картинки 1920×1080 с прозрачным фоном, по одной после каждого раунда: положи над видео в монтаже. Ссылка для OBS — то же табло вживую (источник «Браузер», 1920×1080).';
+
+  @override
+  String get mediaPlatesAll => 'Все матчи';
+
+  @override
+  String get mediaPlatesNone => 'Матчей с полуфинала пока нет';
+
+  @override
+  String get mediaPlatesDownload => 'Скачать табло (ZIP)';
+
+  @override
+  String get mediaPlatesObs => 'Скопировать ссылку для OBS';
 }

@@ -1789,4 +1789,23 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get mediaCopied => 'Көшірілді';
+
+  @override
+  String get mediaPlates => 'Монтаж бен OBS-қа арналған табло';
+
+  @override
+  String get mediaPlatesIntro =>
+      'Архивте әр раундтан кейінгі 1920×1080 мөлдір фонды суреттер бар: монтажда бейненің үстіне қойыңыз. OBS сілтемесі — сол табло тікелей эфирде («Браузер» көзі, 1920×1080).';
+
+  @override
+  String get mediaPlatesAll => 'Барлық сайыстар';
+
+  @override
+  String get mediaPlatesNone => 'Жартылай финалдан бастап сайыстар әлі жоқ';
+
+  @override
+  String get mediaPlatesDownload => 'Таблоны жүктеу (ZIP)';
+
+  @override
+  String get mediaPlatesObs => 'OBS сілтемесін көшіру';
 }

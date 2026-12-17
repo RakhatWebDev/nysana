@@ -3087,6 +3087,42 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Copied'**
   String get mediaCopied;
+
+  /// Tournament «Медиа» tab, scoreboard plates (T53).
+  ///
+  /// In en, this message translates to:
+  /// **'Scoreboard for editing and OBS'**
+  String get mediaPlates;
+
+  /// Tournament «Медиа» tab, scoreboard plates (T53).
+  ///
+  /// In en, this message translates to:
+  /// **'The archive has 1920×1080 pictures with a transparent background, one after each round: lay them over the video when editing. The OBS link is the same plate live (Browser source, 1920×1080).'**
+  String get mediaPlatesIntro;
+
+  /// Tournament «Медиа» tab, scoreboard plates (T53).
+  ///
+  /// In en, this message translates to:
+  /// **'All matches'**
+  String get mediaPlatesAll;
+
+  /// Tournament «Медиа» tab, scoreboard plates (T53).
+  ///
+  /// In en, this message translates to:
+  /// **'No matches from the semifinals yet'**
+  String get mediaPlatesNone;
+
+  /// Tournament «Медиа» tab, scoreboard plates (T53).
+  ///
+  /// In en, this message translates to:
+  /// **'Download plates (ZIP)'**
+  String get mediaPlatesDownload;
+
+  /// Tournament «Медиа» tab, scoreboard plates (T53).
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the OBS link'**
+  String get mediaPlatesObs;
 }
 
 class _AdminLocalizationsDelegate

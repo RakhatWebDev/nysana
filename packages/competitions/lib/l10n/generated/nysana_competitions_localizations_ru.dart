@@ -687,4 +687,7 @@ class NysanaCompetitionsLocalizationsRu
   @override
   String get competitionsVideoFooter =>
       'Nysana Live: турниры по традиционной стрельбе из лука, результаты и видео.';
+
+  @override
+  String get competitionsScoreboardShootoff => 'Победа в перестрелке';
 }

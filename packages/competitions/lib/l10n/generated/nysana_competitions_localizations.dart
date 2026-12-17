@@ -1128,6 +1128,12 @@ abstract class NysanaCompetitionsLocalizations {
   /// In en, this message translates to:
   /// **'Nysana Live: traditional archery tournaments, results and video.'**
   String get competitionsVideoFooter;
+
+  /// Under the scoreboard plate of a match won in a shoot-off.
+  ///
+  /// In en, this message translates to:
+  /// **'Won in a shoot-off'**
+  String get competitionsScoreboardShootoff;
 }
 
 class _NysanaCompetitionsLocalizationsDelegate
