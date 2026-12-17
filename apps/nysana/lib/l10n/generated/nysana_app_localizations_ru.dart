@@ -2692,6 +2692,151 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get coachErrorUnknown => 'Что-то пошло не так.';
 
   @override
+  String get clubEvents => 'События';
+
+  @override
+  String get clubEventsEmpty => 'Событий пока нет';
+
+  @override
+  String get clubEventAdd => 'Добавить событие';
+
+  @override
+  String get clubEventKindCamp => 'Сборы';
+
+  @override
+  String get clubEventKindTournament => 'Турнир';
+
+  @override
+  String get clubEventKindMeeting => 'Встреча';
+
+  @override
+  String get clubEventKindOther => 'Другое';
+
+  @override
+  String get clubEventName => 'Название';
+
+  @override
+  String get clubEventDate => 'Дата';
+
+  @override
+  String get clubEventPickDate => 'Выбрать дату';
+
+  @override
+  String get clubEventTime => 'Время, например 10:00';
+
+  @override
+  String get clubEventEndDate => 'Последний день (если несколько дней)';
+
+  @override
+  String get clubEventPlace => 'Место';
+
+  @override
+  String get clubEventNote => 'Подробности';
+
+  @override
+  String get clubEventPacking => 'Что взять — по пункту на строку';
+
+  @override
+  String get clubEventSave => 'Сохранить';
+
+  @override
+  String get clubEventInvalid => 'Нужны название, дата и время';
+
+  @override
+  String get clubEventCancelled => 'Отменено';
+
+  @override
+  String get clubEventGoing => 'Иду';
+
+  @override
+  String get clubEventNotGoing => 'Не иду';
+
+  @override
+  String clubEventCounts(int going, int notGoing) {
+    return 'Идут: $going · Не идут: $notGoing';
+  }
+
+  @override
+  String get clubEventPackingTitle => 'Что взять';
+
+  @override
+  String get clubEventPackingHint => 'Галочки видишь только ты.';
+
+  @override
+  String get clubEventPeople => 'Кто ответил';
+
+  @override
+  String get clubEventEdit => 'Изменить';
+
+  @override
+  String get clubEventCancel => 'Отменить событие';
+
+  @override
+  String get clubEventRestore => 'Вернуть событие';
+
+  @override
+  String get clubEventDelete => 'Удалить событие';
+
+  @override
+  String get clubEventStartComp => 'Начать соревнование';
+
+  @override
+  String get clubEventStartCompHint => 'Отмечены те, кто ответил «Иду».';
+
+  @override
+  String get clubEventNotFound => 'Событие не найдено';
+
+  @override
+  String get clubPosts => 'Объявления';
+
+  @override
+  String get clubPostsEmpty => 'Объявлений пока нет';
+
+  @override
+  String get clubPostAdd => 'Написать объявление';
+
+  @override
+  String get clubPostBody => 'Текст объявления';
+
+  @override
+  String get clubPostPin => 'Закрепить сверху';
+
+  @override
+  String get clubPostPinned => 'Закреплено';
+
+  @override
+  String get clubPostSave => 'Опубликовать';
+
+  @override
+  String get clubPostDelete => 'Удалить';
+
+  @override
+  String get clubNews => 'Есть новое';
+
+  @override
+  String get clubEventReminderChannel => 'События клуба';
+
+  @override
+  String clubEventReminderTitle(String title, String club) {
+    return '$title · $club';
+  }
+
+  @override
+  String homeEventToday(String time, String title) {
+    return 'Сегодня $time · $title';
+  }
+
+  @override
+  String homeEventTomorrow(String time, String title) {
+    return 'Завтра $time · $title';
+  }
+
+  @override
+  String homeEventOn(String when, String title) {
+    return '$when · $title';
+  }
+
+  @override
   String get recordsSexMen => 'Мужчины';
 
   @override

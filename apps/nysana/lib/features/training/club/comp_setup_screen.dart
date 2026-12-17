@@ -15,17 +15,25 @@ import 'club_providers.dart';
 /// the bracket (1/2 · 1/4 · 1/8, suggested by the headcount) and the match
 /// for 3rd place. Works offline from the cached roster.
 class CompSetupScreen extends ConsumerStatefulWidget {
-  const CompSetupScreen({required this.clubId, super.key});
+  const CompSetupScreen({required this.clubId, this.fromEvent, super.key});
 
   final String clubId;
+
+  /// A club tournament event (T39): only those who answered «Иду» start
+  /// ticked. Offline, or with no answers yet, everyone does.
+  final String? fromEvent;
 
   @override
   ConsumerState<CompSetupScreen> createState() => _CompSetupScreenState();
 }
 
 class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
-  /// Unticked members (everyone is ticked at first).
-  final _off = <String>{};
+  /// Members whose tick differs from the start (everyone, or those going
+  /// to [CompSetupScreen.fromEvent]).
+  final _flipped = <String>{};
+
+  bool _on(Set<String>? going, String userId) =>
+      (going == null || going.contains(userId)) != _flipped.contains(userId);
   final _guests = <String>[];
   final _guest = TextEditingController();
   String _target = trainingTargets.first.key;
@@ -99,13 +107,22 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
     final roster = ref.watch(clubRosterProvider(widget.clubId)).value;
+    final answers = widget.fromEvent == null
+        ? null
+        : ref.watch(eventPeopleProvider(widget.fromEvent!)).value;
+    final going = answers == null || !answers.any((p) => p.going)
+        ? null
+        : {
+            for (final p in answers)
+              if (p.going) p.userId,
+          };
     final members = [
       for (final m in roster?.members ?? const <ClubMember>[])
         if (m.status == MemberStatus.active) m,
     ];
     final entrants = [
       for (final m in members)
-        if (!_off.contains(m.userId))
+        if (_on(going, m.userId))
           CompEntrant(displayName: m.label, memberUserId: m.userId),
       for (final g in _guests) CompEntrant(displayName: g),
     ];
@@ -150,10 +167,12 @@ class _CompSetupScreenState extends ConsumerState<CompSetupScreen> {
             CheckboxListTile(
               key: ValueKey('comp-member-${m.userId}'),
               contentPadding: EdgeInsets.zero,
-              value: !_off.contains(m.userId),
+              value: _on(going, m.userId),
               title: Text(m.label),
-              onChanged: (v) => setState(
-                () => v == true ? _off.remove(m.userId) : _off.add(m.userId),
+              onChanged: (_) => setState(
+                () => _flipped.contains(m.userId)
+                    ? _flipped.remove(m.userId)
+                    : _flipped.add(m.userId),
               ),
             ),
           for (var i = 0; i < _guests.length; i++)

@@ -14,6 +14,7 @@ import '../../../shared/config.dart';
 import '../training_providers.dart';
 import '../training_text.dart';
 import 'club_comp_result_screen.dart';
+import 'club_events_section.dart';
 import 'club_providers.dart';
 import 'club_records.dart';
 import 'club_schedule_section.dart';
@@ -112,6 +113,8 @@ class ClubScreen extends ConsumerWidget {
                         ),
                       ),
                 ],
+                if (club != null && club.status == MemberStatus.active)
+                  ClubNewsSections(club: club),
                 if (club != null && club.status == MemberStatus.active)
                   ClubScheduleSection(clubId: clubId, canEdit: club.canLead),
                 if (club != null && club.status == MemberStatus.active) ...[

@@ -3530,6 +3530,226 @@
   "@coachErrorUnknown": {
     "description": "Coach (T21)."
   },
+  "clubEvents": "Events",
+  "@clubEvents": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventsEmpty": "No events yet",
+  "@clubEventsEmpty": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventAdd": "Add an event",
+  "@clubEventAdd": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventKindCamp": "Camp",
+  "@clubEventKindCamp": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventKindTournament": "Tournament",
+  "@clubEventKindTournament": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventKindMeeting": "Meeting",
+  "@clubEventKindMeeting": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventKindOther": "Other",
+  "@clubEventKindOther": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventName": "Title",
+  "@clubEventName": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventDate": "Date",
+  "@clubEventDate": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventPickDate": "Pick a date",
+  "@clubEventPickDate": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventTime": "Time, e.g. 10:00",
+  "@clubEventTime": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventEndDate": "Last day (for several days)",
+  "@clubEventEndDate": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventPlace": "Place",
+  "@clubEventPlace": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventNote": "Details",
+  "@clubEventNote": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventPacking": "What to bring, one item per line",
+  "@clubEventPacking": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventSave": "Save",
+  "@clubEventSave": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventInvalid": "A title, a date and a time are needed",
+  "@clubEventInvalid": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventCancelled": "Cancelled",
+  "@clubEventCancelled": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventGoing": "Going",
+  "@clubEventGoing": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventNotGoing": "Not going",
+  "@clubEventNotGoing": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventCounts": "Going: {going} · Not going: {notGoing}",
+  "@clubEventCounts": {
+    "description": "Club events and announcements (T39).",
+    "placeholders": {
+      "going": {
+        "type": "int"
+      },
+      "notGoing": {
+        "type": "int"
+      }
+    }
+  },
+  "clubEventPackingTitle": "What to bring",
+  "@clubEventPackingTitle": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventPackingHint": "Ticks stay on this phone.",
+  "@clubEventPackingHint": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventPeople": "Who answered",
+  "@clubEventPeople": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventEdit": "Change",
+  "@clubEventEdit": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventCancel": "Cancel the event",
+  "@clubEventCancel": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventRestore": "Bring the event back",
+  "@clubEventRestore": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventDelete": "Delete the event",
+  "@clubEventDelete": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventStartComp": "Start the competition",
+  "@clubEventStartComp": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventStartCompHint": "Those who answered «Going» are ticked.",
+  "@clubEventStartCompHint": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventNotFound": "The event is gone",
+  "@clubEventNotFound": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPosts": "Announcements",
+  "@clubPosts": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPostsEmpty": "No announcements yet",
+  "@clubPostsEmpty": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPostAdd": "Write an announcement",
+  "@clubPostAdd": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPostBody": "Announcement",
+  "@clubPostBody": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPostPin": "Pin on top",
+  "@clubPostPin": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPostPinned": "Pinned",
+  "@clubPostPinned": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPostSave": "Publish",
+  "@clubPostSave": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubPostDelete": "Delete",
+  "@clubPostDelete": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubNews": "Something new",
+  "@clubNews": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventReminderChannel": "Club events",
+  "@clubEventReminderChannel": {
+    "description": "Club events and announcements (T39)."
+  },
+  "clubEventReminderTitle": "{title} · {club}",
+  "@clubEventReminderTitle": {
+    "description": "Club events and announcements (T39).",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "club": {
+        "type": "String"
+      }
+    }
+  },
+  "homeEventToday": "Today {time} · {title}",
+  "@homeEventToday": {
+    "description": "Club events and announcements (T39).",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeEventTomorrow": "Tomorrow {time} · {title}",
+  "@homeEventTomorrow": {
+    "description": "Club events and announcements (T39).",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeEventOn": "{when} · {title}",
+  "@homeEventOn": {
+    "description": "Club events and announcements (T39).",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "recordsSexMen": "Men",
   "@recordsSexMen": {
     "description": "Records: club and personal records."

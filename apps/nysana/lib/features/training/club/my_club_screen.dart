@@ -6,6 +6,7 @@ import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../../l10n/generated/nysana_app_localizations.dart';
+import '../../../shared/club_calendar.dart' show clubsWithNewsProvider;
 import 'club_providers.dart';
 import 'club_text.dart';
 
@@ -82,6 +83,7 @@ class _ClubList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
+    final news = ref.watch(clubsWithNewsProvider).value ?? const {};
     return ListView(
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       children: [
@@ -116,6 +118,8 @@ class _ClubList extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  if (news.contains(c.id))
+                    NewsDot(key: ValueKey('club-news-${c.id}')),
                   if (c.status == MemberStatus.active)
                     const Icon(Icons.chevron_right),
                 ],
@@ -248,6 +252,25 @@ class _TwoFieldSheetState extends State<_TwoFieldSheet> {
               : null,
         ),
       ],
+    ),
+  );
+}
+
+/// A small dot: something new in the club since the last visit.
+class NewsDot extends StatelessWidget {
+  const NewsDot({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: NysanaAppLocalizations.of(context).clubNews,
+    child: Container(
+      width: 10,
+      height: 10,
+      margin: const EdgeInsets.symmetric(horizontal: NysanaSpacing.sm),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary,
+        shape: BoxShape.circle,
+      ),
     ),
   );
 }

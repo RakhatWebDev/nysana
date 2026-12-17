@@ -4656,6 +4656,276 @@ abstract class NysanaAppLocalizations {
   /// **'Something went wrong.'**
   String get coachErrorUnknown;
 
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Events'**
+  String get clubEvents;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'No events yet'**
+  String get clubEventsEmpty;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Add an event'**
+  String get clubEventAdd;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Camp'**
+  String get clubEventKindCamp;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Tournament'**
+  String get clubEventKindTournament;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting'**
+  String get clubEventKindMeeting;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get clubEventKindOther;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get clubEventName;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get clubEventDate;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a date'**
+  String get clubEventPickDate;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Time, e.g. 10:00'**
+  String get clubEventTime;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Last day (for several days)'**
+  String get clubEventEndDate;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get clubEventPlace;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get clubEventNote;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'What to bring, one item per line'**
+  String get clubEventPacking;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get clubEventSave;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'A title, a date and a time are needed'**
+  String get clubEventInvalid;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get clubEventCancelled;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Going'**
+  String get clubEventGoing;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Not going'**
+  String get clubEventNotGoing;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Going: {going} · Not going: {notGoing}'**
+  String clubEventCounts(int going, int notGoing);
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'What to bring'**
+  String get clubEventPackingTitle;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Ticks stay on this phone.'**
+  String get clubEventPackingHint;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Who answered'**
+  String get clubEventPeople;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get clubEventEdit;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the event'**
+  String get clubEventCancel;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the event back'**
+  String get clubEventRestore;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the event'**
+  String get clubEventDelete;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Start the competition'**
+  String get clubEventStartComp;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Those who answered «Going» are ticked.'**
+  String get clubEventStartCompHint;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'The event is gone'**
+  String get clubEventNotFound;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements'**
+  String get clubPosts;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'No announcements yet'**
+  String get clubPostsEmpty;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Write an announcement'**
+  String get clubPostAdd;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Announcement'**
+  String get clubPostBody;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Pin on top'**
+  String get clubPostPin;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get clubPostPinned;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get clubPostSave;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get clubPostDelete;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Something new'**
+  String get clubNews;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Club events'**
+  String get clubEventReminderChannel;
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'{title} · {club}'**
+  String clubEventReminderTitle(String title, String club);
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time} · {title}'**
+  String homeEventToday(String time, String title);
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow {time} · {title}'**
+  String homeEventTomorrow(String time, String title);
+
+  /// Club events and announcements (T39).
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · {title}'**
+  String homeEventOn(String when, String title);
+
   /// Records: club and personal records.
   ///
   /// In en, this message translates to:

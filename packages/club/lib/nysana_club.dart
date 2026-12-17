@@ -2,6 +2,7 @@
 /// (`20261219000100_club.sql`) and the offline roster cache.
 library;
 
+export 'src/club_events.dart';
 export 'src/club_models.dart';
 export 'src/club_records.dart';
 export 'src/club_repository.dart';

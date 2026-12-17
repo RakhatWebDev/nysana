@@ -2674,6 +2674,151 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get coachErrorUnknown => 'Something went wrong.';
 
   @override
+  String get clubEvents => 'Events';
+
+  @override
+  String get clubEventsEmpty => 'No events yet';
+
+  @override
+  String get clubEventAdd => 'Add an event';
+
+  @override
+  String get clubEventKindCamp => 'Camp';
+
+  @override
+  String get clubEventKindTournament => 'Tournament';
+
+  @override
+  String get clubEventKindMeeting => 'Meeting';
+
+  @override
+  String get clubEventKindOther => 'Other';
+
+  @override
+  String get clubEventName => 'Title';
+
+  @override
+  String get clubEventDate => 'Date';
+
+  @override
+  String get clubEventPickDate => 'Pick a date';
+
+  @override
+  String get clubEventTime => 'Time, e.g. 10:00';
+
+  @override
+  String get clubEventEndDate => 'Last day (for several days)';
+
+  @override
+  String get clubEventPlace => 'Place';
+
+  @override
+  String get clubEventNote => 'Details';
+
+  @override
+  String get clubEventPacking => 'What to bring, one item per line';
+
+  @override
+  String get clubEventSave => 'Save';
+
+  @override
+  String get clubEventInvalid => 'A title, a date and a time are needed';
+
+  @override
+  String get clubEventCancelled => 'Cancelled';
+
+  @override
+  String get clubEventGoing => 'Going';
+
+  @override
+  String get clubEventNotGoing => 'Not going';
+
+  @override
+  String clubEventCounts(int going, int notGoing) {
+    return 'Going: $going · Not going: $notGoing';
+  }
+
+  @override
+  String get clubEventPackingTitle => 'What to bring';
+
+  @override
+  String get clubEventPackingHint => 'Ticks stay on this phone.';
+
+  @override
+  String get clubEventPeople => 'Who answered';
+
+  @override
+  String get clubEventEdit => 'Change';
+
+  @override
+  String get clubEventCancel => 'Cancel the event';
+
+  @override
+  String get clubEventRestore => 'Bring the event back';
+
+  @override
+  String get clubEventDelete => 'Delete the event';
+
+  @override
+  String get clubEventStartComp => 'Start the competition';
+
+  @override
+  String get clubEventStartCompHint => 'Those who answered «Going» are ticked.';
+
+  @override
+  String get clubEventNotFound => 'The event is gone';
+
+  @override
+  String get clubPosts => 'Announcements';
+
+  @override
+  String get clubPostsEmpty => 'No announcements yet';
+
+  @override
+  String get clubPostAdd => 'Write an announcement';
+
+  @override
+  String get clubPostBody => 'Announcement';
+
+  @override
+  String get clubPostPin => 'Pin on top';
+
+  @override
+  String get clubPostPinned => 'Pinned';
+
+  @override
+  String get clubPostSave => 'Publish';
+
+  @override
+  String get clubPostDelete => 'Delete';
+
+  @override
+  String get clubNews => 'Something new';
+
+  @override
+  String get clubEventReminderChannel => 'Club events';
+
+  @override
+  String clubEventReminderTitle(String title, String club) {
+    return '$title · $club';
+  }
+
+  @override
+  String homeEventToday(String time, String title) {
+    return 'Today $time · $title';
+  }
+
+  @override
+  String homeEventTomorrow(String time, String title) {
+    return 'Tomorrow $time · $title';
+  }
+
+  @override
+  String homeEventOn(String when, String title) {
+    return '$when · $title';
+  }
+
+  @override
   String get recordsSexMen => 'Men';
 
   @override
