@@ -614,7 +614,7 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get trainingDisciplineQalqan => 'Қалқан қазақ';
 
   @override
-  String get trainingDisciplinePuta => 'Пұта';
+  String get trainingDisciplinePuta => 'Пута';
 
   @override
   String get trainingDistance => 'Қашықтық';
