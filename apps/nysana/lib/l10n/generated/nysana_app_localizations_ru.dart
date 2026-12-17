@@ -2315,6 +2315,21 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   }
 
   @override
+  String recordBeatenCountry(String category, int total, int by) {
+    return 'Твой рекорд Казахстана побит: $category $total → $by';
+  }
+
+  @override
+  String recordBeatenClub(String club, String category, int total, int by) {
+    return 'Твой рекорд клуба «$club» побит: $category $total → $by';
+  }
+
+  @override
+  String recordsBeatenMore(String line, int count) {
+    return '$line (+$count)';
+  }
+
+  @override
   String get settingsWeeklySummary => 'Сводка недели';
 
   @override

@@ -7,6 +7,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nysana_competitions/nysana_competitions.dart'
+    show BeatenRecord, BeatenRecordScope, competitionsRepositoryProvider;
 import 'package:nysana_sync/nysana_sync.dart';
 
 import '../l10n/generated/nysana_app_localizations.dart';
@@ -45,24 +47,82 @@ class WeeklySummaryEnabled extends Notifier<bool> {
   }
 }
 
+/// Monday 00:00 to the next Monday 00:00 (phone time) of the week [at] is in.
+({DateTime from, DateTime to}) weekWindow(DateTime at) {
+  final start = weekOf(at.toLocal());
+  return (from: start, to: DateTime(start.year, start.month, start.day + 7));
+}
+
+/// Records the signed-in person held and someone else beat this week (by
+/// [clockProvider]), for the home screen's «Эта неделя». Empty for a guest
+/// and when the server cannot be reached: the card is about the week.
+final weekRecordsBeatenProvider =
+    FutureProvider.autoDispose<List<BeatenRecord>>((ref) async {
+      final w = weekWindow(ref.watch(clockProvider)());
+      try {
+        return await ref
+            .watch(competitionsRepositoryProvider)
+            .recordsBeaten(w.from, w.to);
+      } catch (_) {
+        return const <BeatenRecord>[];
+      }
+    }, name: 'weekRecordsBeatenProvider');
+
+/// «Твой рекорд клуба «Жебе» побит: Жамбы 22 → 23».
+String recordBeatenText(NysanaAppLocalizations l10n, BeatenRecord b) {
+  final category = b.categoryName.resolve(l10n.localeName);
+  return switch (b.scope) {
+    BeatenRecordScope.country => l10n.recordBeatenCountry(
+      category,
+      b.total,
+      b.beatenBy,
+    ),
+    BeatenRecordScope.club => l10n.recordBeatenClub(
+      b.clubName ?? '',
+      category,
+      b.total,
+      b.beatenBy,
+    ),
+  };
+}
+
+/// The first beaten record (country ones come first), and how many more;
+/// `null` when none.
+String? recordsBeatenLine(
+  NysanaAppLocalizations l10n,
+  List<BeatenRecord> beaten,
+) {
+  if (beaten.isEmpty) return null;
+  final first = recordBeatenText(l10n, beaten.first);
+  return beaten.length == 1
+      ? first
+      : l10n.recordsBeatenMore(first, beaten.length - 1);
+}
+
 /// The notice for the week before [fireAt], or `null` when that week has no
-/// arrow (then nothing is shown: no reproach for a quiet week).
+/// arrow and no record of the person was beaten (then nothing is shown: no
+/// reproach for a quiet week). [beaten] — records beaten that week.
 ReminderNotice? weeklySummaryNotice(
   NysanaAppLocalizations l10n,
   List<TrainingSessionView> sessions,
-  DateTime fireAt,
-) {
+  DateTime fireAt, {
+  List<BeatenRecord> beaten = const [],
+}) {
   final week = computeWeekSummary(
     sessions,
     at: fireAt.subtract(const Duration(days: 1)),
   );
-  if (week.isEmpty) return null;
+  final records = recordsBeatenLine(l10n, beaten);
+  if (week.isEmpty && records == null) return null;
   final top = week.top;
-  final body = [
-    l10n.weeklySummaryBody(l10n.trainingArrows(week.arrows)),
-    if (top != null && top.current.percent != null)
-      '${progressTitle(l10n, top.key)} ${weekPercentText(top)}',
-  ].join(', ');
+  final training = week.isEmpty
+      ? null
+      : [
+          l10n.weeklySummaryBody(l10n.trainingArrows(week.arrows)),
+          if (top != null && top.current.percent != null)
+            '${progressTitle(l10n, top.key)} ${weekPercentText(top)}',
+        ].join(', ');
+  final body = [?training, ?records].join('. ');
   return ReminderNotice(
     id: weeklySummaryId,
     fireAt: fireAt,
@@ -103,10 +163,22 @@ class _WeeklySummarySyncState extends ConsumerState<WeeklySummarySync> {
   NysanaAppLocalizations? _l10n;
   String? _applied;
 
+  /// Beaten records of the week before the notice, asked again after
+  /// [_beatenFresh] or when the app comes back (not on every arrow).
+  List<BeatenRecord> _beaten = const [];
+  DateTime? _beatenFrom;
+  DateTime? _beatenAsked;
+  static const _beatenFresh = Duration(minutes: 10);
+
   @override
   void initState() {
     super.initState();
-    _life = AppLifecycleListener(onResume: () => unawaited(_apply()));
+    _life = AppLifecycleListener(
+      onResume: () {
+        _beatenAsked = null;
+        unawaited(_apply());
+      },
+    );
   }
 
   @override
@@ -132,9 +204,19 @@ class _WeeklySummarySyncState extends ConsumerState<WeeklySummarySync> {
     // Still loading: leave what the phone already has.
     if (l10n == null || sessions == null) return;
     final on = ref.read(weeklySummaryEnabledProvider);
-    final fireAt = nextWeeklySummaryAt(ref.read(clockProvider)());
+    final now = ref.read(clockProvider)();
+    final fireAt = nextWeeklySummaryAt(now);
+    final beaten = on
+        ? await _beatenBefore(fireAt, now)
+        : const <BeatenRecord>[];
+    if (!mounted) return;
     final notice = on
-        ? weeklySummaryNotice(l10n, [for (final s in sessions) s.view], fireAt)
+        ? weeklySummaryNotice(
+            l10n,
+            [for (final s in sessions) s.view],
+            fireAt,
+            beaten: beaten,
+          )
         : null;
     final key = notice == null
         ? 'none'
@@ -156,6 +238,30 @@ class _WeeklySummarySyncState extends ConsumerState<WeeklySummarySync> {
       // A phone that refuses notifications: try again next time.
       _applied = null;
     }
+  }
+
+  Future<List<BeatenRecord>> _beatenBefore(
+    DateTime fireAt,
+    DateTime now,
+  ) async {
+    final w = weekWindow(fireAt.subtract(const Duration(days: 1)));
+    final asked = _beatenAsked;
+    if (_beatenFrom == w.from &&
+        asked != null &&
+        now.difference(asked) < _beatenFresh) {
+      return _beaten;
+    }
+    try {
+      _beaten = await ref
+          .read(competitionsRepositoryProvider)
+          .recordsBeaten(w.from, w.to);
+      _beatenFrom = w.from;
+      _beatenAsked = now;
+    } catch (_) {
+      // No server: the summary goes without the line, asked again later.
+      if (_beatenFrom != w.from) _beaten = const [];
+    }
+    return _beaten;
   }
 
   @override

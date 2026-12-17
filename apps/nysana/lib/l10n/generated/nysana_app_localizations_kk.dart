@@ -2268,6 +2268,21 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   }
 
   @override
+  String recordBeatenCountry(String category, int total, int by) {
+    return 'Сенің Қазақстан рекордың жаңарды: $category $total → $by';
+  }
+
+  @override
+  String recordBeatenClub(String club, String category, int total, int by) {
+    return 'Сенің «$club» клубындағы рекордың жаңарды: $category $total → $by';
+  }
+
+  @override
+  String recordsBeatenMore(String line, int count) {
+    return '$line (+$count)';
+  }
+
+  @override
   String get settingsWeeklySummary => 'Апта қорытындысы';
 
   @override

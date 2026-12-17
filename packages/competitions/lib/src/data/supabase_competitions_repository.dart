@@ -272,6 +272,17 @@ final class SupabaseCompetitionsRepository implements CompetitionsRepository {
         return [for (final r in rows) OfficialBest.fromJson(r)];
       });
 
+  @override
+  Future<List<BeatenRecord>> recordsBeaten(DateTime from, DateTime to) =>
+      _guard(() async {
+        if (_client.auth.currentSession == null) return const <BeatenRecord>[];
+        final rows = await _rpcRows('my_records_beaten', {
+          'p_from': from.toUtc().toIso8601String(),
+          'p_to': to.toUtc().toIso8601String(),
+        });
+        return [for (final r in rows) BeatenRecord.fromJson(r)];
+      });
+
   Future<List<Map<String, Object?>>> _rpcRows(
     String fn,
     Map<String, Object?> params,

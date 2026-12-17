@@ -8,6 +8,8 @@ import 'package:nysana/shared/local_reminders.dart';
 import 'package:nysana/shared/weekly_summary.dart';
 import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_club/testing.dart';
+import 'package:nysana_competitions/nysana_competitions.dart';
+import 'package:nysana_competitions/testing.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
 import 'package:nysana_sync/nysana_sync.dart';
@@ -40,6 +42,24 @@ final class _Offline implements TrainingTransport {
 
 /// Thursday 17 December 2026, 15:00: the week started on the 14th.
 final _now = DateTime(2026, 12, 17, 15);
+
+BeatenRecord _beaten({
+  BeatenRecordScope scope = BeatenRecordScope.club,
+  int total = 22,
+  int by = 23,
+  DateTime? at,
+}) => BeatenRecord(
+  scope: scope,
+  clubId: scope == BeatenRecordScope.club ? 'c1' : null,
+  clubName: scope == BeatenRecordScope.club ? 'Алтын жебе' : null,
+  categoryKey: 'jamby',
+  categoryName: LocalizedText.fromJson(const {'ru': 'Жамбы', 'kk': 'Жамбы'}),
+  sex: RecordSex.m,
+  total: total,
+  beatenBy: by,
+  max: 25,
+  beatenAt: at ?? DateTime(2026, 12, 16, 18),
+);
 
 /// This week: Жамбы 30 m, 6 ends of 5, 18 hits (60 %), on Tuesday.
 /// Last week: Жамбы, 6 ends, 15 hits (50 %), on Thursday the 10th.
@@ -231,6 +251,60 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(reminders.weekly.last, isEmpty);
+  });
+
+  testWidgets('a beaten record: on the week card and in the notice', (
+    tester,
+  ) async {
+    final store = (await tester.runAsync(_seed))!;
+    final reminders = _Reminders();
+    await pumpApp(
+      tester,
+      id: _withProfile(),
+      training: store,
+      competitions: FakeCompetitionsRepository(
+        beaten: [
+          _beaten(),
+          // Last week: not this week's news.
+          _beaten(total: 20, by: 21, at: DateTime(2026, 12, 10)),
+        ],
+      ),
+      overrides: [
+        clockProvider.overrideWithValue(() => _now),
+        reminderSchedulerProvider.overrideWithValue(reminders),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Твой рекорд клуба «Алтын жебе» побит: Жамбы 22 → 23'),
+      findsOneWidget,
+    );
+    expect(
+      reminders.weekly.last.single.body,
+      'За прошлую неделю 30 стрел, Жамбы · 30 м 60% (+10). '
+      'Твой рекорд клуба «Алтын жебе» побит: Жамбы 22 → 23',
+    );
+  });
+
+  test('a beaten record alone still makes a notice', () {
+    final l10n = NysanaAppLocalizationsRu();
+    final notice = weeklySummaryNotice(
+      l10n,
+      const [],
+      DateTime(2026, 12, 21, 9),
+      beaten: [
+        _beaten(scope: BeatenRecordScope.country, total: 59, by: 60),
+        _beaten(),
+      ],
+    );
+    expect(notice?.body, 'Твой рекорд Казахстана побит: Жамбы 59 → 60 (+1)');
+  });
+
+  test('the week window is Monday to Monday', () {
+    final w = weekWindow(DateTime(2026, 12, 20, 23, 59));
+    expect(w.from, DateTime(2026, 12, 14));
+    expect(w.to, DateTime(2026, 12, 21));
   });
 
   test('no notice for a week without arrows', () {

@@ -4033,6 +4033,24 @@ abstract class NysanaAppLocalizations {
   /// **'Last week: {arrows}'**
   String weeklySummaryBody(String arrows);
 
+  /// «Твой рекорд побит» in the weekly summary: Your Kazakhstan record was beaten: {category} {total} → {by}
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kazakhstan record was beaten: {category} {total} → {by}'**
+  String recordBeatenCountry(String category, int total, int by);
+
+  /// «Твой рекорд побит» in the weekly summary: Your «{club}» club record was beaten: {category} {total} → {by}
+  ///
+  /// In en, this message translates to:
+  /// **'Your «{club}» club record was beaten: {category} {total} → {by}'**
+  String recordBeatenClub(String club, String category, int total, int by);
+
+  /// «Твой рекорд побит» in the weekly summary: {line} (+{count})
+  ///
+  /// In en, this message translates to:
+  /// **'{line} (+{count})'**
+  String recordsBeatenMore(String line, int count);
+
   /// Home screen and weekly summary (pilot prep part 2/4): Weekly summary
   ///
   /// In en, this message translates to:

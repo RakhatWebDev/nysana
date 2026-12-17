@@ -17,6 +17,7 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
     this.recordHolders = const {},
     this.titlesOf = const {},
     this.bestsOf = const {},
+    this.beaten = const [],
     Map<String, MatchVotes>? votes,
     this.alias,
     this.predictors = const {},
@@ -55,6 +56,9 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
 
   /// What [officialBests] returns, by person id (`''` — signed-in person).
   Map<String, List<OfficialBest>> bestsOf;
+
+  /// What [recordsBeaten] returns (filtered by the window).
+  List<BeatenRecord> beaten;
   CompetitionsException? error;
   int reads = 0;
 
@@ -149,6 +153,15 @@ final class FakeCompetitionsRepository implements CompetitionsRepository {
   Future<List<OfficialBest>> officialBests({String? personId}) async {
     if (error != null) throw error!;
     return bestsOf[personId ?? ''] ?? const [];
+  }
+
+  @override
+  Future<List<BeatenRecord>> recordsBeaten(DateTime from, DateTime to) async {
+    if (error != null) throw error!;
+    return [
+      for (final b in beaten)
+        if (!b.beatenAt.isBefore(from) && b.beatenAt.isBefore(to)) b,
+    ];
   }
 
   @override
