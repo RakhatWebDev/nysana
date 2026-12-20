@@ -1,7 +1,7 @@
 {
   "title": "Карта экранов Nysana",
   "app": "Приложение лучника (apps/nysana)",
-  "updated": "2026-12-17",
+  "updated": "2026-12-21",
   "how": "Скриншоты сняты с веб-сборки на локальной базе с тестовыми лучниками (телефон 390×844, русский). Пунктир — экрана ещё нет, он есть в роадмапе. PR, который добавляет или меняет экран, обновляет этот файл и скриншот.",
   "lanes": [
     {"id": "profile", "name": "Вход и профиль"},
@@ -14,7 +14,7 @@
     {"id": "judge", "name": "Судья и движок турнира"}
   ],
   "screens": [
-    {"id": "home", "lane": "profile", "col": 1, "title": "Главная", "route": "/", "status": "built", "task": "T38", "shot": "m_home", "note": "«Сәлем, имя!»; без профиля — «Найди себя»; ближайшая тренировка клуба; «Эта неделя» (стрелы, % по мишени и дистанции против прошлой недели) → «Мой прогресс»; «Начать», «Повторить прошлую», «Общая доска». Новичку — «Записать первую тренировку» и «Вступить в клуб». Гостю — строка о приложении и «Войти». В понедельник в 9:00 телефон показывает сводку прошлой недели."},
+    {"id": "home", "lane": "profile", "col": 1, "title": "Главная", "route": "/", "status": "built", "task": "T38", "shot": "m_home", "note": "«Сәлем, имя!»; без профиля — «Найди себя»; ближайшая тренировка клуба; «Эта неделя» (стрелы, % по мишени и дистанции против прошлой недели) → «Мой прогресс»; «Начать», «Повторить прошлую», «Общая доска». Новичку — «Записать первую тренировку» и «Вступить в клуб». Гостю — строка о приложении и «Войти». В понедельник в 9:00 телефон показывает сводку прошлой недели; в ней же — «твой рекорд побит»."},
     {"id": "me_guest", "lane": "profile", "col": 2, "title": "Профиль (гость)", "route": "/me", "status": "built", "shot": "g_me", "note": "Язык и тема доступны без входа."},
     {"id": "signin", "lane": "profile", "col": 3, "title": "Вход", "route": "/sign-in", "status": "built", "shot": "g_signin", "note": "Google или код на почту."},
     {"id": "signin_code", "lane": "profile", "col": 4, "title": "Код из письма", "route": "/sign-in", "kind": "state", "status": "built", "shot": "g_signin_code"},
@@ -32,10 +32,13 @@
     {"id": "trophies", "lane": "profile", "col": 10, "row": 2, "title": "Трофеи и значки", "route": "/me", "kind": "state", "status": "built", "task": "T17", "shot": "m_trophies", "note": "Блок в профиле (своём, подопечного и на /p/): медали 1–3 турниров платформы и значок участника большого турнира (отмечает оператор). Нажатие открывает турнир."},
 
     {"id": "tournaments", "lane": "tourn", "col": 1, "title": "Турниры", "route": "/tournaments", "status": "built", "shot": "g_tournaments"},
-    {"id": "tournament", "lane": "tourn", "col": 2, "title": "Турнир: квалификация", "route": "/tournaments/:slug", "status": "built", "shot": "g_tournament", "note": "Вкладки «Квалификация · Сетка · Итоги», обновление каждые 30 с."},
+    {"id": "tournament", "lane": "tourn", "col": 2, "title": "Турнир: квалификация", "route": "/tournaments/:slug", "status": "built", "shot": "g_tournament", "note": "Вкладки «Квалификация · Сетка · Итоги», обновление каждые 30 с. В квалификации — «Идёт на рекорд»; кнопка «Прогнозисты»."},
     {"id": "tourn_grid", "lane": "tourn", "col": 3, "title": "Турнир: сетка", "route": "/tournaments/:slug", "kind": "state", "status": "built", "shot": "g_tourn_grid"},
     {"id": "tourn_results", "lane": "tourn", "col": 4, "title": "Турнир: итоги", "route": "/tournaments/:slug", "kind": "state", "status": "built", "shot": "g_tourn_results"},
-    {"id": "mytourn", "lane": "tourn", "col": 5, "title": "Я в турнире", "route": "/tournaments/:slug/me", "status": "built", "shot": "m_mytourn", "note": "Мои результаты; тот же экран для подопечного."},
+    {"id": "mytourn", "lane": "tourn", "col": 5, "title": "Я в турнире", "route": "/tournaments/:slug/me", "status": "built", "shot": "m_mytourn", "note": "Мои результаты; тот же экран для подопечного. «Моё выступление» — картинка для сторис через «Поделиться»."},
+    {"id": "records", "lane": "tourn", "col": 1, "row": 1, "title": "Рекорды Казахстана", "route": "/records", "status": "built", "task": "T41", "shot": "records", "note": "Лучшие результаты квалификации больших турниров: по каждой мишени отдельно мужчины и женщины, держатель, турнир, история рекорда. Открыто гостю. Рекордсмен получает звание на карточке матча и в профиле."},
+    {"id": "match_card", "lane": "tourn", "col": 3, "row": 1, "title": "Карточка матча", "route": "/match/:slug/:id", "status": "built", "task": "T45", "shot": "match_card", "note": "Пара, личные встречи, путь по сетке, трофеи, «Рекордсмен Казахстана»; «Кто победит?» — голос до первого подхода. `?big=1` — режим комментатора."},
+    {"id": "predictors", "lane": "tourn", "col": 4, "row": 1, "title": "Прогнозисты", "route": "/tournaments/:slug/predictors", "status": "built", "task": "T46", "shot": "predictors", "note": "Таблица голосов «Кто победит?» по псевдонимам: финал — 3 очка, полуфинал и бронза — 2, ранние круги — 1. Без денег."},
 
     {"id": "training", "lane": "train", "col": 1, "title": "Тренировки", "route": "/training", "status": "built", "shot": "m_training_hist", "note": "Без входа предлагает войти: дневник хранится на телефоне и работает офлайн."},
     {"id": "block_sheet", "lane": "train", "col": 2, "title": "Новый блок", "kind": "sheet", "status": "built", "shot": "s_block_sheet", "note": "Подходы / только стрелы / матч; мишень, дистанция, стрел в подходе."},
@@ -55,6 +58,7 @@
     {"id": "my_bow", "lane": "train", "col": 8, "row": 1, "title": "Моё снаряжение: луки и наборы стрел", "status": "built", "task": "T26", "note": "Карточка «Моё снаряжение» на «Тренировках». Лук: название, тип, натяжение; набор: название и число стрел. Блок тренировки сам берёт последний лук и набор, строка «Лук · Набор» меняет их.", "route": "/training/gear", "shot": "m_my_bow"},
     {"id": "bow_compare", "lane": "train", "col": 9, "row": 1, "title": "Сравнение наборов и луков", "status": "built", "task": "T26", "note": "По каждой мишени и дистанции: % попаданий двух наборов (или луков). Меньше 300 стрел — «разница пока случайна»; иначе простой статистический тест.", "route": "/training/gear/compare", "shot": "m_bow_compare"},
     {"id": "bow_tuning", "lane": "train", "col": 9, "title": "Лук: настройка", "status": "built", "note": "Журнал изменений лука (база, точка, тетива…); под каждым — 300 стрел до и 300 после.", "route": "/training/gear/bow/:id", "task": "T26", "shot": "m_bow_tuning"},
+    {"id": "lessons", "lane": "train", "col": 1, "row": 1, "title": "Уроки", "route": "/lessons", "status": "built", "task": "T51", "shot": "lessons", "note": "Видеоуроки на казахском и русском по темам (новичкам, техника, снаряжение, правила); ведёт оператор в админке. Открыто гостю."},
 
     {"id": "match_setup", "lane": "match", "col": 2, "title": "Новый матч", "kind": "sheet", "status": "built", "shot": "s_match_virtual", "note": "Человек или виртуальный соперник со сценарием давления."},
     {"id": "match", "lane": "match", "col": 3, "title": "Матч идёт", "route": "/training/s/:id", "status": "built", "shot": "s_match", "note": "Подход соперника показан до моего."},
@@ -70,7 +74,7 @@
     {"id": "club_invite", "lane": "club", "col": 3, "title": "Пригласить: QR и код", "kind": "sheet", "status": "built", "shot": "club_invite"},
     {"id": "club_requests", "lane": "club", "col": 3, "row": 1, "title": "Заявки в клуб", "kind": "state", "status": "built", "shot": "club_requests"},
     {"id": "clubjoin", "lane": "club", "col": 4, "row": 1, "title": "Вступление в клуб", "route": "/club/join/:code", "status": "built", "shot": "g_clubjoin", "note": "По QR; нужен Nysana ID."},
-    {"id": "comp_setup", "lane": "club", "col": 4, "title": "Клубное соревнование: настройка", "route": "/training/club/:id/comp", "status": "built", "shot": "m_compsetup", "note": "Кто стреляет (члены и гости), мишень, сетка 1/2–1/8."},
+    {"id": "comp_setup", "lane": "club", "col": 4, "title": "Клубное соревнование: настройка", "route": "/training/club/:id/comp", "status": "built", "shot": "m_compsetup", "note": "Кто стреляет (члены и гости), мишень, подходы и стрелы, финал: сетка 1/2–1/8 или лесенка."},
     {"id": "comp", "lane": "club", "col": 5, "title": "Соревнование идёт", "route": "/training/comp/:id", "status": "built", "shot": "m_comp", "note": "С одного телефона ведущего: квалификация → сетка."},
     {"id": "comp_score", "lane": "club", "col": 6, "title": "Ввод подхода стрелка", "kind": "sheet", "status": "built", "shot": "s_comp_score"},
     {"id": "comp_shootoff", "lane": "club", "col": 6, "row": 1, "title": "Перестрелка на границе", "kind": "sheet", "status": "built", "shot": "club_shootoff"},
@@ -82,6 +86,9 @@
     {"id": "club_news", "lane": "club", "col": 9, "title": "Объявления и события клуба", "status": "built", "note": "На странице клуба: объявления (глава, ведущие и тренеры пишут, одно закреплено) и события — сборы, турнир, встреча, другое. Новое в клубе — точка на «Мой клуб».", "task": "T39", "route": "/training/club/:id", "shot": "m_club_news"},
     {"id": "club_event", "lane": "club", "col": 10, "row": 0, "title": "Событие клуба", "status": "built", "task": "T39", "route": "/training/club/:id/event/:eventId", "shot": "m_club_event", "note": "«Иду / Не иду», «Что взять» с галочками на телефоне, кто ответил. Напоминания накануне в 19:00 и за час. Турнир → «Начать соревнование»: отмечены те, кто идёт."},
     {"id": "club_event_edit", "lane": "club", "col": 10, "row": 1, "title": "Новое событие", "status": "built", "task": "T39", "shot": "m_club_event_edit", "note": "Лист у главы и ведущих: вид, название, дата и время, последний день (для сборов), место, подробности, список «что взять»."},
+    {"id": "open_round", "lane": "club", "col": 5, "row": 2, "title": "Открытый тур", "route": "/training/open-round", "status": "built", "task": "T40", "shot": "open_round", "note": "Тур недели: Жамбы 30 м 5×5 на общей доске клуба, засчитана первая попытка недели. Неделя и сезон (сумма лучших недель), мужчины и женщины отдельно."},
+    {"id": "region_cup", "lane": "club", "col": 6, "row": 2, "title": "Кубок областей", "route": "/training/open-round/cup", "status": "built", "task": "T40", "shot": "region_cup", "note": "Очки области за месяц — участия её лучников в открытом туре; «Топ-5» справочно. Виден, когда в туре хотя бы три области."},
+    {"id": "comp_ladder", "lane": "club", "col": 5, "row": 1, "title": "Финал лесенкой", "route": "/training/comp/:id", "kind": "state", "status": "built", "task": "T48", "shot": "club_ladder", "note": "После квалификации: последний по месту стреляет с предпоследним, победитель — со следующим, и так до первого номера; последний матч — финал. Мест в лесенке 3–8."},
 
     {"id": "league", "lane": "league", "col": 1, "title": "Лига", "route": "/league", "status": "stub", "shot": "g_league", "note": "Заглушка: «Здесь появятся регулярные круговые турниры»."},
     {"id": "league_table", "lane": "league", "col": 2, "title": "Таблица лиги", "route": "/tournaments/:slug", "kind": "state", "status": "built", "task": "T23", "shot": "l_table", "note": "Программа-лига на странице турнира: вкладки «Таблица · Туры · Итоги». Очки 3/1/0, затем выигранные подходы, попадания, В-Н-П."},
@@ -118,6 +125,7 @@
     ["club", "board_setup"], ["board_setup", "board"], ["board", "comp", "сетка"], ["board", "member_copy"],
     ["league", "league_table"], ["league_table", "league_tour"], ["league_tour", "league_judge_list"], ["league_judge_list", "league_judge_match"], ["league_judge_match", "league_console", "таблица"],
     ["club", "coach_students"], ["coach_students", "coach_student"], ["coach_student", "coach_task", "Дать задание"], ["training", "my_tasks", "Задания тренера"],
-    ["me", "judge_login"], ["judge_login", "judge_target"], ["judge_target", "judge_match"], ["judge_match", "constructor"], ["constructor", "hj_console"]
+    ["me", "judge_login"], ["judge_login", "judge_target"], ["judge_target", "judge_match"], ["judge_match", "constructor"], ["constructor", "hj_console"],
+    ["tournaments", "records", "Рекорды"], ["tourn_grid", "match_card", "матч"], ["tournament", "predictors", "Прогнозисты"], ["match_card", "predictors"], ["training", "lessons", "Уроки"], ["club", "open_round", "Открытый тур"], ["open_round", "region_cup", "Кубок"], ["comp", "comp_ladder", "Построить лесенку"], ["comp_ladder", "comp_finished"]
   ]
 }
