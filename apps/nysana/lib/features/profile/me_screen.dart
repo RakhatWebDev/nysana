@@ -73,7 +73,11 @@ class MeScreen extends ConsumerWidget {
           :final wards,
         ),
       ) =>
-        OwnProfileView(profile: profile, wards: wards),
+        OwnProfileView(
+          key: ValueKey(profile.personId),
+          profile: profile,
+          wards: wards,
+        ),
       // Loading, SessionRestoring and ProfileLoading: a spinner, so the
       // invitation never flashes while the stored session is read.
       _ => const Padding(

@@ -8,6 +8,7 @@ import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/club_calendar.dart' show clubsWithNewsProvider;
 import '../../shared/lessons.dart' show lessonsProvider;
 import '../../shared/pilot.dart';
+import '../../shared/journey_entry.dart';
 import 'club/my_club_screen.dart' show NewsDot;
 import 'block_sheet.dart';
 import 'match_sheet.dart';
@@ -172,41 +173,15 @@ class _DiaryState extends ConsumerState<_Diary> {
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       children: [
         const _SyncLine(),
-        const CoachTasksEntry(),
-        const _ProgressEntry(),
-        const _RoutineEntry(),
-        const _DrillsEntry(),
-        const _JournalEntry(),
-        const _ClubEntry(),
-        const _GearEntry(),
-        const _LessonsEntry(),
         for (final s in active) ...[
-          NysanaCard(
+          NysanaFeatureCard(
             key: ValueKey('training-active-${s.session.id}'),
+            icon: Icons.play_circle_outline,
+            title: l10n.trainingActive,
+            subtitle: '${sessionWhen(context, s.session.startedAt)} · '
+                '${l10n.trainingArrows(s.arrows)}',
+            trailing: Text(l10n.trainingContinue),
             onTap: () => context.go('/training/s/${s.session.id}'),
-            child: Row(
-              children: [
-                const Icon(Icons.play_circle_outline),
-                const SizedBox(width: NysanaSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.trainingActive,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      Text(
-                        '${sessionWhen(context, s.session.startedAt)} · '
-                        '${l10n.trainingArrows(s.arrows)}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                Text(l10n.trainingContinue),
-              ],
-            ),
           ),
           const SizedBox(height: NysanaSpacing.md),
         ],
@@ -219,6 +194,7 @@ class _DiaryState extends ConsumerState<_Diary> {
                 '${l10n.trainingRepeatLast}: '
                 '${[for (final b in plan) setupTitle(l10n, b)].join(' → ')}',
             icon: Icons.replay,
+            variant: NysanaButtonVariant.secondary,
             expanded: true,
             onPressed: () => _start(context, ref, setup: plan.first),
           ),
@@ -229,12 +205,22 @@ class _DiaryState extends ConsumerState<_Diary> {
           label: l10n.trainingStart,
           icon: Icons.add,
           expanded: true,
-          variant: plan.isEmpty && active.isEmpty
+          variant: active.isEmpty
               ? NysanaButtonVariant.primary
               : NysanaButtonVariant.secondary,
           onPressed: () => _start(context, ref),
         ),
         const SizedBox(height: NysanaSpacing.xl),
+        const CoachTasksEntry(),
+        const _ProgressEntry(),
+        const JourneyEntry(key: ValueKey('training-journey')),
+        const SizedBox(height: NysanaSpacing.md),
+        const _RoutineEntry(),
+        const _DrillsEntry(),
+        const _JournalEntry(),
+        const _ClubEntry(),
+        const _GearEntry(),
+        const _LessonsEntry(),
         Text(l10n.trainingHistory, style: theme.textTheme.titleMedium),
         const SizedBox(height: NysanaSpacing.sm),
         if (past.isEmpty)
@@ -592,6 +578,13 @@ class _ProgressEntry extends ConsumerWidget {
                           : l10n.trainingProgressGoalOf(p.monthArrows, goal),
                       style: theme.textTheme.bodySmall,
                     ),
+                  if (p?.goalShare case final share?) ...[
+                    const SizedBox(height: NysanaSpacing.sm),
+                    NysanaMeter(
+                      value: share,
+                      semanticsLabel: l10n.trainingProgress,
+                    ),
+                  ],
                 ],
               ),
             ),

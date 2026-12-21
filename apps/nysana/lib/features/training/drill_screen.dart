@@ -131,20 +131,45 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       body: ListView(
         padding: const EdgeInsets.all(NysanaSpacing.lg),
         children: [
-          Text(
-            [
-              l10n.trainingDrillMinutes(d.minutes),
-              l10n.trainingDrillLevel(d.level),
-              for (final s in d.situations) situationName(l10n, s),
-            ].join(' · '),
-            style: theme.textTheme.bodyMedium,
-          ),
-          if (done > 0)
-            Text(
-              l10n.trainingDrillDoneTimes(done),
-              key: const ValueKey('drill-done-times'),
-              style: theme.textTheme.bodySmall,
+          NysanaHeroCard(
+            padding: const EdgeInsets.all(NysanaSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(breathing != null ? Icons.air : Icons.timer_outlined),
+                    const SizedBox(width: NysanaSpacing.md),
+                    Expanded(
+                      child: Text(
+                        l10n.trainingDrillMinutes(d.minutes),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: NysanaBrand.heroInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NysanaSpacing.sm),
+                Text(
+                  [
+                    l10n.trainingDrillLevel(d.level),
+                    for (final s in d.situations) situationName(l10n, s),
+                  ].join(' · '),
+                ),
+                if (done > 0) ...[
+                  const SizedBox(height: NysanaSpacing.xs),
+                  Text(
+                    l10n.trainingDrillDoneTimes(done),
+                    key: const ValueKey('drill-done-times'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: NysanaBrand.heroMuted,
+                    ),
+                  ),
+                ],
+              ],
             ),
+          ),
           const SizedBox(height: NysanaSpacing.md),
           for (final (i, step) in d.stepsIn(lang).indexed)
             Padding(

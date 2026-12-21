@@ -66,7 +66,45 @@ class ClubScreen extends ConsumerWidget {
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
-                if (club != null)
+                if (club != null && club.status == MemberStatus.active) ...[
+                  NysanaHeroCard(
+                    padding: const EdgeInsets.all(NysanaSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          club.city,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: NysanaBrand.heroMuted,
+                          ),
+                        ),
+                        const SizedBox(height: NysanaSpacing.xs),
+                        Row(
+                          children: [
+                            const Icon(Icons.groups_outlined, size: NysanaSizes.iconLg),
+                            const SizedBox(width: NysanaSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                '${l10n.clubRoster}:',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: NysanaBrand.heroInk,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${members.where((m) => m.status == MemberStatus.active).length}',
+                              key: const ValueKey('club-active-count'),
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                color: NysanaBrand.heroInk,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: NysanaSpacing.sm),
+                ] else if (club != null)
                   Text(club.city, style: theme.textTheme.bodySmall),
                 if (club != null && club.status == MemberStatus.active)
                   _RegionLine(club: club),

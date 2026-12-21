@@ -6,6 +6,7 @@ import '../features/training/open_round_screen.dart';
 import '../features/training/lessons_screen.dart';
 import '../features/training/coach/coach_screens.dart';
 import '../features/home/home_screen.dart';
+import '../features/tournaments/arena/arena_screen.dart';
 import '../features/judge/judge.dart';
 import '../features/league/league_screen.dart';
 import '../features/profile/add_ward_screen.dart';
@@ -35,6 +36,7 @@ import '../features/training/club/comp_screen.dart';
 import '../features/training/club/comp_setup_screen.dart';
 import '../features/training/club/my_club_screen.dart';
 import '../features/training/progress_screen.dart';
+import '../features/training/journey/journey_screen.dart';
 import '../features/training/routine_screen.dart';
 import '../features/training/drill_screen.dart';
 import '../features/training/drills_screen.dart';
@@ -47,9 +49,9 @@ import 'shell_scaffold.dart';
 
 /// The app's routes.
 ///
-/// * The shell: five tabs, `/`, `/tournaments`, `/league`, `/training` and
-///   `/me`, each its own branch (a tab keeps its place while another is
-///   shown).
+/// * Five tabs: home, tournaments, training, club and profile.
+///   League remains an independent deep-linkable branch, sharing the club
+///   tab highlight. Existing club URLs remain unchanged.
 /// * Inside the Tournaments tab: `/tournaments/:slug` (a tournament) and
 ///   `/tournaments/:slug/me` (the athlete in it).
 /// * Inside the Training tab: `/training/s/:id` (one training, T15) and
@@ -74,6 +76,16 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
   initialLocation: initialLocation,
   errorBuilder: (context, state) => const NotFoundScreen(),
   routes: [
+    GoRoute(
+      path: '/arena',
+      builder: (_, _) => const ArenaScreen(),
+      routes: [
+        GoRoute(
+          path: ':slug',
+          builder: (_, state) => ArenaTournamentScreen(slug: state.pathParameters['slug']!),
+        ),
+      ],
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           ShellScaffold(navigationShell: navigationShell),
@@ -130,6 +142,10 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                   path: 'progress',
                   builder: (_, _) => const TrainingProgressScreen(),
                 ),
+                GoRoute(
+                  path: 'journey',
+                  builder: (_, _) => const JourneyScreen(),
+                ),
                 // «Мой ритуал» (T29).
                 GoRoute(
                   path: 'routine',
@@ -170,66 +186,6 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                       path: ':id',
                       builder: (_, state) =>
                           DrillScreen(drillId: state.pathParameters['id']!),
-                    ),
-                  ],
-                ),
-                // «Мой клуб» and one club (T32).
-                GoRoute(
-                  path: 'club',
-                  builder: (_, _) => const MyClubScreen(),
-                  routes: [
-                    GoRoute(
-                      path: ':id',
-                      builder: (_, state) =>
-                          ClubScreen(clubId: state.pathParameters['id']!),
-                      routes: [
-                        // A new club competition (T33).
-                        GoRoute(
-                          path: 'comp',
-                          builder: (_, state) => CompSetupScreen(
-                            clubId: state.pathParameters['id']!,
-                            fromEvent: state.uri.queryParameters['event'],
-                          ),
-                        ),
-                        // A club event (T39).
-                        GoRoute(
-                          path: 'event/:eventId',
-                          builder: (_, state) => ClubEventScreen(
-                            clubId: state.pathParameters['id']!,
-                            eventId: state.pathParameters['eventId']!,
-                          ),
-                        ),
-                        // A new shared board (pilot prep part 3); `?open=1`
-                        // — the weekly open round board.
-                        GoRoute(
-                          path: 'board',
-                          builder: (_, state) => BoardSetupScreen(
-                            clubId: state.pathParameters['id']!,
-                            openRound: state.uri.queryParameters['open'] == '1',
-                          ),
-                        ),
-                        // A finished competition for every member (T34).
-                        GoRoute(
-                          path: 'result/:compId',
-                          builder: (_, state) => ClubCompResultScreen(
-                            compId: state.pathParameters['compId']!,
-                          ),
-                        ),
-                        // «Мои ученики» and one student's card (T21).
-                        GoRoute(
-                          path: 'students',
-                          builder: (_, state) => CoachStudentsScreen(
-                            clubId: state.pathParameters['id']!,
-                          ),
-                        ),
-                        GoRoute(
-                          path: 'student/:uid',
-                          builder: (_, state) => CoachStudentScreen(
-                            clubId: state.pathParameters['id']!,
-                            studentId: state.pathParameters['uid']!,
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
@@ -318,6 +274,70 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
                       builder: (_, state) => MyTournamentScreen(
                         slug: state.pathParameters['slug']!,
                         personId: state.pathParameters['id'],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            // «Мой клуб» and one club (T32).
+            GoRoute(
+              path: '/training/club',
+              builder: (_, _) => const MyClubScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) =>
+                      ClubScreen(clubId: state.pathParameters['id']!),
+                  routes: [
+                    // A new club competition (T33).
+                    GoRoute(
+                      path: 'comp',
+                      builder: (_, state) => CompSetupScreen(
+                        clubId: state.pathParameters['id']!,
+                        fromEvent: state.uri.queryParameters['event'],
+                      ),
+                    ),
+                    // A club event (T39).
+                    GoRoute(
+                      path: 'event/:eventId',
+                      builder: (_, state) => ClubEventScreen(
+                        clubId: state.pathParameters['id']!,
+                        eventId: state.pathParameters['eventId']!,
+                      ),
+                    ),
+                    // A new shared board (pilot prep part 3); `?open=1`
+                    // — the weekly open round board.
+                    GoRoute(
+                      path: 'board',
+                      builder: (_, state) => BoardSetupScreen(
+                        clubId: state.pathParameters['id']!,
+                        openRound: state.uri.queryParameters['open'] == '1',
+                      ),
+                    ),
+                    // A finished competition for every member (T34).
+                    GoRoute(
+                      path: 'result/:compId',
+                      builder: (_, state) => ClubCompResultScreen(
+                        compId: state.pathParameters['compId']!,
+                      ),
+                    ),
+                    // «Мои ученики» and one student's card (T21).
+                    GoRoute(
+                      path: 'students',
+                      builder: (_, state) => CoachStudentsScreen(
+                        clubId: state.pathParameters['id']!,
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'student/:uid',
+                      builder: (_, state) => CoachStudentScreen(
+                        clubId: state.pathParameters['id']!,
+                        studentId: state.pathParameters['uid']!,
                       ),
                     ),
                   ],

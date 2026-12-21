@@ -23,7 +23,7 @@ class MyClubScreen extends ConsumerWidget {
     if (session is! SignedInSession) {
       body = _Center(
         text: l10n.clubSignIn,
-        action: l10n.clubSignIn,
+        action: l10n.profileSignIn,
         onAction: () => context.push('/sign-in'),
       );
     } else if (session.profile is ProfileNone) {
@@ -45,7 +45,17 @@ class MyClubScreen extends ConsumerWidget {
       };
     }
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.clubMine)),
+      appBar: AppBar(
+        title: Text(l10n.clubMine),
+        actions: [
+          IconButton(
+            key: const ValueKey('club-league'),
+            icon: const Icon(Icons.leaderboard_outlined),
+            tooltip: l10n.shellTabLeague,
+            onPressed: () => context.go('/league'),
+          ),
+        ],
+      ),
       body: body,
     );
   }
@@ -95,35 +105,19 @@ class _ClubList extends ConsumerWidget {
         for (final c in clubs)
           Padding(
             padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-            child: NysanaCard(
+            child: NysanaFeatureCard(
               key: ValueKey('club-${c.id}'),
+              icon: Icons.groups_outlined,
+              title: c.name,
+              subtitle: c.status == MemberStatus.pending
+                  ? l10n.clubPending
+                  : c.city,
+              trailing: news.contains(c.id)
+                  ? NewsDot(key: ValueKey('club-news-${c.id}'))
+                  : null,
               onTap: c.status == MemberStatus.active
                   ? () => context.go('/training/club/${c.id}')
                   : null,
-              child: Row(
-                children: [
-                  const Icon(Icons.groups_outlined),
-                  const SizedBox(width: NysanaSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c.name, style: theme.textTheme.titleMedium),
-                        Text(
-                          c.status == MemberStatus.pending
-                              ? l10n.clubPending
-                              : c.city,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (news.contains(c.id))
-                    NewsDot(key: ValueKey('club-news-${c.id}')),
-                  if (c.status == MemberStatus.active)
-                    const Icon(Icons.chevron_right),
-                ],
-              ),
             ),
           ),
         const SizedBox(height: NysanaSpacing.md),

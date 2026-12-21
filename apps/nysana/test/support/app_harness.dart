@@ -135,7 +135,7 @@ Finder tab(String label) => find.descendant(
 );
 
 /// The ru tab labels, in bar order.
-const ruTabs = ['Главная', 'Турниры', 'Лига', 'Тренировки', 'Профиль'];
+const ruTabs = ['Главная', 'Турниры', 'Тренировки', 'Мой клуб', 'Профиль'];
 
 /// A public page for [number] (`person_public`), with a ru name.
 PublicPerson publicPerson(

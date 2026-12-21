@@ -19,6 +19,13 @@ abstract final class NysanaBrand {
   /// Graphite: the light-scheme ink; QR codes and share images.
   static const Color graphite = Color(0xFF111B2B);
 
+  /// Premium hero backgrounds are intentionally dark in both app themes.
+  /// These are presentation tokens, never score or status colours.
+  static const Color heroStart = Color(0xFF172E58);
+  static const Color heroEnd = Color(0xFF101722);
+  static const Color heroInk = Color(0xFFF2F5FC);
+  static const Color heroMuted = Color(0xFFC7D6F1);
+
   /// Mist: the light page background; text on graphite images.
   static const Color mist = Color(0xFFF3F6FA);
 

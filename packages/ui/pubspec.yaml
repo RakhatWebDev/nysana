@@ -22,6 +22,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/brand/identity.webp
   # Inter 4.1 static faces from the rsms/inter release (extras/ttf), OFL.
   # Apps reach them as TextStyle(fontFamily: 'Inter', package: 'nysana_ui').
   fonts:

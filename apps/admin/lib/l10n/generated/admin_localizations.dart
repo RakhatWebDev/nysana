@@ -106,6 +106,37 @@ abstract class AdminLocalizations {
   /// **'Nysana Admin'**
   String get appTitle;
 
+  /// Live Arena: arenaBroadcast.
+  String get arenaBroadcast;
+
+  /// Live Arena: arenaBroadcastHint.
+  String get arenaBroadcastHint;
+
+  /// Live Arena: arenaVideoUrl.
+  String get arenaVideoUrl;
+
+  /// Live Arena: arenaPermission.
+  String get arenaPermission;
+
+  /// Live Arena: arenaInvalidUrl.
+  String get arenaInvalidUrl;
+
+  /// Live Arena: arenaSaved.
+  String get arenaSaved;
+
+  /// Live Arena: arenaSaveLink.
+  String get arenaSaveLink;
+
+  /// Live Arena: arenaRemoveLink.
+  String get arenaRemoveLink;
+
+  /// Live Arena: arenaNoLink.
+  String get arenaNoLink;
+
+  /// Live Arena: arenaLinkConfigured.
+  String get arenaLinkConfigured;
+
+
   /// No description provided for @navRequests.
   ///
   /// In en, this message translates to:
@@ -3219,6 +3250,55 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get prizeClose;
+
+  String get protocolTitle;
+
+  String get protocolHint;
+
+  String get protocolUnavailable;
+
+  String get protocolHtml;
+
+  String get protocolCsv;
+
+  String get protocolDownloaded;
+
+  String get protocolExportFailed;
+
+  String get protocolDisclaimer;
+
+  String get protocolNote;
+
+  String get protocolSnapshot;
+
+  String get protocolBib;
+
+  String get protocolDelegation;
+
+  String get protocolCountry;
+
+  String get protocolHidden;
+
+  String get protocolAggregate;
+
+  String get protocolFinal;
+
+  String get protocolStage;
+
+  String get protocolTournament;
+
+  String get protocolProgram;
+
+  String get protocolStatus;
+
+  String get protocolActive;
+
+  String get protocolWithdrawn;
+
+  String get protocolDns;
+
+  String get protocolDsq;
+
 }
 
 class _AdminLocalizationsDelegate

@@ -5,35 +5,57 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:nysana_ui/nysana_ui.dart';
+import 'package:nysana_id/nysana_id.dart' show sessionProvider, SignedInSession, ProfileLoaded;
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import 'person_details.dart';
+
+// Bind the private entry lookup to both the account and linked person.
+final _ownHistoryProvider = FutureProvider.autoDispose.family<
+    List<OwnEntry>, (String, String)>((ref, key) async {
+  final session = ref.watch(sessionProvider);
+  if (session.isLoading || session.hasError) return const [];
+  if (session.value case SignedInSession(
+    userId: final userId, profile: ProfileLoaded(:final profile),
+  ) when (userId, profile.personId) == key) {
+    return ref.watch(competitionsRepositoryProvider).ownEntries();
+  }
+  return const [];
+});
 
 /// The public tournaments a ward is entered in (T09), newest first. A
 /// tournament opens «me» on the ward's behalf
 /// (`/me/person/:id/tournaments/:slug`): place, matches and numbers, as
 /// the athlete would see them.
 class WardTournaments extends ConsumerWidget {
-  const WardTournaments({super.key, required this.personId});
+  const WardTournaments({super.key, required this.personId, this.own = false});
 
   final String personId;
+  final bool own;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
-    final entries = ref.watch(wardEntriesProvider(personId));
+    final session = own ? ref.watch(sessionProvider) : null;
+    final owner = session?.value;
+    if (own && (session == null || session.isLoading || session.hasError ||
+        owner is! SignedInSession)) return const SizedBox.shrink();
+    final entriesProvider = own
+        ? _ownHistoryProvider(((owner as SignedInSession).userId, personId))
+        : wardEntriesProvider(personId);
+    final entries = ref.watch(entriesProvider);
     final list = ref.watch(publicTournamentsProvider);
 
     void retry() {
-      ref.invalidate(wardEntriesProvider(personId));
+      ref.invalidate(entriesProvider);
       ref.invalidate(publicTournamentsProvider);
     }
 
     final Widget content;
     if (entries.hasError || list.hasError) {
       content = ErrorBanner(onRetry: retry);
-    } else if (!entries.hasValue || !list.hasValue) {
+    } else if (entries.isLoading || !entries.hasValue || !list.hasValue) {
       content = const Padding(
         padding: EdgeInsets.all(NysanaSpacing.lg),
         child: Center(child: CircularProgressIndicator()),
@@ -46,7 +68,7 @@ class WardTournaments extends ConsumerWidget {
       ];
       content = tournaments.isEmpty
           ? Text(
-              l10n.wardTournamentsEmpty,
+              own ? l10n.profileTournamentsEmpty : l10n.wardTournamentsEmpty,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -55,7 +77,7 @@ class WardTournaments extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final t in tournaments) ...[
-                  _WardTournamentTile(personId: personId, tournament: t),
+                  _WardTournamentTile(personId: personId, tournament: t, own: own),
                   const SizedBox(height: NysanaSpacing.sm),
                 ],
               ],
@@ -66,9 +88,11 @@ class WardTournaments extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeading(l10n.wardTournaments),
-          const SizedBox(height: NysanaSpacing.xs),
-          Text(l10n.wardTournamentsHint, style: theme.textTheme.bodySmall),
+          SectionHeading(own ? l10n.shellTabTournaments : l10n.wardTournaments),
+          if (!own) ...[
+            const SizedBox(height: NysanaSpacing.xs),
+            Text(l10n.wardTournamentsHint, style: theme.textTheme.bodySmall),
+          ],
           const SizedBox(height: NysanaSpacing.md),
           content,
         ],
@@ -78,10 +102,11 @@ class WardTournaments extends ConsumerWidget {
 }
 
 class _WardTournamentTile extends StatelessWidget {
-  const _WardTournamentTile({required this.personId, required this.tournament});
+  const _WardTournamentTile({required this.personId, required this.tournament, required this.own});
 
   final String personId;
   final TournamentSummary tournament;
+  final bool own;
 
   @override
   Widget build(BuildContext context) {
@@ -94,9 +119,14 @@ class _WardTournamentTile extends StatelessWidget {
         : '${dates.formatShortMonthDay(t.startsOn)} – '
               '${dates.formatMediumDate(t.endsOn)}';
     return NysanaCard(
-      key: ValueKey('ward-tournament-${t.slug}'),
-      onTap: () =>
-          unawaited(context.push('/me/person/$personId/tournaments/${t.slug}')),
+      key: ValueKey(own ? 'own-tournament-${t.slug}' : 'ward-tournament-${t.slug}'),
+      onTap: () {
+        if (own) {
+          context.go('/tournaments/${t.slug}/me');
+        } else {
+          unawaited(context.push('/me/person/$personId/tournaments/${t.slug}'));
+        }
+      },
       child: Row(
         children: [
           Expanded(

@@ -68,23 +68,18 @@ class _DrillsScreenState extends ConsumerState<DrillsScreen> {
           ),
           const SizedBox(height: NysanaSpacing.md),
           for (final d in shown) ...[
-            NysanaCard(
+            NysanaFeatureCard(
               key: ValueKey('drill-${d.id}'),
+              icon: kind == DrillKind.mind
+                  ? Icons.psychology_outlined
+                  : Icons.track_changes,
+              title: d.titleIn(lang),
+              subtitle: [
+                l10n.trainingDrillMinutes(d.minutes),
+                l10n.trainingDrillLevel(d.level),
+                for (final s in d.situations) situationName(l10n, s),
+              ].join(' · '),
               onTap: () => context.go('/training/drills/${d.id}'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(d.titleIn(lang), style: theme.textTheme.titleMedium),
-                  Text(
-                    [
-                      l10n.trainingDrillMinutes(d.minutes),
-                      l10n.trainingDrillLevel(d.level),
-                      for (final s in d.situations) situationName(l10n, s),
-                    ].join(' · '),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
             ),
             const SizedBox(height: NysanaSpacing.sm),
           ],

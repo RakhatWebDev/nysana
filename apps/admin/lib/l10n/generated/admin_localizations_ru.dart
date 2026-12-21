@@ -9,6 +9,36 @@ class AdminLocalizationsRu extends AdminLocalizations {
   AdminLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get arenaBroadcast => 'Видеоэфир';
+
+  @override
+  String get arenaBroadcastHint => 'Ссылка видна зрителям только во время публичного турнира. Она не запускает трансляцию и не содержит ключа вещания.';
+
+  @override
+  String get arenaVideoUrl => 'Публичная ссылка YouTube';
+
+  @override
+  String get arenaPermission => 'Подтверждаю право на публикацию видео и необходимые согласия участников.';
+
+  @override
+  String get arenaInvalidUrl => 'Укажите публичную ссылку YouTube без дополнительных параметров.';
+
+  @override
+  String get arenaSaved => 'Настройка эфира сохранена';
+
+  @override
+  String get arenaSaveLink => 'Сохранить ссылку';
+
+  @override
+  String get arenaRemoveLink => 'Убрать ссылку';
+
+  @override
+  String get arenaNoLink => 'Ссылка не задана';
+
+  @override
+  String get arenaLinkConfigured => 'Ссылка настроена';
+
+  @override
   String get appTitle => 'Nysana Admin';
 
   @override
@@ -1862,4 +1892,76 @@ class AdminLocalizationsRu extends AdminLocalizations {
 
   @override
   String get prizeClose => 'Закрыть';
+
+  @override
+  String get protocolTitle => 'Итоговый протокол';
+
+  @override
+  String get protocolHint => 'Выгрузка доступна после публикации всех этапов публичной программы.';
+
+  @override
+  String get protocolUnavailable => 'Опубликованный протокол пока недоступен. Проверьте этапы, видимость и итоговые места.';
+
+  @override
+  String get protocolHtml => 'Протокол · печать / PDF';
+
+  @override
+  String get protocolCsv => 'Скачать CSV';
+
+  @override
+  String get protocolDownloaded => 'Файл передан браузеру';
+
+  @override
+  String get protocolExportFailed => 'Не удалось подготовить протокол';
+
+  @override
+  String get protocolNote => 'Примечание';
+
+  @override
+  String get protocolDisclaimer => 'Выгрузка опубликованных результатов Nysana Live. Не является электронной подписью или заменой подписанного организатором протокола.';
+
+  @override
+  String get protocolSnapshot => 'Снимок данных (UTC)';
+
+  @override
+  String get protocolBib => '№ участника';
+
+  @override
+  String get protocolDelegation => 'Делегация';
+
+  @override
+  String get protocolCountry => 'Страна';
+
+  @override
+  String get protocolHidden => 'Участник';
+
+  @override
+  String get protocolAggregate => 'Общий зачёт';
+
+  @override
+  String get protocolFinal => 'Итоговые места';
+
+  @override
+  String get protocolStage => 'Этап';
+
+  @override
+  String get protocolTournament => 'Турнир';
+
+  @override
+  String get protocolProgram => 'Программа';
+
+  @override
+  String get protocolStatus => 'Статус участия';
+
+  @override
+  String get protocolActive => 'Участник';
+
+  @override
+  String get protocolWithdrawn => 'Снялся';
+
+  @override
+  String get protocolDns => 'Не стартовал';
+
+  @override
+  String get protocolDsq => 'Дисквалификация';
 }

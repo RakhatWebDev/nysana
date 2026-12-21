@@ -9,6 +9,198 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   NysanaAppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get arenaSubtitle => 'Tournaments and broadcasts';
+
+  @override
+  String get arenaNoLive => 'No tournaments in progress';
+
+  @override
+  String get arenaClubLink => 'Club competitions and Regions Cup';
+
+  @override
+  String get arenaSpectator => 'Spectator mode';
+
+  @override
+  String get arenaRefresh => 'Refreshes every 10 seconds';
+
+  @override
+  String get arenaWatch => 'Watch on YouTube';
+
+  @override
+  String get arenaVideoUnavailable => 'Video unavailable. Follow the results here.';
+
+  @override
+  String get arenaVideoLoading => 'Checking the broadcast link…';
+
+  @override
+  String get arenaStale => 'Refresh failed. Showing the last loaded results.';
+
+  @override
+  String get arenaMatches => 'Matches';
+
+  @override
+  String get arenaNoMatches => 'No matches with both opponents assigned yet.';
+
+  @override
+  String get arenaNoStandings => 'No results yet.';
+
+  @override
+  String get arenaPlaces => 'Final places';
+
+  @override
+  String get arenaProvisional => 'See the full tournament table for publication status.';
+
+  @override
+  String get arenaFullResults => 'All results and brackets';
+
+  @override
+  String get arenaMatchRunning => 'Match in progress';
+
+  @override
+  String get arenaMatchFinished => 'Match finished';
+
+  @override
+  String get arenaMatchCard => 'Match card';
+
+  @override
+  String get arenaLeagueSets => 'Sets';
+
+  @override
+  String get arenaPoints => 'Points';
+
+  @override
+  String get journeyTitle => 'Archer Journey';
+
+  @override
+  String get journeyDescription => 'Levels, challenges and achievements';
+
+  @override
+  String get journeyLevel => 'Level';
+
+  @override
+  String get journeyLevelStart => 'Beginning';
+
+  @override
+  String get journeyLevelStep => 'First step';
+
+  @override
+  String get journeyLevelRhythm => 'Rhythm';
+
+  @override
+  String get journeyLevelPractice => 'Practice';
+
+  @override
+  String get journeyLevelConsistency => 'Consistency';
+
+  @override
+  String get journeyLevelPath => 'Path to mastery';
+
+  @override
+  String get journeyPracticeDays => 'practice days';
+
+  @override
+  String get journeyLevels => 'All levels';
+
+  @override
+  String get journeyMaxLevel => 'Highest journey level reached';
+
+  @override
+  String get journeyNextLevel => 'Next level';
+
+  @override
+  String get journeyLevelNote => 'Levels reflect practice consistency in your diary, not a sport rank or accuracy.';
+
+  @override
+  String get journeyToday => 'Today';
+
+  @override
+  String get journeyTodayPractice => 'Finish and log a practice';
+
+  @override
+  String get journeyTodayReflect => 'Log how you felt after practice';
+
+  @override
+  String get journeyRestNote => 'Tasks are for practice days only. Rest is part of progress.';
+
+  @override
+  String get journeyDone => 'Done';
+
+  @override
+  String get journeyWeekly => 'Personal weekly challenge';
+
+  @override
+  String get journeyGoalHint => 'Choose practice days to suit your plan. The goal is optional.';
+
+  @override
+  String get journeyGoalOff => 'No goal';
+
+  @override
+  String get journeyThisWeek => 'Days this week';
+
+  @override
+  String get journeyGoalReached => 'Your personal goal for this week is met.';
+
+  @override
+  String get journeyCurrentStreak => 'Consecutive weeks';
+
+  @override
+  String get journeyBestStreak => 'Best weekly streak';
+
+  @override
+  String get journeyStreakHint => 'One logged practice per week keeps the streak. Weeks start on Monday.';
+
+  @override
+  String get journeyQalqan => 'Qalqan';
+
+  @override
+  String get journeyTargets => 'Traditional targets';
+
+  @override
+  String get journeyTargetsHint => 'A target is marked after a finished practice with hits or scores recorded.';
+
+  @override
+  String get journeyMainTargets => 'core targets';
+
+  @override
+  String get journeyBadges => 'Practice badges';
+
+  @override
+  String get journeyBadgesNote => 'Personal badges are recalculated from your diary and do not replace official medals.';
+
+  @override
+  String get journeyBadgeFirst => 'First practice';
+
+  @override
+  String get journeyBadgeFive => 'Five practice days';
+
+  @override
+  String get journeyBadgeFifteen => 'Fifteen practice days';
+
+  @override
+  String get journeyBadgeTargets => 'Three traditional targets';
+
+  @override
+  String get journeyBadgeWeeks => 'Three weeks in rhythm';
+
+  @override
+  String get journeyBadgeReflection => 'Mindful practice';
+
+  @override
+  String get journeyBadgePractice => 'Distinct finished practice days';
+
+  @override
+  String get journeyBadgeWeeksHint => 'Consecutive active weeks';
+
+  @override
+  String get journeyBadgeReflectionHint => 'Days with a wellbeing note';
+
+  @override
+  String get journeyOfficialLoading => 'Loading official awards…';
+
+  @override
+  String get journeyOfficialAwards => 'Official awards';
+
+  @override
   String get appTitle => 'Nysana Live';
 
   @override

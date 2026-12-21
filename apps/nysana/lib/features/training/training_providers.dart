@@ -29,28 +29,6 @@ final trainingSyncStateProvider = StreamProvider<TrainingSyncState>((
   yield* diary.syncStates;
 }, name: 'trainingSyncStateProvider');
 
-/// Which trainings «Мой прогресс» counts for its lines.
-final trainingProgressFilterProvider =
-    NotifierProvider<_ProgressFilter, ProgressFilter>(
-      _ProgressFilter.new,
-      name: 'trainingProgressFilterProvider',
-    );
-
-class _ProgressFilter extends Notifier<ProgressFilter> {
-  @override
-  ProgressFilter build() => ProgressFilter.all;
-
-  void set(ProgressFilter f) => state = f;
-}
-
-/// «Мой прогресс» now; null for a guest.
-final trainingProgressProvider = FutureProvider<TrainingProgress?>((ref) async {
-  ref.watch(trainingTickProvider);
-  final filter = ref.watch(trainingProgressFilterProvider);
-  final diary = await ref.watch(trainingDiaryProvider.future);
-  return diary?.progress(filter: filter);
-}, name: 'trainingProgressProvider');
-
 /// The archer's pre-shot routine (T29); null — none yet, or a guest.
 final trainingRoutineProvider = FutureProvider<Routine?>((ref) async {
   ref.watch(trainingTickProvider);

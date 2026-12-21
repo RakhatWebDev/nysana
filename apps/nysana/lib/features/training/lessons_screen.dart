@@ -105,36 +105,35 @@ class _LessonCard extends ConsumerWidget {
     return NysanaCard(
       key: ValueKey('lesson-${lesson.id}'),
       onTap: () => unawaited(_open(context, ref, view)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _Thumbnail(url: view.thumbnailUrl),
-          const SizedBox(width: NysanaSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: NysanaAdaptivePair(
+        minWidth: 400,
+        first: _Thumbnail(url: view.thumbnailUrl),
+        second: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text(view.title, style: theme.textTheme.titleMedium),
-                if (view.description case final d?)
-                  Text(
-                    d,
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                if (meta.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: NysanaSpacing.xs),
-                    child: Text(
-                      meta.join(' · '),
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ),
+                Expanded(
+                  child: Text(view.title, style: theme.textTheme.titleMedium),
+                ),
+                const SizedBox(width: NysanaSpacing.xs),
+                const Icon(Icons.open_in_new, size: NysanaSizes.iconMd),
               ],
             ),
-          ),
-          const Icon(Icons.open_in_new),
-        ],
+            if (view.description case final d?)
+              Text(
+                d,
+                style: theme.textTheme.bodySmall,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (meta.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: NysanaSpacing.xs),
+                child: Text(meta.join(' · '), style: theme.textTheme.labelSmall),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -163,15 +162,10 @@ class _Thumbnail extends StatelessWidget {
 
   final String? url;
 
-  static const _width = 112.0;
-  static const _height = 63.0;
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final placeholder = Container(
-      width: _width,
-      height: _height,
       color: scheme.surfaceContainerHighest,
       alignment: Alignment.center,
       child: Icon(Icons.play_circle_outline, color: scheme.onSurfaceVariant),
@@ -179,15 +173,16 @@ class _Thumbnail extends StatelessWidget {
     final u = url;
     return ClipRRect(
       borderRadius: BorderRadius.circular(NysanaRadii.sm),
-      child: u == null
-          ? placeholder
-          : Image.network(
-              u,
-              width: _width,
-              height: _height,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => placeholder,
-            ),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: u == null
+            ? placeholder
+            : Image.network(
+                u,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => placeholder,
+              ),
+      ),
     );
   }
 }
