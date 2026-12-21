@@ -7,6 +7,7 @@ import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import '../../shared/journey_entry.dart';
 import 'target_marks.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
@@ -134,6 +135,8 @@ class _ProgressView extends ConsumerWidget {
         ],
         const _RecordsCard(),
         const _MatchesCard(),
+        const SizedBox(height: NysanaSpacing.md),
+        const JourneyEntry(key: ValueKey('progress-journey')),
       ],
     );
   }
@@ -293,29 +296,41 @@ class _GoalCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.trainingProgressMonthGoal,
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: NysanaSpacing.xs),
-          Text(
-            goal == null
-                ? l10n.trainingProgressMonthArrows(
-                    l10n.trainingArrows(p.monthArrows),
-                  )
-                : l10n.trainingProgressGoalOf(p.monthArrows, goal),
-            key: const ValueKey('training-progress-goal'),
-            style: theme.textTheme.titleLarge,
-          ),
-          if (share != null) ...[
-            const SizedBox(height: NysanaSpacing.sm),
-            LinearProgressIndicator(
-              key: const ValueKey('training-progress-goal-bar'),
-              value: share.clamp(0, 1).toDouble(),
-              minHeight: NysanaSpacing.sm,
-              borderRadius: BorderRadius.circular(NysanaRadii.sm),
+          NysanaHeroCard(
+            padding: const EdgeInsets.all(NysanaSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.trainingProgressMonthGoal,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: NysanaBrand.heroMuted,
+                  ),
+                ),
+                const SizedBox(height: NysanaSpacing.xs),
+                Text(
+                  goal == null
+                      ? l10n.trainingProgressMonthArrows(
+                          l10n.trainingArrows(p.monthArrows),
+                        )
+                      : l10n.trainingProgressGoalOf(p.monthArrows, goal),
+                  key: const ValueKey('training-progress-goal'),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: NysanaBrand.heroInk,
+                  ),
+                ),
+                if (share != null) ...[
+                  const SizedBox(height: NysanaSpacing.md),
+                  NysanaMeter(
+                    key: const ValueKey('training-progress-goal-bar'),
+                    value: share,
+                    onHero: true,
+                    semanticsLabel: l10n.trainingProgressMonthGoal,
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
           const SizedBox(height: NysanaSpacing.sm),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -443,34 +458,59 @@ class _LineCard extends StatelessWidget {
         useSafeArea: true,
         builder: (_) => _LineSheet(line: line),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.titleMedium),
-                Text(
-                  [
-                    l10n.trainingArrows(c.arrows),
-                    if (scored) l10n.trainingProgressPoints(c.points),
-                  ].join(' · '),
-                  style: theme.textTheme.bodySmall,
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: NysanaSizes.iconXl,
+                  child: TargetFace(kind: faceKindOf(line.key.targetKey)),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: NysanaSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    Text(
+                      [
+                        l10n.trainingArrows(c.arrows),
+                        if (scored) l10n.trainingProgressPoints(c.points),
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
           ),
-          Text(_percent(c.percent), style: theme.textTheme.titleLarge),
-          const SizedBox(width: NysanaSpacing.md),
-          SizedBox(
-            width: NysanaSpacing.xxxl * 2,
-            child: Text(
-              trendText(l10n, line),
-              key: ValueKey('training-progress-trend-$title'),
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodyMedium,
-            ),
+          const SizedBox(height: NysanaSpacing.sm),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: NysanaSpacing.md,
+            runSpacing: NysanaSpacing.xs,
+            children: [
+              Text(_percent(c.percent), style: theme.textTheme.headlineSmall),
+              Text(
+                trendText(l10n, line),
+                key: ValueKey('training-progress-trend-$title'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
           ),
+          if (c.percent case final rate?) ...[
+            const SizedBox(height: NysanaSpacing.sm),
+            NysanaMeter(
+              key: ValueKey('training-progress-meter-$title'),
+              value: rate / 100,
+              semanticsLabel: title,
+            ),
+          ],
         ],
       ),
     );
@@ -488,7 +528,6 @@ class _LineSheet extends StatelessWidget {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
     final m = MaterialLocalizations.of(context);
-    const barArea = NysanaSpacing.xxxl * 3;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       child: Column(
@@ -502,49 +541,30 @@ class _LineSheet extends StatelessWidget {
           const SizedBox(height: NysanaSpacing.md),
           Text(l10n.trainingProgressWeeks, style: theme.textTheme.titleSmall),
           const SizedBox(height: NysanaSpacing.sm),
-          SizedBox(
-            height: barArea + NysanaSpacing.xl * 2,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          for (final w in line.weeks) ...[
+            Row(
               children: [
-                for (final w in line.weeks)
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          w.tally.percent == null
-                              ? ''
-                              : '${w.tally.percent!.round()}',
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        Container(
-                          height: barArea * (w.tally.percent ?? 0) / 100,
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: NysanaSpacing.xs / 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary,
-                            borderRadius: BorderRadius.circular(NysanaRadii.sm),
-                          ),
-                        ),
-                        const SizedBox(height: NysanaSpacing.xs),
-                        Text(
-                          '${w.start.day}.${w.start.month}',
-                          style: theme.textTheme.labelSmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                        ),
-                      ],
-                    ),
+                Expanded(
+                  child: Text(
+                    m.formatMediumDate(w.start),
+                    style: theme.textTheme.bodySmall,
                   ),
+                ),
+                Text(
+                  _percent(w.tally.percent),
+                  style: theme.textTheme.titleSmall,
+                ),
               ],
             ),
-          ),
-          Text(
-            m.formatMediumDate(line.weeks.first.start),
-            style: theme.textTheme.bodySmall,
-          ),
+            if (w.tally.percent case final rate?) ...[
+              const SizedBox(height: NysanaSpacing.xs),
+              NysanaMeter(
+                value: rate / 100,
+                semanticsLabel: m.formatMediumDate(w.start),
+              ),
+            ],
+            const SizedBox(height: NysanaSpacing.md),
+          ],
           if (line.grouping case final g?) ...[
             const SizedBox(height: NysanaSpacing.lg),
             GroupingView(grouping: g, targetKey: line.key.targetKey),

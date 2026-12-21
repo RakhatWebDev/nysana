@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'features/tournaments/arena/arena_repository.dart';
 import 'features/training/coach/coach_providers.dart';
 import 'features/judge/judge.dart';
 import 'features/training/club/club_providers.dart';
@@ -145,6 +146,10 @@ Future<void> main() async {
                 )
               : const UnconfiguredCompetitionsRepository(),
         ),
+        if (config.isConfigured)
+          arenaRepositoryProvider.overrideWithValue(
+            SupabaseArenaRepository(Supabase.instance.client),
+          ),
         // Clubs (T32): on the server only.
         if (config.isConfigured)
           clubRepositoryProvider.overrideWithValue(

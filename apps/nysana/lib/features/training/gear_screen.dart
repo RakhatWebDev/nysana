@@ -259,7 +259,7 @@ class _GearRow extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Icon(icon),
+        NysanaIconTile(icon),
         const SizedBox(width: NysanaSpacing.md),
         Expanded(
           child: Column(
@@ -566,10 +566,16 @@ class _GearCompareScreenState extends ConsumerState<GearCompareScreen> {
         DropdownButtonFormField<String>(
           key: ValueKey(key),
           initialValue: value,
+          decoration: InputDecoration(
+            labelText: key == 'gear-compare-a' ? 'A' : 'B',
+          ),
           isExpanded: true,
           items: [
             for (final i in items)
-              DropdownMenuItem(value: i.$1, child: Text(i.$2)),
+              DropdownMenuItem(
+                value: i.$1,
+                child: Text(i.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
           ],
           onChanged: on,
         );
@@ -596,27 +602,13 @@ class _GearCompareScreenState extends ConsumerState<GearCompareScreen> {
           if (items.length < 2)
             Text(l10n.gearCompareNeedTwo)
           else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: picker(
-                    'gear-compare-a',
-                    a,
-                    (v) => setState(() => _a = v),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: NysanaSpacing.sm),
-                  child: Text('vs'),
-                ),
-                Expanded(
-                  child: picker(
-                    'gear-compare-b',
-                    b,
-                    (v) => setState(() => _b = v),
-                  ),
-                ),
-              ],
+            NysanaAdaptivePair(
+              first: picker('gear-compare-a', a, (v) => setState(() => _a = v)),
+              second: picker(
+                'gear-compare-b',
+                b,
+                (v) => setState(() => _b = v),
+              ),
             ),
             const SizedBox(height: NysanaSpacing.lg),
             if (lines.isEmpty)
@@ -636,14 +628,32 @@ class _GearCompareScreenState extends ConsumerState<GearCompareScreen> {
                         (nameOf[a]!, line.a),
                         (nameOf[b]!, line.b),
                       ])
-                        Row(
-                          children: [
-                            Expanded(child: Text(name)),
-                            Text(
-                              '${l10n.trainingArrows(t.arrows)} · '
-                              '${_percent(t.percent)}',
-                            ),
-                          ],
+                        Padding(
+                          padding: const EdgeInsets.only(top: NysanaSpacing.sm),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                spacing: NysanaSpacing.sm,
+                                runSpacing: NysanaSpacing.xs,
+                                children: [
+                                  Text(name, style: theme.textTheme.titleSmall),
+                                  Text(
+                                    '${l10n.trainingArrows(t.arrows)} · '
+                                    '${_percent(t.percent)}',
+                                  ),
+                                ],
+                              ),
+                              if (t.percent case final rate?) ...[
+                                const SizedBox(height: NysanaSpacing.xs),
+                                NysanaMeter(
+                                  value: rate / 100,
+                                  semanticsLabel: name,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       const SizedBox(height: NysanaSpacing.xs),
                       Text(

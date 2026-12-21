@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
 import 'package:nysana_sync/nysana_sync.dart';
+import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../support/app_harness.dart';
 
@@ -87,6 +88,12 @@ void main() {
     expect(app.location, '/training/progress');
     expect(find.text('Мой прогресс'), findsOneWidget);
     expect(find.text('Эта неделя: 107 стрел · 2 тренировки'), findsOneWidget);
+    // Line cards are taller now (meters); the list builds lazily.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('training-progress-warmup')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(
       find.text('Разминка и пристрелка за месяц: 10 стрел, входят в объём'),
       findsOneWidget,
@@ -95,6 +102,21 @@ void main() {
     // Lines: 60 arrows of Жамбы are «мало данных» (fewer than 100).
     expect(find.text('Жамбы · 30 м'), findsOneWidget);
     expect(find.text('80 %'), findsOneWidget);
+    final jamby = find.byKey(
+      const ValueKey('training-progress-line-Жамбы · 30 м'),
+    );
+    final photo = tester.widget<TargetFace>(
+      find.descendant(of: jamby, matching: find.byType(TargetFace)),
+    );
+    expect(photo.kind, TargetFaceKind.jamby);
+    expect(photo.marks, isEmpty); // illustration, no invented arrow locations.
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.descendant(
+        of: jamby,
+        matching: find.byType(LinearProgressIndicator),
+      ),
+    );
+    expect(bar.value, closeTo(.8, .0001));
     expect(find.text('«Орта Азия» · 40 м'), findsOneWidget);
     expect(find.text('28 стрел · очки: 60'), findsOneWidget);
     expect(find.text('Қалқан қазақ · 50 м'), findsOneWidget);
@@ -131,6 +153,7 @@ void main() {
     expect(goals.single.data['arrows'], 3000);
 
     // «Орта Азия» opens its weeks and stances.
+    await tester.ensureVisible(find.text('«Орта Азия» · 40 м'));
     await tester.tap(find.text('«Орта Азия» · 40 м'));
     await tester.pumpAndSettle();
     expect(find.text('По неделям'), findsOneWidget);
@@ -146,7 +169,12 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // Remove the goal.
+    // Remove the goal (back at the top of the lazy list).
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('training-progress-goal-edit')),
+      -200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await _tapKey(tester, 'training-progress-goal-edit');
     await _tapKey(tester, 'training-progress-goal-remove');
     expect(find.text('За месяц: 107 стрел'), findsOneWidget);

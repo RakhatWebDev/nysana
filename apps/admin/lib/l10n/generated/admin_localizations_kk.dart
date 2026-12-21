@@ -9,6 +9,39 @@ class AdminLocalizationsKk extends AdminLocalizations {
   AdminLocalizationsKk([String locale = 'kk']) : super(locale);
 
   @override
+  String get arenaBroadcast => 'Бейнеэфир';
+
+  @override
+  String get arenaBroadcastHint =>
+      'Сілтеме көрермендерге тек ашық турнир кезінде көрінеді. Ол эфирді іске қоспайды және трансляция кілтін қамтымайды.';
+
+  @override
+  String get arenaVideoUrl => 'YouTube ашық сілтемесі';
+
+  @override
+  String get arenaPermission =>
+      'Бейнені жариялау құқығын және қатысушылардың қажетті келісімдерін растаймын.';
+
+  @override
+  String get arenaInvalidUrl =>
+      'Қосымша параметрлерсіз ашық YouTube сілтемесін енгізіңіз.';
+
+  @override
+  String get arenaSaved => 'Эфир баптауы сақталды';
+
+  @override
+  String get arenaSaveLink => 'Сілтемені сақтау';
+
+  @override
+  String get arenaRemoveLink => 'Сілтемені алып тастау';
+
+  @override
+  String get arenaNoLink => 'Сілтеме орнатылмаған';
+
+  @override
+  String get arenaLinkConfigured => 'Сілтеме орнатылған';
+
+  @override
   String get appTitle => 'Nysana Admin';
 
   @override
@@ -1862,4 +1895,79 @@ class AdminLocalizationsKk extends AdminLocalizations {
 
   @override
   String get prizeClose => 'Жабу';
+
+  @override
+  String get protocolTitle => 'Қорытынды хаттама';
+
+  @override
+  String get protocolHint =>
+      'Жария бағдарламадағы барлық кезең жарияланғаннан кейін жүктеуге болады.';
+
+  @override
+  String get protocolUnavailable =>
+      'Жарияланған хаттама әзірге қолжетімсіз. Кезеңдерді, көрінуін және қорытынды орындарды тексеріңіз.';
+
+  @override
+  String get protocolHtml => 'Хаттама · басып шығару / PDF';
+
+  @override
+  String get protocolCsv => 'CSV жүктеу';
+
+  @override
+  String get protocolDownloaded => 'Файл браузерге берілді';
+
+  @override
+  String get protocolExportFailed => 'Хаттаманы дайындау мүмкін болмады';
+
+  @override
+  String get protocolNote => 'Ескертпе';
+
+  @override
+  String get protocolDisclaimer =>
+      'Nysana Live жарияланған нәтижелерінің көшірмесі. Электрондық қолтаңба емес және ұйымдастырушы қол қойған хаттаманы алмастырмайды.';
+
+  @override
+  String get protocolSnapshot => 'Деректер көшірмесі (UTC)';
+
+  @override
+  String get protocolBib => 'Қатысушы №';
+
+  @override
+  String get protocolDelegation => 'Делегация';
+
+  @override
+  String get protocolCountry => 'Ел';
+
+  @override
+  String get protocolHidden => 'Қатысушы';
+
+  @override
+  String get protocolAggregate => 'Жалпы есеп';
+
+  @override
+  String get protocolFinal => 'Қорытынды орындар';
+
+  @override
+  String get protocolStage => 'Кезең';
+
+  @override
+  String get protocolTournament => 'Турнир';
+
+  @override
+  String get protocolProgram => 'Бағдарлама';
+
+  @override
+  String get protocolStatus => 'Қатысу мәртебесі';
+
+  @override
+  String get protocolActive => 'Қатысушы';
+
+  @override
+  String get protocolWithdrawn => 'Бас тартты';
+
+  @override
+  String get protocolDns => 'Бастамады';
+
+  @override
+  String get protocolDsq => 'Дисквалификация';
 }

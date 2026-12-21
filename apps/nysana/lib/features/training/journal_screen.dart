@@ -114,6 +114,11 @@ class _MatchTile extends StatelessWidget {
             scenarioName(l10n, b.scenario ?? MatchScenario.even),
           )
         : l10n.trainingVs(b.opponentName ?? b.opponentPersonId ?? '—');
+    final outcome = switch (score.winner) {
+      MatchSide.me => l10n.trainingMatchWon,
+      MatchSide.opponent => l10n.trainingMatchLost,
+      null => l10n.trainingMatchUnfinished,
+    };
     final review = [
       for (final t in b.reflectionTags) reflectionTagName(l10n, t),
       if (b.routineHelped case final r?)
@@ -130,23 +135,19 @@ class _MatchTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.sports_kabaddi_outlined),
+                const NysanaIconTile(Icons.sports_kabaddi_outlined),
                 const SizedBox(width: NysanaSpacing.sm),
                 Expanded(child: Text(who, style: theme.textTheme.titleSmall)),
-                StatusChip(
-                  label:
-                      '${blockResult(l10n, b)} · ${switch (score.winner) {
-                        MatchSide.me => l10n.trainingMatchWon,
-                        MatchSide.opponent => l10n.trainingMatchLost,
-                        null => l10n.trainingMatchUnfinished,
-                      }}',
-                  kind: switch (score.winner) {
-                    MatchSide.me => StatusKind.success,
-                    MatchSide.opponent => StatusKind.error,
-                    null => StatusKind.neutral,
-                  },
-                ),
               ],
+            ),
+            const SizedBox(height: NysanaSpacing.sm),
+            StatusChip(
+              label: '${blockResult(l10n, b)} · $outcome',
+              kind: switch (score.winner) {
+                MatchSide.me => StatusKind.success,
+                MatchSide.opponent => StatusKind.error,
+                null => StatusKind.neutral,
+              },
             ),
             if (review.isNotEmpty) ...[
               const SizedBox(height: NysanaSpacing.xs),

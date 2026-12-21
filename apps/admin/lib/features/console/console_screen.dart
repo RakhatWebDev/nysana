@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_ui/nysana_ui.dart';
+import 'package:nysana_id/nysana_id.dart';
 
 import 'bracket_section.dart';
 import 'league_section.dart';
 import 'queue_section.dart';
+import '../protocols/protocol_export_card.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/console_repository.dart';
 import '../../data/console_types.dart';
@@ -179,14 +182,40 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
     // A league has no qualification: of its steps only the rules are here,
     // the rest is the league section.
     final showSteps = !league || step == ConsoleStep.rules;
+    final isOperator = switch (ref.watch(sessionProvider).value) {
+      SignedInSession(isOperator: true) => true,
+      _ => false,
+    };
     return ListView(
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       children: [
-        Text(c.tournamentName(lang), style: theme.textTheme.headlineSmall),
-        Text(
-          '${c.presetName(lang)} · ${l10n.setupCategory(c.category)} · '
-          '${league ? l10n.consoleLeague : l10n.consoleQualification}',
+        NysanaHeroCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                c.tournamentName(lang),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: NysanaBrand.heroInk,
+                ),
+              ),
+              const SizedBox(height: NysanaSpacing.sm),
+              Text('${c.presetName(lang)} · ${l10n.setupCategory(c.category)}'),
+            ],
+          ),
         ),
+        const SizedBox(height: NysanaSpacing.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => context.go(
+              isOperator ? '/tournaments/${c.tournamentId}' : '/console',
+            ),
+            icon: const Icon(Icons.arrow_back),
+            label: Text(isOperator ? l10n.setupTabPrograms : l10n.consoleTitle),
+          ),
+        ),
+        Text(league ? l10n.consoleLeague : l10n.consoleQualification),
         const SizedBox(height: NysanaSpacing.md),
         if (showSteps) ...[
           Wrap(
@@ -288,6 +317,15 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
           Text(l10n.consoleQuarantineCount(c.quarantined)),
         ],
         QueueSection(competition: c, busy: _busy, send: _sendFor(c)),
+        const SizedBox(height: NysanaSpacing.lg),
+        ProtocolExportCard(
+          key: ValueKey('protocol-${c.competitionId}'),
+          tournamentId: c.tournamentId,
+          competitionId: c.competitionId,
+          allPublished:
+              c.stages.isNotEmpty &&
+              c.stages.every((s) => s.lifecycle == 'published'),
+        ),
         const SizedBox(height: NysanaSpacing.lg),
         if (league)
           const SizedBox.shrink()

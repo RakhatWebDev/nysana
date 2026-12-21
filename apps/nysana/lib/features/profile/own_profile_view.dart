@@ -10,12 +10,15 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/judge_work.dart';
+import '../../shared/training_diary.dart';
+import '../../shared/journey_entry.dart';
 import 'person_details.dart';
 import 'person_text.dart';
 import 'profile_card.dart';
+import 'ward_tournaments.dart';
 
 /// Profile with a profile (task 6): the number and QR code, the public
-/// page switch, the names and details, the empty history blocks, «My
+/// page switch, the names and details, the competition history and linked activity, «My
 /// wards» and «Sign out».
 class OwnProfileView extends ConsumerStatefulWidget {
   const OwnProfileView({super.key, required this.profile, required this.wards});
@@ -56,6 +59,7 @@ class _OwnProfileViewState extends ConsumerState<OwnProfileView> {
     final l10n = NysanaAppLocalizations.of(context);
     final profile = widget.profile;
     final gap = const SizedBox(height: NysanaSpacing.md);
+    final progress = ref.watch(trainingProgressProvider).value;
     return Padding(
       padding: const EdgeInsets.all(NysanaSpacing.lg),
       child: Column(
@@ -68,6 +72,31 @@ class _OwnProfileViewState extends ConsumerState<OwnProfileView> {
             isMinor: profile.isMinorOn(DateTime.now()),
             busy: _saving,
             onPublicChanged: (v) => unawaited(_setPublic(v)),
+          ),
+          gap,
+          NysanaFeatureCard(
+            icon: Icons.insights_outlined,
+            title: l10n.trainingProgress,
+            subtitle: progress == null
+                ? null
+                : l10n.trainingProgressMonthArrows(
+                    l10n.trainingArrows(progress.monthArrows),
+                  ),
+            onTap: () => context.go('/training/progress'),
+          ),
+          gap,
+          const JourneyEntry(key: ValueKey('profile-journey')),
+          gap,
+          NysanaFeatureCard(
+            icon: Icons.groups_outlined,
+            title: l10n.clubMine,
+            onTap: () => context.go('/training/club'),
+          ),
+          gap,
+          NysanaFeatureCard(
+            icon: Icons.inventory_2_outlined,
+            title: l10n.gearTitle,
+            onTap: () => context.go('/training/gear'),
           ),
           gap,
           PersonDetails(
@@ -83,22 +112,18 @@ class _OwnProfileViewState extends ConsumerState<OwnProfileView> {
             onOpenTournament: (slug) => context.go('/tournaments/$slug'),
           ),
           gap,
-          HistoryBlock(
-            icon: Icons.emoji_events_outlined,
-            title: l10n.shellTabTournaments,
-            message: l10n.profileTournamentsEmpty,
-          ),
+          WardTournaments(personId: profile.personId, own: true),
           gap,
-          HistoryBlock(
+          NysanaFeatureCard(
             icon: Icons.leaderboard_outlined,
             title: l10n.shellTabLeague,
-            message: l10n.profileLeagueEmpty,
+            onTap: () => context.go('/league'),
           ),
           gap,
-          HistoryBlock(
+          NysanaFeatureCard(
             icon: Icons.fitness_center_outlined,
             title: l10n.shellTabTraining,
-            message: l10n.profileTrainingEmpty,
+            onTap: () => context.go('/training/journal'),
           ),
           gap,
           // «Судейство» only for a person with a judge assignment (T22).

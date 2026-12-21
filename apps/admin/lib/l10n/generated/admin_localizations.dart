@@ -100,6 +100,66 @@ abstract class AdminLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @arenaBroadcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Video broadcast'**
+  String get arenaBroadcast;
+
+  /// No description provided for @arenaBroadcastHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The link is visible only during a running public tournament. It neither starts the stream nor contains a stream key.'**
+  String get arenaBroadcastHint;
+
+  /// No description provided for @arenaVideoUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Public YouTube URL'**
+  String get arenaVideoUrl;
+
+  /// No description provided for @arenaPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'I confirm permission to publish the video and the required participant consents.'**
+  String get arenaPermission;
+
+  /// No description provided for @arenaInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a public YouTube URL without extra parameters.'**
+  String get arenaInvalidUrl;
+
+  /// No description provided for @arenaSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Broadcast setting saved'**
+  String get arenaSaved;
+
+  /// No description provided for @arenaSaveLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Save link'**
+  String get arenaSaveLink;
+
+  /// No description provided for @arenaRemoveLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove link'**
+  String get arenaRemoveLink;
+
+  /// No description provided for @arenaNoLink.
+  ///
+  /// In en, this message translates to:
+  /// **'No link configured'**
+  String get arenaNoLink;
+
+  /// No description provided for @arenaLinkConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Link configured'**
+  String get arenaLinkConfigured;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
@@ -3219,6 +3279,150 @@ abstract class AdminLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get prizeClose;
+
+  /// No description provided for @protocolTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Final results protocol'**
+  String get protocolTitle;
+
+  /// No description provided for @protocolHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Export is available after all stages of the public programme are published.'**
+  String get protocolHint;
+
+  /// No description provided for @protocolUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Published protocol is not available yet. Check stages, visibility and final places.'**
+  String get protocolUnavailable;
+
+  /// No description provided for @protocolHtml.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol · print / PDF'**
+  String get protocolHtml;
+
+  /// No description provided for @protocolCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Download CSV'**
+  String get protocolCsv;
+
+  /// No description provided for @protocolDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'File handed to browser'**
+  String get protocolDownloaded;
+
+  /// No description provided for @protocolExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare the protocol'**
+  String get protocolExportFailed;
+
+  /// No description provided for @protocolNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get protocolNote;
+
+  /// No description provided for @protocolDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Export of Nysana Live published results. Not an electronic signature or a substitute for the organiser’s signed protocol.'**
+  String get protocolDisclaimer;
+
+  /// No description provided for @protocolSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Data snapshot (UTC)'**
+  String get protocolSnapshot;
+
+  /// No description provided for @protocolBib.
+  ///
+  /// In en, this message translates to:
+  /// **'Bib'**
+  String get protocolBib;
+
+  /// No description provided for @protocolDelegation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegation'**
+  String get protocolDelegation;
+
+  /// No description provided for @protocolCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get protocolCountry;
+
+  /// No description provided for @protocolHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Participant'**
+  String get protocolHidden;
+
+  /// No description provided for @protocolAggregate.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate'**
+  String get protocolAggregate;
+
+  /// No description provided for @protocolFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'Final places'**
+  String get protocolFinal;
+
+  /// No description provided for @protocolStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage'**
+  String get protocolStage;
+
+  /// No description provided for @protocolTournament.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournament'**
+  String get protocolTournament;
+
+  /// No description provided for @protocolProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'Programme'**
+  String get protocolProgram;
+
+  /// No description provided for @protocolStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry status'**
+  String get protocolStatus;
+
+  /// No description provided for @protocolActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get protocolActive;
+
+  /// No description provided for @protocolWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn'**
+  String get protocolWithdrawn;
+
+  /// No description provided for @protocolDns.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS'**
+  String get protocolDns;
+
+  /// No description provided for @protocolDsq.
+  ///
+  /// In en, this message translates to:
+  /// **'DSQ'**
+  String get protocolDsq;
 }
 
 class _AdminLocalizationsDelegate

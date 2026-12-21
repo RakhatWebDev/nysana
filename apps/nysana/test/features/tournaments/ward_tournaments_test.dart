@@ -56,6 +56,29 @@ void _tall(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('own profile opens the athlete’s actual tournament', (
+    tester,
+  ) async {
+    _tall(tester);
+    final app = await pumpApp(
+      tester,
+      id: _parentSession(),
+      competitions: FakeCompetitionsRepository(
+        tournaments: [sampleTournament()],
+      )..own = sampleOwnEntries,
+      location: '/me',
+    );
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const ValueKey('own-tournament-$_slug'));
+    expect(tile, findsOneWidget);
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(app.location, '/tournaments/$_slug/me');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets("a parent opens the ward's tournament from the ward profile", (
     tester,
   ) async {

@@ -550,7 +550,18 @@ class _ScoreRow extends StatelessWidget {
         child: Semantics(
           button: onTap != null,
           label: '$label · $side',
-          child: InkWell(onTap: onTap, child: chip),
+          child: InkWell(
+            onTap: onTap,
+            child: onTap == null
+                ? chip
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: NysanaSizes.buttonHeight,
+                      minHeight: NysanaSizes.buttonHeight,
+                    ),
+                    child: Center(child: chip),
+                  ),
+          ),
         ),
       ),
     );
@@ -559,12 +570,17 @@ class _ScoreRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: NysanaSpacing.xs),
-    child: Row(
-      children: [
-        SizedBox(width: 110, child: Text(label)),
-        _cell(context, left, onLeft, leftText, 1),
-        _cell(context, right, onRight, rightText, 2),
-      ],
+    child: LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          SizedBox(
+            width: (constraints.maxWidth * .34).clamp(0.0, 110.0).toDouble(),
+            child: Text(label),
+          ),
+          _cell(context, left, onLeft, leftText, 1),
+          _cell(context, right, onRight, rightText, 2),
+        ],
+      ),
     ),
   );
 }

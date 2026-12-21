@@ -108,6 +108,18 @@ class TournamentsScreen extends ConsumerWidget {
         title: Text(l10n.shellTabTournaments),
         actions: [
           IconButton(
+            key: const ValueKey('open-arena'),
+            icon: const Icon(Icons.sensors),
+            tooltip: 'Live Arena',
+            onPressed: () => context.push('/arena'),
+          ),
+          IconButton(
+            key: const ValueKey('open-league'),
+            icon: const Icon(Icons.leaderboard_outlined),
+            tooltip: l10n.shellTabLeague,
+            onPressed: () => context.go('/league'),
+          ),
+          IconButton(
             key: const ValueKey('open-records'),
             icon: const Icon(Icons.emoji_events_outlined),
             tooltip: NysanaCompetitionsLocalizations.of(context).recordsTitle,
@@ -136,33 +148,48 @@ class TournamentTile extends StatelessWidget {
     final theme = Theme.of(context);
     final lang = languageOf(context);
     final t = tournament;
-    return NysanaCard(
-      key: ValueKey('tournament-${t.slug}'),
-      onTap: () => context.go('/tournaments/${t.slug}'),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final title = t.name.resolve(lang);
+    final subtitle = [
+      formatDates(context, t.startsOn, t.endsOn),
+      if ((t.venue ?? '').isNotEmpty) t.venue!,
+    ].join(' · ');
+    void open() => context.go('/tournaments/${t.slug}');
+    if (t.isLive) {
+      final text = theme.textTheme.apply(
+        bodyColor: NysanaBrand.heroInk,
+        displayColor: NysanaBrand.heroInk,
+      );
+      return NysanaHeroCard(
+        key: ValueKey('tournament-${t.slug}'),
+        onTap: open,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: NysanaSpacing.sm,
+              runSpacing: NysanaSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(t.name.resolve(lang), style: theme.textTheme.titleMedium),
-                const SizedBox(height: NysanaSpacing.xs),
-                Text(
-                  [
-                    formatDates(context, t.startsOn, t.endsOn),
-                    if ((t.venue ?? '').isNotEmpty) t.venue!,
-                  ].join(' · '),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                Text('Live Arena', style: text.titleSmall),
+                TournamentStatusChip(status: t.status),
               ],
             ),
-          ),
-          const SizedBox(width: NysanaSpacing.md),
-          TournamentStatusChip(status: t.status),
-        ],
-      ),
+            const SizedBox(height: NysanaSpacing.md),
+            Text(title, style: text.titleLarge),
+            const SizedBox(height: NysanaSpacing.xs),
+            Text(subtitle, style: text.bodyMedium),
+          ],
+        ),
+      );
+    }
+    return NysanaFeatureCard(
+      key: ValueKey('tournament-${t.slug}'),
+      icon: Icons.emoji_events_outlined,
+      title: title,
+      subtitle: subtitle,
+      trailing: TournamentStatusChip(status: t.status),
+      showChevron: false,
+      onTap: open,
     );
   }
 }

@@ -105,6 +105,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('home-lessons')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-lessons')));
     await tester.pumpAndSettle();
     expect(app.location, '/lessons');
@@ -115,11 +117,13 @@ void main() {
     // Only a Kazakh video: said so.
     expect(find.text('Видео на казахском'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('lesson-1')));
     await tester.tap(find.byKey(const ValueKey('lesson-1')));
     await tester.pumpAndSettle();
     expect(opened.single, Uri.parse(_both.urlRu!));
 
     works = false;
+    await tester.ensureVisible(find.byKey(const ValueKey('lesson-2')));
     await tester.tap(find.byKey(const ValueKey('lesson-2')));
     await tester.pumpAndSettle();
     expect(opened.last, Uri.parse(_kkOnly.urlKk!));

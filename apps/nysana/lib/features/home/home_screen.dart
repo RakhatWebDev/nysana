@@ -6,6 +6,7 @@ import 'package:nysana_club/nysana_club.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_competitions/nysana_competitions.dart' show BeatenRecord;
+import 'package:nysana_competitions/nysana_competitions.dart' as competitions;
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
@@ -13,6 +14,7 @@ import '../../shared/club_calendar.dart';
 import '../../shared/lessons.dart' show lessonsProvider;
 import '../../shared/open_round.dart';
 import '../../shared/training_diary.dart';
+import '../../shared/journey_entry.dart';
 import '../../shared/training_names.dart';
 import '../../shared/weekly_summary.dart'
     show recordBeatenText, weekPercentText, weekRecordsBeatenProvider;
@@ -40,10 +42,11 @@ class HomeScreen extends ConsumerWidget {
       SignedInSession(:final profile) => _SignedInHome(profile: profile),
       SessionRestoring() ||
       null => const Center(child: CircularProgressIndicator()),
-      _ => Column(
-        children: [
-          Expanded(
-            child: EmptyState(
+      _ => SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            EmptyState(
               icon: Icons.track_changes,
               title: l10n.homeTagline,
               message: l10n.homeGuestHint,
@@ -51,24 +54,26 @@ class HomeScreen extends ConsumerWidget {
               onAction: () => context.push('/sign-in'),
               primaryAction: true,
             ),
-          ),
-          const Padding(
-            padding: EdgeInsets.all(NysanaSpacing.lg),
-            child: _LessonsCard(),
-          ),
-        ],
+            const Padding(
+              padding: EdgeInsets.all(NysanaSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _HomeLiveEntry(),
+                  SizedBox(height: NysanaSpacing.md),
+                  _LessonsCard(),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     };
     return Scaffold(
       appBar: AppBar(
         title: Row(
           children: [
-            ExcludeSemantics(
-              child: Icon(
-                Icons.track_changes,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
+            const NysanaBrandMark(),
             const SizedBox(width: NysanaSpacing.sm),
             Text(l10n.appTitle),
           ],
@@ -118,11 +123,10 @@ class _SignedInHome extends ConsumerWidget {
             _FindSelfCard(pending: pendingClaim != null),
             const SizedBox(height: NysanaSpacing.md),
           ],
-          if (next != null) ...[
-            _NextClubCard(item: next),
-            const SizedBox(height: NysanaSpacing.md),
+          if (sessions != null && sessions.isNotEmpty && week != null) ...[
+            _WeekCard(week: week, beaten: beaten),
+            const SizedBox(height: NysanaSpacing.lg),
           ],
-          if (clubs.isNotEmpty) const _OpenRoundCard(),
           for (final s in active) ...[
             NysanaCard(
               key: ValueKey('home-active-${s.session.id}'),
@@ -168,8 +172,6 @@ class _SignedInHome extends ConsumerWidget {
               ),
             ],
           ] else ...[
-            if (week != null) _WeekCard(week: week, beaten: beaten),
-            const SizedBox(height: NysanaSpacing.lg),
             if (active.isEmpty)
               NysanaButton(
                 key: const ValueKey('home-start'),
@@ -183,15 +185,40 @@ class _SignedInHome extends ConsumerWidget {
           if (_secondary(context, l10n, sessions, active, plan, clubs)
               case final buttons when buttons.isNotEmpty) ...[
             const SizedBox(height: NysanaSpacing.sm),
-            Row(
-              children: [
-                for (final (i, b) in buttons.indexed) ...[
-                  if (i > 0) const SizedBox(width: NysanaSpacing.sm),
-                  Expanded(child: b),
-                ],
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 360 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 19) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, b) in buttons.indexed) ...[
+                        if (i > 0) const SizedBox(height: NysanaSpacing.sm),
+                        b,
+                      ],
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    for (final (i, b) in buttons.indexed) ...[
+                      if (i > 0) const SizedBox(width: NysanaSpacing.sm),
+                      Expanded(child: b),
+                    ],
+                  ],
+                );
+              },
             ),
           ],
+          const SizedBox(height: NysanaSpacing.xl),
+          const JourneyEntry(key: ValueKey('home-journey')),
+          const SizedBox(height: NysanaSpacing.md),
+          if (next != null) ...[
+            _NextClubCard(item: next),
+            const SizedBox(height: NysanaSpacing.md),
+          ],
+          if (clubs.isNotEmpty) const _OpenRoundCard(),
+          const _HomeLiveEntry(),
         ],
       ),
     );
@@ -232,6 +259,37 @@ class _SignedInHome extends ConsumerWidget {
         ),
       ),
   ];
+}
+
+/// Entry to the spectator hub, with the current tournament preview when available.
+class _HomeLiveEntry extends ConsumerWidget {
+  const _HomeLiveEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(competitions.publicTournamentsProvider);
+    final list = state.isLoading || state.hasError ? null : state.value;
+    final live = (list ?? const <competitions.TournamentSummary>[])
+        .where((t) => t.isLive)
+        .firstOrNull;
+    final c = competitions.NysanaCompetitionsLocalizations.of(context);
+    return NysanaFeatureCard(
+      key: const ValueKey('home-live-arena'),
+      icon: Icons.sensors,
+      title: 'Live Arena',
+      subtitle:
+          live?.name.resolve(competitions.languageOf(context)) ??
+          NysanaAppLocalizations.of(context).arenaSubtitle,
+      trailing: live == null
+          ? null
+          : StatusChip(
+              label: c.competitionsStatusLive,
+              kind: StatusKind.error,
+              icon: Icons.circle,
+            ),
+      onTap: () => context.push('/arena'),
+    );
+  }
 }
 
 /// The date, «Сәлем, имя!» and the initial tile that opens Profile.
@@ -369,38 +427,8 @@ class _ActionCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return NysanaCard(
-      onTap: onTap,
-      child: Row(
-        children: [
-          NysanaIconTile(icon),
-          const SizedBox(width: NysanaSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.titleMedium),
-                if (hint case final h?)
-                  Text(
-                    h,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (onTap != null)
-            Icon(
-              Icons.chevron_right,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      NysanaFeatureCard(icon: icon, title: title, subtitle: hint, onTap: onTap);
 }
 
 /// «Сегодня 19:00 · тренировка клуба «Алтын жебе»» or a club event
@@ -498,8 +526,7 @@ class _WeekCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final on = scheme.onPrimary;
+    const on = NysanaBrand.heroInk;
     final text = theme.textTheme.apply(bodyColor: on, displayColor: on);
     final lines = [
       for (final l in week.lines.take(maxLines))
@@ -511,139 +538,131 @@ class _WeekCard extends StatelessWidget {
       height: 41 / 34,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    // Design pack: the week is the blue hero card of Home.
-    return Material(
+    // Use the existing diary summary; never synthesize a chart or hit map.
+    return NysanaHeroCard(
       key: const ValueKey('home-week'),
-      color: scheme.primary,
-      borderRadius: BorderRadius.circular(NysanaRadii.xl),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.go('/training/progress'),
-        child: Padding(
-          padding: const EdgeInsets.all(NysanaSpacing.lg + NysanaSpacing.xs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      onTap: () => context.go('/training/progress'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text(l10n.homeWeek, style: text.titleMedium)),
-                  Icon(Icons.trending_up, color: on),
-                ],
-              ),
-              const SizedBox(height: NysanaSpacing.md),
-              if (week.isEmpty)
-                Text(l10n.homeWeekEmpty, style: text.bodyLarge)
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l10n.trainingArrows(week.arrows), style: metric),
-                          if (week.previousArrows > 0)
-                            Text(
-                              l10n.homeWeekLastWeek(
-                                l10n.trainingArrows(week.previousArrows),
-                              ),
-                              style: text.bodyMedium,
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (top case final t?)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('${t.current.percent!.round()}%', style: metric),
-                          Text(
-                            progressTitle(l10n, t.key),
-                            style: text.bodyMedium,
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              if (top?.delta case final d?) ...[
-                const SizedBox(height: NysanaSpacing.md),
-                _DeltaChip(delta: d),
-              ],
-              for (final l in lines.skip(1))
-                Padding(
-                  padding: const EdgeInsets.only(top: NysanaSpacing.sm),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          progressTitle(l10n, l.key),
-                          style: text.bodyMedium,
-                        ),
-                      ),
-                      Text(weekPercentText(l), style: text.titleSmall),
-                    ],
-                  ),
-                ),
-              if (week.matches > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: NysanaSpacing.sm),
-                  child: Text(
-                    l10n.homeWeekMatches(week.matchWins, week.matchLosses),
-                    style: text.bodyMedium,
-                  ),
-                ),
-              for (final club in week.clubComps.take(1))
-                Padding(
-                  padding: const EdgeInsets.only(top: NysanaSpacing.sm),
-                  child: Text(
-                    l10n.homeWeekClubComp(club),
-                    style: text.bodyMedium,
-                  ),
-                ),
-              for (final b in beaten.take(2))
-                Padding(
-                  padding: const EdgeInsets.only(top: NysanaSpacing.sm),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.emoji_events_outlined,
-                        size: NysanaSizes.iconMd,
-                        color: on,
-                      ),
-                      const SizedBox(width: NysanaSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          recordBeatenText(l10n, b),
-                          style: text.bodyMedium,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: NysanaSpacing.lg),
-              // Looks like a button; the whole card is the tap target, so
-              // it is not a second one for screen readers.
-              ExcludeSemantics(
-                child: Container(
-                  height: NysanaSizes.buttonHeight,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(NysanaRadii.md),
-                    border: Border.all(color: on),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(l10n.trainingProgress, style: text.labelLarge),
-                      const SizedBox(width: NysanaSpacing.xs),
-                      Icon(Icons.chevron_right, color: on),
-                    ],
-                  ),
-                ),
-              ),
+              Expanded(child: Text(l10n.homeWeek, style: text.titleMedium)),
+              const Icon(Icons.trending_up, color: on),
             ],
           ),
-        ),
+          const SizedBox(height: NysanaSpacing.md),
+          if (week.isEmpty)
+            Text(l10n.homeWeekEmpty, style: text.bodyLarge)
+          else ...[
+            if (top case final t?) ...[
+              Text(progressTitle(l10n, t.key), style: text.bodyMedium),
+              const SizedBox(height: NysanaSpacing.xs),
+              Text('${t.current.percent!.round()}%', style: metric),
+              Text(
+                '${l10n.trainingHitsCount(t.current.hits)} / '
+                '${l10n.trainingArrows(t.current.arrows)}',
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: NysanaSpacing.sm),
+              NysanaMeter(
+                key: const ValueKey('home-week-hit-rate'),
+                value: t.current.percent! / 100,
+                onHero: true,
+                semanticsLabel: progressTitle(l10n, t.key),
+              ),
+              const SizedBox(height: NysanaSpacing.lg),
+            ],
+            Text(l10n.trainingArrows(week.arrows), style: text.titleLarge),
+            Text(
+              l10n.trainingSessionsCount(week.sessions),
+              style: text.bodyMedium,
+            ),
+            if (week.previousArrows > 0)
+              Text(
+                l10n.homeWeekLastWeek(l10n.trainingArrows(week.previousArrows)),
+                style: text.bodySmall,
+              ),
+          ],
+          if (top?.delta case final d?) ...[
+            const SizedBox(height: NysanaSpacing.md),
+            _DeltaChip(delta: d),
+          ],
+          for (final l in lines.skip(1))
+            Padding(
+              padding: const EdgeInsets.only(top: NysanaSpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      progressTitle(l10n, l.key),
+                      style: text.bodyMedium,
+                    ),
+                  ),
+                  Text(weekPercentText(l), style: text.titleSmall),
+                ],
+              ),
+            ),
+          if (week.matches > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: NysanaSpacing.sm),
+              child: Text(
+                l10n.homeWeekMatches(week.matchWins, week.matchLosses),
+                style: text.bodyMedium,
+              ),
+            ),
+          for (final club in week.clubComps.take(1))
+            Padding(
+              padding: const EdgeInsets.only(top: NysanaSpacing.sm),
+              child: Text(l10n.homeWeekClubComp(club), style: text.bodyMedium),
+            ),
+          for (final b in beaten.take(2))
+            Padding(
+              padding: const EdgeInsets.only(top: NysanaSpacing.sm),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.emoji_events_outlined,
+                    size: NysanaSizes.iconMd,
+                    color: on,
+                  ),
+                  const SizedBox(width: NysanaSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      recordBeatenText(l10n, b),
+                      style: text.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: NysanaSpacing.lg),
+          // Looks like a button; the whole card is the tap target, so
+          // it is not a second one for screen readers.
+          ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: NysanaSizes.buttonHeight,
+              ),
+              padding: const EdgeInsets.all(NysanaSpacing.sm),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(NysanaRadii.md),
+                border: Border.all(color: on),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(l10n.trainingProgress, style: text.labelLarge),
+                  ),
+                  const SizedBox(width: NysanaSpacing.xs),
+                  Icon(Icons.chevron_right, color: on),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -690,7 +709,7 @@ class _DeltaChip extends StatelessWidget {
           child: Text(
             l10n.homeWeekDeltaHint,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onPrimary,
+              color: NysanaBrand.heroMuted,
             ),
           ),
         ),

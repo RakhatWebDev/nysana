@@ -17,6 +17,8 @@ FakeIdRepository _signedIn() => FakeIdRepository(
 Future<void> _tapKey(WidgetTester tester, String key) async {
   final f = find.byKey(ValueKey(key));
   await tester.ensureVisible(f);
+  // The page settles after the scroll (the progress card loads its month).
+  await tester.pumpAndSettle();
   await tester.tap(f);
   await tester.pumpAndSettle();
 }

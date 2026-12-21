@@ -63,24 +63,37 @@ class ProfileCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (name.isNotEmpty)
-            Text(
-              name,
-              style: theme.textTheme.titleLarge,
-              textAlign: TextAlign.center,
+          NysanaHeroCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: NysanaBrandMark()),
+                const SizedBox(height: NysanaSpacing.md),
+                if (name.isNotEmpty)
+                  Text(
+                    name,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: NysanaBrand.heroInk,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                const SizedBox(height: NysanaSpacing.sm),
+                Text(
+                  l10n.profileNumberLabel,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: NysanaBrand.heroMuted,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                SelectableText(
+                  numberText,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: NysanaBrand.heroInk,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-          const SizedBox(height: NysanaSpacing.sm),
-          Text(
-            l10n.profileNumberLabel,
-            style: theme.textTheme.labelMedium,
-            textAlign: TextAlign.center,
-          ),
-          SelectableText(
-            numberText,
-            style: theme.textTheme.headlineMedium?.copyWith(
-              color: theme.colorScheme.primary,
-            ),
-            textAlign: TextAlign.center,
           ),
           if (uri != null && isPublic) ...[
             const SizedBox(height: NysanaSpacing.lg),

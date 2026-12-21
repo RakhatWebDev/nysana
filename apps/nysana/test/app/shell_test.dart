@@ -12,7 +12,7 @@ import '../support/strings.dart';
 /// Tab label, location and the phrase the section shows to a guest.
 const _walk = [
   ('Турниры', '/tournaments', tournamentsPhrase),
-  ('Лига', '/league', leaguePhrase),
+  ('Мой клуб', '/training/club', 'Войдите, чтобы вступить в клуб'),
   ('Тренировки', '/training', trainingPhrase),
   ('Профиль', '/me', guestInvite),
   ('Главная', '/', homePhrase),
@@ -45,14 +45,14 @@ void main() {
     final app = await pumpApp(
       tester,
       id: FakeIdRepository(),
-      location: '/league',
+      location: '/training/club',
     );
     await tester.pumpAndSettle();
-    await tester.tap(tab('Лига'));
+    await tester.tap(tab('Мой клуб'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(app.location, '/league');
-    expect(find.text(leaguePhrase), findsOneWidget);
+    expect(app.location, '/training/club');
+    expect(find.text('Войдите, чтобы вступить в клуб'), findsOneWidget);
 
     await tester.tap(tab('Главная'));
     await tester.pumpAndSettle();
@@ -60,6 +60,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(app.location, '/');
+  });
+
+  testWidgets('League deep link and Club tab both remain reachable', (
+    tester,
+  ) async {
+    final app = await pumpApp(
+      tester,
+      id: FakeIdRepository(),
+      location: '/league',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(leaguePhrase), findsOneWidget);
+    await tester.tap(tab('Мой клуб'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/training/club');
+    await tester.tap(find.byKey(const ValueKey('club-league')));
+    await tester.pumpAndSettle();
+    expect(app.location, '/league');
   });
 
   group('3. a cold start while the session restores', () {
@@ -224,7 +242,13 @@ void main() {
   testWidgets('6. system back on a non-Home tab root lands on Home', (
     tester,
   ) async {
-    for (final location in ['/league', '/tournaments', '/training', '/me']) {
+    for (final location in [
+      '/league',
+      '/tournaments',
+      '/training',
+      '/me',
+      '/training/club',
+    ]) {
       final app = await pumpApp(
         tester,
         id: FakeIdRepository(),

@@ -125,6 +125,18 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('a guest opens the public Live Arena from home', (tester) async {
+    final app = await pumpApp(tester, id: FakeIdRepository());
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'home-live-arena');
+    expect(app.location, '/arena');
+    expect(find.text('Live Arena'), findsOneWidget);
+    app.router.pop();
+    await tester.pumpAndSettle();
+    expect(app.location, '/');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a new archer: first training and joining a club', (
     tester,
   ) async {
@@ -203,6 +215,20 @@ void main() {
     expect(find.text('на прошлой 30 стрел'), findsOneWidget);
     expect(find.text('Жамбы · 30 м'), findsOneWidget);
     expect(find.text('60%'), findsOneWidget);
+    final meter = find.descendant(
+      of: find.byKey(const ValueKey('home-week-hit-rate')),
+      matching: find.byType(LinearProgressIndicator),
+    );
+    expect(
+      tester.widget<LinearProgressIndicator>(meter).value,
+      closeTo(.6, .001),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('home-week'))).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey('home-next-club'))).dy,
+      ),
+    );
     expect(find.text('+10 п.п.'), findsOneWidget);
     expect(find.text('к прошлой неделе'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-start')), findsOneWidget);
