@@ -92,8 +92,9 @@ class _BroadcastFormState extends ConsumerState<_BroadcastForm> {
           setState(() => _error = l.opError(error));
       }
     } on Object {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = NysanaUiLocalizations.of(context).errorGeneric);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

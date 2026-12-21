@@ -105,6 +105,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('home-lessons')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-lessons')));
     await tester.pumpAndSettle();
     expect(app.location, '/lessons');

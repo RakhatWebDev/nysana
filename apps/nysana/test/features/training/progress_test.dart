@@ -88,6 +88,12 @@ void main() {
     expect(app.location, '/training/progress');
     expect(find.text('Мой прогресс'), findsOneWidget);
     expect(find.text('Эта неделя: 107 стрел · 2 тренировки'), findsOneWidget);
+    // Line cards are taller now (meters); the list builds lazily.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('training-progress-warmup')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(
       find.text('Разминка и пристрелка за месяц: 10 стрел, входят в объём'),
       findsOneWidget,
@@ -163,7 +169,12 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // Remove the goal.
+    // Remove the goal (back at the top of the lazy list).
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('training-progress-goal-edit')),
+      -200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await _tapKey(tester, 'training-progress-goal-edit');
     await _tapKey(tester, 'training-progress-goal-remove');
     expect(find.text('За месяц: 107 стрел'), findsOneWidget);

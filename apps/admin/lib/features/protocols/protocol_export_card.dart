@@ -45,8 +45,9 @@ class _ProtocolExportCardState extends ConsumerState<ProtocolExportCard> {
       // Navigation or a refresh changed the programme while awaiting the RPC.
       if (widget.tournamentId != tournamentId ||
           widget.competitionId != competitionId ||
-          !widget.allPublished)
+          !widget.allPublished) {
         return;
+      }
       switch (result) {
         case OpOk(value: final p?):
           final name = protocolFileStem(p);

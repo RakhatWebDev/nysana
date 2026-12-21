@@ -92,7 +92,8 @@ class _ArenaScreenState extends ConsumerState<ArenaScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           try {
-            await ref.refresh(publicTournamentsProvider.future);
+            ref.invalidate(publicTournamentsProvider);
+            await ref.read(publicTournamentsProvider.future);
           } on Object {
             /* ErrorBanner displays the read failure. */
           }
@@ -297,7 +298,8 @@ class _ArenaTournamentState extends ConsumerState<ArenaTournamentScreen> {
               onRefresh: () async {
                 ref.invalidate(arenaVideoProvider(t.id));
                 try {
-                  await ref.refresh(tournamentDataProvider(widget.slug).future);
+                  ref.invalidate(tournamentDataProvider(widget.slug));
+                  await ref.read(tournamentDataProvider(widget.slug).future);
                 } on Object {
                   /* ErrorBanner displays the read failure. */
                 }

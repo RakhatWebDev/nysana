@@ -153,7 +153,7 @@ class TournamentTile extends StatelessWidget {
       formatDates(context, t.startsOn, t.endsOn),
       if ((t.venue ?? '').isNotEmpty) t.venue!,
     ].join(' · ');
-    final open = () => context.go('/tournaments/${t.slug}');
+    void open() => context.go('/tournaments/${t.slug}');
     if (t.isLive) {
       final text = theme.textTheme.apply(
         bodyColor: NysanaBrand.heroInk,

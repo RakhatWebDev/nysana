@@ -349,6 +349,9 @@ void main() {
   testWidgets('the profile shows «Судейство» only to a judge', (tester) async {
     await _pump(tester, location: '/me');
     expect(find.text('Судейство'), findsOneWidget);
+    // The profile grew (history, links); the card is below the fold.
+    await tester.ensureVisible(find.text('Судейство'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Судейство'));
     await tester.pumpAndSettle();
     expect(find.text('Кубок Алматы'), findsNWidgets(2));

@@ -67,3 +67,7 @@ begin
 end $$;
 revoke execute on function public.arena_video_save(uuid,text) from public, anon;
 grant execute on function public.arena_video_save(uuid,text) to authenticated;
+
+-- v3.0 RC1: протокол программы (20270111000100) и Live Arena — схема 4.46.
+insert into public.platform_setting (key, value) values ('schema_version', '"4.46"')
+  on conflict (key) do update set value = excluded.value;

@@ -200,6 +200,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(goal);
+    await tester.pumpAndSettle();
     await tester.tap(goal);
     await tester.pumpAndSettle();
     expect(app.prefs.getInt('nysana.journey.weekDays.u1'), 3);

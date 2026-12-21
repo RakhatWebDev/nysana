@@ -50,8 +50,9 @@ JourneyActivity? journeyActivity(TrainingSessionView view) {
       ended.isBefore(s.startedAt) ||
       s.statsHidden ||
       s.rejected != null ||
-      s.row.deleted)
+      s.row.deleted) {
     return null;
+  }
   var recorded = false;
   final targets = <String>{};
   for (final block in view.blocks) {
@@ -221,8 +222,7 @@ final journeyProvider = FutureProvider.autoDispose<JourneySnapshot?>((
   return JourneySnapshot(
     owner,
     computeJourney([
-      for (final s in sessions)
-        if (journeyActivity(s.view) case final activity?) activity,
+      for (final s in sessions) ?journeyActivity(s.view),
     ], now: now),
   );
 });

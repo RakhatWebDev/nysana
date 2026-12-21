@@ -45,8 +45,9 @@ class WardTournaments extends ConsumerWidget {
         (session == null ||
             session.isLoading ||
             session.hasError ||
-            owner is! SignedInSession))
+            owner is! SignedInSession)) {
       return const SizedBox.shrink();
+    }
     final entriesProvider = own
         ? _ownHistoryProvider(((owner as SignedInSession).userId, personId))
         : wardEntriesProvider(personId);

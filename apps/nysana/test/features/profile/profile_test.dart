@@ -91,13 +91,14 @@ void main() {
       );
       expect(find.byKey(const Key('profileQr')), findsNothing);
       expect(find.text('Скопировать ссылку'), findsNothing);
-      for (final block in [
-        'Здесь появятся ваши турниры и места',
-        'Здесь появятся ваши туры и место в лиге',
-        'Здесь появятся ваши тренировки',
-      ]) {
-        expect(find.text(block), findsOneWidget);
-      }
+      // v3 RC1: real tournament history (empty here); league and training
+      // are links to their sections, not empty placeholders.
+      expect(find.text('Здесь появятся ваши турниры и места'), findsOneWidget);
+      expect(
+        find.text('Здесь появятся ваши туры и место в лиге'),
+        findsNothing,
+      );
+      expect(find.text('Лига'), findsWidgets);
     });
 
     testWidgets('a public profile shows its QR code and copies the link', (

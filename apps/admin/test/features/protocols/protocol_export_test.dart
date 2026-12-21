@@ -91,7 +91,7 @@ void main() {
       () => PublishedProgramProtocol.fromJson(fixture(lifecycle: 'certified')),
       throwsFormatException,
     );
-    final empty = fixture()..['final_rows'] = [];
+    final empty = fixture()..['final_rows'] = <Object?>[];
     expect(
       () => PublishedProgramProtocol.fromJson(empty),
       throwsFormatException,

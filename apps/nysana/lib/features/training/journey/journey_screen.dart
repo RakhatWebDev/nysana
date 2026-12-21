@@ -19,8 +19,9 @@ import '../../../shared/journey_entry.dart' show journeyLevelName;
 // cannot briefly appear while the current account's request is loading.
 final _journeyTrophies = FutureProvider.autoDispose
     .family<List<Trophy>, String>((ref, owner) async {
-      if (ref.watch(sessionProvider.select(journeyOwner)) != owner)
+      if (ref.watch(sessionProvider.select(journeyOwner)) != owner) {
         return const [];
+      }
       return ref.watch(competitionsRepositoryProvider).trophies();
     });
 
@@ -98,7 +99,8 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen>
       body = RefreshIndicator(
         onRefresh: () async {
           try {
-            await ref.refresh(journeyProvider.future);
+            ref.invalidate(journeyProvider);
+            await ref.read(journeyProvider.future);
           } on Object {
             /* The provider's error is shown above. */
           }
@@ -313,10 +315,11 @@ class _WeeklyChallengeState extends ConsumerState<_WeeklyChallenge> {
     final ok = await ref.read(journeyGoalProvider.notifier).setDays(days);
     if (!mounted) return;
     setState(() => _saving = false);
-    if (!ok)
+    if (!ok) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(l.trainingSaveError)));
+    }
   }
 
   @override
