@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../tokens.dart';
+
 /// One tab of a [NysanaBottomBar].
 @immutable
 class NysanaBottomBarItem {
@@ -7,9 +9,14 @@ class NysanaBottomBarItem {
     required this.icon,
     required this.label,
     this.selectedIcon,
+    this.prominent = false,
   });
 
   final IconData icon;
+
+  /// The central action tab (Training): its icon sits in a round primary
+  /// button. At most one item of a bar should be prominent.
+  final bool prominent;
 
   /// Shown while the tab is current; defaults to [icon].
   final IconData? selectedIcon;
@@ -45,11 +52,52 @@ class NysanaBottomBar extends StatelessWidget {
       destinations: [
         for (final item in items)
           NavigationDestination(
-            icon: Icon(item.icon),
-            selectedIcon: Icon(item.selectedIcon ?? item.icon),
+            icon: item.prominent ? _ProminentIcon(item.icon) : Icon(item.icon),
+            selectedIcon: item.prominent
+                ? _ProminentIcon(item.selectedIcon ?? item.icon)
+                : Icon(item.selectedIcon ?? item.icon),
             label: item.label,
           ),
       ],
+    );
+  }
+}
+
+/// The round primary button of a prominent tab. Same look selected or not:
+/// the label shows which tab is current. It takes the layout room of a
+/// plain icon, so its label lines up with the others, and rises above the
+/// bar's top edge instead.
+class _ProminentIcon extends StatelessWidget {
+  const _ProminentIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const lift = (NysanaSizes.prominentTab - NysanaSizes.iconLg) / 2;
+    return SizedBox.square(
+      dimension: NysanaSizes.iconLg,
+      child: OverflowBox(
+        maxWidth: NysanaSizes.prominentTab,
+        maxHeight: NysanaSizes.prominentTab,
+        child: Transform.translate(
+          offset: const Offset(0, -lift + 2),
+          child: Container(
+            width: NysanaSizes.prominentTab,
+            height: NysanaSizes.prominentTab,
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              color: scheme.onPrimary,
+              size: NysanaSizes.iconLg,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

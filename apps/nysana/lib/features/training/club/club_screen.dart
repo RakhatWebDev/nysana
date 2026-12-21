@@ -254,11 +254,11 @@ class ClubScreen extends ConsumerWidget {
                   backgroundColor: NysanaColorSchemes.light.onPrimary,
                   eyeStyle: const QrEyeStyle(
                     eyeShape: QrEyeShape.square,
-                    color: NysanaBrand.purple,
+                    color: NysanaBrand.graphite,
                   ),
                   dataModuleStyle: const QrDataModuleStyle(
                     dataModuleShape: QrDataModuleShape.square,
-                    color: NysanaBrand.purple,
+                    color: NysanaBrand.graphite,
                   ),
                 ),
               ),

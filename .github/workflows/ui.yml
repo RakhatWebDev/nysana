@@ -67,6 +67,15 @@ jobs:
       - run: flutter analyze --fatal-infos
       # Includes the repo-wide translation gate and the apps/ hex guard.
       - run: flutter test
+      # A golden mismatch leaves Windows' own rendering (*_testImage.png)
+      # in test/goldens/failures: download it to review and commit it as
+      # the new golden when the change is intended.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: packages/ui/test/goldens/failures
+          if-no-files-found: ignore
       - run: flutter test
         working-directory: packages/ui/example
       - run: flutter build web

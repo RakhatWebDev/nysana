@@ -7,102 +7,111 @@
 
 import 'package:flutter/material.dart';
 
-/// The three brand colours (owner decision, platform spec §1). Exact.
+/// The brand colours: blue + graphite (owner's design pack «Nysana Live —
+/// 80 экранов», Dec 2026; replaces the purple/gold/cream of spec §1).
 abstract final class NysanaBrand {
-  /// Brand purple: light-scheme primary, dark-scheme primary container and
-  /// the hue every dark surface is derived from (≈263°).
-  static const Color purple = Color(0xFF3A1B6B);
+  /// Brand blue: light-scheme primary (white on it 5.59).
+  static const Color blue = Color(0xFF245BEA);
 
-  /// Gold: an accent fill (secondary, selected tab, highlights). Never text
-  /// on cream — 1.62:1.
+  /// Light blue: dark-scheme primary; titles on graphite.
+  static const Color sky = Color(0xFF79A1FF);
+
+  /// Graphite: the light-scheme ink; QR codes and share images.
+  static const Color graphite = Color(0xFF111B2B);
+
+  /// Mist: the light page background; text on graphite images.
+  static const Color mist = Color(0xFFF3F6FA);
+
+  /// Medal gold: records, winners, first place. A fill only, never text on
+  /// a light page (1.7:1 on mist).
   static const Color gold = Color(0xFFE7BE5A);
-
-  /// Cream: the light page background and the dark-scheme text colour.
-  static const Color cream = Color(0xFFFAF5EA);
 }
 
 // Shared by the colour scheme and [NysanaColors], so each lives once.
-const _lightError = Color(0xFFB3261E); // white on it 6.54
+const _lightError = Color(0xFFBD3142); // white on it 5.62
 const _lightOnError = Color(0xFFFFFFFF);
-const _lightErrorContainer = Color(0xFFF9DEDC);
-const _lightOnErrorContainer = Color(0xFF410E0B); // 12.77
-const _darkError = Color(0xFFF2B8B5);
-const _darkOnError = Color(0xFF601410); // 7.66
-const _darkErrorContainer = Color(0xFF8C1D18);
-const _darkOnErrorContainer = Color(0xFFF9DEDC); // 7.17
-const _ink = Color(0xFF24123F); // deep purple ink for text on gold, 9.66
+const _lightErrorContainer = Color(0xFFFDE9EC);
+const _lightOnErrorContainer = Color(0xFF5C0F1A); // 11.73
+const _darkError = Color(0xFFFF9BA6);
+const _darkOnError = Color(0xFF4A0E18); // 7.67
+const _darkErrorContainer = Color(0xFF432A39);
+const _darkOnErrorContainer = Color(0xFFFFD9DE); // 9.96
+const _ink = Color(0xFF24123F); // dark ink for text on gold, 9.66
+const _tint = Color(0xFFE8EFFF); // selected chip / tab under blue
+const _onTint = Color(0xFF0E2A6B); // 11.66
+const _darkTint = Color(0xFF203960);
+const _darkOnTint = Color(0xFFDCE6FF); // 9.26
 
 /// The two Material 3 colour schemes, written out role by role.
 ///
 /// Not `ColorScheme.fromSeed`: tonal generation would shift the brand
-/// purple, gold and cream.
+/// colours.
 abstract final class NysanaColorSchemes {
-  /// Cream page, purple primary, gold secondary.
+  /// Mist page, white cards, blue primary, graphite ink.
   static const ColorScheme light = ColorScheme(
     brightness: Brightness.light,
-    primary: NysanaBrand.purple, // 12.47 on cream
-    onPrimary: Color(0xFFFFFFFF), // 13.56
-    primaryContainer: Color(0xFFEADFF7), // pale lavender
-    onPrimaryContainer: Color(0xFF2A1250), // 12.60
-    secondary: NysanaBrand.gold,
-    onSecondary: _ink, // 9.66
-    secondaryContainer: Color(0xFFF6E6BC), // pale gold
-    onSecondaryContainer: Color(0xFF3D2C00), // 10.88
+    primary: NysanaBrand.blue, // 4.96 on surface2, 5.59 on white
+    onPrimary: Color(0xFFFFFFFF),
+    primaryContainer: _tint,
+    onPrimaryContainer: _onTint,
+    secondary: Color(0xFF3D5170), // slate, white on it 8.05
+    onSecondary: Color(0xFFFFFFFF),
+    secondaryContainer: _tint, // nav indicator: tint under blue
+    onSecondaryContainer: _onTint,
     error: _lightError,
     onError: _lightOnError,
     errorContainer: _lightErrorContainer,
     onErrorContainer: _lightOnErrorContainer,
-    surface: NysanaBrand.cream,
-    onSurface: Color(0xFF1F1830), // purple-black ink, 15.68 on cream
-    onSurfaceVariant: Color(0xFF564C68), // muted ink, 5.92 on Highest
-    // Containers step away from cream: Lowest/Low are warm whites for
-    // fields and cards, the rest deepen towards sand.
+    surface: NysanaBrand.mist,
+    onSurface: NysanaBrand.graphite,
+    onSurfaceVariant: Color(0xFF58677D), // muted, 5.11 on Highest
+    // Cards, fields, the bottom bar and sheets are white on the mist page;
+    // Highest is the nested surface (surface2).
     surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFFFFCF5),
-    surfaceContainer: Color(0xFFF3ECDD),
-    surfaceContainerHigh: Color(0xFFEDE5D4),
-    surfaceContainerHighest: Color(0xFFE6DDCA),
-    outline: Color(0xFF7A7088), // 4.29 on cream (≥ 3 for borders)
-    outlineVariant: Color(0xFFD6CCBC), // dividers, card edges
+    surfaceContainerLow: Color(0xFFFFFFFF),
+    surfaceContainer: Color(0xFFFFFFFF),
+    surfaceContainerHigh: Color(0xFFFFFFFF),
+    surfaceContainerHighest: Color(0xFFEDF2F8),
+    outline: Color(0xFF7A8799), // 3.37 on mist (≥ 3 for borders)
+    outlineVariant: Color(0xFFDFE6EF), // dividers, card edges
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFF2E2540), // snackbars
-    onInverseSurface: NysanaBrand.cream, // 13.28
-    inversePrimary: Color(0xFFCDB9F2),
+    inverseSurface: Color(0xFF1C2738), // snackbars
+    onInverseSurface: Color(0xFFF2F5FC), // 13.78
+    inversePrimary: NysanaBrand.sky,
     surfaceTint: Color(0x00000000), // no elevation tint: surfaces are explicit
   );
 
-  /// Dark purple page derived from the brand purple (same hue, lightness
-  /// 7–25 %), cream text, lavender primary.
+  /// Graphite-blue page, light text, light-blue primary.
   static const ColorScheme dark = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFFCDB9F2), // lavender tint of the purple, 10.62 on surface
-    onPrimary: Color(0xFF2A1250), // 9.08
-    primaryContainer: NysanaBrand.purple,
-    onPrimaryContainer: Color(0xFFEADFF7), // 10.59
-    secondary: NysanaBrand.gold, // 10.71 on surface
-    onSecondary: _ink, // 9.66
-    secondaryContainer: Color(0xFF5A4310), // deep gold
-    onSecondaryContainer: Color(0xFFF6E6BC), // 7.56
+    primary: NysanaBrand.sky, // 4.89 on Highest, 7.16 on surface
+    onPrimary: Color(0xFF0B1A3A), // 6.83
+    primaryContainer: _darkTint,
+    onPrimaryContainer: _darkOnTint,
+    secondary: Color(0xFFA9B7CD),
+    onSecondary: Color(0xFF101722), // 8.86
+    secondaryContainer: _darkTint,
+    onSecondaryContainer: _darkOnTint,
     error: _darkError,
     onError: _darkOnError,
     errorContainer: _darkErrorContainer,
     onErrorContainer: _darkOnErrorContainer,
-    surface: Color(0xFF150C26), // hue 261°, lightness 10 %
-    onSurface: NysanaBrand.cream, // 17.36
-    onSurfaceVariant: Color(0xFFCBC1DA), // 7.57 on Highest
-    surfaceContainerLowest: Color(0xFF100820), // inset fields
-    surfaceContainerLow: Color(0xFF1E1433), // cards
-    surfaceContainer: Color(0xFF241839), // bottom bar
-    surfaceContainerHigh: Color(0xFF2C2045), // sheets
-    surfaceContainerHighest: Color(0xFF362A52),
-    outline: Color(0xFF978CA8), // 5.96 on surface
-    outlineVariant: Color(0xFF493D5E),
+    surface: Color(0xFF101722),
+    onSurface: Color(0xFFF2F5FC),
+    onSurfaceVariant: Color(0xFFA9B7CD), // 6.05 on Highest
+    surfaceContainerLowest: Color(0xFF0B111A), // inset fields
+    surfaceContainerLow: Color(0xFF192331), // cards
+    surfaceContainer: Color(0xFF192331), // bottom bar
+    surfaceContainerHigh: Color(0xFF202E40), // sheets
+    surfaceContainerHighest: Color(0xFF26364A),
+    outline: Color(0xFF7D8CA3), // 5.27 on surface
+    outlineVariant: Color(0xFF304054),
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
-    inverseSurface: NysanaBrand.cream,
-    onInverseSurface: Color(0xFF2E2540), // 13.28
-    inversePrimary: NysanaBrand.purple,
+    inverseSurface: Color(0xFFF2F5FC),
+    onInverseSurface: Color(0xFF1C2738),
+    inversePrimary: NysanaBrand.blue,
     surfaceTint: Color(0x00000000),
   );
 }
@@ -146,7 +155,7 @@ final class NysanaSemanticColor {
   int get hashCode => Object.hash(fill, onFill, container, onContainer);
 }
 
-/// Colours outside the Material scheme: the gold accent and the semantic
+/// Colours outside the Material scheme: the medal-gold accent and the semantic
 /// set (success, warning, error, info). Installed by `NysanaTheme` as a
 /// theme extension; read with [NysanaColors.of].
 @immutable
@@ -173,16 +182,16 @@ final class NysanaColors extends ThemeExtension<NysanaColors> {
     accent: NysanaBrand.gold,
     onAccent: _ink, // 9.66
     success: NysanaSemanticColor(
-      fill: Color(0xFF1E7A3C), // white on it 5.38
+      fill: Color(0xFF06794D), // white on it 5.45
       onFill: Color(0xFFFFFFFF),
-      container: Color(0xFFD3F0D9),
-      onContainer: Color(0xFF0B3B1B), // 10.41
+      container: Color(0xFFE2F6EC),
+      onContainer: Color(0xFF053D27), // 10.94
     ),
     warning: NysanaSemanticColor(
-      fill: Color(0xFF8A5A00), // white on it 5.93
+      fill: Color(0xFF8B5608), // white on it 6.12
       onFill: Color(0xFFFFFFFF),
-      container: Color(0xFFFCE8C2),
-      onContainer: Color(0xFF3F2A00), // 11.32
+      container: Color(0xFFFFF0D2),
+      onContainer: Color(0xFF3F2700), // 12.42
     ),
     error: NysanaSemanticColor(
       fill: _lightError,
@@ -191,10 +200,10 @@ final class NysanaColors extends ThemeExtension<NysanaColors> {
       onContainer: _lightOnErrorContainer,
     ),
     info: NysanaSemanticColor(
-      fill: Color(0xFF1F5FA8), // white on it 6.44
+      fill: NysanaBrand.blue, // white on it 5.59
       onFill: Color(0xFFFFFFFF),
-      container: Color(0xFFDCE8F8),
-      onContainer: Color(0xFF0B2A52), // 11.55
+      container: _tint,
+      onContainer: _onTint, // 11.66
     ),
   );
 
@@ -202,16 +211,16 @@ final class NysanaColors extends ThemeExtension<NysanaColors> {
     accent: NysanaBrand.gold,
     onAccent: _ink, // 9.66
     success: NysanaSemanticColor(
-      fill: Color(0xFF8FD6A0),
-      onFill: Color(0xFF0B3B1B), // 7.43
-      container: Color(0xFF1D5631),
-      onContainer: Color(0xFFD3F0D9), // 7.10
+      fill: Color(0xFF6AE4B1),
+      onFill: Color(0xFF0A2E22), // 9.35
+      container: Color(0xFF193B35),
+      onContainer: Color(0xFFC8F5E1), // 10.24
     ),
     warning: NysanaSemanticColor(
-      fill: Color(0xFFF0C26A),
-      onFill: Color(0xFF3F2A00), // 8.19
-      container: Color(0xFF5E4200),
-      onContainer: Color(0xFFFCE8C2), // 7.74
+      fill: Color(0xFFFFD080),
+      onFill: Color(0xFF3A2600), // 10.01
+      container: Color(0xFF403523),
+      onContainer: Color(0xFFFFE9BF), // 10.08
     ),
     error: NysanaSemanticColor(
       fill: _darkError,
@@ -220,10 +229,10 @@ final class NysanaColors extends ThemeExtension<NysanaColors> {
       onContainer: _darkOnErrorContainer,
     ),
     info: NysanaSemanticColor(
-      fill: Color(0xFFA8C8F5),
-      onFill: Color(0xFF0B2A52), // 8.35
-      container: Color(0xFF1B4479),
-      onContainer: Color(0xFFDCE8F8), // 7.88
+      fill: NysanaBrand.sky,
+      onFill: Color(0xFF0B1A3A), // 6.83
+      container: _darkTint,
+      onContainer: _darkOnTint, // 9.26
     ),
   );
 
@@ -332,6 +341,9 @@ abstract final class NysanaSizes {
 
   /// Height of the bottom navigation bar.
   static const double bottomBarHeight = 72;
+
+  /// Diameter of the round button of the bar's central (prominent) tab.
+  static const double prominentTab = 44;
 
   static const double iconSm = 16;
   static const double iconMd = 20;

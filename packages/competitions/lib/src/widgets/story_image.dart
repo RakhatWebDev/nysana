@@ -52,21 +52,21 @@ Future<Uint8List> renderStoryImage(StoryImageContent c) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
 
-  // Background: brand purple with a gold band at the top.
+  // Background: graphite with a blue band at the top.
   canvas.drawRect(
     const Rect.fromLTWH(0, 0, w, h),
-    Paint()..color = NysanaBrand.purple,
+    Paint()..color = NysanaBrand.graphite,
   );
   canvas.drawRect(
     const Rect.fromLTWH(0, 0, w, 16),
-    Paint()..color = NysanaBrand.gold,
+    Paint()..color = NysanaBrand.blue,
   );
 
   var y = 96.0;
   double text(
     String s, {
     required double size,
-    Color color = NysanaBrand.cream,
+    Color color = NysanaBrand.mist,
     FontWeight weight = FontWeight.w400,
     int maxLines = 2,
     double width = w - 2 * pad,
@@ -94,7 +94,7 @@ Future<Uint8List> renderStoryImage(StoryImageContent c) async {
   y += text(
     'NYSANA',
     size: 30,
-    color: NysanaBrand.gold,
+    color: NysanaBrand.sky,
     weight: FontWeight.w700,
   );
   y += 12;
@@ -103,7 +103,7 @@ Future<Uint8List> renderStoryImage(StoryImageContent c) async {
   y += text(
     c.program,
     size: 32,
-    color: NysanaBrand.cream.withValues(alpha: 0.75),
+    color: NysanaBrand.mist.withValues(alpha: 0.75),
   );
   y += 48;
   y += text(c.name, size: 64, weight: FontWeight.w700);
@@ -134,7 +134,7 @@ Future<Uint8List> renderStoryImage(StoryImageContent c) async {
       final hl = text(
         label,
         size: 26,
-        color: NysanaBrand.cream.withValues(alpha: 0.7),
+        color: NysanaBrand.mist.withValues(alpha: 0.7),
         width: colW - 16,
         x: x,
         top: y + hv + 4,
@@ -154,10 +154,10 @@ Future<Uint8List> renderStoryImage(StoryImageContent c) async {
     c.story,
     size: 32,
     maxLines: 4,
-    color: NysanaBrand.cream.withValues(alpha: 0.9),
+    color: NysanaBrand.mist.withValues(alpha: 0.9),
   );
 
-  text(c.footer, size: 28, color: NysanaBrand.gold, maxLines: 1, top: h - 88);
+  text(c.footer, size: 28, color: NysanaBrand.sky, maxLines: 1, top: h - 88);
 
   final picture = recorder.endRecording();
   final image = await picture.toImage(w.toInt(), h.toInt());

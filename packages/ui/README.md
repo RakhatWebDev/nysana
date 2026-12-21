@@ -4,8 +4,9 @@ The Nysana Live design system (platform spec §1, §4.4). Every app builds on it
 
 ## What is inside
 
-- `lib/src/tokens.dart`: every colour and size. Brand purple `#3A1B6B`,
-  gold `#E7BE5A` and cream `#FAF5EA`; the light and dark Material 3 schemes;
+- `lib/src/tokens.dart`: every colour and size. Brand blue `#245BEA`,
+  graphite `#111B2B`, mist `#F3F6FA` and medal gold `#E7BE5A` (design pack
+  «Nysana Live — 80 экранов», `design-system/nysana-live/MASTER.md`); the light and dark Material 3 schemes;
   the semantic colours (success, warning, error, info); spacing, radii, sizes
   and the type scale.
 - `NysanaTheme.light()` / `NysanaTheme.dark()`: the themes.
@@ -34,8 +35,8 @@ MaterialApp(
 
 ## Rules the tests enforce
 
-- WCAG AA contrast (4.5:1) for text in both schemes. Gold is never text on
-  cream.
+- WCAG AA contrast (4.5:1) for text in both schemes. Gold is a medal fill,
+  never text on the light page.
 - Each Inter face is real TrueType and covers all 18 Kazakh letters.
 - Repo-wide translation gate: every directory with `*.arb` files has exactly
   kk, ru and en, with the same keys and no blank values
@@ -57,7 +58,9 @@ flutter test
 
 Goldens (`test/goldens/png`) are made on Windows only. Font rasterisation
 differs between operating systems, and CI compares them on `windows-latest`.
-After you change a component on purpose, regenerate them and review the PNGs:
+After you change a component on purpose, regenerate them and review the PNGs.
+Without Windows: push, let the `ui` workflow fail, download its
+`golden-failures` artifact and commit each `*_testImage.png` as the golden.
 
 ```sh
 flutter test --update-goldens test/goldens

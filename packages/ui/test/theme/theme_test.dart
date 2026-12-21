@@ -29,30 +29,31 @@ Map<String, TextStyle?> _styles(TextTheme t) => {
 };
 
 void main() {
-  test('brand colours are exact (spec §1)', () {
-    expect(NysanaBrand.purple, const Color(0xFF3A1B6B));
+  test('brand colours are exact (design pack, Dec 2026)', () {
+    expect(NysanaBrand.blue, const Color(0xFF245BEA));
+    expect(NysanaBrand.sky, const Color(0xFF79A1FF));
+    expect(NysanaBrand.graphite, const Color(0xFF111B2B));
+    expect(NysanaBrand.mist, const Color(0xFFF3F6FA));
     expect(NysanaBrand.gold, const Color(0xFFE7BE5A));
-    expect(NysanaBrand.cream, const Color(0xFFFAF5EA));
   });
 
-  test('light: purple primary, gold secondary, cream page', () {
+  test('light: blue primary, graphite ink, mist page, white cards', () {
     final theme = NysanaTheme.light();
     expect(theme.useMaterial3, isTrue);
     expect(theme.brightness, Brightness.light);
-    expect(theme.colorScheme.primary, NysanaBrand.purple);
-    expect(theme.colorScheme.secondary, NysanaBrand.gold);
-    expect(theme.colorScheme.surface, NysanaBrand.cream);
-    expect(theme.scaffoldBackgroundColor, NysanaBrand.cream);
+    expect(theme.colorScheme.primary, NysanaBrand.blue);
+    expect(theme.colorScheme.onSurface, NysanaBrand.graphite);
+    expect(theme.colorScheme.surface, NysanaBrand.mist);
+    expect(theme.scaffoldBackgroundColor, NysanaBrand.mist);
+    expect(theme.colorScheme.surfaceContainerLow, const Color(0xFFFFFFFF));
   });
 
-  test('dark: surfaces derived from the purple, gold kept', () {
+  test('dark: light-blue primary on dark blue-grey surfaces', () {
     final theme = NysanaTheme.dark();
     final s = theme.colorScheme;
     expect(theme.brightness, Brightness.dark);
-    expect(s.primaryContainer, NysanaBrand.purple);
-    expect(s.secondary, NysanaBrand.gold);
-    expect(s.onSurface, NysanaBrand.cream);
-    final purpleHue = HSLColor.fromColor(NysanaBrand.purple).hue;
+    expect(s.primary, NysanaBrand.sky);
+    final blueHue = HSLColor.fromColor(NysanaBrand.blue).hue;
     for (final surface in [
       s.surface,
       s.surfaceContainerLowest,
@@ -62,7 +63,7 @@ void main() {
       s.surfaceContainerHighest,
     ]) {
       final hsl = HSLColor.fromColor(surface);
-      expect((hsl.hue - purpleHue).abs(), lessThan(12), reason: '$surface');
+      expect((hsl.hue - blueHue).abs(), lessThan(15), reason: '$surface');
       expect(hsl.lightness, lessThan(0.3), reason: '$surface');
     }
   });
