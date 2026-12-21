@@ -38,7 +38,7 @@ class TrainingScreen extends ConsumerWidget {
     final diary = ref.watch(trainingDiaryProvider);
     final Widget body = switch (diary) {
       AsyncData(value: null) => EmptyState(
-        icon: Icons.fitness_center_outlined,
+        icon: Icons.track_changes,
         title: l10n.trainingGuest,
         actionLabel: l10n.profileSignIn,
         onAction: () => context.push('/sign-in'),
@@ -168,82 +168,98 @@ class _DiaryState extends ConsumerState<_Diary> {
       for (final s in sessions)
         if (!s.session.active) s,
     ];
-    return ListView(
-      padding: const EdgeInsets.all(NysanaSpacing.lg),
-      children: [
-        const _SyncLine(),
-        const CoachTasksEntry(),
-        const _ProgressEntry(),
-        const _RoutineEntry(),
-        const _DrillsEntry(),
-        const _JournalEntry(),
-        const _ClubEntry(),
-        const _GearEntry(),
-        const _LessonsEntry(),
-        for (final s in active) ...[
-          NysanaCard(
-            key: ValueKey('training-active-${s.session.id}'),
-            onTap: () => context.go('/training/s/${s.session.id}'),
-            child: Row(
+    // The top part is built whole (it is short); past trainings, which
+    // grow without end, are a lazy list.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            NysanaSpacing.lg,
+            NysanaSpacing.lg,
+            NysanaSpacing.lg,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.play_circle_outline),
-                const SizedBox(width: NysanaSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.trainingActive,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      Text(
-                        '${sessionWhen(context, s.session.startedAt)} · '
-                        '${l10n.trainingArrows(s.arrows)}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+                const _SyncLine(),
+                _ProgressHero(onStart: () => _start(context, ref)),
+                const SizedBox(height: NysanaSpacing.md),
+                const CoachTasksEntry(),
+                const _EntryGrid(),
+                for (final s in active) ...[
+                  NysanaCard(
+                    key: ValueKey('training-active-${s.session.id}'),
+                    onTap: () => context.go('/training/s/${s.session.id}'),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.trainingActive,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              Text(
+                                '${sessionWhen(context, s.session.startedAt)} · '
+                                '${l10n.trainingArrows(s.arrows)}',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _Pill(l10n.trainingContinue),
+                      ],
+                    ),
                   ),
-                ),
-                Text(l10n.trainingContinue),
+                  const SizedBox(height: NysanaSpacing.md),
+                ],
+                // While a training goes on, «Продолжить» is the main action; a
+                // second one (morning and evening) is still a tap away.
+                if (plan.isNotEmpty && active.isEmpty) ...[
+                  NysanaButton(
+                    key: const ValueKey('training-repeat-last'),
+                    variant: NysanaButtonVariant.secondary,
+                    label:
+                        '${l10n.trainingRepeatLast}: '
+                        '${[for (final b in plan) setupTitle(l10n, b)].join(' → ')}',
+                    icon: Icons.replay,
+                    expanded: true,
+                    onPressed: () => _start(context, ref, setup: plan.first),
+                  ),
+                  const SizedBox(height: NysanaSpacing.sm),
+                ],
+                const SizedBox(height: NysanaSpacing.lg),
+                Text(l10n.trainingHistory, style: theme.textTheme.titleMedium),
+                const SizedBox(height: NysanaSpacing.sm),
+                if (past.isEmpty)
+                  Text(
+                    l10n.trainingNoHistory,
+                    style: theme.textTheme.bodyMedium,
+                  ),
               ],
             ),
           ),
-          const SizedBox(height: NysanaSpacing.md),
-        ],
-        // While a training goes on, «Продолжить» is the main action; a
-        // second one (morning and evening) is still a tap away.
-        if (plan.isNotEmpty && active.isEmpty) ...[
-          NysanaButton(
-            key: const ValueKey('training-repeat-last'),
-            label:
-                '${l10n.trainingRepeatLast}: '
-                '${[for (final b in plan) setupTitle(l10n, b)].join(' → ')}',
-            icon: Icons.replay,
-            expanded: true,
-            onPressed: () => _start(context, ref, setup: plan.first),
-          ),
-          const SizedBox(height: NysanaSpacing.sm),
-        ],
-        NysanaButton(
-          key: const ValueKey('training-start'),
-          label: l10n.trainingStart,
-          icon: Icons.add,
-          expanded: true,
-          variant: plan.isEmpty && active.isEmpty
-              ? NysanaButtonVariant.primary
-              : NysanaButtonVariant.secondary,
-          onPressed: () => _start(context, ref),
         ),
-        const SizedBox(height: NysanaSpacing.xl),
-        Text(l10n.trainingHistory, style: theme.textTheme.titleMedium),
-        const SizedBox(height: NysanaSpacing.sm),
-        if (past.isEmpty)
-          Text(l10n.trainingNoHistory, style: theme.textTheme.bodyMedium)
-        else
-          for (final s in past) ...[
-            _PastCard(summary: s),
-            const SizedBox(height: NysanaSpacing.sm),
-          ],
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            NysanaSpacing.lg,
+            0,
+            NysanaSpacing.lg,
+            NysanaSpacing.lg,
+          ),
+          sliver: SliverList.builder(
+            itemCount: past.length,
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.only(bottom: NysanaSpacing.sm),
+              child: _PastCard(summary: past[i]),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -326,278 +342,250 @@ class _PastCard extends StatelessWidget {
   }
 }
 
-/// «Мой клуб» (T32): the roster, invites and club competitions; a dot when
-/// a club has a new announcement or event (T39).
-class _ClubEntry extends ConsumerWidget {
-  const _ClubEntry();
+/// «Продолжить» on a training going on: a tint pill (design pack).
+class _Pill extends StatelessWidget {
+  const _Pill(this.label);
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = NysanaAppLocalizations.of(context);
-    final news = ref.watch(clubsWithNewsProvider).value ?? const {};
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: NysanaCard(
-        key: const ValueKey('training-club'),
-        onTap: () => context.go('/training/club'),
-        child: Row(
-          children: [
-            const Icon(Icons.groups_outlined),
-            const SizedBox(width: NysanaSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.clubMine, style: theme.textTheme.titleMedium),
-                  Text(l10n.clubMineHint, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-            if (news.isNotEmpty)
-              const NewsDot(key: ValueKey('training-club-news')),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// «Журнал»: trainings, matches and drills by day.
-class _JournalEntry extends StatelessWidget {
-  const _JournalEntry();
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: NysanaCard(
-        key: const ValueKey('training-journal'),
-        onTap: () => context.go('/training/journal'),
-        child: Row(
-          children: [
-            const Icon(Icons.menu_book_outlined),
-            const SizedBox(width: NysanaSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.trainingJournal,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    l10n.trainingJournalHint,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: NysanaSpacing.md,
+        vertical: NysanaSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(NysanaRadii.sm),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: scheme.onPrimaryContainer,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 }
 
-/// «Моё снаряжение» (T26): bows and arrow sets.
-class _GearEntry extends StatelessWidget {
-  const _GearEntry();
+/// «Твой прогресс»: the blue card on top (design pack) with the month's
+/// arrows (or the month goal), «Мой прогресс» and «Начать тренировку».
+class _ProgressHero extends ConsumerWidget {
+  const _ProgressHero({required this.onStart});
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = NysanaAppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: NysanaCard(
-        key: const ValueKey('training-gear'),
-        onTap: () => context.go('/training/gear'),
-        child: Row(
-          children: [
-            const Icon(Icons.architecture),
-            const SizedBox(width: NysanaSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.gearTitle, style: theme.textTheme.titleMedium),
-                  Text(l10n.gearEntryHint, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// «Уроки»: video lessons; hidden while there are none.
-class _LessonsEntry extends ConsumerWidget {
-  const _LessonsEntry();
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = NysanaAppLocalizations.of(context);
     final theme = Theme.of(context);
-    final lessons = ref.watch(lessonsProvider).value ?? const [];
-    if (lessons.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: NysanaCard(
-        key: const ValueKey('training-lessons'),
-        onTap: () => context.push('/lessons'),
-        child: Row(
-          children: [
-            const Icon(Icons.ondemand_video_outlined),
-            const SizedBox(width: NysanaSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.lessonsTitle, style: theme.textTheme.titleMedium),
-                  Text(l10n.lessonsHint, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// «Упражнения»: the library of drills.
-class _DrillsEntry extends StatelessWidget {
-  const _DrillsEntry();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = NysanaAppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: NysanaCard(
-        key: const ValueKey('training-drills'),
-        onTap: () => context.go('/training/drills'),
-        child: Row(
-          children: [
-            const Icon(Icons.psychology_outlined),
-            const SizedBox(width: NysanaSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.trainingDrills, style: theme.textTheme.titleMedium),
-                  Text(
-                    l10n.trainingDrillsHint,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// «Мой ритуал»: the steps at a glance; opens the routine screen.
-class _RoutineEntry extends ConsumerWidget {
-  const _RoutineEntry();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = NysanaAppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final routine = ref.watch(trainingRoutineProvider).value;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: NysanaCard(
-        key: const ValueKey('training-routine'),
-        onTap: () => context.go('/training/routine'),
-        child: Row(
-          children: [
-            const Icon(Icons.self_improvement_outlined),
-            const SizedBox(width: NysanaSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.trainingRoutine,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    routine == null
-                        ? l10n.trainingRoutineHint
-                        : [for (final s in routine.steps) s.title].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// «Мой прогресс» with the month at a glance; opens the progress screen.
-class _ProgressEntry extends ConsumerWidget {
-  const _ProgressEntry();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = NysanaAppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final on = scheme.onPrimary;
+    final text = theme.textTheme.apply(bodyColor: on, displayColor: on);
     final p = ref.watch(trainingProgressProvider).value;
     final goal = p?.monthGoal;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: NysanaCard(
-        key: const ValueKey('training-progress'),
-        onTap: () => context.go('/training/progress'),
-        child: Row(
-          children: [
-            const Icon(Icons.insights_outlined),
-            const SizedBox(width: NysanaSpacing.md),
-            Expanded(
-              child: Column(
+    final onBlue = ButtonStyle(
+      foregroundColor: WidgetStatePropertyAll(on),
+      side: WidgetStatePropertyAll(BorderSide(color: on)),
+      overlayColor: WidgetStatePropertyAll(scheme.primaryContainer),
+    );
+    return Container(
+      padding: const EdgeInsets.all(NysanaSpacing.lg + NysanaSpacing.xs),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(NysanaRadii.xl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(l10n.trainingYourProgress, style: text.titleMedium),
+              ),
+              ExcludeSemantics(child: Icon(Icons.trending_up, color: on)),
+            ],
+          ),
+          const SizedBox(height: NysanaSpacing.sm),
+          // Number left, «Мой прогресс» right; on a narrow phone or with
+          // large text the button wraps under the number.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: NysanaSpacing.sm,
+            runSpacing: NysanaSpacing.md,
+            children: [
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    l10n.trainingProgress,
-                    style: theme.textTheme.titleMedium,
-                  ),
                   if (p != null)
                     Text(
                       goal == null
-                          ? l10n.trainingProgressMonthArrows(
-                              l10n.trainingArrows(p.monthArrows),
-                            )
+                          ? l10n.trainingArrows(p.monthArrows)
                           : l10n.trainingProgressGoalOf(p.monthArrows, goal),
-                      style: theme.textTheme.bodySmall,
+                      style: text.headlineLarge?.copyWith(
+                        fontSize: 34,
+                        height: 41 / 34,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
+                  Text(l10n.trainingThisMonth, style: text.bodyMedium),
+                ],
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('training-progress'),
+                style: onBlue,
+                onPressed: () => context.go('/training/progress'),
+                icon: const Icon(Icons.chevron_right),
+                label: Text(l10n.trainingProgress),
+              ),
+            ],
+          ),
+          const SizedBox(height: NysanaSpacing.lg),
+          OutlinedButton.icon(
+            key: const ValueKey('training-start'),
+            style: onBlue,
+            onPressed: onStart,
+            icon: const Icon(Icons.add),
+            label: Text(l10n.trainingStart),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The sections of Training as a two-column grid of tiles (design pack):
+/// ritual, drills, journal, club, gear and, while there are any, lessons.
+class _EntryGrid extends ConsumerWidget {
+  const _EntryGrid();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final routine = ref.watch(trainingRoutineProvider).value;
+    final news = ref.watch(clubsWithNewsProvider).value ?? const {};
+    final lessons = ref.watch(lessonsProvider).value ?? const [];
+    final tiles = [
+      _Tile(
+        key: const ValueKey('training-routine'),
+        icon: Icons.checklist,
+        title: l10n.trainingRoutine,
+        hint: routine == null
+            ? l10n.trainingRoutineHint
+            : [for (final s in routine.steps) s.title].join(' · '),
+        onTap: () => context.go('/training/routine'),
+      ),
+      _Tile(
+        key: const ValueKey('training-drills'),
+        icon: Icons.psychology_outlined,
+        title: l10n.trainingDrills,
+        hint: l10n.trainingDrillsHint,
+        onTap: () => context.go('/training/drills'),
+      ),
+      _Tile(
+        key: const ValueKey('training-journal'),
+        icon: Icons.menu_book_outlined,
+        title: l10n.trainingJournal,
+        hint: l10n.trainingJournalHint,
+        onTap: () => context.go('/training/journal'),
+      ),
+      _Tile(
+        key: const ValueKey('training-club'),
+        icon: Icons.groups_outlined,
+        title: l10n.clubMine,
+        hint: l10n.clubMineHint,
+        badge: news.isEmpty
+            ? null
+            : const NewsDot(key: ValueKey('training-club-news')),
+        onTap: () => context.go('/training/club'),
+      ),
+      _Tile(
+        key: const ValueKey('training-gear'),
+        icon: Icons.architecture,
+        title: l10n.gearTitle,
+        hint: l10n.gearEntryHint,
+        onTap: () => context.go('/training/gear'),
+      ),
+      if (lessons.isNotEmpty)
+        _Tile(
+          key: const ValueKey('training-lessons'),
+          icon: Icons.ondemand_video_outlined,
+          title: l10n.lessonsTitle,
+          hint: l10n.lessonsHint,
+          onTap: () => context.push('/lessons'),
+        ),
+    ];
+    return Column(
+      children: [
+        for (var i = 0; i < tiles.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: NysanaSpacing.sm),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: tiles[i]),
+                  const SizedBox(width: NysanaSpacing.sm),
+                  Expanded(
+                    child: i + 1 < tiles.length
+                        ? tiles[i + 1]
+                        : const SizedBox.shrink(),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
+          ),
+        const SizedBox(height: NysanaSpacing.sm),
+      ],
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.icon,
+    required this.title,
+    required this.hint,
+    required this.onTap,
+    this.badge,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String hint;
+  final VoidCallback onTap;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return NysanaCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [NysanaIconTile(icon, size: 40), const Spacer(), ?badge],
+          ),
+          const SizedBox(height: NysanaSpacing.md),
+          Text(title, style: theme.textTheme.titleMedium),
+          const SizedBox(height: NysanaSpacing.xxs),
+          Text(
+            hint,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

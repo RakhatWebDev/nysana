@@ -3140,4 +3140,10 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get homeAvatarHint => 'Profile';
+
+  @override
+  String get trainingYourProgress => 'Your progress';
+
+  @override
+  String get trainingThisMonth => 'this month';
 }
