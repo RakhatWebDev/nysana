@@ -16,27 +16,32 @@ class BroadcastCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AdminLocalizations.of(context);
     final state = ref.watch(broadcastSettingsProvider(tournamentId));
-    return NysanaCard(child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l.arenaBroadcast, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: NysanaSpacing.sm),
-        switch (state) {
-          AsyncData(value: OpOk(:final value)) => _BroadcastForm(
-            key: ValueKey('$tournamentId/${value ?? ""}'),
-            tournamentId: tournamentId, url: value,
-          ),
-          AsyncData(value: OpFailed(:final error)) => ErrorBanner(
-            message: l.opError(error),
-            onRetry: () => ref.invalidate(broadcastSettingsProvider(tournamentId)),
-          ),
-          AsyncError() => ErrorBanner(
-            onRetry: () => ref.invalidate(broadcastSettingsProvider(tournamentId)),
-          ),
-          _ => const LinearProgressIndicator(),
-        },
-      ],
-    ));
+    return NysanaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.arenaBroadcast, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: NysanaSpacing.sm),
+          switch (state) {
+            AsyncData(value: OpOk(:final value)) => _BroadcastForm(
+              key: ValueKey('$tournamentId/${value ?? ""}'),
+              tournamentId: tournamentId,
+              url: value,
+            ),
+            AsyncData(value: OpFailed(:final error)) => ErrorBanner(
+              message: l.opError(error),
+              onRetry: () =>
+                  ref.invalidate(broadcastSettingsProvider(tournamentId)),
+            ),
+            AsyncError() => ErrorBanner(
+              onRetry: () =>
+                  ref.invalidate(broadcastSettingsProvider(tournamentId)),
+            ),
+            _ => const LinearProgressIndicator(),
+          },
+        ],
+      ),
+    );
   }
 }
 
@@ -70,21 +75,25 @@ class _BroadcastFormState extends ConsumerState<_BroadcastForm> {
       setState(() => _error = l.arenaInvalidUrl);
       return;
     }
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final result = await ref.read(broadcastRepositoryProvider).save(id, url);
       if (!mounted) return;
       switch (result) {
         case OpOk():
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l.arenaSaved)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l.arenaSaved)));
           ref.invalidate(broadcastSettingsProvider(id));
         case OpFailed(:final error):
           setState(() => _error = l.opError(error));
       }
     } on Object {
-      if (mounted) setState(() => _error = NysanaUiLocalizations.of(context).errorGeneric);
+      if (mounted)
+        setState(() => _error = NysanaUiLocalizations.of(context).errorGeneric);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -102,33 +111,44 @@ class _BroadcastFormState extends ConsumerState<_BroadcastForm> {
         const SizedBox(height: NysanaSpacing.sm),
         TextField(
           key: const ValueKey('arena-video-url'),
-          controller: _controller, enabled: !_busy,
+          controller: _controller,
+          enabled: !_busy,
           decoration: InputDecoration(
             labelText: l.arenaVideoUrl,
             hintText: 'https://www.youtube.com/watch?v=…',
             errorText: _error,
           ),
           keyboardType: TextInputType.url,
-          onChanged: (_) => setState(() { _confirmed = false; _error = null; }),
+          onChanged: (_) => setState(() {
+            _confirmed = false;
+            _error = null;
+          }),
         ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           value: _confirmed,
-          onChanged: _busy ? null : (v) => setState(() => _confirmed = v ?? false),
+          onChanged: _busy
+              ? null
+              : (v) => setState(() => _confirmed = v ?? false),
           title: Text(l.arenaPermission),
         ),
         Wrap(
-          spacing: NysanaSpacing.sm, runSpacing: NysanaSpacing.sm,
+          spacing: NysanaSpacing.sm,
+          runSpacing: NysanaSpacing.sm,
           children: [
             FilledButton.icon(
               key: const ValueKey('arena-save-video'),
-              onPressed: _busy || !_confirmed ? null : () => _save(remove: false),
+              onPressed: _busy || !_confirmed
+                  ? null
+                  : () => _save(remove: false),
               icon: const Icon(Icons.save_outlined),
               label: Text(l.arenaSaveLink),
             ),
             OutlinedButton.icon(
               key: const ValueKey('arena-remove-video'),
-              onPressed: _busy || widget.url == null ? null : () => _save(remove: true),
+              onPressed: _busy || widget.url == null
+                  ? null
+                  : () => _save(remove: true),
               icon: const Icon(Icons.link_off),
               label: Text(l.arenaRemoveLink),
             ),

@@ -219,10 +219,15 @@ void main() {
       of: find.byKey(const ValueKey('home-week-hit-rate')),
       matching: find.byType(LinearProgressIndicator),
     );
-    expect(tester.widget<LinearProgressIndicator>(meter).value, closeTo(.6, .001));
+    expect(
+      tester.widget<LinearProgressIndicator>(meter).value,
+      closeTo(.6, .001),
+    );
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('home-week'))).dy,
-      lessThan(tester.getTopLeft(find.byKey(const ValueKey('home-next-club'))).dy),
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey('home-next-club'))).dy,
+      ),
     );
     expect(find.text('+10 п.п.'), findsOneWidget);
     expect(find.text('к прошлой неделе'), findsOneWidget);

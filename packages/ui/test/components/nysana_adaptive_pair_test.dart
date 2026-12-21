@@ -15,8 +15,9 @@ void main() {
     for (final scale in [1.0, 1.6]) {
       for (final brightness in Brightness.values) {
         for (final entry in languages.entries) {
-          testWidgets('pair: ${width}px x$scale $brightness ${entry.key}',
-              (tester) async {
+          testWidgets('pair: ${width}px x$scale $brightness ${entry.key}', (
+            tester,
+          ) async {
             var first = 0;
             var second = 0;
             await tester.pumpHarness(

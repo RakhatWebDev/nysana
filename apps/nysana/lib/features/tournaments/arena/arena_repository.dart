@@ -30,7 +30,8 @@ class SupabaseArenaRepository implements ArenaRepository {
   @override
   Future<Uri?> video(String tournamentId) async => arenaVideoUri(
     await client.rpc<Object?>(
-      'arena_video', params: {'p_tournament': tournamentId},
+      'arena_video',
+      params: {'p_tournament': tournamentId},
     ),
   );
 }

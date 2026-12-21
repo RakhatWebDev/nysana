@@ -5,23 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 import 'package:nysana_ui/nysana_ui.dart';
-import 'package:nysana_id/nysana_id.dart' show sessionProvider, SignedInSession, ProfileLoaded;
+import 'package:nysana_id/nysana_id.dart'
+    show sessionProvider, SignedInSession, ProfileLoaded;
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import 'person_details.dart';
 
 // Bind the private entry lookup to both the account and linked person.
-final _ownHistoryProvider = FutureProvider.autoDispose.family<
-    List<OwnEntry>, (String, String)>((ref, key) async {
-  final session = ref.watch(sessionProvider);
-  if (session.isLoading || session.hasError) return const [];
-  if (session.value case SignedInSession(
-    userId: final userId, profile: ProfileLoaded(:final profile),
-  ) when (userId, profile.personId) == key) {
-    return ref.watch(competitionsRepositoryProvider).ownEntries();
-  }
-  return const [];
-});
+final _ownHistoryProvider = FutureProvider.autoDispose
+    .family<List<OwnEntry>, (String, String)>((ref, key) async {
+      final session = ref.watch(sessionProvider);
+      if (session.isLoading || session.hasError) return const [];
+      if (session.value case SignedInSession(
+        userId: final userId,
+        profile: ProfileLoaded(:final profile),
+      ) when (userId, profile.personId) == key) {
+        return ref.watch(competitionsRepositoryProvider).ownEntries();
+      }
+      return const [];
+    });
 
 /// The public tournaments a ward is entered in (T09), newest first. A
 /// tournament opens «me» on the ward's behalf
@@ -39,8 +41,12 @@ class WardTournaments extends ConsumerWidget {
     final theme = Theme.of(context);
     final session = own ? ref.watch(sessionProvider) : null;
     final owner = session?.value;
-    if (own && (session == null || session.isLoading || session.hasError ||
-        owner is! SignedInSession)) return const SizedBox.shrink();
+    if (own &&
+        (session == null ||
+            session.isLoading ||
+            session.hasError ||
+            owner is! SignedInSession))
+      return const SizedBox.shrink();
     final entriesProvider = own
         ? _ownHistoryProvider(((owner as SignedInSession).userId, personId))
         : wardEntriesProvider(personId);
@@ -77,7 +83,11 @@ class WardTournaments extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final t in tournaments) ...[
-                  _WardTournamentTile(personId: personId, tournament: t, own: own),
+                  _WardTournamentTile(
+                    personId: personId,
+                    tournament: t,
+                    own: own,
+                  ),
                   const SizedBox(height: NysanaSpacing.sm),
                 ],
               ],
@@ -102,7 +112,11 @@ class WardTournaments extends ConsumerWidget {
 }
 
 class _WardTournamentTile extends StatelessWidget {
-  const _WardTournamentTile({required this.personId, required this.tournament, required this.own});
+  const _WardTournamentTile({
+    required this.personId,
+    required this.tournament,
+    required this.own,
+  });
 
   final String personId;
   final TournamentSummary tournament;
@@ -119,7 +133,9 @@ class _WardTournamentTile extends StatelessWidget {
         : '${dates.formatShortMonthDay(t.startsOn)} – '
               '${dates.formatMediumDate(t.endsOn)}';
     return NysanaCard(
-      key: ValueKey(own ? 'own-tournament-${t.slug}' : 'ward-tournament-${t.slug}'),
+      key: ValueKey(
+        own ? 'own-tournament-${t.slug}' : 'ward-tournament-${t.slug}',
+      ),
       onTap: () {
         if (own) {
           context.go('/tournaments/${t.slug}/me');

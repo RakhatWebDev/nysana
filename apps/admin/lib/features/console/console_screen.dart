@@ -195,7 +195,9 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
             children: [
               Text(
                 c.tournamentName(lang),
-                style: theme.textTheme.headlineSmall?.copyWith(color: NysanaBrand.heroInk),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: NysanaBrand.heroInk,
+                ),
               ),
               const SizedBox(height: NysanaSpacing.sm),
               Text('${c.presetName(lang)} · ${l10n.setupCategory(c.category)}'),
@@ -206,16 +208,14 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
-            onPressed: () => context.go(isOperator
-                ? '/tournaments/${c.tournamentId}'
-                : '/console'),
+            onPressed: () => context.go(
+              isOperator ? '/tournaments/${c.tournamentId}' : '/console',
+            ),
             icon: const Icon(Icons.arrow_back),
             label: Text(isOperator ? l10n.setupTabPrograms : l10n.consoleTitle),
           ),
         ),
-        Text(
-          league ? l10n.consoleLeague : l10n.consoleQualification,
-        ),
+        Text(league ? l10n.consoleLeague : l10n.consoleQualification),
         const SizedBox(height: NysanaSpacing.md),
         if (showSteps) ...[
           Wrap(
@@ -322,7 +322,8 @@ class _ConsoleScreenState extends ConsumerState<ConsoleScreen> {
           key: ValueKey('protocol-${c.competitionId}'),
           tournamentId: c.tournamentId,
           competitionId: c.competitionId,
-          allPublished: c.stages.isNotEmpty &&
+          allPublished:
+              c.stages.isNotEmpty &&
               c.stages.every((s) => s.lifecycle == 'published'),
         ),
         const SizedBox(height: NysanaSpacing.lg),

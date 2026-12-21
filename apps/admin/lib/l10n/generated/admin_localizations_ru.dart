@@ -12,16 +12,19 @@ class AdminLocalizationsRu extends AdminLocalizations {
   String get arenaBroadcast => 'Видеоэфир';
 
   @override
-  String get arenaBroadcastHint => 'Ссылка видна зрителям только во время публичного турнира. Она не запускает трансляцию и не содержит ключа вещания.';
+  String get arenaBroadcastHint =>
+      'Ссылка видна зрителям только во время публичного турнира. Она не запускает трансляцию и не содержит ключа вещания.';
 
   @override
   String get arenaVideoUrl => 'Публичная ссылка YouTube';
 
   @override
-  String get arenaPermission => 'Подтверждаю право на публикацию видео и необходимые согласия участников.';
+  String get arenaPermission =>
+      'Подтверждаю право на публикацию видео и необходимые согласия участников.';
 
   @override
-  String get arenaInvalidUrl => 'Укажите публичную ссылку YouTube без дополнительных параметров.';
+  String get arenaInvalidUrl =>
+      'Укажите публичную ссылку YouTube без дополнительных параметров.';
 
   @override
   String get arenaSaved => 'Настройка эфира сохранена';
@@ -1897,10 +1900,12 @@ class AdminLocalizationsRu extends AdminLocalizations {
   String get protocolTitle => 'Итоговый протокол';
 
   @override
-  String get protocolHint => 'Выгрузка доступна после публикации всех этапов публичной программы.';
+  String get protocolHint =>
+      'Выгрузка доступна после публикации всех этапов публичной программы.';
 
   @override
-  String get protocolUnavailable => 'Опубликованный протокол пока недоступен. Проверьте этапы, видимость и итоговые места.';
+  String get protocolUnavailable =>
+      'Опубликованный протокол пока недоступен. Проверьте этапы, видимость и итоговые места.';
 
   @override
   String get protocolHtml => 'Протокол · печать / PDF';
@@ -1918,7 +1923,8 @@ class AdminLocalizationsRu extends AdminLocalizations {
   String get protocolNote => 'Примечание';
 
   @override
-  String get protocolDisclaimer => 'Выгрузка опубликованных результатов Nysana Live. Не является электронной подписью или заменой подписанного организатором протокола.';
+  String get protocolDisclaimer =>
+      'Выгрузка опубликованных результатов Nysana Live. Не является электронной подписью или заменой подписанного организатором протокола.';
 
   @override
   String get protocolSnapshot => 'Снимок данных (UTC)';

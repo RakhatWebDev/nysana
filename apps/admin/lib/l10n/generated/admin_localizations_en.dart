@@ -12,16 +12,19 @@ class AdminLocalizationsEn extends AdminLocalizations {
   String get arenaBroadcast => 'Video broadcast';
 
   @override
-  String get arenaBroadcastHint => 'The link is visible only during a running public tournament. It neither starts the stream nor contains a stream key.';
+  String get arenaBroadcastHint =>
+      'The link is visible only during a running public tournament. It neither starts the stream nor contains a stream key.';
 
   @override
   String get arenaVideoUrl => 'Public YouTube URL';
 
   @override
-  String get arenaPermission => 'I confirm permission to publish the video and the required participant consents.';
+  String get arenaPermission =>
+      'I confirm permission to publish the video and the required participant consents.';
 
   @override
-  String get arenaInvalidUrl => 'Enter a public YouTube URL without extra parameters.';
+  String get arenaInvalidUrl =>
+      'Enter a public YouTube URL without extra parameters.';
 
   @override
   String get arenaSaved => 'Broadcast setting saved';
@@ -1906,10 +1909,12 @@ class AdminLocalizationsEn extends AdminLocalizations {
   String get protocolTitle => 'Final results protocol';
 
   @override
-  String get protocolHint => 'Export is available after all stages of the public programme are published.';
+  String get protocolHint =>
+      'Export is available after all stages of the public programme are published.';
 
   @override
-  String get protocolUnavailable => 'Published protocol is not available yet. Check stages, visibility and final places.';
+  String get protocolUnavailable =>
+      'Published protocol is not available yet. Check stages, visibility and final places.';
 
   @override
   String get protocolHtml => 'Protocol · print / PDF';
@@ -1927,7 +1932,8 @@ class AdminLocalizationsEn extends AdminLocalizations {
   String get protocolNote => 'Note';
 
   @override
-  String get protocolDisclaimer => 'Export of Nysana Live published results. Not an electronic signature or a substitute for the organiser’s signed protocol.';
+  String get protocolDisclaimer =>
+      'Export of Nysana Live published results. Not an electronic signature or a substitute for the organiser’s signed protocol.';
 
   @override
   String get protocolSnapshot => 'Data snapshot (UTC)';

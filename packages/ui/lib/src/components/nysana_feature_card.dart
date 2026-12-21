@@ -46,7 +46,8 @@ class NysanaFeatureCard extends StatelessWidget {
       onTap: onTap,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final stacked = trailing != null &&
+          final stacked =
+              trailing != null &&
               (constraints.maxWidth < 340 ||
                   MediaQuery.textScalerOf(context).scale(14) > 19);
           return Column(
@@ -73,7 +74,10 @@ class NysanaFeatureCard extends StatelessWidget {
               ),
               if (stacked) ...[
                 const SizedBox(height: NysanaSpacing.sm),
-                Align(alignment: AlignmentDirectional.centerEnd, child: trailing!),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: trailing!,
+                ),
               ],
             ],
           );

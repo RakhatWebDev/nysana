@@ -545,11 +545,15 @@ class _LineSheet extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(m.formatMediumDate(w.start),
-                      style: theme.textTheme.bodySmall),
+                  child: Text(
+                    m.formatMediumDate(w.start),
+                    style: theme.textTheme.bodySmall,
+                  ),
                 ),
-                Text(_percent(w.tally.percent),
-                    style: theme.textTheme.titleSmall),
+                Text(
+                  _percent(w.tally.percent),
+                  style: theme.textTheme.titleSmall,
+                ),
               ],
             ),
             if (w.tally.percent case final rate?) ...[

@@ -27,13 +27,15 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get arenaWatch => 'YouTube арқылы көру';
 
   @override
-  String get arenaVideoUnavailable => 'Бейнеэфир қолжетімсіз. Нәтижелерді осы жерден көруге болады.';
+  String get arenaVideoUnavailable =>
+      'Бейнеэфир қолжетімсіз. Нәтижелерді осы жерден көруге болады.';
 
   @override
   String get arenaVideoLoading => 'Эфир сілтемесі тексерілуде…';
 
   @override
-  String get arenaStale => 'Жаңарту мүмкін болмады. Соңғы жүктелген нәтижелер көрсетілді.';
+  String get arenaStale =>
+      'Жаңарту мүмкін болмады. Соңғы жүктелген нәтижелер көрсетілді.';
 
   @override
   String get arenaMatches => 'Жекпе-жектер';
@@ -48,7 +50,8 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get arenaPlaces => 'Қорытынды орындар';
 
   @override
-  String get arenaProvisional => 'Жариялану мәртебесі турнирдің толық кестесінде.';
+  String get arenaProvisional =>
+      'Жариялану мәртебесі турнирдің толық кестесінде.';
 
   @override
   String get arenaFullResults => 'Барлық нәтижелер мен турнир торлары';
@@ -108,7 +111,8 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get journeyNextLevel => 'Келесі деңгейге дейін';
 
   @override
-  String get journeyLevelNote => 'Деңгейлер жеке күнделіктегі тұрақтылықты көрсетеді, спорттық разрядты немесе мергендікті емес.';
+  String get journeyLevelNote =>
+      'Деңгейлер жеке күнделіктегі тұрақтылықты көрсетеді, спорттық разрядты немесе мергендікті емес.';
 
   @override
   String get journeyToday => 'Бүгін';
@@ -120,7 +124,8 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get journeyTodayReflect => 'Жаттығудан кейінгі жағдайды белгілеу';
 
   @override
-  String get journeyRestNote => 'Тапсырмалар тек жаттығу күндеріне арналған. Демалыс — спорттық дамудың бір бөлігі.';
+  String get journeyRestNote =>
+      'Тапсырмалар тек жаттығу күндеріне арналған. Демалыс — спорттық дамудың бір бөлігі.';
 
   @override
   String get journeyDone => 'Дайын';
@@ -129,7 +134,8 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get journeyWeekly => 'Апталық жеке сынақ';
 
   @override
-  String get journeyGoalHint => 'Өз жоспарыңызға сай жаттығу күндерінің санын таңдаңыз. Мақсат міндетті емес.';
+  String get journeyGoalHint =>
+      'Өз жоспарыңызға сай жаттығу күндерінің санын таңдаңыз. Мақсат міндетті емес.';
 
   @override
   String get journeyGoalOff => 'Мақсатсыз';
@@ -147,7 +153,8 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get journeyBestStreak => 'Үздік апта тізбегі';
 
   @override
-  String get journeyStreakHint => 'Аптасына бір жазылған жаттығу тізбекті сақтайды. Апта дүйсенбіде басталады.';
+  String get journeyStreakHint =>
+      'Аптасына бір жазылған жаттығу тізбекті сақтайды. Апта дүйсенбіде басталады.';
 
   @override
   String get journeyQalqan => 'Қалқан';
@@ -156,7 +163,8 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get journeyTargets => 'Дәстүрлі нысаналар';
 
   @override
-  String get journeyTargetsHint => 'Белгі нысанаға тигізу немесе ұпайлар жазылған аяқталған жаттығудан кейін пайда болады.';
+  String get journeyTargetsHint =>
+      'Белгі нысанаға тигізу немесе ұпайлар жазылған аяқталған жаттығудан кейін пайда болады.';
 
   @override
   String get journeyMainTargets => 'негізгі нысаналар';
@@ -165,7 +173,8 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get journeyBadges => 'Жаттығу белгілері';
 
   @override
-  String get journeyBadgesNote => 'Жеке белгілер күнделік бойынша автоматты есептеледі және ресми медальдарды алмастырмайды.';
+  String get journeyBadgesNote =>
+      'Жеке белгілер күнделік бойынша автоматты есептеледі және ресми медальдарды алмастырмайды.';
 
   @override
   String get journeyBadgeFirst => 'Алғашқы жаттығу';

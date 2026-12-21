@@ -46,8 +46,12 @@ final class JourneyActivity {
 JourneyActivity? journeyActivity(TrainingSessionView view) {
   final s = view.session;
   final ended = s.endedAt;
-  if (ended == null || ended.isBefore(s.startedAt) || s.statsHidden ||
-      s.rejected != null || s.row.deleted) return null;
+  if (ended == null ||
+      ended.isBefore(s.startedAt) ||
+      s.statsHidden ||
+      s.rejected != null ||
+      s.row.deleted)
+    return null;
   var recorded = false;
   final targets = <String>{};
   for (final block in view.blocks) {
@@ -56,21 +60,35 @@ JourneyActivity? journeyActivity(TrainingSessionView view) {
       if (block.arrowCount > 0) recorded = true;
       continue;
     }
-    final scored = block.ends.any((e) =>
-        !e.row.deleted && e.row.rejected == null && e.arrows > 0 &&
-        ((e.hits != null && e.hits! >= 0 && e.hits! <= e.arrows) ||
-         e.scores?.length == e.arrows));
+    final scored = block.ends.any(
+      (e) =>
+          !e.row.deleted &&
+          e.row.rejected == null &&
+          e.arrows > 0 &&
+          ((e.hits != null && e.hits! >= 0 && e.hits! <= e.arrows) ||
+              e.scores?.length == e.arrows),
+    );
     if (!scored) continue;
     recorded = true;
     final family = journeyTargetFamily(block.disciplineKey);
     if (family != null && block.scoring != null) targets.add(family);
   }
   if (!recorded) return null;
-  return JourneyActivity(finishedAt: ended, targets: targets,
-    reflected: s.moodAfter != null);
+  return JourneyActivity(
+    finishedAt: ended,
+    targets: targets,
+    reflected: s.moodAfter != null,
+  );
 }
 
-enum JourneyBadge { firstDay, fiveDays, fifteenDays, threeTargets, threeWeeks, reflection }
+enum JourneyBadge {
+  firstDay,
+  fiveDays,
+  fifteenDays,
+  threeTargets,
+  threeWeeks,
+  reflection,
+}
 
 final class JourneySummary {
   const JourneySummary({
@@ -86,6 +104,7 @@ final class JourneySummary {
   });
 
   final int days;
+
   /// Zero-based index into journeyThresholds (UI displays 1...6).
   final int level;
   final int weekDays;
@@ -97,7 +116,8 @@ final class JourneySummary {
   final Set<String> targets;
 
   int? get nextThreshold => level + 1 < journeyThresholds.length
-      ? journeyThresholds[level + 1] : null;
+      ? journeyThresholds[level + 1]
+      : null;
   int get coreTargets => targets.intersection(journeyCoreTargets).length;
 
   double get levelFraction {
@@ -108,7 +128,9 @@ final class JourneySummary {
   }
 
   int badgeProgress(JourneyBadge badge) => switch (badge) {
-    JourneyBadge.firstDay || JourneyBadge.fiveDays || JourneyBadge.fifteenDays => days,
+    JourneyBadge.firstDay ||
+    JourneyBadge.fiveDays ||
+    JourneyBadge.fifteenDays => days,
     JourneyBadge.threeTargets => coreTargets,
     JourneyBadge.threeWeeks => longestWeeks,
     JourneyBadge.reflection => reflectionDays,
@@ -126,7 +148,10 @@ final class JourneySummary {
   int get badgesEarned => JourneyBadge.values.where(earned).length;
 }
 
-JourneySummary computeJourney(Iterable<JourneyActivity> activities, {required DateTime now}) {
+JourneySummary computeJourney(
+  Iterable<JourneyActivity> activities, {
+  required DateTime now,
+}) {
   final today = journeyDay(now);
   final thisWeek = _monday(today);
   final days = <DateTime>{};
@@ -149,24 +174,33 @@ JourneySummary computeJourney(Iterable<JourneyActivity> activities, {required Da
     last = w;
   }
   // An ongoing week with no practice yet doesn't break an active series.
-  final active = last != null && thisWeek.difference(last).inDays <= 7 ? run : 0;
-  final level = journeyThresholds.lastIndexWhere((threshold) => days.length >= threshold);
+  final active = last != null && thisWeek.difference(last).inDays <= 7
+      ? run
+      : 0;
+  final level = journeyThresholds.lastIndexWhere(
+    (threshold) => days.length >= threshold,
+  );
   return JourneySummary(
-    days: days.length, level: level,
+    days: days.length,
+    level: level,
     weekDays: days.where((day) => !day.isBefore(thisWeek)).length,
-    currentWeeks: active, longestWeeks: longest,
-    todayPracticed: days.contains(today), todayReflected: reflections.contains(today),
-    reflectionDays: reflections.length, targets: Set.unmodifiable(targets),
+    currentWeeks: active,
+    longestWeeks: longest,
+    todayPracticed: days.contains(today),
+    todayReflected: reflections.contains(today),
+    reflectionDays: reflections.length,
+    targets: Set.unmodifiable(targets),
   );
 }
 
 /// A user-specific, private projection. Read the current owner's diary,
 /// including unsynced local rows, rather than caching across account changes.
-String? journeyOwner(AsyncValue<Session> session) =>
-    session.isLoading ? null : switch (session) {
-      AsyncData(value: SignedInSession(:final userId)) => userId,
-      _ => null,
-    };
+String? journeyOwner(AsyncValue<Session> session) => session.isLoading
+    ? null
+    : switch (session) {
+        AsyncData(value: SignedInSession(:final userId)) => userId,
+        _ => null,
+      };
 
 final class JourneySnapshot {
   const JourneySnapshot(this.ownerId, this.summary);
@@ -174,7 +208,9 @@ final class JourneySnapshot {
   final JourneySummary summary;
 }
 
-final journeyProvider = FutureProvider.autoDispose<JourneySnapshot?>((ref) async {
+final journeyProvider = FutureProvider.autoDispose<JourneySnapshot?>((
+  ref,
+) async {
   final owner = ref.watch(sessionProvider.select(journeyOwner));
   if (owner == null) return null;
   ref.watch(trainingTickProvider);
@@ -182,10 +218,13 @@ final journeyProvider = FutureProvider.autoDispose<JourneySnapshot?>((ref) async
   final diary = await ref.watch(trainingDiaryProvider.future);
   if (diary == null || diary.ownerId != owner) return null;
   final sessions = await diary.sessions();
-  return JourneySnapshot(owner, computeJourney([
-    for (final s in sessions)
-      if (journeyActivity(s.view) case final activity?) activity,
-  ], now: now));
+  return JourneySnapshot(
+    owner,
+    computeJourney([
+      for (final s in sessions)
+        if (journeyActivity(s.view) case final activity?) activity,
+    ], now: now),
+  );
 });
 
 /// Local user preference, not a club requirement. Zero disables the
@@ -211,7 +250,9 @@ class JourneyGoal extends Notifier<int> {
     final owner = _owner;
     if (owner == null || days < 0 || days > 3) return false;
     try {
-      final ok = await ref.read(sharedPreferencesProvider).setInt('$_prefix$owner', days);
+      final ok = await ref
+          .read(sharedPreferencesProvider)
+          .setInt('$_prefix$owner', days);
       if (!ref.mounted || _owner != owner) return false;
       if (ok) state = days;
       return ok;

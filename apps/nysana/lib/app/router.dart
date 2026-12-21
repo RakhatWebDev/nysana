@@ -82,7 +82,8 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       routes: [
         GoRoute(
           path: ':slug',
-          builder: (_, state) => ArenaTournamentScreen(slug: state.pathParameters['slug']!),
+          builder: (_, state) =>
+              ArenaTournamentScreen(slug: state.pathParameters['slug']!),
         ),
       ],
     ),

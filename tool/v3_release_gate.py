@@ -123,6 +123,8 @@ def static():
 
 def run(cmd, pkg=".", quiet=False, env=None):
     print(f"[{pkg}] {' '.join(cmd)}", flush=True)
+    # Windows: flutter/npx are .bat/.cmd shims that CreateProcess cannot find by bare name.
+    cmd = [shutil.which(cmd[0]) or cmd[0], *cmd[1:]]
     result = subprocess.run(cmd, cwd=ROOT / pkg, env=env,
                             stdout=subprocess.DEVNULL if quiet else None,
                             stderr=subprocess.DEVNULL if quiet else None)
@@ -139,7 +141,7 @@ def require(*names):
 def flutter_version():
     require("flutter", "dart")
     version = json.loads(subprocess.check_output(
-        ["flutter", "--version", "--machine"], cwd=ROOT, text=True))
+        [shutil.which("flutter"), "--version", "--machine"], cwd=ROOT, text=True))
     if version.get("frameworkVersion") != SDK:
         raise RuntimeError(f"Use Flutter {SDK} (CI), found {version.get('frameworkVersion')}")
 
@@ -180,15 +182,24 @@ def local_db():
     require("docker", "npx", "dart")
     # Strictly local endpoints. Local stack must be started with the current
     # migrations on a disposable DB by the operator; never reset it here.
-    env = os.environ.copy()
+    # Drop every external endpoint/key override (a cloud API URL or service
+    # key in the shell must never reach the tests); the IT suites then read
+    # the local keys from `supabase status` themselves.
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("NYSANA_", "SUPABASE_", "PG"))}
     env.update(NYSANA_DB_HOST="127.0.0.1", NYSANA_DB_PORT="54322",
                NYSANA_DB_PASSWORD="postgres",
                NYSANA_DB_URL="postgres://postgres:postgres@127.0.0.1:54322/postgres")
     run(["npx", "--no-install", "supabase", "status"], quiet=True, env=env)
     run(["npx", "--no-install", "supabase", "test", "db"], env=env)
-    for pkg, tests in (("server/db_it", []), ("server/worker", ["test/it"]), ("packages/sync", ["test/it"])):
+    for pkg, tests in (("server/db_it", []), ("server/worker", ["test/it"]),
+                       ("packages/sync", ["test/it"]), ("tools/atyrau", ["-t", "it"])):
         run(["dart", "pub", "get"], pkg, env=env)
         run(["dart", "test", *tests], pkg, env=env)
+    # Same as db.yml: these two are Flutter packages with tagged IT suites.
+    for pkg in ("packages/id", "packages/competitions"):
+        run(["flutter", "pub", "get"], pkg, env=env)
+        run(["flutter", "test", "-t", "it", "--run-skipped"], pkg, env=env)
 
 
 def main():

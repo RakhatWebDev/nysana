@@ -27,19 +27,22 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get arenaWatch => 'Смотреть на YouTube';
 
   @override
-  String get arenaVideoUnavailable => 'Видеоэфир недоступен. Результаты можно смотреть здесь.';
+  String get arenaVideoUnavailable =>
+      'Видеоэфир недоступен. Результаты можно смотреть здесь.';
 
   @override
   String get arenaVideoLoading => 'Проверяем ссылку на эфир…';
 
   @override
-  String get arenaStale => 'Не удалось обновить. Показаны последние загруженные результаты.';
+  String get arenaStale =>
+      'Не удалось обновить. Показаны последние загруженные результаты.';
 
   @override
   String get arenaMatches => 'Поединки';
 
   @override
-  String get arenaNoMatches => 'Поединков с определёнными соперниками пока нет.';
+  String get arenaNoMatches =>
+      'Поединков с определёнными соперниками пока нет.';
 
   @override
   String get arenaNoStandings => 'Результатов пока нет.';
@@ -48,7 +51,8 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get arenaPlaces => 'Итоговые места';
 
   @override
-  String get arenaProvisional => 'Статус публикации — в полной таблице турнира.';
+  String get arenaProvisional =>
+      'Статус публикации — в полной таблице турнира.';
 
   @override
   String get arenaFullResults => 'Все результаты и сетки';
@@ -108,7 +112,8 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get journeyNextLevel => 'До следующего уровня';
 
   @override
-  String get journeyLevelNote => 'Уровни отражают регулярность личного дневника, а не спортивный разряд или меткость.';
+  String get journeyLevelNote =>
+      'Уровни отражают регулярность личного дневника, а не спортивный разряд или меткость.';
 
   @override
   String get journeyToday => 'Сегодня';
@@ -120,7 +125,8 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get journeyTodayReflect => 'Отметить самочувствие после занятия';
 
   @override
-  String get journeyRestNote => 'Задания только на дни занятий. Отдых — часть спортивного прогресса.';
+  String get journeyRestNote =>
+      'Задания только на дни занятий. Отдых — часть спортивного прогресса.';
 
   @override
   String get journeyDone => 'Готово';
@@ -129,7 +135,8 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get journeyWeekly => 'Личное испытание недели';
 
   @override
-  String get journeyGoalHint => 'Выберите число дней практики с учётом своего плана. Цель необязательна.';
+  String get journeyGoalHint =>
+      'Выберите число дней практики с учётом своего плана. Цель необязательна.';
 
   @override
   String get journeyGoalOff => 'Без цели';
@@ -147,7 +154,8 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get journeyBestStreak => 'Лучшая серия недель';
 
   @override
-  String get journeyStreakHint => 'Одна записанная тренировка за неделю сохраняет серию. Неделя начинается в понедельник.';
+  String get journeyStreakHint =>
+      'Одна записанная тренировка за неделю сохраняет серию. Неделя начинается в понедельник.';
 
   @override
   String get journeyQalqan => 'Қалқан';
@@ -156,7 +164,8 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get journeyTargets => 'Традиционные мишени';
 
   @override
-  String get journeyTargetsHint => 'Отметка появляется после завершённой тренировки с записанными попаданиями или очками по мишени.';
+  String get journeyTargetsHint =>
+      'Отметка появляется после завершённой тренировки с записанными попаданиями или очками по мишени.';
 
   @override
   String get journeyMainTargets => 'основные мишени';
@@ -165,7 +174,8 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get journeyBadges => 'Тренировочные значки';
 
   @override
-  String get journeyBadgesNote => 'Личные значки автоматически пересчитываются по дневнику и не заменяют официальных медалей.';
+  String get journeyBadgesNote =>
+      'Личные значки автоматически пересчитываются по дневнику и не заменяют официальных медалей.';
 
   @override
   String get journeyBadgeFirst => 'Первая тренировка';

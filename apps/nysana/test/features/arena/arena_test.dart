@@ -23,9 +23,14 @@ class _Video implements ArenaRepository {
 
 void main() {
   test('only canonical YouTube links are opened', () {
-    expect(arenaVideoUri('https://www.youtube.com/watch?v=abcdefghijk'), isNotNull);
+    expect(
+      arenaVideoUri('https://www.youtube.com/watch?v=abcdefghijk'),
+      isNotNull,
+    );
     for (final bad in [
-      null, 'javascript:alert(1)', 'http://www.youtube.com/watch?v=abcdefghijk',
+      null,
+      'javascript:alert(1)',
+      'http://www.youtube.com/watch?v=abcdefghijk',
       'https://www.youtube.com.evil.test/watch?v=abcdefghijk',
       'https://www.youtube.com/watch?v=abcdefghijk&redirect=bad',
     ]) {
@@ -44,8 +49,12 @@ void main() {
 
   testWidgets('guest can enter Arena and switch programmes', (tester) async {
     final repo = FakeCompetitionsRepository(tournaments: [sampleTournament()]);
-    final app = await pumpApp(tester, id: FakeIdRepository(),
-      competitions: repo, location: '/arena');
+    final app = await pumpApp(
+      tester,
+      id: FakeIdRepository(),
+      competitions: repo,
+      location: '/arena',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('arena-altyn-orda-demo')));
     await tester.pumpAndSettle();
@@ -55,20 +64,34 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('arena-program-c-qalqan')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('arena-match-m-f')), findsNothing);
-    expect(find.text('Поединков с определёнными соперниками пока нет.'), findsOneWidget);
+    expect(
+      find.text('Поединков с определёнными соперниками пока нет.'),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('video is rechecked on tap; poll refreshes results', (tester) async {
+  testWidgets('video is rechecked on tap; poll refreshes results', (
+    tester,
+  ) async {
     final repo = FakeCompetitionsRepository(tournaments: [sampleTournament()]);
-    final video = _Video(Uri.parse('https://www.youtube.com/watch?v=abcdefghijk'));
+    final video = _Video(
+      Uri.parse('https://www.youtube.com/watch?v=abcdefghijk'),
+    );
     final opened = <Uri>[];
-    await pumpApp(tester, id: FakeIdRepository(), competitions: repo,
+    await pumpApp(
+      tester,
+      id: FakeIdRepository(),
+      competitions: repo,
       location: '/arena/altyn-orda-demo',
       overrides: [
         arenaRepositoryProvider.overrideWithValue(video),
-        linkOpenerProvider.overrideWithValue((uri) async { opened.add(uri); return true; }),
-      ]);
+        linkOpenerProvider.overrideWithValue((uri) async {
+          opened.add(uri);
+          return true;
+        }),
+      ],
+    );
     await tester.pumpAndSettle();
     final button = find.byKey(const ValueKey('arena-watch'));
     expect(button, findsOneWidget);

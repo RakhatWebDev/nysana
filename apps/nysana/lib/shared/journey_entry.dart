@@ -26,7 +26,8 @@ class JourneyEntry extends ConsumerWidget {
     final l = NysanaAppLocalizations.of(context);
     final owner = ref.watch(sessionProvider.select(journeyOwner));
     final summary = switch (ref.watch(journeyProvider)) {
-      AsyncData(value: final snapshot?) when snapshot.ownerId == owner && owner != null =>
+      AsyncData(value: final snapshot?)
+          when snapshot.ownerId == owner && owner != null =>
         snapshot.summary,
       _ => null,
     };

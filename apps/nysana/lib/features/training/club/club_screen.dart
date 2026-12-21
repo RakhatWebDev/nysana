@@ -81,7 +81,10 @@ class ClubScreen extends ConsumerWidget {
                         const SizedBox(height: NysanaSpacing.xs),
                         Row(
                           children: [
-                            const Icon(Icons.groups_outlined, size: NysanaSizes.iconLg),
+                            const Icon(
+                              Icons.groups_outlined,
+                              size: NysanaSizes.iconLg,
+                            ),
                             const SizedBox(width: NysanaSpacing.sm),
                             Expanded(
                               child: Text(

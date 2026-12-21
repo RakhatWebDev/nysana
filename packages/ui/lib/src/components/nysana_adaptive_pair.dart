@@ -21,14 +21,19 @@ class NysanaAdaptivePair extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final stack = constraints.maxWidth < minWidth ||
+      final stack =
+          constraints.maxWidth < minWidth ||
           MediaQuery.textScalerOf(context).scale(14) > 19;
       if (stack || !constraints.hasBoundedWidth) {
         return Column(
           crossAxisAlignment: constraints.hasBoundedWidth
               ? CrossAxisAlignment.stretch
               : CrossAxisAlignment.start,
-          children: [first, SizedBox(height: gap), second],
+          children: [
+            first,
+            SizedBox(height: gap),
+            second,
+          ],
         );
       }
       return Row(

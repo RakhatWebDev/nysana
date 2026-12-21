@@ -34,7 +34,10 @@ class SupabaseBroadcastRepository implements BroadcastRepository {
   final SupabaseClient client;
   final void Function(Object, StackTrace)? onError;
 
-  Future<OpResult<String?>> _rpc(String name, Map<String, Object?> params) async {
+  Future<OpResult<String?>> _rpc(
+    String name,
+    Map<String, Object?> params,
+  ) async {
     try {
       final raw = await client.rpc<Object?>(name, params: params);
       final url = (raw as Map)['url'] as String?;
@@ -61,5 +64,7 @@ final broadcastRepositoryProvider = Provider<BroadcastRepository>(
   (ref) => const UnconfiguredBroadcastRepository(),
 );
 final broadcastSettingsProvider = FutureProvider.autoDispose
-    .family<OpResult<String?>, String>((ref, tournamentId) =>
-      ref.watch(broadcastRepositoryProvider).settings(tournamentId));
+    .family<OpResult<String?>, String>(
+      (ref, tournamentId) =>
+          ref.watch(broadcastRepositoryProvider).settings(tournamentId),
+    );

@@ -21,8 +21,12 @@ class LeagueScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Club League', style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(color: NysanaBrand.heroInk)),
+                Text(
+                  'Club League',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(color: NysanaBrand.heroInk),
+                ),
                 const SizedBox(height: NysanaSpacing.sm),
                 Text(l10n.leagueEmpty),
               ],

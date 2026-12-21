@@ -603,11 +603,7 @@ class _GearCompareScreenState extends ConsumerState<GearCompareScreen> {
             Text(l10n.gearCompareNeedTwo)
           else ...[
             NysanaAdaptivePair(
-              first: picker(
-                'gear-compare-a',
-                a,
-                (v) => setState(() => _a = v),
-              ),
+              first: picker('gear-compare-a', a, (v) => setState(() => _a = v)),
               second: picker(
                 'gear-compare-b',
                 b,

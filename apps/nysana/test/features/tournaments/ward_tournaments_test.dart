@@ -56,7 +56,9 @@ void _tall(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('own profile opens the athlete’s actual tournament', (tester) async {
+  testWidgets('own profile opens the athlete’s actual tournament', (
+    tester,
+  ) async {
     _tall(tester);
     final app = await pumpApp(
       tester,

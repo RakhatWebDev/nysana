@@ -45,9 +45,7 @@ class NysanaHeroCard extends StatelessWidget {
             colors: [NysanaBrand.heroStart, NysanaBrand.heroEnd],
           ),
         ),
-        child: onTap == null
-            ? content
-            : InkWell(onTap: onTap, child: content),
+        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
       ),
     );
   }

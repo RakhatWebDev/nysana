@@ -13,7 +13,8 @@ List<BracketMatch> arenaMatches(TournamentData data, String competitionId) {
   return [
     for (final m in data.matches)
       if (stages.contains(m.stageId) &&
-          m.entry1 != null && m.entry2 != null &&
+          m.entry1 != null &&
+          m.entry2 != null &&
           m.status != MatchStatus.voided)
         m,
   ]..sort((a, b) {

@@ -130,7 +130,10 @@ class _LessonCard extends ConsumerWidget {
             if (meta.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: NysanaSpacing.xs),
-                child: Text(meta.join(' · '), style: theme.textTheme.labelSmall),
+                child: Text(
+                  meta.join(' · '),
+                  style: theme.textTheme.labelSmall,
+                ),
               ),
           ],
         ),

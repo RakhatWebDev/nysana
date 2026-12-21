@@ -11,13 +11,13 @@ String _date(DateTime date) =>
 
 String _section(AdminLocalizations l, PublishedResultRow r) =>
     r.stageSeq == null
-        ? l.protocolFinal
-        : '${r.stageSeq}. ${switch (r.stageKind) {
-            'qualification' => l.consoleQualification,
-            'round_robin' => l.consoleLeague,
-            'aggregate' => l.protocolAggregate,
-            _ => l.protocolStage,
-          }}';
+    ? l.protocolFinal
+    : '${r.stageSeq}. ${switch (r.stageKind) {
+        'qualification' => l.consoleQualification,
+        'round_robin' => l.consoleLeague,
+        'aggregate' => l.protocolAggregate,
+        _ => l.protocolStage,
+      }}';
 
 String _status(AdminLocalizations l, String status) => switch (status) {
   'active' || 'approved' => l.protocolActive,
@@ -50,14 +50,20 @@ List<String> _headers(AdminLocalizations l) => [
 
 String protocolFileStem(PublishedProgramProtocol p) {
   final safe = p.tournament.slug.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
-  final comp = p.program.competitionId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
+  final comp = p.program.competitionId.replaceAll(
+    RegExp(r'[^a-zA-Z0-9_-]'),
+    '-',
+  );
   return 'nysana-protocol-$safe-$comp';
 }
 
 /// Spreadsheet formula injection guard, in addition to CSV quoting.
 String protocolCsvCell(String raw) {
-  final dangerous = RegExp(r'^[\s\uFEFF\u200B]*[=+@-]').hasMatch(raw) ||
-      raw.startsWith('\t') || raw.startsWith('\r') || raw.startsWith('\n');
+  final dangerous =
+      RegExp(r'^[\s\uFEFF\u200B]*[=+@-]').hasMatch(raw) ||
+      raw.startsWith('\t') ||
+      raw.startsWith('\r') ||
+      raw.startsWith('\n');
   final value = dangerous ? "'$raw" : raw;
   return '"${value.replaceAll('"', '""')}"';
 }
@@ -82,9 +88,11 @@ Uint8List buildProtocolCsv(PublishedProgramProtocol p, AdminLocalizations l) {
         l.protocolDisclaimer,
       ],
   ];
-  return Uint8List.fromList(utf8.encode(
-    '\uFEFF${rows.map((r) => r.map(protocolCsvCell).join(',')).join('\r\n')}\r\n',
-  ));
+  return Uint8List.fromList(
+    utf8.encode(
+      '\uFEFF${rows.map((r) => r.map(protocolCsvCell).join(',')).join('\r\n')}\r\n',
+    ),
+  );
 }
 
 /// Offline A4 portrait print layout; public values are always HTML-escaped.
@@ -95,15 +103,21 @@ Uint8List buildProtocolHtml(PublishedProgramProtocol p, AdminLocalizations l) {
       '<h2>${e(heading)}</h2><table><thead><tr>'
       '${_headers(l).map((h) => '<th>${e(h)}</th>').join()}'
       '</tr></thead><tbody>${rows.map((r) => '<tr>'
-          '${_fields(l,r).map((v) => '<td>${e(v.isEmpty ? '—' : v)}</td>').join()}'
+          '${_fields(l, r).map((v) => '<td>${e(v.isEmpty ? '—' : v)}</td>').join()}'
           '</tr>').join()}</tbody></table>';
   final groups = <String, List<PublishedResultRow>>{};
   for (final row in p.standings) {
     (groups[_section(l, row)] ??= []).add(row);
   }
-  final lang = switch (l.localeName) {'kk' => 'kk', 'ru' => 'ru', _ => 'en'};
-  final title = '${p.tournament.name.resolve(l.localeName)} · ${p.program.label(l.localeName)}';
-  final html = '''<!doctype html>
+  final lang = switch (l.localeName) {
+    'kk' => 'kk',
+    'ru' => 'ru',
+    _ => 'en',
+  };
+  final title =
+      '${p.tournament.name.resolve(l.localeName)} · ${p.program.label(l.localeName)}';
+  final html =
+      '''<!doctype html>
 <html lang="$lang"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(title)}</title>
 <style>

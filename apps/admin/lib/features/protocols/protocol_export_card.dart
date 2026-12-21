@@ -38,20 +38,27 @@ class _ProtocolExportCardState extends ConsumerState<ProtocolExportCard> {
     setState(() => _busy = true);
     var message = l10n.protocolExportFailed;
     try {
-      final result = await ref.read(protocolRepositoryProvider)
+      final result = await ref
+          .read(protocolRepositoryProvider)
           .published(tournamentId, competitionId);
       if (!mounted) return;
       // Navigation or a refresh changed the programme while awaiting the RPC.
       if (widget.tournamentId != tournamentId ||
-          widget.competitionId != competitionId || !widget.allPublished) return;
+          widget.competitionId != competitionId ||
+          !widget.allPublished)
+        return;
       switch (result) {
         case OpOk(value: final p?):
           final name = protocolFileStem(p);
-          ref.read(fileAccessProvider).save(
-            '$name.${csv ? 'csv' : 'html'}',
-            csv ? buildProtocolCsv(p, l10n) : buildProtocolHtml(p, l10n),
-            mimeType: csv ? 'text/csv;charset=utf-8' : 'text/html;charset=utf-8',
-          );
+          ref
+              .read(fileAccessProvider)
+              .save(
+                '$name.${csv ? 'csv' : 'html'}',
+                csv ? buildProtocolCsv(p, l10n) : buildProtocolHtml(p, l10n),
+                mimeType: csv
+                    ? 'text/csv;charset=utf-8'
+                    : 'text/html;charset=utf-8',
+              );
           message = l10n.protocolDownloaded;
         case OpOk(value: null):
           message = l10n.protocolUnavailable;
@@ -64,7 +71,9 @@ class _ProtocolExportCardState extends ConsumerState<ProtocolExportCard> {
       if (mounted) setState(() => _busy = false);
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -75,7 +84,10 @@ class _ProtocolExportCardState extends ConsumerState<ProtocolExportCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.protocolTitle, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            l10n.protocolTitle,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: NysanaSpacing.xs),
           Text(l10n.protocolHint),
           const SizedBox(height: NysanaSpacing.md),
@@ -85,20 +97,27 @@ class _ProtocolExportCardState extends ConsumerState<ProtocolExportCard> {
             children: [
               FilledButton.icon(
                 key: const Key('protocol-html'),
-                onPressed: _busy || !widget.allPublished ? null : () => _download(csv: false),
+                onPressed: _busy || !widget.allPublished
+                    ? null
+                    : () => _download(csv: false),
                 icon: const Icon(Icons.print_outlined),
                 label: Text(l10n.protocolHtml),
               ),
               OutlinedButton.icon(
                 key: const Key('protocol-csv'),
-                onPressed: _busy || !widget.allPublished ? null : () => _download(csv: true),
+                onPressed: _busy || !widget.allPublished
+                    ? null
+                    : () => _download(csv: true),
                 icon: const Icon(Icons.download_outlined),
                 label: Text(l10n.protocolCsv),
               ),
             ],
           ),
           const SizedBox(height: NysanaSpacing.sm),
-          Text(l10n.protocolDisclaimer, style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            l10n.protocolDisclaimer,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );

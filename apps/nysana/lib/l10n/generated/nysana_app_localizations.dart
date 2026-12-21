@@ -103,203 +103,395 @@ abstract class NysanaAppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @arenaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tournaments and broadcasts'**
+  String get arenaSubtitle;
+
+  /// No description provided for @arenaNoLive.
+  ///
+  /// In en, this message translates to:
+  /// **'No tournaments in progress'**
+  String get arenaNoLive;
+
+  /// No description provided for @arenaClubLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Club competitions and Regions Cup'**
+  String get arenaClubLink;
+
+  /// No description provided for @arenaSpectator.
+  ///
+  /// In en, this message translates to:
+  /// **'Spectator mode'**
+  String get arenaSpectator;
+
+  /// No description provided for @arenaRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshes every 10 seconds'**
+  String get arenaRefresh;
+
+  /// No description provided for @arenaWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch on YouTube'**
+  String get arenaWatch;
+
+  /// No description provided for @arenaVideoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Video unavailable. Follow the results here.'**
+  String get arenaVideoUnavailable;
+
+  /// No description provided for @arenaVideoLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the broadcast link…'**
+  String get arenaVideoLoading;
+
+  /// No description provided for @arenaStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh failed. Showing the last loaded results.'**
+  String get arenaStale;
+
+  /// No description provided for @arenaMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches'**
+  String get arenaMatches;
+
+  /// No description provided for @arenaNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches with both opponents assigned yet.'**
+  String get arenaNoMatches;
+
+  /// No description provided for @arenaNoStandings.
+  ///
+  /// In en, this message translates to:
+  /// **'No results yet.'**
+  String get arenaNoStandings;
+
+  /// No description provided for @arenaPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Final places'**
+  String get arenaPlaces;
+
+  /// No description provided for @arenaProvisional.
+  ///
+  /// In en, this message translates to:
+  /// **'See the full tournament table for publication status.'**
+  String get arenaProvisional;
+
+  /// No description provided for @arenaFullResults.
+  ///
+  /// In en, this message translates to:
+  /// **'All results and brackets'**
+  String get arenaFullResults;
+
+  /// No description provided for @arenaMatchRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Match in progress'**
+  String get arenaMatchRunning;
+
+  /// No description provided for @arenaMatchFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Match finished'**
+  String get arenaMatchFinished;
+
+  /// No description provided for @arenaMatchCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Match card'**
+  String get arenaMatchCard;
+
+  /// No description provided for @arenaLeagueSets.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets'**
+  String get arenaLeagueSets;
+
+  /// No description provided for @arenaPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get arenaPoints;
+
+  /// No description provided for @journeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archer Journey'**
+  String get journeyTitle;
+
+  /// No description provided for @journeyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Levels, challenges and achievements'**
+  String get journeyDescription;
+
+  /// No description provided for @journeyLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get journeyLevel;
+
+  /// No description provided for @journeyLevelStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Beginning'**
+  String get journeyLevelStart;
+
+  /// No description provided for @journeyLevelStep.
+  ///
+  /// In en, this message translates to:
+  /// **'First step'**
+  String get journeyLevelStep;
+
+  /// No description provided for @journeyLevelRhythm.
+  ///
+  /// In en, this message translates to:
+  /// **'Rhythm'**
+  String get journeyLevelRhythm;
+
+  /// No description provided for @journeyLevelPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get journeyLevelPractice;
+
+  /// No description provided for @journeyLevelConsistency.
+  ///
+  /// In en, this message translates to:
+  /// **'Consistency'**
+  String get journeyLevelConsistency;
+
+  /// No description provided for @journeyLevelPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Path to mastery'**
+  String get journeyLevelPath;
+
+  /// No description provided for @journeyPracticeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'practice days'**
+  String get journeyPracticeDays;
+
+  /// No description provided for @journeyLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'All levels'**
+  String get journeyLevels;
+
+  /// No description provided for @journeyMaxLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest journey level reached'**
+  String get journeyMaxLevel;
+
+  /// No description provided for @journeyNextLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Next level'**
+  String get journeyNextLevel;
+
+  /// No description provided for @journeyLevelNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Levels reflect practice consistency in your diary, not a sport rank or accuracy.'**
+  String get journeyLevelNote;
+
+  /// No description provided for @journeyToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get journeyToday;
+
+  /// No description provided for @journeyTodayPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish and log a practice'**
+  String get journeyTodayPractice;
+
+  /// No description provided for @journeyTodayReflect.
+  ///
+  /// In en, this message translates to:
+  /// **'Log how you felt after practice'**
+  String get journeyTodayReflect;
+
+  /// No description provided for @journeyRestNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks are for practice days only. Rest is part of progress.'**
+  String get journeyRestNote;
+
+  /// No description provided for @journeyDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get journeyDone;
+
+  /// No description provided for @journeyWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal weekly challenge'**
+  String get journeyWeekly;
+
+  /// No description provided for @journeyGoalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose practice days to suit your plan. The goal is optional.'**
+  String get journeyGoalHint;
+
+  /// No description provided for @journeyGoalOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No goal'**
+  String get journeyGoalOff;
+
+  /// No description provided for @journeyThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Days this week'**
+  String get journeyThisWeek;
+
+  /// No description provided for @journeyGoalReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Your personal goal for this week is met.'**
+  String get journeyGoalReached;
+
+  /// No description provided for @journeyCurrentStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Consecutive weeks'**
+  String get journeyCurrentStreak;
+
+  /// No description provided for @journeyBestStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Best weekly streak'**
+  String get journeyBestStreak;
+
+  /// No description provided for @journeyStreakHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One logged practice per week keeps the streak. Weeks start on Monday.'**
+  String get journeyStreakHint;
+
+  /// No description provided for @journeyQalqan.
+  ///
+  /// In en, this message translates to:
+  /// **'Qalqan'**
+  String get journeyQalqan;
+
+  /// No description provided for @journeyTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'Traditional targets'**
+  String get journeyTargets;
+
+  /// No description provided for @journeyTargetsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A target is marked after a finished practice with hits or scores recorded.'**
+  String get journeyTargetsHint;
+
+  /// No description provided for @journeyMainTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'core targets'**
+  String get journeyMainTargets;
+
+  /// No description provided for @journeyBadges.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice badges'**
+  String get journeyBadges;
+
+  /// No description provided for @journeyBadgesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal badges are recalculated from your diary and do not replace official medals.'**
+  String get journeyBadgesNote;
+
+  /// No description provided for @journeyBadgeFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First practice'**
+  String get journeyBadgeFirst;
+
+  /// No description provided for @journeyBadgeFive.
+  ///
+  /// In en, this message translates to:
+  /// **'Five practice days'**
+  String get journeyBadgeFive;
+
+  /// No description provided for @journeyBadgeFifteen.
+  ///
+  /// In en, this message translates to:
+  /// **'Fifteen practice days'**
+  String get journeyBadgeFifteen;
+
+  /// No description provided for @journeyBadgeTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'Three traditional targets'**
+  String get journeyBadgeTargets;
+
+  /// No description provided for @journeyBadgeWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Three weeks in rhythm'**
+  String get journeyBadgeWeeks;
+
+  /// No description provided for @journeyBadgeReflection.
+  ///
+  /// In en, this message translates to:
+  /// **'Mindful practice'**
+  String get journeyBadgeReflection;
+
+  /// No description provided for @journeyBadgePractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Distinct finished practice days'**
+  String get journeyBadgePractice;
+
+  /// No description provided for @journeyBadgeWeeksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Consecutive active weeks'**
+  String get journeyBadgeWeeksHint;
+
+  /// No description provided for @journeyBadgeReflectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Days with a wellbeing note'**
+  String get journeyBadgeReflectionHint;
+
+  /// No description provided for @journeyOfficialLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading official awards…'**
+  String get journeyOfficialLoading;
+
+  /// No description provided for @journeyOfficialAwards.
+  ///
+  /// In en, this message translates to:
+  /// **'Official awards'**
+  String get journeyOfficialAwards;
+
   /// The app name: window and task-switcher title. The same in every language.
   ///
   /// In en, this message translates to:
   /// **'Nysana Live'**
   String get appTitle;
-
-  /// Archer Journey: journeyTitle.
-  String get journeyTitle;
-
-  /// Archer Journey: journeyDescription.
-  String get journeyDescription;
-
-  /// Archer Journey: journeyLevel.
-  String get journeyLevel;
-
-  /// Archer Journey: journeyLevelStart.
-  String get journeyLevelStart;
-
-  /// Archer Journey: journeyLevelStep.
-  String get journeyLevelStep;
-
-  /// Archer Journey: journeyLevelRhythm.
-  String get journeyLevelRhythm;
-
-  /// Archer Journey: journeyLevelPractice.
-  String get journeyLevelPractice;
-
-  /// Archer Journey: journeyLevelConsistency.
-  String get journeyLevelConsistency;
-
-  /// Archer Journey: journeyLevelPath.
-  String get journeyLevelPath;
-
-  /// Archer Journey: journeyPracticeDays.
-  String get journeyPracticeDays;
-
-  /// Archer Journey: journeyLevels.
-  String get journeyLevels;
-
-  /// Archer Journey: journeyMaxLevel.
-  String get journeyMaxLevel;
-
-  /// Archer Journey: journeyNextLevel.
-  String get journeyNextLevel;
-
-  /// Archer Journey: journeyLevelNote.
-  String get journeyLevelNote;
-
-  /// Archer Journey: journeyToday.
-  String get journeyToday;
-
-  /// Archer Journey: journeyTodayPractice.
-  String get journeyTodayPractice;
-
-  /// Archer Journey: journeyTodayReflect.
-  String get journeyTodayReflect;
-
-  /// Archer Journey: journeyRestNote.
-  String get journeyRestNote;
-
-  /// Archer Journey: journeyDone.
-  String get journeyDone;
-
-  /// Archer Journey: journeyWeekly.
-  String get journeyWeekly;
-
-  /// Archer Journey: journeyGoalHint.
-  String get journeyGoalHint;
-
-  /// Archer Journey: journeyGoalOff.
-  String get journeyGoalOff;
-
-  /// Archer Journey: journeyThisWeek.
-  String get journeyThisWeek;
-
-  /// Archer Journey: journeyGoalReached.
-  String get journeyGoalReached;
-
-  /// Archer Journey: journeyCurrentStreak.
-  String get journeyCurrentStreak;
-
-  /// Archer Journey: journeyBestStreak.
-  String get journeyBestStreak;
-
-  /// Archer Journey: journeyStreakHint.
-  String get journeyStreakHint;
-
-  /// Archer Journey: journeyTargets.
-  String get journeyTargets;
-
-  String get journeyQalqan;
-
-  /// Archer Journey: journeyTargetsHint.
-  String get journeyTargetsHint;
-
-  /// Archer Journey: journeyMainTargets.
-  String get journeyMainTargets;
-
-  /// Archer Journey: journeyBadges.
-  String get journeyBadges;
-
-  /// Archer Journey: journeyBadgesNote.
-  String get journeyBadgesNote;
-
-  /// Archer Journey: journeyBadgeFirst.
-  String get journeyBadgeFirst;
-
-  /// Archer Journey: journeyBadgeFive.
-  String get journeyBadgeFive;
-
-  /// Archer Journey: journeyBadgeFifteen.
-  String get journeyBadgeFifteen;
-
-  /// Archer Journey: journeyBadgeTargets.
-  String get journeyBadgeTargets;
-
-  /// Archer Journey: journeyBadgeWeeks.
-  String get journeyBadgeWeeks;
-
-  /// Archer Journey: journeyBadgeReflection.
-  String get journeyBadgeReflection;
-
-  /// Archer Journey: journeyBadgePractice.
-  String get journeyBadgePractice;
-
-  /// Archer Journey: journeyBadgeWeeksHint.
-  String get journeyBadgeWeeksHint;
-
-  /// Archer Journey: journeyBadgeReflectionHint.
-  String get journeyBadgeReflectionHint;
-
-  /// Archer Journey: journeyOfficialAwards.
-  String get journeyOfficialAwards;
-
-  String get journeyOfficialLoading;
-
-
-  /// Live Arena: arenaSubtitle.
-  String get arenaSubtitle;
-
-  /// Live Arena: arenaNoLive.
-  String get arenaNoLive;
-
-  /// Live Arena: arenaClubLink.
-  String get arenaClubLink;
-
-  /// Live Arena: arenaSpectator.
-  String get arenaSpectator;
-
-  /// Live Arena: arenaRefresh.
-  String get arenaRefresh;
-
-  /// Live Arena: arenaWatch.
-  String get arenaWatch;
-
-  /// Live Arena: arenaVideoUnavailable.
-  String get arenaVideoUnavailable;
-
-  /// Live Arena: arenaVideoLoading.
-  String get arenaVideoLoading;
-
-  /// Live Arena: arenaStale.
-  String get arenaStale;
-
-  /// Live Arena: arenaMatches.
-  String get arenaMatches;
-
-  /// Live Arena: arenaNoMatches.
-  String get arenaNoMatches;
-
-  /// Live Arena: arenaNoStandings.
-  String get arenaNoStandings;
-
-  /// Live Arena: arenaPlaces.
-  String get arenaPlaces;
-
-  /// Live Arena: arenaProvisional.
-  String get arenaProvisional;
-
-  /// Live Arena: arenaFullResults.
-  String get arenaFullResults;
-
-  /// Live Arena: arenaMatchRunning.
-  String get arenaMatchRunning;
-
-  /// Live Arena: arenaMatchFinished.
-  String get arenaMatchFinished;
-
-  /// Live Arena: arenaMatchCard.
-  String get arenaMatchCard;
-
-  /// Live Arena: arenaLeagueSets.
-  String get arenaLeagueSets;
-
-  /// Live Arena: arenaPoints.
-  String get arenaPoints;
-
 
   /// Bottom bar tab: the home screen.
   ///

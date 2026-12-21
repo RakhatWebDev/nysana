@@ -277,13 +277,16 @@ class _HomeLiveEntry extends ConsumerWidget {
       key: const ValueKey('home-live-arena'),
       icon: Icons.sensors,
       title: 'Live Arena',
-      subtitle: live?.name.resolve(competitions.languageOf(context)) ??
+      subtitle:
+          live?.name.resolve(competitions.languageOf(context)) ??
           NysanaAppLocalizations.of(context).arenaSubtitle,
-      trailing: live == null ? null : StatusChip(
-        label: c.competitionsStatusLive,
-        kind: StatusKind.error,
-        icon: Icons.circle,
-      ),
+      trailing: live == null
+          ? null
+          : StatusChip(
+              label: c.competitionsStatusLive,
+              kind: StatusKind.error,
+              icon: Icons.circle,
+            ),
       onTap: () => context.push('/arena'),
     );
   }
@@ -424,12 +427,8 @@ class _ActionCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => NysanaFeatureCard(
-    icon: icon,
-    title: title,
-    subtitle: hint,
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) =>
+      NysanaFeatureCard(icon: icon, title: title, subtitle: hint, onTap: onTap);
 }
 
 /// «Сегодня 19:00 · тренировка клуба «Алтын жебе»» or a club event
@@ -581,9 +580,7 @@ class _WeekCard extends StatelessWidget {
             ),
             if (week.previousArrows > 0)
               Text(
-                l10n.homeWeekLastWeek(
-                  l10n.trainingArrows(week.previousArrows),
-                ),
+                l10n.homeWeekLastWeek(l10n.trainingArrows(week.previousArrows)),
                 style: text.bodySmall,
               ),
           ],
@@ -617,10 +614,7 @@ class _WeekCard extends StatelessWidget {
           for (final club in week.clubComps.take(1))
             Padding(
               padding: const EdgeInsets.only(top: NysanaSpacing.sm),
-              child: Text(
-                l10n.homeWeekClubComp(club),
-                style: text.bodyMedium,
-              ),
+              child: Text(l10n.homeWeekClubComp(club), style: text.bodyMedium),
             ),
           for (final b in beaten.take(2))
             Padding(

@@ -12,16 +12,19 @@ class AdminLocalizationsKk extends AdminLocalizations {
   String get arenaBroadcast => 'Бейнеэфир';
 
   @override
-  String get arenaBroadcastHint => 'Сілтеме көрермендерге тек ашық турнир кезінде көрінеді. Ол эфирді іске қоспайды және трансляция кілтін қамтымайды.';
+  String get arenaBroadcastHint =>
+      'Сілтеме көрермендерге тек ашық турнир кезінде көрінеді. Ол эфирді іске қоспайды және трансляция кілтін қамтымайды.';
 
   @override
   String get arenaVideoUrl => 'YouTube ашық сілтемесі';
 
   @override
-  String get arenaPermission => 'Бейнені жариялау құқығын және қатысушылардың қажетті келісімдерін растаймын.';
+  String get arenaPermission =>
+      'Бейнені жариялау құқығын және қатысушылардың қажетті келісімдерін растаймын.';
 
   @override
-  String get arenaInvalidUrl => 'Қосымша параметрлерсіз ашық YouTube сілтемесін енгізіңіз.';
+  String get arenaInvalidUrl =>
+      'Қосымша параметрлерсіз ашық YouTube сілтемесін енгізіңіз.';
 
   @override
   String get arenaSaved => 'Эфир баптауы сақталды';
@@ -1897,10 +1900,12 @@ class AdminLocalizationsKk extends AdminLocalizations {
   String get protocolTitle => 'Қорытынды хаттама';
 
   @override
-  String get protocolHint => 'Жария бағдарламадағы барлық кезең жарияланғаннан кейін жүктеуге болады.';
+  String get protocolHint =>
+      'Жария бағдарламадағы барлық кезең жарияланғаннан кейін жүктеуге болады.';
 
   @override
-  String get protocolUnavailable => 'Жарияланған хаттама әзірге қолжетімсіз. Кезеңдерді, көрінуін және қорытынды орындарды тексеріңіз.';
+  String get protocolUnavailable =>
+      'Жарияланған хаттама әзірге қолжетімсіз. Кезеңдерді, көрінуін және қорытынды орындарды тексеріңіз.';
 
   @override
   String get protocolHtml => 'Хаттама · басып шығару / PDF';
@@ -1918,7 +1923,8 @@ class AdminLocalizationsKk extends AdminLocalizations {
   String get protocolNote => 'Ескертпе';
 
   @override
-  String get protocolDisclaimer => 'Nysana Live жарияланған нәтижелерінің көшірмесі. Электрондық қолтаңба емес және ұйымдастырушы қол қойған хаттаманы алмастырмайды.';
+  String get protocolDisclaimer =>
+      'Nysana Live жарияланған нәтижелерінің көшірмесі. Электрондық қолтаңба емес және ұйымдастырушы қол қойған хаттаманы алмастырмайды.';
 
   @override
   String get protocolSnapshot => 'Деректер көшірмесі (UTC)';

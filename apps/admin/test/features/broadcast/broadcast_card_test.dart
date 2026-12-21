@@ -13,8 +13,8 @@ class _Repo implements BroadcastRepository {
   final saves = <String?>[];
 
   @override
-  Future<OpResult<String?>> settings(String tournamentId) async => denied
-      ? const OpFailed(OpError.notAuthorized) : OpOk(url);
+  Future<OpResult<String?>> settings(String tournamentId) async =>
+      denied ? const OpFailed(OpError.notAuthorized) : OpOk(url);
 
   @override
   Future<OpResult<String?>> save(String tournamentId, String? next) async {
@@ -25,24 +25,28 @@ class _Repo implements BroadcastRepository {
 }
 
 Future<void> _pump(WidgetTester tester, _Repo repo) async {
-  await tester.pumpWidget(ProviderScope(
-    overrides: [broadcastRepositoryProvider.overrideWithValue(repo)],
-    child: MaterialApp(
-      theme: NysanaTheme.light(),
-      locale: const Locale('ru'),
-      supportedLocales: AdminLocalizations.supportedLocales,
-      localizationsDelegates: const [
-        AdminLocalizations.delegate,
-        ...NysanaUiLocalizations.localizationsDelegates,
-      ],
-      home: const Scaffold(body: BroadcastCard(tournamentId: 't')),
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [broadcastRepositoryProvider.overrideWithValue(repo)],
+      child: MaterialApp(
+        theme: NysanaTheme.light(),
+        locale: const Locale('ru'),
+        supportedLocales: AdminLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AdminLocalizations.delegate,
+          ...NysanaUiLocalizations.localizationsDelegates,
+        ],
+        home: const Scaffold(body: BroadcastCard(tournamentId: 't')),
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('requires consent, saves a canonical link and removes it', (tester) async {
+  testWidgets('requires consent, saves a canonical link and removes it', (
+    tester,
+  ) async {
     final repo = _Repo();
     await _pump(tester, repo);
     final field = find.byKey(const ValueKey('arena-video-url'));

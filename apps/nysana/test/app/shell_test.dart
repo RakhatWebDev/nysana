@@ -62,8 +62,14 @@ void main() {
     expect(app.location, '/');
   });
 
-  testWidgets('League deep link and Club tab both remain reachable', (tester) async {
-    final app = await pumpApp(tester, id: FakeIdRepository(), location: '/league');
+  testWidgets('League deep link and Club tab both remain reachable', (
+    tester,
+  ) async {
+    final app = await pumpApp(
+      tester,
+      id: FakeIdRepository(),
+      location: '/league',
+    );
     await tester.pumpAndSettle();
     expect(find.text(leaguePhrase), findsOneWidget);
     await tester.tap(tab('Мой клуб'));
@@ -236,7 +242,13 @@ void main() {
   testWidgets('6. system back on a non-Home tab root lands on Home', (
     tester,
   ) async {
-    for (final location in ['/league', '/tournaments', '/training', '/me', '/training/club']) {
+    for (final location in [
+      '/league',
+      '/tournaments',
+      '/training',
+      '/me',
+      '/training/club',
+    ]) {
       final app = await pumpApp(
         tester,
         id: FakeIdRepository(),

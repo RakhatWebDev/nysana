@@ -95,13 +95,12 @@ final class SupabaseProtocolRepository implements ProtocolRepository {
     try {
       final raw = await client.rpc<Object?>(
         'published_program_protocol',
-        params: {
-          'p_tournament': tournamentId,
-          'p_competition': competitionId,
-        },
+        params: {'p_tournament': tournamentId, 'p_competition': competitionId},
       );
       if (raw == null) return const OpOk<PublishedProgramProtocol?>(null);
-      final data = PublishedProgramProtocol.fromJson(raw as Map<String, dynamic>);
+      final data = PublishedProgramProtocol.fromJson(
+        raw as Map<String, dynamic>,
+      );
       if (data.tournament.id != tournamentId ||
           data.program.competitionId != competitionId) {
         throw const FormatException('protocol scope does not match request');

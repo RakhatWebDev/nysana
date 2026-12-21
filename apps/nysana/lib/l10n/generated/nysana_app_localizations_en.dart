@@ -27,7 +27,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get arenaWatch => 'Watch on YouTube';
 
   @override
-  String get arenaVideoUnavailable => 'Video unavailable. Follow the results here.';
+  String get arenaVideoUnavailable =>
+      'Video unavailable. Follow the results here.';
 
   @override
   String get arenaVideoLoading => 'Checking the broadcast link…';
@@ -48,7 +49,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get arenaPlaces => 'Final places';
 
   @override
-  String get arenaProvisional => 'See the full tournament table for publication status.';
+  String get arenaProvisional =>
+      'See the full tournament table for publication status.';
 
   @override
   String get arenaFullResults => 'All results and brackets';
@@ -108,7 +110,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get journeyNextLevel => 'Next level';
 
   @override
-  String get journeyLevelNote => 'Levels reflect practice consistency in your diary, not a sport rank or accuracy.';
+  String get journeyLevelNote =>
+      'Levels reflect practice consistency in your diary, not a sport rank or accuracy.';
 
   @override
   String get journeyToday => 'Today';
@@ -120,7 +123,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get journeyTodayReflect => 'Log how you felt after practice';
 
   @override
-  String get journeyRestNote => 'Tasks are for practice days only. Rest is part of progress.';
+  String get journeyRestNote =>
+      'Tasks are for practice days only. Rest is part of progress.';
 
   @override
   String get journeyDone => 'Done';
@@ -129,7 +133,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get journeyWeekly => 'Personal weekly challenge';
 
   @override
-  String get journeyGoalHint => 'Choose practice days to suit your plan. The goal is optional.';
+  String get journeyGoalHint =>
+      'Choose practice days to suit your plan. The goal is optional.';
 
   @override
   String get journeyGoalOff => 'No goal';
@@ -147,7 +152,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get journeyBestStreak => 'Best weekly streak';
 
   @override
-  String get journeyStreakHint => 'One logged practice per week keeps the streak. Weeks start on Monday.';
+  String get journeyStreakHint =>
+      'One logged practice per week keeps the streak. Weeks start on Monday.';
 
   @override
   String get journeyQalqan => 'Qalqan';
@@ -156,7 +162,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get journeyTargets => 'Traditional targets';
 
   @override
-  String get journeyTargetsHint => 'A target is marked after a finished practice with hits or scores recorded.';
+  String get journeyTargetsHint =>
+      'A target is marked after a finished practice with hits or scores recorded.';
 
   @override
   String get journeyMainTargets => 'core targets';
@@ -165,7 +172,8 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get journeyBadges => 'Practice badges';
 
   @override
-  String get journeyBadgesNote => 'Personal badges are recalculated from your diary and do not replace official medals.';
+  String get journeyBadgesNote =>
+      'Personal badges are recalculated from your diary and do not replace official medals.';
 
   @override
   String get journeyBadgeFirst => 'First practice';

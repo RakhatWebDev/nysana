@@ -137,7 +137,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                       p.competitionId: _programName(p, lang, l10n),
                   },
                 ),
-                ListView(children: [BroadcastCard(tournamentId: widget.tournamentId)]),
+                ListView(
+                  children: [BroadcastCard(tournamentId: widget.tournamentId)],
+                ),
               ],
             ),
           ),
@@ -190,7 +192,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                     icon: const Icon(Icons.delete_outline),
                     onPressed: _busy
                         ? null
-                        : () => _run(() => _repo.removeProgram(p.competitionId)),
+                        : () =>
+                              _run(() => _repo.removeProgram(p.competitionId)),
                   ),
               ],
             ),
