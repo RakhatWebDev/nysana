@@ -23,7 +23,7 @@ final publicProfileUriProvider = Provider.family<Uri?, String>(
 /// A profile's head: the name, the Nysana ID number, the QR code of its
 /// public page with «Copy link» and «Open», and the public page switch.
 ///
-/// The QR code is drawn in brand purple on white in both themes, so any
+/// The QR code is drawn in graphite on white in both themes, so any
 /// camera reads it. Without a known web address (see
 /// [publicProfileUriProvider]) the QR code and «Copy link» are left out.
 class ProfileCard extends ConsumerWidget {
@@ -102,11 +102,11 @@ class ProfileCard extends ConsumerWidget {
                     backgroundColor: NysanaColorSchemes.light.onPrimary,
                     eyeStyle: const QrEyeStyle(
                       eyeShape: QrEyeShape.square,
-                      color: NysanaBrand.purple,
+                      color: NysanaBrand.graphite,
                     ),
                     dataModuleStyle: const QrDataModuleStyle(
                       dataModuleShape: QrDataModuleShape.square,
-                      color: NysanaBrand.purple,
+                      color: NysanaBrand.graphite,
                     ),
                   ),
                 ),

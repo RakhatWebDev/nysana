@@ -4,8 +4,17 @@ import 'package:nysana_ui/nysana_ui.dart';
 
 import '../l10n/generated/nysana_app_localizations.dart';
 
-/// The five tabs around the shell's current branch: Home, Tournaments,
-/// League, Training and Profile. The same for everyone, guests included.
+/// The five tabs around the shell's current branch, in the design pack's
+/// order: Home, Tournaments, Training (the round central button), League,
+/// Profile. The same for everyone, guests included.
+///
+/// The router's branches keep their order (home, tournaments, league,
+/// training, profile), so deep links and saved state do not move; only the
+/// bar shows Training in the middle.
+/// Bar position → router branch, and back.
+const _branchOfTab = [0, 1, 3, 2, 4];
+const _tabOfBranch = [0, 1, 3, 2, 4];
+
 class ShellScaffold extends StatelessWidget {
   const ShellScaffold({super.key, required this.navigationShell});
 
@@ -35,9 +44,11 @@ class ShellScaffold extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: NysanaBottomBar(
-        currentIndex: current,
-        onSelected: (i) =>
-            navigationShell.goBranch(i, initialLocation: i == current),
+        currentIndex: _tabOfBranch[current],
+        onSelected: (tab) {
+          final branch = _branchOfTab[tab];
+          navigationShell.goBranch(branch, initialLocation: branch == current);
+        },
         items: [
           NysanaBottomBarItem(
             icon: Icons.home_outlined,
@@ -50,14 +61,14 @@ class ShellScaffold extends StatelessWidget {
             label: l10n.shellTabTournaments,
           ),
           NysanaBottomBarItem(
+            icon: Icons.track_changes,
+            label: l10n.shellTabTraining,
+            prominent: true,
+          ),
+          NysanaBottomBarItem(
             icon: Icons.leaderboard_outlined,
             selectedIcon: Icons.leaderboard,
             label: l10n.shellTabLeague,
-          ),
-          NysanaBottomBarItem(
-            icon: Icons.fitness_center_outlined,
-            selectedIcon: Icons.fitness_center,
-            label: l10n.shellTabTraining,
           ),
           NysanaBottomBarItem(
             icon: Icons.person_outline,

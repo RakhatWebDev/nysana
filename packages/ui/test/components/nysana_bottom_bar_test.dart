@@ -45,6 +45,46 @@ void main() {
     expect(bar.selectedIndex, 1);
   });
 
+  testWidgets('a prominent item sits in a round primary button', (
+    tester,
+  ) async {
+    final taps = <int>[];
+    await tester.pumpHarness(
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: NysanaBottomBar(
+          items: const [
+            NysanaBottomBarItem(icon: Icons.home_outlined, label: 'Home'),
+            NysanaBottomBarItem(
+              icon: Icons.track_changes,
+              label: 'Training',
+              prominent: true,
+            ),
+            NysanaBottomBarItem(icon: Icons.person_outline, label: 'Profile'),
+          ],
+          currentIndex: 0,
+          onSelected: taps.add,
+        ),
+      ),
+    );
+    final circle = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.track_changes),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final box = circle.decoration! as BoxDecoration;
+    final scheme = Theme.of(
+      tester.element(find.byIcon(Icons.track_changes)),
+    ).colorScheme;
+    expect(box.shape, BoxShape.circle);
+    expect(box.color, scheme.primary);
+    await tester.tap(find.text('Training'));
+    expect(taps, [1]);
+  });
+
   testWidgets('needs at least two items and a valid index', (tester) async {
     await tester.pumpHarness(_barOf(_items.sublist(0, 1), 0));
     expect(tester.takeException(), isAssertionError);

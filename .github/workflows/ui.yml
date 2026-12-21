@@ -67,6 +67,25 @@ jobs:
       - run: flutter analyze --fatal-infos
       # Includes the repo-wide translation gate and the apps/ hex guard.
       - run: flutter test
+      # A golden mismatch leaves Windows' own rendering (*_testImage.png)
+      # in test/goldens/failures: download it to review and commit it as
+      # the new golden when the change is intended.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: packages/ui/test/goldens/failures
+          if-no-files-found: ignore
+      # The same renders as base64 lines in the log, for agents whose
+      # network cannot reach the artifact store. Decode with
+      # tools/golden_from_log.py.
+      - if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in test/goldens/failures/*_testImage.png; do
+            echo "GOLDEN $(basename "$f") $(base64 -w0 "$f")"
+          done
       - run: flutter test
         working-directory: packages/ui/example
       - run: flutter build web

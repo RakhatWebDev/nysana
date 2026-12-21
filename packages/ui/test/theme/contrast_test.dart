@@ -119,9 +119,9 @@ void main() {
     });
   }
 
-  test('gold is an accent, never text on cream', () {
-    // ≈1.6:1 — unreadable, so no text role of the light scheme is gold.
-    expect(contrastRatio(NysanaBrand.gold, NysanaBrand.cream), lessThan(2));
+  test('gold is a medal fill, never text on the light page', () {
+    // ≈1.7:1 — unreadable, so no text role of the light scheme is gold.
+    expect(contrastRatio(NysanaBrand.gold, NysanaBrand.mist), lessThan(2));
     final s = NysanaTheme.light().colorScheme;
     final textRoles = [
       s.onSurface,

@@ -17,10 +17,10 @@ abstract final class NysanaTheme {
     NysanaColors.dark,
   );
 
-  /// Cream page, purple primary, gold accent.
+  /// Mist page, white cards, blue primary, medal-gold accent.
   static ThemeData light() => _light;
 
-  /// Dark purple page, cream text, lavender primary, gold accent.
+  /// Graphite page, light text, light-blue primary, medal-gold accent.
   static ThemeData dark() => _dark;
 
   static ThemeData of(Brightness brightness) =>
@@ -179,20 +179,23 @@ abstract final class NysanaTheme {
         elevation: 0,
         backgroundColor: scheme.surfaceContainer,
         surfaceTintColor: scheme.surfaceTint,
-        indicatorColor: scheme.secondaryContainer,
+        // The current tab is shown by colour, weight and the filled icon
+        // (design pack): no pill behind it, so the round central button
+        // stands alone.
+        indicatorColor: const Color(0x00000000),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: NysanaSizes.iconLg,
             color: states.contains(WidgetState.selected)
-                ? scheme.onSecondaryContainer
+                ? scheme.primary
                 : scheme.onSurfaceVariant,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? NysanaTypeScale.labelMedium.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
                 )
               : NysanaTypeScale.labelMedium.copyWith(
                   color: scheme.onSurfaceVariant,

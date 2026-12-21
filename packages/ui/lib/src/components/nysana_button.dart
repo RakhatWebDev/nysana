@@ -5,7 +5,7 @@ import '../tokens.dart';
 
 /// The emphasis of a [NysanaButton].
 enum NysanaButtonVariant {
-  /// Filled purple (lavender in dark): the one main action of a screen.
+  /// Filled blue (light blue in dark): the one main action of a screen.
   primary,
 
   /// Outlined: an alternative action.
