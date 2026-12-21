@@ -105,7 +105,7 @@ void main() {
       final l = AdminLocalizationsRu();
       final html = utf8.decode(buildProtocolHtml(p, l));
       expect(html, contains('Кубок &lt;2027&gt;'));
-      expect(html, contains('&lt;script&gt;bad&lt;/script&gt;'));
+      expect(html, contains('&lt;script&gt;bad&lt;&#47;script&gt;'));
       expect(html, isNot(contains('<script>')));
       expect(html, contains('Участник'));
       expect(html, contains('42'));
