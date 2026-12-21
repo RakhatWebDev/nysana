@@ -7,6 +7,7 @@ import 'package:nysana_ui/nysana_ui.dart';
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/club_calendar.dart' show clubsWithNewsProvider;
 import '../../shared/lessons.dart' show lessonsProvider;
+import '../../shared/journey_entry.dart';
 import '../../shared/pilot.dart';
 import 'club/my_club_screen.dart' show NewsDot;
 import 'block_sheet.dart';
@@ -188,6 +189,8 @@ class _DiaryState extends ConsumerState<_Diary> {
                 const SizedBox(height: NysanaSpacing.md),
                 const CoachTasksEntry(),
                 const _EntryGrid(),
+                const JourneyEntry(key: ValueKey('training-journey')),
+                const SizedBox(height: NysanaSpacing.md),
                 for (final s in active) ...[
                   NysanaCard(
                     key: ValueKey('training-active-${s.session.id}'),
@@ -446,6 +449,14 @@ class _ProgressHero extends ConsumerWidget {
               ),
             ],
           ),
+          if (p?.goalShare case final share?) ...[
+            const SizedBox(height: NysanaSpacing.md),
+            NysanaMeter(
+              value: share,
+              onHero: true,
+              semanticsLabel: l10n.trainingProgress,
+            ),
+          ],
           const SizedBox(height: NysanaSpacing.lg),
           OutlinedButton.icon(
             key: const ValueKey('training-start'),

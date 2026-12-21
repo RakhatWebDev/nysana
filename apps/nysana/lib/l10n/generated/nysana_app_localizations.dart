@@ -109,6 +109,198 @@ abstract class NysanaAppLocalizations {
   /// **'Nysana Live'**
   String get appTitle;
 
+  /// Archer Journey: journeyTitle.
+  String get journeyTitle;
+
+  /// Archer Journey: journeyDescription.
+  String get journeyDescription;
+
+  /// Archer Journey: journeyLevel.
+  String get journeyLevel;
+
+  /// Archer Journey: journeyLevelStart.
+  String get journeyLevelStart;
+
+  /// Archer Journey: journeyLevelStep.
+  String get journeyLevelStep;
+
+  /// Archer Journey: journeyLevelRhythm.
+  String get journeyLevelRhythm;
+
+  /// Archer Journey: journeyLevelPractice.
+  String get journeyLevelPractice;
+
+  /// Archer Journey: journeyLevelConsistency.
+  String get journeyLevelConsistency;
+
+  /// Archer Journey: journeyLevelPath.
+  String get journeyLevelPath;
+
+  /// Archer Journey: journeyPracticeDays.
+  String get journeyPracticeDays;
+
+  /// Archer Journey: journeyLevels.
+  String get journeyLevels;
+
+  /// Archer Journey: journeyMaxLevel.
+  String get journeyMaxLevel;
+
+  /// Archer Journey: journeyNextLevel.
+  String get journeyNextLevel;
+
+  /// Archer Journey: journeyLevelNote.
+  String get journeyLevelNote;
+
+  /// Archer Journey: journeyToday.
+  String get journeyToday;
+
+  /// Archer Journey: journeyTodayPractice.
+  String get journeyTodayPractice;
+
+  /// Archer Journey: journeyTodayReflect.
+  String get journeyTodayReflect;
+
+  /// Archer Journey: journeyRestNote.
+  String get journeyRestNote;
+
+  /// Archer Journey: journeyDone.
+  String get journeyDone;
+
+  /// Archer Journey: journeyWeekly.
+  String get journeyWeekly;
+
+  /// Archer Journey: journeyGoalHint.
+  String get journeyGoalHint;
+
+  /// Archer Journey: journeyGoalOff.
+  String get journeyGoalOff;
+
+  /// Archer Journey: journeyThisWeek.
+  String get journeyThisWeek;
+
+  /// Archer Journey: journeyGoalReached.
+  String get journeyGoalReached;
+
+  /// Archer Journey: journeyCurrentStreak.
+  String get journeyCurrentStreak;
+
+  /// Archer Journey: journeyBestStreak.
+  String get journeyBestStreak;
+
+  /// Archer Journey: journeyStreakHint.
+  String get journeyStreakHint;
+
+  /// Archer Journey: journeyTargets.
+  String get journeyTargets;
+
+  String get journeyQalqan;
+
+  /// Archer Journey: journeyTargetsHint.
+  String get journeyTargetsHint;
+
+  /// Archer Journey: journeyMainTargets.
+  String get journeyMainTargets;
+
+  /// Archer Journey: journeyBadges.
+  String get journeyBadges;
+
+  /// Archer Journey: journeyBadgesNote.
+  String get journeyBadgesNote;
+
+  /// Archer Journey: journeyBadgeFirst.
+  String get journeyBadgeFirst;
+
+  /// Archer Journey: journeyBadgeFive.
+  String get journeyBadgeFive;
+
+  /// Archer Journey: journeyBadgeFifteen.
+  String get journeyBadgeFifteen;
+
+  /// Archer Journey: journeyBadgeTargets.
+  String get journeyBadgeTargets;
+
+  /// Archer Journey: journeyBadgeWeeks.
+  String get journeyBadgeWeeks;
+
+  /// Archer Journey: journeyBadgeReflection.
+  String get journeyBadgeReflection;
+
+  /// Archer Journey: journeyBadgePractice.
+  String get journeyBadgePractice;
+
+  /// Archer Journey: journeyBadgeWeeksHint.
+  String get journeyBadgeWeeksHint;
+
+  /// Archer Journey: journeyBadgeReflectionHint.
+  String get journeyBadgeReflectionHint;
+
+  /// Archer Journey: journeyOfficialAwards.
+  String get journeyOfficialAwards;
+
+  String get journeyOfficialLoading;
+
+
+  /// Live Arena: arenaSubtitle.
+  String get arenaSubtitle;
+
+  /// Live Arena: arenaNoLive.
+  String get arenaNoLive;
+
+  /// Live Arena: arenaClubLink.
+  String get arenaClubLink;
+
+  /// Live Arena: arenaSpectator.
+  String get arenaSpectator;
+
+  /// Live Arena: arenaRefresh.
+  String get arenaRefresh;
+
+  /// Live Arena: arenaWatch.
+  String get arenaWatch;
+
+  /// Live Arena: arenaVideoUnavailable.
+  String get arenaVideoUnavailable;
+
+  /// Live Arena: arenaVideoLoading.
+  String get arenaVideoLoading;
+
+  /// Live Arena: arenaStale.
+  String get arenaStale;
+
+  /// Live Arena: arenaMatches.
+  String get arenaMatches;
+
+  /// Live Arena: arenaNoMatches.
+  String get arenaNoMatches;
+
+  /// Live Arena: arenaNoStandings.
+  String get arenaNoStandings;
+
+  /// Live Arena: arenaPlaces.
+  String get arenaPlaces;
+
+  /// Live Arena: arenaProvisional.
+  String get arenaProvisional;
+
+  /// Live Arena: arenaFullResults.
+  String get arenaFullResults;
+
+  /// Live Arena: arenaMatchRunning.
+  String get arenaMatchRunning;
+
+  /// Live Arena: arenaMatchFinished.
+  String get arenaMatchFinished;
+
+  /// Live Arena: arenaMatchCard.
+  String get arenaMatchCard;
+
+  /// Live Arena: arenaLeagueSets.
+  String get arenaLeagueSets;
+
+  /// Live Arena: arenaPoints.
+  String get arenaPoints;
+
+
   /// Bottom bar tab: the home screen.
   ///
   /// In en, this message translates to:

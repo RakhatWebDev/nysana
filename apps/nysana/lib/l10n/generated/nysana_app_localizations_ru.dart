@@ -9,6 +9,198 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   NysanaAppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get arenaSubtitle => 'Турниры и эфиры';
+
+  @override
+  String get arenaNoLive => 'Сейчас нет идущих турниров';
+
+  @override
+  String get arenaClubLink => 'Клубные соревнования и Кубок регионов';
+
+  @override
+  String get arenaSpectator => 'Режим зрителя';
+
+  @override
+  String get arenaRefresh => 'Автообновление каждые 10 секунд';
+
+  @override
+  String get arenaWatch => 'Смотреть на YouTube';
+
+  @override
+  String get arenaVideoUnavailable => 'Видеоэфир недоступен. Результаты можно смотреть здесь.';
+
+  @override
+  String get arenaVideoLoading => 'Проверяем ссылку на эфир…';
+
+  @override
+  String get arenaStale => 'Не удалось обновить. Показаны последние загруженные результаты.';
+
+  @override
+  String get arenaMatches => 'Поединки';
+
+  @override
+  String get arenaNoMatches => 'Поединков с определёнными соперниками пока нет.';
+
+  @override
+  String get arenaNoStandings => 'Результатов пока нет.';
+
+  @override
+  String get arenaPlaces => 'Итоговые места';
+
+  @override
+  String get arenaProvisional => 'Статус публикации — в полной таблице турнира.';
+
+  @override
+  String get arenaFullResults => 'Все результаты и сетки';
+
+  @override
+  String get arenaMatchRunning => 'Идёт поединок';
+
+  @override
+  String get arenaMatchFinished => 'Поединок завершён';
+
+  @override
+  String get arenaMatchCard => 'Карточка поединка';
+
+  @override
+  String get arenaLeagueSets => 'Сеты';
+
+  @override
+  String get arenaPoints => 'Очки';
+
+  @override
+  String get journeyTitle => 'Путь лучника';
+
+  @override
+  String get journeyDescription => 'Уровни, испытания и достижения';
+
+  @override
+  String get journeyLevel => 'Уровень';
+
+  @override
+  String get journeyLevelStart => 'Начало';
+
+  @override
+  String get journeyLevelStep => 'Первый шаг';
+
+  @override
+  String get journeyLevelRhythm => 'Ритм';
+
+  @override
+  String get journeyLevelPractice => 'Практика';
+
+  @override
+  String get journeyLevelConsistency => 'Постоянство';
+
+  @override
+  String get journeyLevelPath => 'Путь к мастерству';
+
+  @override
+  String get journeyPracticeDays => 'дней практики';
+
+  @override
+  String get journeyLevels => 'Все уровни';
+
+  @override
+  String get journeyMaxLevel => 'Высший уровень пути достигнут';
+
+  @override
+  String get journeyNextLevel => 'До следующего уровня';
+
+  @override
+  String get journeyLevelNote => 'Уровни отражают регулярность личного дневника, а не спортивный разряд или меткость.';
+
+  @override
+  String get journeyToday => 'Сегодня';
+
+  @override
+  String get journeyTodayPractice => 'Завершить и записать тренировку';
+
+  @override
+  String get journeyTodayReflect => 'Отметить самочувствие после занятия';
+
+  @override
+  String get journeyRestNote => 'Задания только на дни занятий. Отдых — часть спортивного прогресса.';
+
+  @override
+  String get journeyDone => 'Готово';
+
+  @override
+  String get journeyWeekly => 'Личное испытание недели';
+
+  @override
+  String get journeyGoalHint => 'Выберите число дней практики с учётом своего плана. Цель необязательна.';
+
+  @override
+  String get journeyGoalOff => 'Без цели';
+
+  @override
+  String get journeyThisWeek => 'Дни на этой неделе';
+
+  @override
+  String get journeyGoalReached => 'Личная цель на эту неделю достигнута.';
+
+  @override
+  String get journeyCurrentStreak => 'Недель подряд';
+
+  @override
+  String get journeyBestStreak => 'Лучшая серия недель';
+
+  @override
+  String get journeyStreakHint => 'Одна записанная тренировка за неделю сохраняет серию. Неделя начинается в понедельник.';
+
+  @override
+  String get journeyQalqan => 'Қалқан';
+
+  @override
+  String get journeyTargets => 'Традиционные мишени';
+
+  @override
+  String get journeyTargetsHint => 'Отметка появляется после завершённой тренировки с записанными попаданиями или очками по мишени.';
+
+  @override
+  String get journeyMainTargets => 'основные мишени';
+
+  @override
+  String get journeyBadges => 'Тренировочные значки';
+
+  @override
+  String get journeyBadgesNote => 'Личные значки автоматически пересчитываются по дневнику и не заменяют официальных медалей.';
+
+  @override
+  String get journeyBadgeFirst => 'Первая тренировка';
+
+  @override
+  String get journeyBadgeFive => 'Пять дней практики';
+
+  @override
+  String get journeyBadgeFifteen => 'Пятнадцать дней практики';
+
+  @override
+  String get journeyBadgeTargets => 'Три традиционные мишени';
+
+  @override
+  String get journeyBadgeWeeks => 'Три недели в ритме';
+
+  @override
+  String get journeyBadgeReflection => 'Внимание к себе';
+
+  @override
+  String get journeyBadgePractice => 'Уникальные дни завершённых тренировок';
+
+  @override
+  String get journeyBadgeWeeksHint => 'Последовательные активные недели';
+
+  @override
+  String get journeyBadgeReflectionHint => 'Дни с отметкой самочувствия';
+
+  @override
+  String get journeyOfficialLoading => 'Загружаем официальные награды…';
+
+  @override
+  String get journeyOfficialAwards => 'Официальные награды';
+
+  @override
   String get appTitle => 'Nysana Live';
 
   @override

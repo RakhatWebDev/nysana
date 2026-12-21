@@ -14,6 +14,8 @@ import 'data/open_round_repository.dart';
 import 'data/console_repository.dart';
 import 'data/media_repository.dart';
 import 'data/prize_repository.dart';
+import 'data/protocol_repository.dart';
+import 'data/broadcast_repository.dart';
 import 'data/operator_repository.dart';
 import 'data/participant_lists_repository.dart';
 import 'data/pilot_repository.dart';
@@ -100,6 +102,12 @@ Future<void> main() async {
           ),
           mediaRepositoryProvider.overrideWithValue(
             SupabaseMediaRepository(Supabase.instance.client, onError: log),
+          ),
+          broadcastRepositoryProvider.overrideWithValue(
+            SupabaseBroadcastRepository(Supabase.instance.client, onError: log),
+          ),
+          protocolRepositoryProvider.overrideWithValue(
+            SupabaseProtocolRepository(Supabase.instance.client, onError: log),
           ),
           prizeRepositoryProvider.overrideWithValue(
             SupabasePrizeRepository(Supabase.instance.client, onError: log),

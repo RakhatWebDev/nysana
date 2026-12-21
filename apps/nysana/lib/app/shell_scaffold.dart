@@ -5,15 +5,15 @@ import 'package:nysana_ui/nysana_ui.dart';
 import '../l10n/generated/nysana_app_localizations.dart';
 
 /// The five tabs around the shell's current branch, in the design pack's
-/// order: Home, Tournaments, Training (the round central button), League,
+/// order: Home, Tournaments, Training (the round central button), My Club,
 /// Profile. The same for everyone, guests included.
 ///
 /// The router's branches keep their order (home, tournaments, league,
-/// training, profile), so deep links and saved state do not move; only the
-/// bar shows Training in the middle.
+/// training, profile); the club branch is appended. League shares the club
+/// tab highlight, but tapping that tab opens My Club.
 /// Bar position → router branch, and back.
-const _branchOfTab = [0, 1, 3, 2, 4];
-const _tabOfBranch = [0, 1, 3, 2, 4];
+const _branchOfTab = [0, 1, 3, 5, 4];
+const _tabOfBranch = [0, 1, 3, 2, 4, 3];
 
 class ShellScaffold extends StatelessWidget {
   const ShellScaffold({super.key, required this.navigationShell});
@@ -66,9 +66,9 @@ class ShellScaffold extends StatelessWidget {
             prominent: true,
           ),
           NysanaBottomBarItem(
-            icon: Icons.leaderboard_outlined,
-            selectedIcon: Icons.leaderboard,
-            label: l10n.shellTabLeague,
+            icon: Icons.groups_outlined,
+            selectedIcon: Icons.groups,
+            label: l10n.clubMine,
           ),
           NysanaBottomBarItem(
             icon: Icons.person_outline,

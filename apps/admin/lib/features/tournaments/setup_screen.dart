@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nysana_core/nysana_core.dart' show isLeaguePreset;
 import 'package:nysana_ui/nysana_ui.dart';
+
+import '../broadcast/broadcast_card.dart';
 
 import '../../data/operator_repository.dart';
 import '../../data/operator_types.dart';
@@ -91,7 +94,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         s.programs.where((p) => p.competitionId == _program).firstOrNull ??
         s.programs.firstOrNull;
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -115,6 +118,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
               Tab(text: l10n.setupTabStaff),
               Tab(text: l10n.setupTabMedia),
               Tab(text: l10n.setupTabPrizes),
+              Tab(text: l10n.arenaBroadcast),
             ],
           ),
           const SizedBox(height: NysanaSpacing.md),
@@ -133,6 +137,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                       p.competitionId: _programName(p, lang, l10n),
                   },
                 ),
+                ListView(children: [BroadcastCard(tournamentId: widget.tournamentId)]),
               ],
             ),
           ),
@@ -161,23 +166,34 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           EmptyState(icon: Icons.flag_outlined, title: l10n.setupNoPrograms),
         for (final p in s.programs)
           ListTile(
+            key: ValueKey('setup-console-${p.competitionId}'),
+            onTap: () => context.go('/console/${p.competitionId}'),
             title: Text(_programName(p, lang, l10n)),
+            leading: const Icon(Icons.flag_outlined),
             subtitle: Text(
               [
                 l10n.setupEntriesCount(p.entries.length),
                 if (p.started) l10n.setupStarted,
               ].join(' · '),
             ),
-            trailing: p.started || p.entries.isNotEmpty
-                ? null
-                : IconButton(
+            trailing: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: l10n.consoleTitle,
+                  onPressed: () => context.go('/console/${p.competitionId}'),
+                  icon: const Icon(Icons.gavel_outlined),
+                ),
+                if (!p.started && p.entries.isEmpty)
+                  IconButton(
                     tooltip: l10n.setupRemove,
                     icon: const Icon(Icons.delete_outline),
                     onPressed: _busy
                         ? null
-                        : () =>
-                              _run(() => _repo.removeProgram(p.competitionId)),
+                        : () => _run(() => _repo.removeProgram(p.competitionId)),
                   ),
+              ],
+            ),
           ),
       ],
     );

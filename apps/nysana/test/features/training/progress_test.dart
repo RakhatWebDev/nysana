@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
 import 'package:nysana_sync/nysana_sync.dart';
+import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../support/app_harness.dart';
 
@@ -95,6 +96,16 @@ void main() {
     // Lines: 60 arrows of Жамбы are «мало данных» (fewer than 100).
     expect(find.text('Жамбы · 30 м'), findsOneWidget);
     expect(find.text('80 %'), findsOneWidget);
+    final jamby = find.byKey(const ValueKey('training-progress-line-Жамбы · 30 м'));
+    final photo = tester.widget<TargetFace>(
+      find.descendant(of: jamby, matching: find.byType(TargetFace)),
+    );
+    expect(photo.kind, TargetFaceKind.jamby);
+    expect(photo.marks, isEmpty); // illustration, no invented arrow locations.
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.descendant(of: jamby, matching: find.byType(LinearProgressIndicator)),
+    );
+    expect(bar.value, closeTo(.8, .0001));
     expect(find.text('«Орта Азия» · 40 м'), findsOneWidget);
     expect(find.text('28 стрел · очки: 60'), findsOneWidget);
     expect(find.text('Қалқан қазақ · 50 м'), findsOneWidget);
@@ -131,6 +142,7 @@ void main() {
     expect(goals.single.data['arrows'], 3000);
 
     // «Орта Азия» opens its weeks and stances.
+    await tester.ensureVisible(find.text('«Орта Азия» · 40 м'));
     await tester.tap(find.text('«Орта Азия» · 40 м'));
     await tester.pumpAndSettle();
     expect(find.text('По неделям'), findsOneWidget);

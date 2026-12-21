@@ -224,6 +224,30 @@ void main() {
     expect(find.text('Завершён'), findsOneWidget);
   });
 
+  testWidgets('a hidden tournament tab stops polling', (tester) async {
+    final repo = FakeCompetitionsRepository(tournaments: [sampleTournament()]);
+    final app = await pumpApp(
+      tester,
+      id: FakeIdRepository(),
+      competitions: repo,
+      location: '/tournaments/$_slug',
+    );
+    await tester.pumpAndSettle();
+    app.router.go('/');
+    await tester.pumpAndSettle();
+    final before = repo.reads;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(repo.reads, before);
+    app.router.go('/tournaments/$_slug');
+    await tester.pumpAndSettle();
+    final visible = repo.reads;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(repo.reads, greaterThan(visible));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a guest on «me» is asked to sign in', (tester) async {
     final repo = FakeCompetitionsRepository(tournaments: [sampleTournament()]);
     await pumpApp(

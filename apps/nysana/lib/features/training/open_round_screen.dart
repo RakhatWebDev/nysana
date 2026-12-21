@@ -205,31 +205,42 @@ class _WeekTab extends ConsumerWidget {
             ),
             const SizedBox(height: NysanaSpacing.md),
             if (value.mine case final m?) ...[
-              NysanaCard(
-                key: const ValueKey('open-round-mine'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      openRoundMineText(l10n, m)!,
-                      style: theme.textTheme.titleMedium,
+              if (m.counted)
+                NysanaHeroCard(
+                  key: const ValueKey('open-round-mine'),
+                  child: Text(
+                    openRoundMineText(l10n, m)!,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: NysanaBrand.heroInk,
                     ),
-                    if (m.reason case final r? when !m.counted) ...[
-                      const SizedBox(height: NysanaSpacing.xs),
+                  ),
+                )
+              else
+                NysanaCard(
+                  key: const ValueKey('open-round-mine'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        openRoundReasonText(l10n, r),
-                        style: theme.textTheme.bodySmall,
+                        openRoundMineText(l10n, m)!,
+                        style: theme.textTheme.titleMedium,
                       ),
-                      if (r == OpenRoundReason.noSex)
-                        TextButton(
-                          key: const ValueKey('open-round-profile'),
-                          onPressed: () => context.go('/me'),
-                          child: Text(l10n.openRoundToProfile),
+                      if (m.reason case final r? when !m.counted) ...[
+                        const SizedBox(height: NysanaSpacing.xs),
+                        Text(
+                          openRoundReasonText(l10n, r),
+                          style: theme.textTheme.bodySmall,
                         ),
+                        if (r == OpenRoundReason.noSex)
+                          TextButton(
+                            key: const ValueKey('open-round-profile'),
+                            onPressed: () => context.go('/me'),
+                            child: Text(l10n.openRoundToProfile),
+                          ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
               const SizedBox(height: NysanaSpacing.md),
             ],
             _SexSwitch(

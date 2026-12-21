@@ -582,17 +582,58 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  setupTitle(l10n, b.setup),
-                  style: theme.textTheme.titleMedium,
-                ),
+          if (current) ...[
+            NysanaHeroCard(
+              padding: const EdgeInsets.all(NysanaSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (b.kind == BlockKind.ends) ...[
+                        ExcludeSemantics(
+                          child: SizedBox.square(
+                            dimension: NysanaSizes.iconXl,
+                            child: TargetFace(
+                              kind: faceKindOf(b.setup.disciplineKey),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: NysanaSpacing.md),
+                      ],
+                      Expanded(
+                        child: Text(
+                          setupTitle(l10n, b.setup),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: NysanaBrand.heroInk,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: NysanaSpacing.xs),
+                  Text(
+                    blockResult(l10n, b),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: NysanaBrand.heroInk,
+                    ),
+                  ),
+                ],
               ),
-              Text(blockResult(l10n, b), style: theme.textTheme.titleMedium),
-            ],
-          ),
+            ),
+            const SizedBox(height: NysanaSpacing.sm),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    setupTitle(l10n, b.setup),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Text(blockResult(l10n, b), style: theme.textTheme.titleMedium),
+              ],
+            ),
           BlockGearLine(block: b),
           if (b.kind == BlockKind.ends && b.ends.isNotEmpty) ...[
             const SizedBox(height: NysanaSpacing.sm),

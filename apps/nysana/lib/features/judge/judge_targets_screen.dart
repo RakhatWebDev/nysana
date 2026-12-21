@@ -183,21 +183,26 @@ class _DeskState extends ConsumerState<_Desk> {
         child: ListView(
           padding: const EdgeInsets.all(NysanaSpacing.lg),
           children: [
-            Text(
-              widget.assignment.nameIn(language),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: NysanaSpacing.xs),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
+            NysanaHeroCard(
+              padding: const EdgeInsets.all(NysanaSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.assignment.nameIn(language),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: NysanaBrand.heroInk,
+                    ),
+                  ),
+                  const SizedBox(height: NysanaSpacing.xs),
+                  Text(
                     '${p.titleIn(language)} · '
                     '${(p.bracket?.isLeague ?? false) ? l10n.judgeEndsFormat(p.bracket!.rounds, p.bracket!.arrowsPerRound) : l10n.judgeEndsFormat(p.ends, p.arrowsPerEnd)}',
                   ),
-                ),
-                stageChip(l10n, p),
-              ],
+                  const SizedBox(height: NysanaSpacing.sm),
+                  stageChip(l10n, p),
+                ],
+              ),
             ),
             const SizedBox(height: NysanaSpacing.md),
             if (_board.offline) ...[
@@ -386,9 +391,10 @@ class _ArcherRow extends StatelessWidget {
                   style: text.titleSmall,
                 ),
               ),
-              Text(l10n.judgeTotal(total), style: text.titleSmall),
             ],
           ),
+          const SizedBox(height: NysanaSpacing.xs),
+          Text(l10n.judgeTotal(total), style: text.titleMedium),
           const SizedBox(height: NysanaSpacing.sm),
           Wrap(
             spacing: NysanaSpacing.xs,

@@ -9,6 +9,36 @@ class AdminLocalizationsEn extends AdminLocalizations {
   AdminLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get arenaBroadcast => 'Video broadcast';
+
+  @override
+  String get arenaBroadcastHint => 'The link is visible only during a running public tournament. It neither starts the stream nor contains a stream key.';
+
+  @override
+  String get arenaVideoUrl => 'Public YouTube URL';
+
+  @override
+  String get arenaPermission => 'I confirm permission to publish the video and the required participant consents.';
+
+  @override
+  String get arenaInvalidUrl => 'Enter a public YouTube URL without extra parameters.';
+
+  @override
+  String get arenaSaved => 'Broadcast setting saved';
+
+  @override
+  String get arenaSaveLink => 'Save link';
+
+  @override
+  String get arenaRemoveLink => 'Remove link';
+
+  @override
+  String get arenaNoLink => 'No link configured';
+
+  @override
+  String get arenaLinkConfigured => 'Link configured';
+
+  @override
   String get appTitle => 'Nysana Admin';
 
   @override
@@ -1871,4 +1901,76 @@ class AdminLocalizationsEn extends AdminLocalizations {
 
   @override
   String get prizeClose => 'Close';
+
+  @override
+  String get protocolTitle => 'Final results protocol';
+
+  @override
+  String get protocolHint => 'Export is available after all stages of the public programme are published.';
+
+  @override
+  String get protocolUnavailable => 'Published protocol is not available yet. Check stages, visibility and final places.';
+
+  @override
+  String get protocolHtml => 'Protocol · print / PDF';
+
+  @override
+  String get protocolCsv => 'Download CSV';
+
+  @override
+  String get protocolDownloaded => 'File handed to browser';
+
+  @override
+  String get protocolExportFailed => 'Could not prepare the protocol';
+
+  @override
+  String get protocolNote => 'Note';
+
+  @override
+  String get protocolDisclaimer => 'Export of Nysana Live published results. Not an electronic signature or a substitute for the organiser’s signed protocol.';
+
+  @override
+  String get protocolSnapshot => 'Data snapshot (UTC)';
+
+  @override
+  String get protocolBib => 'Bib';
+
+  @override
+  String get protocolDelegation => 'Delegation';
+
+  @override
+  String get protocolCountry => 'Country';
+
+  @override
+  String get protocolHidden => 'Participant';
+
+  @override
+  String get protocolAggregate => 'Aggregate';
+
+  @override
+  String get protocolFinal => 'Final places';
+
+  @override
+  String get protocolStage => 'Stage';
+
+  @override
+  String get protocolTournament => 'Tournament';
+
+  @override
+  String get protocolProgram => 'Programme';
+
+  @override
+  String get protocolStatus => 'Entry status';
+
+  @override
+  String get protocolActive => 'Active';
+
+  @override
+  String get protocolWithdrawn => 'Withdrawn';
+
+  @override
+  String get protocolDns => 'DNS';
+
+  @override
+  String get protocolDsq => 'DSQ';
 }

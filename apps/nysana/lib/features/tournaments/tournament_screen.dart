@@ -87,6 +87,12 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen>
         title: Text(data.tournament.name.resolve(lang)),
         actions: [
           IconButton(
+            key: const ValueKey('open-spectator'),
+            tooltip: 'Live Arena',
+            onPressed: () => context.push('/arena/$slug'),
+            icon: const Icon(Icons.sensors),
+          ),
+          IconButton(
             key: const ValueKey('open-predictors'),
             tooltip: c.competitionsPredictorsTitle,
             onPressed: () => context.go('/tournaments/$slug/predictors'),
@@ -239,29 +245,50 @@ class _Header extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          NysanaHeroCard(
+            padding: const EdgeInsets.all(NysanaSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: NysanaSpacing.md,
+                  runSpacing: NysanaSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (t.isLive)
+                      Text(
+                        'Live Arena',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: NysanaBrand.heroInk,
+                        ),
+                      ),
+                    TournamentStatusChip(status: t.status),
+                  ],
+                ),
+                const SizedBox(height: NysanaSpacing.sm),
+                Text(
                   [
                     formatDates(context, t.startsOn, t.endsOn),
                     if ((t.venue ?? '').isNotEmpty) t.venue!,
                   ].join(' · '),
-                  style: theme.textTheme.bodyMedium,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: NysanaBrand.heroInk,
+                  ),
                 ),
-              ),
-              TournamentStatusChip(status: t.status),
-            ],
-          ),
-          const SizedBox(height: NysanaSpacing.xs),
-          Text(
-            [
-              c.competitionsUpdatedAt(
-                TimeOfDay.fromDateTime(data.loadedAt).format(context),
-              ),
-              if (t.isLive) c.competitionsAutoRefresh,
-            ].join(' · '),
-            style: muted,
+                const SizedBox(height: NysanaSpacing.xs),
+                Text(
+                  [
+                    c.competitionsUpdatedAt(
+                      TimeOfDay.fromDateTime(data.loadedAt).format(context),
+                    ),
+                    if (t.isLive) c.competitionsAutoRefresh,
+                  ].join(' · '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: NysanaBrand.heroMuted,
+                  ),
+                ),
+              ],
+            ),
           ),
           if (refreshing)
             const Padding(
@@ -281,29 +308,37 @@ class _Header extends StatelessWidget {
             NysanaCard(
               key: const ValueKey('me-banner'),
               onTap: onOpenMe,
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.person_pin, color: theme.colorScheme.primary),
-                  const SizedBox(width: NysanaSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          c.competitionsMeBanner,
-                          style: theme.textTheme.titleSmall,
+                  Row(
+                    children: [
+                      NysanaIconTile(Icons.person_pin),
+                      const SizedBox(width: NysanaSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              c.competitionsMeBanner,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            for (final p in my)
+                              Text(
+                                '${p.program.label(lang)}: ${standingText(c, p)}',
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                          ],
                         ),
-                        for (final p in my)
-                          Text(
-                            '${p.program.label(lang)}: ${standingText(c, p)}',
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: onOpenMe,
-                    child: Text(c.competitionsMeOpen),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton(
+                      onPressed: onOpenMe,
+                      child: Text(c.competitionsMeOpen),
+                    ),
                   ),
                 ],
               ),

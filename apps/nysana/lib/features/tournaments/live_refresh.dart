@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_competitions/nysana_competitions.dart';
 
+import '../../shared/visible_route.dart';
+
 /// How often a live tournament's page reads its results again. Results of
 /// the day arrive by stage, so half a minute is plenty.
 const liveRefreshPeriod = Duration(seconds: 30);
@@ -25,7 +27,9 @@ mixin LiveRefresh<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final live = data?.tournament.isLive ?? false;
     if (live && _timer == null) {
       _timer = Timer.periodic(refreshPeriod, (_) {
-        if (mounted) ref.invalidate(tournamentDataProvider(slug));
+        if (mounted && visibleForRefresh(context)) {
+          ref.invalidate(tournamentDataProvider(slug));
+        }
       });
     } else if (!live && _timer != null) {
       _timer!.cancel();
