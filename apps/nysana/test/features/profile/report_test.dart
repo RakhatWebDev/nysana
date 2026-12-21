@@ -49,7 +49,12 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Сообщить о проблеме'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Сообщить о проблеме'),
+      200,
+      // The page's own list: an empty state inside it scrolls too.
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Сообщить о проблеме'));
     await tester.pumpAndSettle();
 

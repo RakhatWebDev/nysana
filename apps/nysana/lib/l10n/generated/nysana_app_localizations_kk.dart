@@ -3086,4 +3086,19 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get lessonsOpenFailed => 'Видеоны ашу мүмкін болмады';
+
+  @override
+  String get homeGuestHint =>
+      'Профиліңді және жаттығу күнделігіңді жүргізу үшін кір.';
+
+  @override
+  String homeWeekDelta(String delta) {
+    return '$delta п.т.';
+  }
+
+  @override
+  String get homeWeekDeltaHint => 'өткен аптамен салыстырғанда';
+
+  @override
+  String get homeAvatarHint => 'Профиль';
 }

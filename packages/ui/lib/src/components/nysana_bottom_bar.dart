@@ -48,6 +48,10 @@ class NysanaBottomBar extends StatelessWidget {
     );
     return NavigationBar(
       selectedIndex: currentIndex,
+      // The round button already marks a prominent tab: no pill under it.
+      indicatorColor: items[currentIndex].prominent
+          ? const Color(0x00000000)
+          : null,
       onDestinationSelected: onSelected,
       destinations: [
         for (final item in items)

@@ -881,5 +881,9 @@
   "lessonsMinutes": "{count} мин",
   "lessonsVideoKk": "Видео қазақша",
   "lessonsVideoRu": "Видео орысша",
-  "lessonsOpenFailed": "Видеоны ашу мүмкін болмады"
+  "lessonsOpenFailed": "Видеоны ашу мүмкін болмады",
+  "homeGuestHint": "Профиліңді және жаттығу күнделігіңді жүргізу үшін кір.",
+  "homeWeekDelta": "{delta} п.т.",
+  "homeWeekDeltaHint": "өткен аптамен салыстырғанда",
+  "homeAvatarHint": "Профиль"
 }

@@ -4105,5 +4105,26 @@
   },
   "lessonsVideoKk": "Video in Kazakh",
   "lessonsVideoRu": "Video in Russian",
-  "lessonsOpenFailed": "Could not open the video"
+  "lessonsOpenFailed": "Could not open the video",
+  "homeGuestHint": "Sign in to keep your profile and training diary.",
+  "@homeGuestHint": {
+    "description": "Home for a guest, under the tagline (design pack)."
+  },
+  "homeWeekDelta": "{delta} pp",
+  "@homeWeekDelta": {
+    "description": "Home «This week» card: change of hit % against last week in percentage points, e.g. +10 pp.",
+    "placeholders": {
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWeekDeltaHint": "vs last week",
+  "@homeWeekDeltaHint": {
+    "description": "Home «This week» card: beside the change chip."
+  },
+  "homeAvatarHint": "Profile",
+  "@homeAvatarHint": {
+    "description": "Screen-reader label of the initial tile in the Home header; opens Profile."
+  }
 }

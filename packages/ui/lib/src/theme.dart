@@ -161,6 +161,26 @@ abstract final class NysanaTheme {
           NysanaSizes.focusBorderWidth,
         ),
       ),
+      // Design pack: a white (dark: card-coloured) bar with a hairline
+      // under it, bold title, no tint or shadow when content scrolls under.
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surfaceContainer,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: scheme.surfaceTint,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: NysanaTypeScale.titleLarge.copyWith(
+          color: scheme.onSurface,
+          fontWeight: FontWeight.w700,
+        ),
+        shape: Border(
+          bottom: BorderSide(
+            color: scheme.outlineVariant,
+            width: NysanaSizes.borderWidth,
+          ),
+        ),
+      ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,
         surfaceTintColor: scheme.surfaceTint,
@@ -179,10 +199,9 @@ abstract final class NysanaTheme {
         elevation: 0,
         backgroundColor: scheme.surfaceContainer,
         surfaceTintColor: scheme.surfaceTint,
-        // The current tab is shown by colour, weight and the filled icon
-        // (design pack): no pill behind it, so the round central button
-        // stands alone.
-        indicatorColor: const Color(0x00000000),
+        // Design pack: a tint pill behind the current tab's icon; the bar
+        // drops it while its round central tab is current.
+        indicatorColor: scheme.secondaryContainer,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: NysanaSizes.iconLg,

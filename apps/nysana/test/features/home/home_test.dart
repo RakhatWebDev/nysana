@@ -202,7 +202,9 @@ void main() {
     expect(find.text('30 стрел'), findsOneWidget);
     expect(find.text('на прошлой 30 стрел'), findsOneWidget);
     expect(find.text('Жамбы · 30 м'), findsOneWidget);
-    expect(find.text('60% (+10)'), findsOneWidget);
+    expect(find.text('60%'), findsOneWidget);
+    expect(find.text('+10 п.п.'), findsOneWidget);
+    expect(find.text('к прошлой неделе'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-start')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-repeat')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-join-club')), findsNothing);
