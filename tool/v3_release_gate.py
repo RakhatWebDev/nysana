@@ -191,6 +191,18 @@ def local_db():
                NYSANA_DB_PASSWORD="postgres",
                NYSANA_DB_URL="postgres://postgres:postgres@127.0.0.1:54322/postgres")
     run(["npx", "--no-install", "supabase", "status"], quiet=True, env=env)
+    # Hand the local stack's own test keys to the IT suites (on Windows they
+    # cannot spawn `npx` themselves). Loopback only; values are never printed.
+    status = subprocess.run([shutil.which("npx"), "--no-install", "supabase", "status", "-o", "env"],
+                            cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout
+    local = dict(line.split("=", 1) for line in status.splitlines() if "=" in line)
+    local = {k: v.strip().strip('"') for k, v in local.items()}
+    for key in ("API_URL", "MAILPIT_URL"):
+        if not re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d+", local.get(key, "")):
+            raise RuntimeError(f"supabase status {key} is not a loopback URL; refusing to run DB tests")
+    env.update(NYSANA_API_URL=local["API_URL"], NYSANA_ANON_KEY=local["ANON_KEY"],
+               NYSANA_SERVICE_ROLE_KEY=local["SERVICE_ROLE_KEY"],
+               NYSANA_MAILPIT_URL=local["MAILPIT_URL"])
     run(["npx", "--no-install", "supabase", "test", "db"], env=env)
     for pkg, tests in (("server/db_it", []), ("server/worker", ["test/it"]),
                        ("packages/sync", ["test/it"]), ("tools/atyrau", ["-t", "it"])):
