@@ -3146,4 +3146,19 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get lessonsOpenFailed => 'Не получилось открыть видео';
+
+  @override
+  String get homeGuestHint =>
+      'Войди, чтобы вести свой профиль и дневник тренировок.';
+
+  @override
+  String homeWeekDelta(String delta) {
+    return '$delta п.п.';
+  }
+
+  @override
+  String get homeWeekDeltaHint => 'к прошлой неделе';
+
+  @override
+  String get homeAvatarHint => 'Профиль';
 }

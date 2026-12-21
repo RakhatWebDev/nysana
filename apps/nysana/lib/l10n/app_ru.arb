@@ -881,5 +881,9 @@
   "lessonsMinutes": "{count} мин",
   "lessonsVideoKk": "Видео на казахском",
   "lessonsVideoRu": "Видео на русском",
-  "lessonsOpenFailed": "Не получилось открыть видео"
+  "lessonsOpenFailed": "Не получилось открыть видео",
+  "homeGuestHint": "Войди, чтобы вести свой профиль и дневник тренировок.",
+  "homeWeekDelta": "{delta} п.п.",
+  "homeWeekDeltaHint": "к прошлой неделе",
+  "homeAvatarHint": "Профиль"
 }

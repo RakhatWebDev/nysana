@@ -342,6 +342,10 @@ abstract final class NysanaSizes {
   /// Height of the bottom navigation bar.
   static const double bottomBarHeight = 72;
 
+  /// Side of an [NysanaIconTile] in a card row, and in an empty state.
+  static const double iconTile = 44;
+  static const double iconTileLarge = 72;
+
   /// Diameter of the round button of the bar's central (prominent) tab.
   static const double prominentTab = 44;
 

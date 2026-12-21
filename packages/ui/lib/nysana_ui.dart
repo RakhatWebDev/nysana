@@ -15,6 +15,7 @@ export 'l10n/generated/nysana_ui_localizations.dart';
 export 'src/components/banners.dart';
 export 'src/components/confirm_sheet.dart';
 export 'src/components/empty_state.dart';
+export 'src/components/icon_tile.dart';
 export 'src/components/nysana_bottom_bar.dart';
 export 'src/components/nysana_button.dart';
 export 'src/components/nysana_card.dart';

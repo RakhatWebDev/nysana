@@ -5399,6 +5399,30 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open the video'**
   String get lessonsOpenFailed;
+
+  /// Home for a guest, under the tagline (design pack).
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to keep your profile and training diary.'**
+  String get homeGuestHint;
+
+  /// Home «This week» card: change of hit % against last week in percentage points, e.g. +10 pp.
+  ///
+  /// In en, this message translates to:
+  /// **'{delta} pp'**
+  String homeWeekDelta(String delta);
+
+  /// Home «This week» card: beside the change chip.
+  ///
+  /// In en, this message translates to:
+  /// **'vs last week'**
+  String get homeWeekDeltaHint;
+
+  /// Screen-reader label of the initial tile in the Home header; opens Profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get homeAvatarHint;
 }
 
 class _NysanaAppLocalizationsDelegate
