@@ -65,6 +65,10 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze --fatal-infos
+      # Stale renders committed in failures/ would be printed and uploaded
+      # with the fresh ones: start the folder empty.
+      - shell: bash
+        run: rm -rf test/goldens/failures
       # Includes the repo-wide translation gate and the apps/ hex guard.
       - run: flutter test
       # A golden mismatch leaves Windows' own rendering (*_testImage.png)
