@@ -60,7 +60,8 @@ Goldens (`test/goldens/png`) are made on Windows only. Font rasterisation
 differs between operating systems, and CI compares them on `windows-latest`.
 After you change a component on purpose, regenerate them and review the PNGs.
 Without Windows: push, let the `ui` workflow fail, download its
-`golden-failures` artifact and commit each `*_testImage.png` as the golden.
+`golden-failures` artifact and commit each `*_testImage.png` as the golden
+(or save the job log and run `python3 tools/golden_from_log.py <log>`).
 
 ```sh
 flutter test --update-goldens test/goldens
