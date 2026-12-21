@@ -6,3 +6,8 @@ pubspec.lock
 node_modules/
 supabase/.branches/
 supabase/.temp/
+
+# Impeccable: runtime state stays local, config and DESIGN.md are tracked.
+**/.impeccable/hook.cache.json
+.impeccable/live/
+.impeccable/config.local.json
