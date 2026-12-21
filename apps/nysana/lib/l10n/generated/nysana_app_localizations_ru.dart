@@ -3161,4 +3161,10 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get homeAvatarHint => 'Профиль';
+
+  @override
+  String get trainingYourProgress => 'Твой прогресс';
+
+  @override
+  String get trainingThisMonth => 'за месяц';
 }

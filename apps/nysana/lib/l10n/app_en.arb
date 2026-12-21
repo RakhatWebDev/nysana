@@ -4126,5 +4126,13 @@
   "homeAvatarHint": "Profile",
   "@homeAvatarHint": {
     "description": "Screen-reader label of the initial tile in the Home header; opens Profile."
+  },
+  "trainingYourProgress": "Your progress",
+  "@trainingYourProgress": {
+    "description": "Training tab: title of the blue progress card (design pack)."
+  },
+  "trainingThisMonth": "this month",
+  "@trainingThisMonth": {
+    "description": "Training tab progress card: under the month's arrow count."
   }
 }

@@ -130,7 +130,14 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(app.location, '/training');
-    expect(find.text('24 стрелы'), findsOneWidget);
+    // Past trainings are a lazy list under the tiles: scroll to them.
+    await tester.scrollUntilVisible(
+      find.textContaining('Қалқан қазақ · 50 м · по 9 в подходе  7/9'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // The month on «Твой прогресс» and the past training.
+    expect(find.text('24 стрелы'), findsNWidgets(2));
     expect(
       find.textContaining('Қалқан қазақ · 50 м · по 9 в подходе  7/9'),
       findsOneWidget,

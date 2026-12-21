@@ -885,5 +885,7 @@
   "homeGuestHint": "Профиліңді және жаттығу күнделігіңді жүргізу үшін кір.",
   "homeWeekDelta": "{delta} п.т.",
   "homeWeekDeltaHint": "өткен аптамен салыстырғанда",
-  "homeAvatarHint": "Профиль"
+  "homeAvatarHint": "Профиль",
+  "trainingYourProgress": "Сенің прогресің",
+  "trainingThisMonth": "осы айда"
 }

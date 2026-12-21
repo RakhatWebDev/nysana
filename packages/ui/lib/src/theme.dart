@@ -212,12 +212,18 @@ abstract final class NysanaTheme {
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? NysanaTypeScale.labelMedium.copyWith(
+              // No tracking, and the same width selected or not: «Тренировки»
+              // and «Жаттығулар» fit a fifth of a
+              // 360-wide phone (design pack: 11).
+              ? NysanaTypeScale.labelSmall.copyWith(
                   color: scheme.primary,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0,
                 )
-              : NysanaTypeScale.labelMedium.copyWith(
+              : NysanaTypeScale.labelSmall.copyWith(
                   color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0,
                 ),
         ),
       ),

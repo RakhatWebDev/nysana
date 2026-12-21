@@ -885,5 +885,7 @@
   "homeGuestHint": "Войди, чтобы вести свой профиль и дневник тренировок.",
   "homeWeekDelta": "{delta} п.п.",
   "homeWeekDeltaHint": "к прошлой неделе",
-  "homeAvatarHint": "Профиль"
+  "homeAvatarHint": "Профиль",
+  "trainingYourProgress": "Твой прогресс",
+  "trainingThisMonth": "за месяц"
 }

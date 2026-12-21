@@ -5423,6 +5423,18 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'Profile'**
   String get homeAvatarHint;
+
+  /// Training tab: title of the blue progress card (design pack).
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress'**
+  String get trainingYourProgress;
+
+  /// Training tab progress card: under the month's arrow count.
+  ///
+  /// In en, this message translates to:
+  /// **'this month'**
+  String get trainingThisMonth;
 }
 
 class _NysanaAppLocalizationsDelegate

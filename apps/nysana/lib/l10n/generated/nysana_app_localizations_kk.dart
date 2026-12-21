@@ -3101,4 +3101,10 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get homeAvatarHint => 'Профиль';
+
+  @override
+  String get trainingYourProgress => 'Сенің прогресің';
+
+  @override
+  String get trainingThisMonth => 'осы айда';
 }

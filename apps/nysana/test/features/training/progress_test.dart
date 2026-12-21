@@ -81,7 +81,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     // 10 + 60 + 28 + 9 = 107 arrows this month.
-    expect(find.text('За месяц: 107 стрел'), findsOneWidget);
+    expect(find.text('107 стрел'), findsOneWidget);
+    expect(find.text('за месяц'), findsOneWidget);
     await _tapKey(tester, 'training-progress');
     expect(app.location, '/training/progress');
     expect(find.text('Мой прогресс'), findsOneWidget);
