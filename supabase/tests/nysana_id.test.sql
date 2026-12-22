@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(156);
+select plan(157);
 
 -- Nysana ID (спецификация платформы §3): номер, формы имени, управляемые
 -- профили, согласие представителя, заявки на профиль, публичное
@@ -479,10 +479,10 @@ select is(tests.count_as(format('select 1 from public.person where id = %L',
   0::bigint, 'a child by birth date is hidden without the minor flag');
 select is(tests.count_as(format('select 1 from public.person where id = %L',
     pg_temp.id('just_adult'))),
-  1::bigint, 'a person who turned 18 today is visible again');
+  0::bigint, 'nor the row of a person who turned 18 today');
 select is(tests.count_as(format('select 1 from public.person where id = %L',
     pg_temp.id('flagged_adult'))),
-  1::bigint, 'a flagged profile with a birth date 18+ years ago is visible to strangers');
+  0::bigint, 'nor a flagged profile with a birth date 18+ years ago');
 select is((select jsonb_build_array(is_minor, country)
            from public.person_public where person_id = pg_temp.id('flagged_adult')),
   '[false, "KZ"]'::jsonb, 'a flagged profile with an adult birth date shows its country');
@@ -496,7 +496,9 @@ select is((select jsonb_build_array(is_minor, country)
 select is(tests.count_as(format('select 1 from public.person_name where person_id = %L', pg_temp.id('ward'))),
   0::bigint, 'nor its name forms');
 select is(tests.count_as(format('select 1 from public.person where id = %L', pg_temp.id('p_u1'))),
-  1::bigint, 'an adult profile row stays readable by signed-in users');
+  0::bigint, 'an adult profile row is not readable by other users');
+select is(tests.count_as(format('select 1 from public.person_name where person_id = %L', pg_temp.id('p_u1'))),
+  0::bigint, 'nor its name forms');
 select is(public.person_display_name(pg_temp.id('p_u1'), 'en'), 'Testov Nysanbek',
   'signed-in users may compute display names');
 select throws_ok('select birth_date from public.person limit 1', '42501', null,
