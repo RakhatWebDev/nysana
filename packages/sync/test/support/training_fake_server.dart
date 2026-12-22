@@ -18,6 +18,9 @@ final class FakeTrainingServer implements TrainingTransport {
   /// Сессия владельца истекла.
   bool expired = false;
 
+  /// Отправка падает с этой ошибкой.
+  Object? pushError;
+
   /// Отклонять все строки этих таблиц с этой причиной (`club_not_leader`).
   final rejectTables = <String, String>{};
 
@@ -58,6 +61,7 @@ final class FakeTrainingServer implements TrainingTransport {
   ) async {
     _gate(ownerId);
     pushCalls++;
+    if (pushError case final e?) throw e;
     final rejected = <Map<String, Object?>>[];
     final rows = of(ownerId);
     for (final t in TrainingTable.values) {

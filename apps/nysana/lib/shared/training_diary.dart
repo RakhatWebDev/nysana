@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_id/nysana_id.dart';
@@ -62,6 +63,13 @@ Future<TrainingDiary> _openDiary(Ref ref, String userId) async {
     photos: transport is TrainingPhotoTransport
         ? transport as TrainingPhotoTransport
         : null,
+    onError: (e, st) => FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: e,
+        stack: st,
+        library: 'nysana training sync',
+      ),
+    ),
   );
   ref.onDispose(diary.close);
   if (transport != null) {
@@ -72,6 +80,18 @@ Future<TrainingDiary> _openDiary(Ref ref, String userId) async {
       onResume: () => unawaited(diary.sync(now: true)),
     );
     ref.onDispose(life.dispose);
+    // The profile is filled in: the trainings recorded before it go now.
+    ref.listen(
+      sessionProvider.select(
+        (s) => switch (s.value) {
+          SignedInSession(profile: ProfileLoaded()) => true,
+          _ => false,
+        },
+      ),
+      (_, ready) {
+        if (ready) unawaited(diary.sync(now: true));
+      },
+    );
   }
   return diary;
 }

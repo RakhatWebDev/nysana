@@ -994,6 +994,13 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   }
 
   @override
+  String get trainingSyncProfile =>
+      'Saved on the phone. Fill in your profile and your entries will be sent';
+
+  @override
+  String get trainingSyncProfileButton => 'Fill in';
+
+  @override
   String get trainingSyncPending =>
       'Not sent yet — it will go when there is a connection';
 

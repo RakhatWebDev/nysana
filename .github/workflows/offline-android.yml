@@ -1,0 +1,90 @@
+name: offline-android
+# A training without a network on a real Android system (emulator): airplane
+# mode, three ends, the app killed and opened again, the network back, exactly
+# three ends on the server. The server is a local Supabase inside this run:
+# the cloud and its data are never touched. Scenario: tool/offline_android/.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/offline-android.yml
+      - tool/offline_android/**
+      - packages/sync/lib/src/training/diary.dart
+      - packages/sync/lib/src/training/channel.dart
+      - packages/sync/lib/src/training/store*.dart
+      - apps/nysana/lib/shared/training_diary.dart
+      - apps/nysana/lib/shared/training_store_open*.dart
+  workflow_dispatch: {}
+
+concurrency:
+  group: offline-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.6
+          channel: stable
+          cache: true
+      - name: Start a local Supabase
+        # Its ports are in the range the runner gives to outgoing connections:
+        # without the reserve one of them could be taken already.
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,postgres-meta
+      # 10.0.2.2 is this machine as the emulator sees it.
+      - name: Write the build config
+        run: |
+          npx supabase status -o json > "$RUNNER_TEMP/local.json"
+          jq -r '"ANON_KEY=\(.ANON_KEY)", "SERVICE_ROLE_KEY=\(.SERVICE_ROLE_KEY)"' \
+            "$RUNNER_TEMP/local.json" >> "$GITHUB_ENV"
+          jq -n --arg key "$(jq -r .ANON_KEY "$RUNNER_TEMP/local.json")" \
+            '{NYSANA_API_URL: "http://10.0.2.2:54321", NYSANA_ANON_KEY: $key}' \
+            > "$RUNNER_TEMP/app.json"
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Build the app
+        working-directory: apps/nysana
+        run: >-
+          flutter build apk --release --target-platform android-x64
+          --dart-define-from-file="$RUNNER_TEMP/app.json"
+          --dart-define=NYSANA_PILOT=false
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The scenario on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install apps/nysana/build/app/outputs/flutter-apk/app-release.apk
+            python3 tool/offline_android/check.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-android
+          path: offline-android
+          retention-days: 14
+          if-no-files-found: ignore

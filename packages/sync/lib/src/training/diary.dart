@@ -473,6 +473,7 @@ final class TrainingSyncState {
     this.pending = 0,
     this.offline = false,
     this.needsLogin = false,
+    this.needsProfile = false,
     this.rejected = 0,
     this.photos = 0,
     this.syncing = false,
@@ -485,6 +486,9 @@ final class TrainingSyncState {
   /// Последняя попытка не дошла до сервера.
   final bool offline;
   final bool needsLogin;
+
+  /// Записи уйдут, когда человек заполнит профиль.
+  final bool needsProfile;
 
   /// Правок, которые сервер отклонил.
   final int rejected;
@@ -514,6 +518,7 @@ final class TrainingDiary {
     Clock clock = const SystemClock(),
     String Function()? newId,
     TrainingPhotoTransport? photos,
+    this.onError,
   }) : _store = store,
        _photos = photos,
        _channel = channel,
@@ -535,6 +540,11 @@ final class TrainingDiary {
   /// нет).
   final bool autoSync;
   final Duration syncDelay;
+
+  /// Неожиданный сбой отправки: в журнал ошибок, один раз на каждый текст
+  /// (повторы идут каждые 30 с).
+  final void Function(Object error, StackTrace stack)? onError;
+  final _reported = <String>{};
 
   final _changes = StreamController<void>.broadcast();
   final _sync = StreamController<TrainingSyncState>.broadcast();
@@ -1482,7 +1492,11 @@ final class TrainingDiary {
     _timer = Timer(delay, () => unawaited(sync()));
   }
 
-  Future<void> _refreshState({bool? offline, bool? needsLogin}) async {
+  Future<void> _refreshState({
+    bool? offline,
+    bool? needsLogin,
+    bool? needsProfile,
+  }) async {
     final pending = await _store.dirty(ownerId);
     var rejected = 0;
     for (final t in TrainingTable.values) {
@@ -1495,6 +1509,7 @@ final class TrainingDiary {
         pending: pending.length + rejected,
         offline: offline ?? _syncState.offline,
         needsLogin: needsLogin ?? _syncState.needsLogin,
+        needsProfile: needsProfile ?? _syncState.needsProfile,
         rejected: rejected,
         photos: _photos == null ? 0 : await pendingPhotos(),
         syncing: _syncing,
@@ -1530,21 +1545,24 @@ final class TrainingDiary {
     } finally {
       _syncing = false;
     }
+    if (report.error case (final e, final st)? when _reported.add('$e')) {
+      onError?.call(e, st);
+    }
     if (_closed) return report;
+    final blocked = report.offline || report.needsLogin || report.needsProfile;
     if (report.pulled > 0) _changes.add(null);
-    final photosDone = report.offline || report.needsLogin
-        ? false
-        : await _syncPhotos();
+    final photosDone = blocked ? false : await _syncPhotos();
     if (_closed) return report;
-    await _refreshState(offline: report.offline, needsLogin: report.needsLogin);
-    if (autoSync && !photosDone && !report.offline && !report.needsLogin) {
+    await _refreshState(
+      offline: report.offline,
+      needsLogin: report.needsLogin,
+      needsProfile: report.needsProfile,
+    );
+    if (autoSync && !photosDone && !blocked) {
       // Снимки не ушли, хотя строки ушли: ещё раз через 30 с.
       _schedule(const Duration(seconds: 30));
     }
-    if (autoSync &&
-        !report.offline &&
-        !report.needsLogin &&
-        _syncState.pending > _syncState.rejected) {
+    if (autoSync && !blocked && _syncState.pending > _syncState.rejected) {
       // Правка сделана, пока шла отправка: иначе ждала бы следующей правки.
       _schedule(syncDelay);
     }

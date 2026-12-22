@@ -20,6 +20,15 @@ abstract interface class TrainingTransport {
   Future<Map<String, Object?>> pull(String ownerId, int after, int limit);
 }
 
+/// Человек вошёл, но ещё не заполнил профиль: серверу некому записать
+/// дневник (`no_app_user`). Записи ждут на телефоне.
+final class TrainingNeedsProfile implements Exception {
+  const TrainingNeedsProfile();
+
+  @override
+  String toString() => 'TrainingNeedsProfile';
+}
+
 /// [TrainingTransport] через клиент Supabase, в который вошёл владелец.
 final class SupabaseTrainingTransport
     implements TrainingTransport, TrainingPhotoTransport {
@@ -39,12 +48,19 @@ final class SupabaseTrainingTransport
     Map<String, List<Map<String, Object?>>> changes,
   ) async {
     _check(ownerId);
-    final r = await SupabaseTransport.guard(
-      ownerId,
-      () =>
-          _client.rpc<Object?>('training_push', params: {'p_changes': changes}),
-    );
-    return (r! as Map).cast<String, Object?>();
+    try {
+      final r = await SupabaseTransport.guard(
+        ownerId,
+        () => _client.rpc<Object?>(
+          'training_push',
+          params: {'p_changes': changes},
+        ),
+      );
+      return (r! as Map).cast<String, Object?>();
+    } on PostgrestException catch (e) {
+      if (e.message == 'no_app_user') throw const TrainingNeedsProfile();
+      rethrow;
+    }
   }
 
   @override

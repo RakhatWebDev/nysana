@@ -192,12 +192,8 @@ class _DiaryState extends ConsumerState<_Diary> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const TrainingSyncLine(),
-                _ProgressHero(onStart: () => _start(context, ref)),
-                const SizedBox(height: NysanaSpacing.md),
-                const CoachTasksEntry(),
-                const _EntryGrid(),
-                const JourneyEntry(key: ValueKey('training-journey')),
-                const SizedBox(height: NysanaSpacing.md),
+                // Above everything: after a restart in the middle of a training
+                // it must be on the first screen.
                 for (final s in active) ...[
                   NysanaCard(
                     key: ValueKey('training-active-${s.session.id}'),
@@ -228,6 +224,12 @@ class _DiaryState extends ConsumerState<_Diary> {
                   ),
                   const SizedBox(height: NysanaSpacing.md),
                 ],
+                _ProgressHero(onStart: () => _start(context, ref)),
+                const SizedBox(height: NysanaSpacing.md),
+                const CoachTasksEntry(),
+                const _EntryGrid(),
+                const JourneyEntry(key: ValueKey('training-journey')),
+                const SizedBox(height: NysanaSpacing.md),
                 // While a training goes on, «Продолжить» is the main action; a
                 // second one (morning and evening) is still a tap away.
                 if (plan.isNotEmpty && active.isEmpty) ...[

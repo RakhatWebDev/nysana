@@ -128,6 +128,30 @@ void main() {
         expect(diary.syncState.allSent, isTrue);
       });
 
+      test('without a profile the diary waits and says why', () async {
+        await diary.startSession();
+        server.pushError = const TrainingNeedsProfile();
+        await diary.sync();
+        expect(diary.syncState.needsProfile, isTrue);
+        expect(diary.syncState.pending, 1);
+        server.pushError = null;
+        await diary.sync(now: true);
+        expect(diary.syncState.needsProfile, isFalse);
+        expect(diary.syncState.allSent, isTrue);
+      });
+
+      test('an unexpected server error is retried, not thrown', () async {
+        await diary.startSession();
+        server.pushError = const FormatException('surprise');
+        final r = (await diary.sync())!;
+        expect(r.offline, isTrue);
+        expect(r.error!.$1, isFormatException);
+        expect(diary.syncState.syncing, isFalse);
+        server.pushError = null;
+        await diary.sync(now: true);
+        expect(diary.syncState.allSent, isTrue);
+      });
+
       test('«now» does not wait after a failure', () async {
         await diary.startSession();
         server.offline = true;
