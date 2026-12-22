@@ -147,7 +147,7 @@ def scenario():
     tap_text("Войти")
     type_into_field(EMAIL)
     tap_text("Получить код")
-    see("Код из письма")
+    see("6-значный код")
     type_into_field(sign_in_code())
     shot("code")
     # The code may be sent by itself after the sixth digit.
