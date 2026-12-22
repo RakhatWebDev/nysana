@@ -972,6 +972,28 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
       'Телефонда сақталды, байланыс болғанда кетеді';
 
   @override
+  String get trainingUndoEnd => 'Соңғы серияны болдырмау';
+
+  @override
+  String trainingEndUndone(int n, int points) {
+    return '$n-серия өшірілді, $points болған';
+  }
+
+  @override
+  String get trainingRoundDone => 'Шеңбер аяқталды';
+
+  @override
+  String get trainingMoreRound => 'Тағы шеңбер';
+
+  @override
+  String get trainingMoreEnd => 'Тағы бір серия';
+
+  @override
+  String trainingHitsPercent(int n) {
+    return 'Тигені: $n %';
+  }
+
+  @override
   String get trainingSyncPending =>
       'Әлі жіберілмеді — байланыс болғанда кетеді';
 

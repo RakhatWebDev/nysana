@@ -42,6 +42,14 @@ DateTime? _lastEndAt;
 @visibleForTesting
 void resetDoubleTapGuard() => _lastEndAt = null;
 
+/// For a button by the pads that changes ends («Отменить подход»): false
+/// for the second half of a double tap.
+bool claimEndTap() {
+  if (_isDoubleTap()) return false;
+  _lastEndAt = clock.now();
+  return true;
+}
+
 bool _isDoubleTap() {
   final last = _lastEndAt;
   if (last == null) return false;

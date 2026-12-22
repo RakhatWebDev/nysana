@@ -1040,6 +1040,43 @@
   "@trainingSyncSavedOffline": {
     "description": "The diary change is on the phone, no connection now."
   },
+  "trainingUndoEnd": "Undo end",
+  "@trainingUndoEnd": {
+    "description": "Takes back the end recorded last."
+  },
+  "trainingEndUndone": "End {n} deleted, it was {points}",
+  "@trainingEndUndone": {
+    "description": "After trainingUndoEnd: the end's number and its result.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "trainingRoundDone": "Round finished",
+  "@trainingRoundDone": {
+    "description": "All planned ends of the block are shot."
+  },
+  "trainingMoreRound": "One more round",
+  "@trainingMoreRound": {
+    "description": "Starts the same block again."
+  },
+  "trainingMoreEnd": "One more end",
+  "@trainingMoreEnd": {
+    "description": "Goes on in the same block over its plan."
+  },
+  "trainingHitsPercent": "Hits: {n}%",
+  "@trainingHitsPercent": {
+    "description": "Share of arrows that hit, for a block.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "trainingSyncPending": "Not sent yet — it will go when there is a connection",
   "@trainingSyncPending": {
     "description": "Diary changes waiting for the network."
