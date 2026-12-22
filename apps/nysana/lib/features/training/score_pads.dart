@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
@@ -26,6 +27,26 @@ Widget _padGrid(int count, Widget Function(int i) button) => LayoutBuilder(
   },
 );
 
+/// A tap this soon after a recorded end is the second half of a double tap,
+/// not the next end: an end takes longer than that to shoot and to read.
+const _doubleTapGap = Duration(milliseconds: 400);
+
+/// When the last end was recorded, on any pad: after a tap the next pad (or
+/// the sheet below) can already be under the finger.
+DateTime? _lastEndAt;
+
+/// Each widget test has its own clock: an end of the previous one is not a
+/// recent tap.
+@visibleForTesting
+void resetDoubleTapGuard() => _lastEndAt = null;
+
+bool _isDoubleTap() {
+  final last = _lastEndAt;
+  if (last == null) return false;
+  final gap = clock.now().difference(last);
+  return !gap.isNegative && gap < _doubleTapGap;
+}
+
 /// «Сколько попал»: one button per possible count, one tap records it.
 class HitsPad extends StatelessWidget {
   const HitsPad({
@@ -39,6 +60,12 @@ class HitsPad extends StatelessWidget {
   final int? selected;
   final ValueChanged<int> onPick;
 
+  void _pick(int hits) {
+    if (_isDoubleTap()) return;
+    _lastEndAt = clock.now();
+    onPick(hits);
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = FilledButton.styleFrom(
@@ -51,13 +78,13 @@ class HitsPad extends StatelessWidget {
           ? FilledButton(
               key: ValueKey('training-hits-$h'),
               style: style,
-              onPressed: () => onPick(h),
+              onPressed: () => _pick(h),
               child: Text('$h'),
             )
           : FilledButton.tonal(
               key: ValueKey('training-hits-$h'),
               style: style,
-              onPressed: () => onPick(h),
+              onPressed: () => _pick(h),
               child: Text('$h'),
             ),
     );
@@ -93,10 +120,12 @@ class _ZonesPadState extends State<ZonesPad> {
 
   void _tap(int s) {
     if (_scores.length >= widget.arrows) return;
+    if (_scores.isEmpty && _isDoubleTap()) return;
     setState(() => _scores.add(s));
     if (_scores.length == widget.arrows) {
       final done = List<int>.of(_scores);
       setState(_scores.clear);
+      _lastEndAt = clock.now();
       widget.onDone(done);
     }
   }

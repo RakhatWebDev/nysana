@@ -128,12 +128,12 @@ select is((select e.hits::int from public.training_end e join public.training_bl
 -- Копия только для чтения; «не учитывать в статистике» можно.
 select is(pg_temp.reasons(pg_temp.push('m', jsonb_build_object('blocks', jsonb_build_array(
   (select to_jsonb(b) - 'owner_id' || jsonb_build_object('distance_m', 50,
-          'client_updated_at', '2026-12-22T05:00:00Z')
+          'client_updated_at', now() + interval '1 hour')
      from public.training_block b where b.owner_id = pg_temp.w('m') and b.kind = 'ends'))))),
   '{training_read_only}'::text[], 'the member cannot edit a copied block');
 select is(pg_temp.reasons(pg_temp.push('m', jsonb_build_object('sessions', jsonb_build_array(
   (select to_jsonb(s) - 'owner_id' || jsonb_build_object('stats_hidden', true, 'place', 'чужое',
-          'client_updated_at', '2026-12-22T05:00:00Z')
+          'client_updated_at', now() + interval '1 hour')
      from public.training_session s where s.owner_id = pg_temp.w('m')))))),
   '{}'::text[], 'stats_hidden is accepted');
 select is((select stats_hidden::text || ':' || place from public.training_session
@@ -155,7 +155,7 @@ select is(pg_temp.reasons(pg_temp.push('lead', jsonb_build_object('comps', jsonb
 select is(pg_temp.copies('m', 'training_session'), 0, 'deleting the competition deletes the copies');
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.48"'::jsonb, 'schema 4.48');
+  '"4.49"'::jsonb, 'schema 4.50');
 
 select * from finish();
 rollback;

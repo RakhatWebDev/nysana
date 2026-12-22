@@ -75,6 +75,11 @@ abstract interface class TrainingStore {
 /// Общая логика [TrainingStore.writeLocal] и [TrainingStore.settle] для
 /// реализаций: что записать, когда на телефоне правят [next], а лежит
 /// [current].
+///
+/// Правка всегда новее того, что она правит: часы телефона могли спешить,
+/// когда писалась [current] (или её писал другой телефон), и потом стать
+/// правильными. Без этого сервер счёл бы правку устаревшей
+/// (`training_stamp`) и молча её отбросил.
 TrainingRow localEdit(TrainingRow? current, TrainingRow next) {
   var data = next.data;
   if (current != null &&
@@ -82,6 +87,15 @@ TrainingRow localEdit(TrainingRow? current, TrainingRow next) {
       current.table.stickyDelete &&
       !next.deleted) {
     data = {...data, 'deleted_at': current.data['deleted_at']};
+  }
+  if (current != null &&
+      !next.clientUpdatedAt.isAfter(current.clientUpdatedAt)) {
+    data = {
+      ...data,
+      'client_updated_at': current.clientUpdatedAt
+          .add(const Duration(milliseconds: 1))
+          .toIso8601String(),
+    };
   }
   return TrainingRow(table: next.table, data: data, dirty: true);
 }
