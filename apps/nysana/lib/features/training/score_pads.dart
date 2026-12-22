@@ -35,6 +35,11 @@ const _doubleTapGap = Duration(milliseconds: 400);
 /// the sheet below) can already be under the finger.
 DateTime? _lastEndAt;
 
+/// Each widget test has its own clock: an end of the previous one is not a
+/// recent tap.
+@visibleForTesting
+void resetDoubleTapGuard() => _lastEndAt = null;
+
 bool _isDoubleTap() {
   final last = _lastEndAt;
   if (last == null) return false;

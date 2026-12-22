@@ -7,6 +7,7 @@ import 'package:nysana/app/app.dart';
 import 'package:nysana/app/router.dart';
 import 'package:nysana/features/training/coach/coach_providers.dart';
 import 'package:nysana/features/training/club/club_providers.dart';
+import 'package:nysana/features/training/score_pads.dart';
 import 'package:nysana/features/training/training_providers.dart';
 import 'package:nysana/shared/config.dart';
 import 'package:nysana/shared/open_round.dart';
@@ -76,6 +77,7 @@ Future<AppHarness> pumpApp(
   Duration? Function(int retryCount, Object error)? retry,
   List<Override> overrides = const [],
 }) async {
+  resetDoubleTapGuard();
   if (relaunch) {
     await tester.pumpWidget(const SizedBox.shrink());
     SharedPreferences.resetStatic();
