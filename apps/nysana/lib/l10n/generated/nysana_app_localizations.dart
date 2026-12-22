@@ -1855,6 +1855,24 @@ abstract class NysanaAppLocalizations {
   /// **'Could not save — try again'**
   String get trainingSaveError;
 
+  /// Everything of the diary is on the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get trainingSyncSent;
+
+  /// The diary change is on the phone and being sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on the phone, sending'**
+  String get trainingSyncSaved;
+
+  /// The diary change is on the phone, no connection now.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on the phone, it will go when there is a connection'**
+  String get trainingSyncSavedOffline;
+
   /// Diary changes waiting for the network.
   ///
   /// In en, this message translates to:

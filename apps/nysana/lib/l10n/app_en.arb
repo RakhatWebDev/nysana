@@ -1028,6 +1028,18 @@
   "@trainingSaveError": {
     "description": "Snackbar when a write to the phone fails."
   },
+  "trainingSyncSent": "Sent",
+  "@trainingSyncSent": {
+    "description": "Everything of the diary is on the server."
+  },
+  "trainingSyncSaved": "Saved on the phone, sending",
+  "@trainingSyncSaved": {
+    "description": "The diary change is on the phone and being sent."
+  },
+  "trainingSyncSavedOffline": "Saved on the phone, it will go when there is a connection",
+  "@trainingSyncSavedOffline": {
+    "description": "The diary change is on the phone, no connection now."
+  },
   "trainingSyncPending": "Not sent yet — it will go when there is a connection",
   "@trainingSyncPending": {
     "description": "Diary changes waiting for the network."

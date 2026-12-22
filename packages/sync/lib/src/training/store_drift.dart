@@ -160,6 +160,15 @@ final class DriftTrainingStore implements TrainingStore {
   });
 
   @override
+  Future<void> clearRejected(String ownerId) => _tx(
+    (tx) => tx.runUpdate(
+      'update training_row set rejected = null '
+      'where owner_id = ? and rejected is not null',
+      [ownerId],
+    ),
+  );
+
+  @override
   Future<void> applyRemote(
     String ownerId,
     List<TrainingRow> remote,

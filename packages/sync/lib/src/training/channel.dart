@@ -96,10 +96,11 @@ final class TrainingChannel {
   }
 
   /// Отправка и получение. Не бросает: сбои — в отчёте и в задержке
-  /// следующей попытки.
-  Future<TrainingSyncReport> sync() async {
+  /// следующей попытки. [now] — не ждать этой задержки (человек вернулся в
+  /// приложение или нажал «Повторить»).
+  Future<TrainingSyncReport> sync({bool now = false}) async {
     final report = TrainingSyncReport();
-    final wait = _notBefore;
+    final wait = now ? null : _notBefore;
     if (wait != null && _clock.now().isBefore(wait)) {
       report.offline = true;
       return report;

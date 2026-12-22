@@ -20,6 +20,7 @@ import 'match_sheet.dart';
 import 'mood_scale.dart';
 import 'reset_strip.dart';
 import 'score_pads.dart';
+import 'sync_line.dart';
 import 'target_marks.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
@@ -252,6 +253,7 @@ class _SessionViewState extends ConsumerState<_SessionView> {
         controller: _scroll,
         padding: const EdgeInsets.all(NysanaSpacing.lg),
         children: [
+          if (!active) const TrainingSyncLine(always: true),
           if (session.readOnly) ...[
             _CopyCard(session: session),
             const SizedBox(height: NysanaSpacing.md),
@@ -305,27 +307,33 @@ class _SessionViewState extends ConsumerState<_SessionView> {
                   NysanaSpacing.lg,
                   NysanaSpacing.md,
                 ),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: NysanaButton(
-                        key: const ValueKey('training-new-block'),
-                        label: view.blocks.isEmpty
-                            ? l10n.trainingNewBlock
-                            : l10n.trainingChangeDistance,
-                        variant: NysanaButtonVariant.secondary,
-                        onPressed: _newBlock,
-                      ),
-                    ),
-                    const SizedBox(width: NysanaSpacing.md),
-                    Expanded(
-                      flex: 2,
-                      child: NysanaButton(
-                        key: const ValueKey('training-finish'),
-                        label: l10n.trainingFinish,
-                        onPressed: _finish,
-                      ),
+                    const TrainingSyncLine(always: true),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: NysanaButton(
+                            key: const ValueKey('training-new-block'),
+                            label: view.blocks.isEmpty
+                                ? l10n.trainingNewBlock
+                                : l10n.trainingChangeDistance,
+                            variant: NysanaButtonVariant.secondary,
+                            onPressed: _newBlock,
+                          ),
+                        ),
+                        const SizedBox(width: NysanaSpacing.md),
+                        Expanded(
+                          flex: 2,
+                          child: NysanaButton(
+                            key: const ValueKey('training-finish'),
+                            label: l10n.trainingFinish,
+                            onPressed: _finish,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -746,6 +754,7 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                   key: ValueKey('zones-${b.id}-$next'),
                   arrows: b.arrowsPerEnd,
                   zones: b.zones,
+                  draftKey: b.id,
                   onDone: (scores) => _addEnd(scores: scores),
                 )
               else

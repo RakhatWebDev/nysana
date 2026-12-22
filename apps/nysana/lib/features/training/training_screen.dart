@@ -14,6 +14,7 @@ import 'block_sheet.dart';
 import 'match_sheet.dart';
 import 'mood_scale.dart';
 import 'coach/coach_screens.dart';
+import 'sync_line.dart';
 import 'training_providers.dart';
 import 'training_text.dart';
 
@@ -190,7 +191,7 @@ class _DiaryState extends ConsumerState<_Diary> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SyncLine(),
+                const TrainingSyncLine(),
                 _ProgressHero(onStart: () => _start(context, ref)),
                 const SizedBox(height: NysanaSpacing.md),
                 const CoachTasksEntry(),
@@ -610,47 +611,3 @@ class _Tile extends StatelessWidget {
 }
 
 /// «Не отправлено: N» while something waits for the network.
-class _SyncLine extends ConsumerWidget {
-  const _SyncLine();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = NysanaAppLocalizations.of(context);
-    final s = ref.watch(trainingSyncStateProvider).value;
-    if (s == null || s.pending == 0) return const SizedBox.shrink();
-    final text = s.needsLogin
-        ? l10n.trainingSyncLogin
-        : s.rejected > 0
-        ? l10n.trainingSyncRejected
-        : l10n.trainingSyncPending;
-    final colors = NysanaColors.of(context);
-    final c = s.rejected > 0 || s.needsLogin ? colors.error : colors.warning;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
-      child: DecoratedBox(
-        key: const ValueKey('training-sync'),
-        decoration: BoxDecoration(
-          color: c.container,
-          borderRadius: BorderRadius.circular(NysanaRadii.md),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(NysanaSpacing.md),
-          child: Row(
-            children: [
-              Icon(Icons.cloud_upload_outlined, color: c.onContainer),
-              const SizedBox(width: NysanaSpacing.md),
-              Expanded(
-                child: Text(
-                  text,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: c.onContainer),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

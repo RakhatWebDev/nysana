@@ -474,7 +474,9 @@ final class TrainingSyncState {
     this.offline = false,
     this.needsLogin = false,
     this.rejected = 0,
+    this.photos = 0,
     this.syncing = false,
+    this.known = false,
   });
 
   /// Правок, ещё не принятых сервером.
@@ -486,7 +488,16 @@ final class TrainingSyncState {
 
   /// Правок, которые сервер отклонил.
   final int rejected;
+
+  /// Снимков мишени, ещё не ушедших на сервер.
+  final int photos;
   final bool syncing;
+
+  /// Телефон уже посчитал неотправленное (до первого подсчёта — нет).
+  final bool known;
+
+  /// Всё с этого телефона есть на сервере.
+  bool get allSent => known && pending == 0 && photos == 0;
 }
 
 /// Дневник тренировок одного владельца для экранов (T15): читает строки
@@ -1485,7 +1496,9 @@ final class TrainingDiary {
         offline: offline ?? _syncState.offline,
         needsLogin: needsLogin ?? _syncState.needsLogin,
         rejected: rejected,
+        photos: _photos == null ? 0 : await pendingPhotos(),
         syncing: _syncing,
+        known: true,
       ),
     );
   }
@@ -1496,15 +1509,24 @@ final class TrainingDiary {
     _sync.add(s);
   }
 
-  /// Отправить и получить сейчас. Не бросает.
-  Future<TrainingSyncReport?> sync() async {
+  /// «Повторить»: строки, которые сервер отклонил, уходят ещё раз.
+  Future<void> retryRejected() async {
+    if (_closed) return;
+    await _store.clearRejected(ownerId);
+    // Идёт другая отправка — она сама запланирует следующую.
+    await sync(now: true);
+  }
+
+  /// Отправить и получить сейчас. Не бросает. [now] — не ждать задержки
+  /// после прошлой неудачи.
+  Future<TrainingSyncReport?> sync({bool now = false}) async {
     if (_closed || _syncing) return null;
     _syncing = true;
     _timer?.cancel();
     await _refreshState();
     final TrainingSyncReport report;
     try {
-      report = await _channel.sync();
+      report = await _channel.sync(now: now);
     } finally {
       _syncing = false;
     }
@@ -1518,6 +1540,13 @@ final class TrainingDiary {
     if (autoSync && !photosDone && !report.offline && !report.needsLogin) {
       // Снимки не ушли, хотя строки ушли: ещё раз через 30 с.
       _schedule(const Duration(seconds: 30));
+    }
+    if (autoSync &&
+        !report.offline &&
+        !report.needsLogin &&
+        _syncState.pending > _syncState.rejected) {
+      // Правка сделана, пока шла отправка: иначе ждала бы следующей правки.
+      _schedule(syncDelay);
     }
     if (autoSync &&
         report.offline &&

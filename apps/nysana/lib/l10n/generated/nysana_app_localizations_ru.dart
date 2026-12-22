@@ -965,6 +965,16 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get trainingSaveError => 'Не удалось сохранить — попробуйте ещё раз';
 
   @override
+  String get trainingSyncSent => 'Отправлено';
+
+  @override
+  String get trainingSyncSaved => 'Сохранено на телефоне, отправляем';
+
+  @override
+  String get trainingSyncSavedOffline =>
+      'Сохранено на телефоне, уйдёт, когда появится связь';
+
+  @override
   String get trainingSyncPending =>
       'Ещё не отправлено — уйдёт, когда появится связь';
 

@@ -962,6 +962,16 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get trainingSaveError => 'Сақталмады — қайта көріңіз';
 
   @override
+  String get trainingSyncSent => 'Жіберілді';
+
+  @override
+  String get trainingSyncSaved => 'Телефонда сақталды, жіберіліп жатыр';
+
+  @override
+  String get trainingSyncSavedOffline =>
+      'Телефонда сақталды, байланыс болғанда кетеді';
+
+  @override
   String get trainingSyncPending =>
       'Әлі жіберілмеді — байланыс болғанда кетеді';
 

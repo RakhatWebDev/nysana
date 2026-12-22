@@ -254,6 +254,7 @@ class _CompScreenState extends ConsumerState<CompScreen> {
         zones: v.scoring == Scoring.zones ? v.target?.zones : null,
         hits: e.ends[_end]?.hits,
         scores: e.ends[_end]?.scores,
+        draftKey: 'comp/${e.id}/$_end',
       ),
     );
     if (result == null) return;
@@ -439,6 +440,7 @@ class _PadSheet extends StatelessWidget {
     this.zones,
     this.hits,
     this.scores,
+    this.draftKey,
   });
 
   final String title;
@@ -446,6 +448,9 @@ class _PadSheet extends StatelessWidget {
   final List<int>? zones;
   final int? hits;
   final List<int>? scores;
+
+  /// Keeps the arrows of an unfinished end; not used when correcting one.
+  final String? draftKey;
 
   @override
   Widget build(BuildContext context) {
@@ -465,6 +470,7 @@ class _PadSheet extends StatelessWidget {
                 arrows: arrows,
                 zones: z,
                 initial: scores,
+                draftKey: scores == null ? draftKey : null,
                 onDone: (s) =>
                     Navigator.of(context).pop((hits: null, scores: s)),
               )
@@ -612,6 +618,9 @@ class _MatchSheet extends ConsumerWidget {
           title: '$name · ${l10n.trainingEndNumber(endNo)}',
           arrows: v.arrows,
           zones: zones,
+          draftKey: (side == 'a' ? a : b).length >= endNo
+              ? null
+              : 'match/$compId/$round/$slot/$side/$endNo',
         ),
       );
       if (r == null) return;

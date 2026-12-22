@@ -1,8 +1,10 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
+import 'zones_draft.dart';
 
 /// Score entry pads shared by trainings, matches and club competitions.
 /// Lays [count] equal buttons out in rows that fill the width: one row up
@@ -94,13 +96,14 @@ class HitsPad extends StatelessWidget {
 /// The zones of the target («М 1 2», «М 1 2 3 4 5»; old blocks 10…1 М):
 /// a score per arrow, the end is recorded by itself when every arrow has a
 /// score. Shows which arrow is next and the running total.
-class ZonesPad extends StatefulWidget {
+class ZonesPad extends ConsumerStatefulWidget {
   const ZonesPad({
     super.key,
     required this.arrows,
     required this.zones,
     required this.onDone,
     this.initial,
+    this.draftKey,
   });
 
   final int arrows;
@@ -110,13 +113,31 @@ class ZonesPad extends StatefulWidget {
   final List<int>? initial;
   final ValueChanged<List<int>> onDone;
 
+  /// Keeps an unfinished end under this key ([ZonesDrafts]); null — not
+  /// kept (correcting an end starts empty).
+  final String? draftKey;
+
   @override
-  State<ZonesPad> createState() => _ZonesPadState();
+  ConsumerState<ZonesPad> createState() => _ZonesPadState();
 }
 
-class _ZonesPadState extends State<ZonesPad> {
+class _ZonesPadState extends ConsumerState<ZonesPad> {
   // Correcting an end starts empty: the old scores are shown above.
-  final _scores = <int>[];
+  late final List<int> _scores = switch (widget.draftKey) {
+    null => [],
+    final key => _drafts.read(key, arrows: widget.arrows, zones: widget.zones),
+  };
+
+  ZonesDrafts get _drafts => ref.read(zonesDraftsProvider);
+
+  void _keep() {
+    if (widget.draftKey case final key?) _drafts.write(key, _scores);
+  }
+
+  void _undo() {
+    setState(_scores.removeLast);
+    _keep();
+  }
 
   void _tap(int s) {
     if (_scores.length >= widget.arrows) return;
@@ -126,7 +147,10 @@ class _ZonesPadState extends State<ZonesPad> {
       final done = List<int>.of(_scores);
       setState(_scores.clear);
       _lastEndAt = clock.now();
+      _keep();
       widget.onDone(done);
+    } else {
+      _keep();
     }
   }
 
@@ -190,9 +214,7 @@ class _ZonesPadState extends State<ZonesPad> {
             ),
             IconButton(
               tooltip: l10n.trainingUndoArrow,
-              onPressed: _scores.isEmpty
-                  ? null
-                  : () => setState(_scores.removeLast),
+              onPressed: _scores.isEmpty ? null : _undo,
               icon: const Icon(Icons.backspace_outlined),
             ),
           ],
