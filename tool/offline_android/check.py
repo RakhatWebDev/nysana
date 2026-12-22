@@ -128,7 +128,7 @@ def test_archer():
     person = {
         "p_names": names,
         "p_birth_date": "1990-01-01",
-        "p_sex": "M",
+        "p_sex": "m",
         "p_country": "KZ",
     }
     post("/rest/v1/rpc/register_self", person, anon, token)
