@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../tokens.dart';
+import 'nysana_glass.dart';
 
 /// One tab of a [NysanaBottomBar].
 @immutable
@@ -23,8 +26,13 @@ class NysanaBottomBarItem {
   final String label;
 }
 
-/// The app's bottom navigation (Material 3 navigation bar). The app passes
-/// its tabs as [items] and keeps [currentIndex] in its router.
+/// The app's bottom navigation: a Material 3 navigation bar in a floating
+/// capsule of [NysanaGlass] (solid when glass is off). The app passes its
+/// tabs as [items] and keeps [currentIndex] in its router.
+///
+/// Put it in `Scaffold.bottomNavigationBar` with `extendBody: true` so the
+/// page scrolls under the glass; the scaffold then reports the bar's
+/// height as the body's bottom padding.
 class NysanaBottomBar extends StatelessWidget {
   /// Needs two or more [items] and a [currentIndex] within them (checked in
   /// debug builds when the bar is built).
@@ -46,7 +54,12 @@ class NysanaBottomBar extends StatelessWidget {
       currentIndex >= 0 && currentIndex < items.length,
       'currentIndex $currentIndex is outside 0..${items.length - 1}',
     );
-    return NavigationBar(
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    const margin = NysanaSizes.glassBarMargin;
+    final bar = NavigationBar(
+      height: NysanaSizes.glassBarHeight,
+      backgroundColor: const Color(0x00000000),
+      surfaceTintColor: const Color(0x00000000),
       selectedIndex: currentIndex,
       // The round button already marks a prominent tab: no pill under it.
       indicatorColor: items[currentIndex].prominent
@@ -63,6 +76,23 @@ class NysanaBottomBar extends StatelessWidget {
             label: item.label,
           ),
       ],
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        margin,
+        0,
+        margin,
+        math.max(safeBottom, NysanaSizes.glassBarGap),
+      ),
+      child: NysanaGlass(
+        borderRadius: BorderRadius.circular(NysanaSizes.glassBarHeight / 2),
+        // The capsule already keeps clear of the system inset.
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: bar,
+        ),
+      ),
     );
   }
 }

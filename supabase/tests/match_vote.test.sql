@@ -113,7 +113,7 @@ select is(pg_temp.call(tests.val('v1')::uuid,
   'predictors: the right guess scores 2, aliases only');
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.47"'::jsonb, 'schema 4.47');
+  '"4.48"'::jsonb, 'schema 4.48');
 
 select * from finish();
 rollback;

@@ -88,8 +88,10 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
       ],
     ),
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          ShellScaffold(navigationShell: navigationShell),
+      builder: (context, state, navigationShell) => ShellScaffold(
+        navigationShell: navigationShell,
+        location: state.uri.path,
+      ),
       branches: [
         StatefulShellBranch(
           routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
