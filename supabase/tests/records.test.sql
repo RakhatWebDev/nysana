@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(28);
+select plan(31);
 
 -- Рекорды (20270101000100): страна — квалификация больших турниров, клуб —
 -- доски и соревнования клуба; всё на лету.
@@ -81,6 +81,26 @@ select is((select r -> 'total' from jsonb_array_elements(public.public_country_r
 select is((select jsonb_array_length(r -> 'holders')
            from jsonb_array_elements(public.public_country_records() -> 'records') r), 1,
   'the breaker holds it alone');
+reset role;
+
+-- Другая дистанция: исключённый результат не рекорд, только этот пол и
+-- только эта категория.
+insert into nysana_private.record_exclusion (tournament_id, category_key, sex, reason)
+values (tests.wid('t', 'b'), 'qalqan', 'f', 'test'), (tests.wid('t', 'b'), 'puta', 'm', 'test');
+set local role anon;
+select is((select r -> 'total' from jsonb_array_elements(public.public_country_records() -> 'records') r),
+  '60'::jsonb, 'another sex or category does not exclude');
+reset role;
+insert into nysana_private.record_exclusion (tournament_id, category_key, sex, reason)
+values (tests.wid('t', 'b'), 'qalqan', 'm', 'test');
+set local role anon;
+select is((select r -> 'total' from jsonb_array_elements(public.public_country_records() -> 'records') r),
+  '59'::jsonb, 'an excluded result is no record');
+select is((select count(*)::int from public.public_tournament_record_holders(tests.wid('t', 'b'))
+           where total = 60), 0, 'and gives no badge');
+reset role;
+delete from nysana_private.record_exclusion;
+set local role anon;
 select is((select jsonb_agg(h -> 'kind' order by ord)
            from jsonb_array_elements(public.public_country_records() -> 'records') r,
                 jsonb_array_elements(r -> 'history') with ordinality h (h, ord)),
