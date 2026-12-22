@@ -179,6 +179,8 @@ def equal(what, got, expected):
 
 def scenario():
     test_archer()
+    # The system's question about notifications would cover the pad.
+    shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
     open_app()
     tap_text("Тренировки")
     shot("guest")
