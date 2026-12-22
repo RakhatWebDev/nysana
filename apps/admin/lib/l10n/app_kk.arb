@@ -441,7 +441,7 @@
   "orNext": "Келесі апта",
   "orEmpty": "Бұл аптада әрекет жоқ",
   "orCounted": "Есепте",
-  "orReason": "{code, select, not_finished{Тақта аяқталмаған} not_full{5 серияның бәрі емес} few_witnesses{Үштен аз куә} excluded{Оператор алып тастады} no_sex{Жынысы көрсетілмеген} later_attempt{Аптаның бірінші әрекеті емес} other{Есепке кірмейді}}",
+  "orReason": "{code, select, not_finished{Тақта аяқталмаған} not_full{5 серияның бәрі емес} few_witnesses{Үштен аз куә} excluded{Оператор алып тастады} no_sex{Жынысы көрсетілмеген} later_attempt{Аптаның бірінші әрекеті емес} disowned{«Бұл мен емес» деді} other{Есепке кірмейді}}",
   "orSex": "{sex, select, m{ер} f{әйел} other{жынысы жоқ}}",
   "orHits": "25-тен {hits}",
   "orExclude": "Алып тастау",

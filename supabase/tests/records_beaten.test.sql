@@ -78,7 +78,8 @@ reset role;
 -- Клуб: Жамбы 30 м 5×5. m — 22 позавчера; lead повторяет 22 вчера (не
 -- «побит»), потом выбивает 23 час назад.
 do $$
-declare v_club uuid := gen_random_uuid(); v_lead uuid; v_m uuid; v_x uuid; v_c uuid;
+declare v_w uuid; v_w1 uuid; v_w2 uuid;
+        v_club uuid := gen_random_uuid(); v_lead uuid; v_m uuid; v_x uuid; v_c uuid;
         v_total int; v_at timestamptz; v_who uuid; i int;
 begin
   v_lead := tests.new_user('lead');
@@ -91,6 +92,12 @@ begin
     values (v_club, 'Жебе', 'Алматы', 'TEST57', v_lead);
   insert into public.club_member (club_id, user_id, roles, status) values
     (v_club, v_lead, '{head,leader}', 'active'), (v_club, v_m, '{}', 'active');
+  -- Свидетели: рекорд клуба требует трёх полных раундов.
+  v_w1 := tests.new_user('w1');
+  v_w2 := tests.new_user('w2');
+  update public.person set sex = 'm' where id in (tests.person_of(v_w1), tests.person_of(v_w2));
+  insert into public.club_member (club_id, user_id, status) values
+    (v_club, v_w1, 'active'), (v_club, v_w2, 'active');
   for v_who, v_total, v_at in
     values (v_m, 22, now() - interval '2 days'), (v_lead, 22, now() - interval '1 day'),
            (v_lead, 23, now() - interval '1 hour')
@@ -107,6 +114,14 @@ begin
         client_updated_at)
       values (gen_random_uuid(), v_lead, v_x, 1, i, 5,
               case when i <= v_total - 20 then 5 else 4 end, now());
+    end loop;
+    for v_w in select unnest(array[v_w1, v_w2]) loop
+      v_x := gen_random_uuid();
+      insert into public.training_comp_entry (id, owner_id, comp_id, member_user_id, display_name,
+        guest, client_updated_at) values (v_x, v_lead, v_c, v_w, 'W', false, now());
+      insert into public.training_comp_end (id, owner_id, entry_id, round_no, end_no, arrows, hits,
+        client_updated_at)
+      select gen_random_uuid(), v_lead, v_x, 1, k, 5, 1, now() from generate_series(1, 5) k;
     end loop;
   end loop;
 end $$;

@@ -3031,7 +3031,7 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get openRoundRules =>
-      'Әр апта барлық клубтар ортақ тақтада бір раунд атады. Аптаның бірінші әрекеті есептеледі, егер тақтада толық сериялары бар кемінде үш клуб мүшесі болса.';
+      'Әр апта барлық клубтар ортақ тақтада бір раунд атады. Аптаның бірінші әрекеті есептеледі, егер тақтада толық сериялары бар кемінде үш клуб мүшесі болса. Жойылған тақта да әрекет болып саналады.';
 
   @override
   String get openRoundSetupHint =>
@@ -3215,7 +3215,7 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get clubRecordsEmpty =>
-      'Клуб рекордтары әзірге жоқ. Олар стандартты раундтағы аяқталған тақтадан немесе жарыстан кейін пайда болады (Жамбы 30 м-де 5×5, Қалқан 50 м-де 7×9…).';
+      'Клуб рекордтары әзірге жоқ. Олар стандартты раундтағы аяқталған тақтадан немесе жарыстан кейін пайда болады (Жамбы 30 м-де 5×5, Қалқан 50 м-де 7×9…). Толық раундты кемінде үш клуб мүшесі атуы керек.';
 
   @override
   String get clubRecordHolder => 'Клуб рекордсмені';
@@ -3298,4 +3298,22 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
 
   @override
   String get trainingThisMonth => 'осы айда';
+
+  @override
+  String clubRemovedTitle(int n) {
+    return 'Қабылданбағандар мен шығарылғандар: $n';
+  }
+
+  @override
+  String get clubRestore => 'Қайтару';
+
+  @override
+  String get trainingDisown => 'Бұл мен емес';
+
+  @override
+  String get trainingDisownHint =>
+      'Мұны ортақ тақтаға басқа адам жазған. Егер сіз атпаған болсаңыз, жаттығу күнделігіңізден кетеді, ашық тур мен клуб рекордтарына есептелмейді. Кері қайтарылмайды.';
+
+  @override
+  String get trainingDisowned => 'Күнделігіңізден алынды';
 }

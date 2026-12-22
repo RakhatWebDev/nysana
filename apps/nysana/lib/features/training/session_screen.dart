@@ -4,12 +4,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nysana_club/nysana_club.dart' show ClubError;
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
 import '../../l10n/generated/nysana_app_localizations.dart';
 import '../../shared/pilot.dart';
 import 'block_sheet.dart';
+import 'club/club_providers.dart';
 import 'end_photo.dart';
 import 'end_timer_screen.dart';
 import 'finish_sheet.dart';
@@ -385,6 +387,50 @@ class _CopyCard extends ConsumerWidget {
 
   final TrainingSessionInfo session;
 
+  /// «Это не я»: asks once, then the server takes the copy away.
+  Future<void> _disown(BuildContext context, WidgetRef ref, String comp) async {
+    final l10n = NysanaAppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final sure = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            NysanaSpacing.lg,
+            0,
+            NysanaSpacing.lg,
+            NysanaSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.trainingDisownHint),
+              const SizedBox(height: NysanaSpacing.md),
+              NysanaButton(
+                key: const ValueKey('training-disown-ok'),
+                label: l10n.trainingDisown,
+                onPressed: () => Navigator.of(sheet).pop(true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (sure != true) return;
+    try {
+      final diary = await ref.read(trainingDiaryProvider.future);
+      await ref.read(clubRepositoryProvider).disownBoard(comp);
+      await diary?.sync();
+      router.go('/training');
+      messenger.showSnackBar(SnackBar(content: Text(l10n.trainingDisowned)));
+    } on ClubError {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.clubError)));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = NysanaAppLocalizations.of(context);
@@ -424,6 +470,16 @@ class _CopyCard extends ConsumerWidget {
             onChanged: (v) =>
                 _write(context, ref, (d) => d.setStatsHidden(session.id, v)),
           ),
+          if (session.originCompId case final comp?
+              when session.fromBoard &&
+                  ref.watch(ownBoardProvider(comp)).value == false)
+            NysanaButton(
+              key: const ValueKey('training-disown'),
+              label: l10n.trainingDisown,
+              icon: Icons.person_off_outlined,
+              variant: NysanaButtonVariant.text,
+              onPressed: () => _disown(context, ref, comp),
+            ),
         ],
       ),
     );

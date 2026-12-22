@@ -3880,7 +3880,7 @@
   "@openRoundFormat": {
     "description": "The standard open round"
   },
-  "openRoundRules": "Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board.",
+  "openRoundRules": "Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board. A deleted board is still an attempt.",
   "@openRoundRules": {
     "description": "Rules"
   },
@@ -4114,7 +4114,7 @@
   "@clubRecordsTitle": {
     "description": "Records: club and personal records."
   },
-  "clubRecordsEmpty": "No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…).",
+  "clubRecordsEmpty": "No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…) where at least three members shot the full round.",
   "@clubRecordsEmpty": {
     "description": "Records: club and personal records."
   },
@@ -4195,5 +4195,26 @@
   "trainingThisMonth": "this month",
   "@trainingThisMonth": {
     "description": "Training tab progress card: under the month's arrow count."
+  },
+  "clubRemovedTitle": "Declined and removed: {n}",
+  "@clubRemovedTitle": {
+    "description": "Declined and removed: {n}",
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "clubRestore": "Bring back",
+  "@clubRestore": {
+    "description": "Bring back"
+  },
+  "trainingDisown": "This is not me",
+  "@trainingDisown": {
+    "description": "This is not me"
+  },
+  "trainingDisownHint": "Someone else recorded this on a shared board. If you did not shoot, the training leaves your diary and counts neither in the open round nor in club records. This cannot be undone.",
+  "@trainingDisownHint": {
+    "description": "Someone else recorded this on a shared board. If you did not shoot, the training leaves your diary and counts neither in the open round nor in club records. This cannot be undone."
+  },
+  "trainingDisowned": "Removed from your diary",
+  "@trainingDisowned": {
+    "description": "Removed from your diary"
   }
 }

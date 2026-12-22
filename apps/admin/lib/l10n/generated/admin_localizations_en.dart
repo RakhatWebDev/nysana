@@ -1579,6 +1579,7 @@ class AdminLocalizationsEn extends AdminLocalizations {
       'excluded': 'Removed by the operator',
       'no_sex': 'Sex not set',
       'later_attempt': 'Not the first attempt of the week',
+      'disowned': 'Said it was not them',
       'other': 'Not counted',
     });
     return '$_temp0';

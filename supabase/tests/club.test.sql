@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(24);
+select plan(33);
 
 -- Клуб (20261219000100): создание, вступление по коду с одобрением, роли,
 -- выход, состав. Всё через функции; таблицы закрыты.
@@ -95,6 +95,38 @@ select is((pg_temp.as_user('b', format($$select display_name, name_hidden from p
              pg_temp.club(), pg_temp.w('head')))),
   '{"display_name": null, "name_hidden": true}'::jsonb, 'a hidden name is not given out');
 
+
+-- Отклонённого возвращает руководитель.
+select is(pg_temp.err('c', format($$select * from public.club_removed(%L)$$, pg_temp.club())),
+  'club_not_head', 'only the head sees the removed');
+select is((pg_temp.as_user('b', format($$select user_id::text as u from public.club_removed(%L)$$, pg_temp.club())) ->> 'u'),
+  pg_temp.w('c')::text, 'the head sees the declined person');
+select is(pg_temp.err('head', format($$select public.club_restore(%L, %L)$$, pg_temp.club(), pg_temp.w('c'))),
+  'club_not_head', 'only the head brings back');
+select is(pg_temp.err('b', format($$select public.club_restore(%L, %L)$$, pg_temp.club(), pg_temp.w('c'))),
+  null, 'the head brings the person back');
+select is((select status from public.club_member where club_id = pg_temp.club() and user_id = pg_temp.w('c')),
+  'active', 'the person is a member again');
+
+-- Код приглашения таблица не отдаёт.
+select is(pg_temp.err('c', 'select join_code from public.club') like '%permission denied%', true,
+  'the join code is not readable from the table');
+
+-- Метка доски, которой нет, прав ведущего не даёт.
+select is((pg_temp.as_user('c', format($$select public.training_push(jsonb_build_object('comps',
+    jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'club_id', %L::uuid, 'kind', 'comp',
+      'origin_board_id', gen_random_uuid(), 'discipline_key', 'jamby', 'distance_m', 30, 'ends', 5,
+      'arrows', 5, 'scoring', 'hits', 'bracket_size', 4, 'started_at', now(),
+      'client_updated_at', now())))) -> 'rejected' -> 0 ->> 'reason' as r$$, pg_temp.club())) ->> 'r'),
+  'club_not_leader', 'a competition from a board needs a real board');
+
+-- Строка руководителя исчезла: руководит ведущий.
+delete from public.club_member where club_id = pg_temp.club() and user_id = pg_temp.w('b');
+select is((select user_id from public.club_member where club_id = pg_temp.club() and 'head' = any (roles)),
+  pg_temp.w('head'), 'the leader takes over');
+delete from public.club_member where club_id = pg_temp.club() and user_id = pg_temp.w('head');
+select is((select user_id from public.club_member where club_id = pg_temp.club() and 'head' = any (roles)),
+  pg_temp.w('c'), 'then the oldest member');
 
 select * from finish();
 rollback;

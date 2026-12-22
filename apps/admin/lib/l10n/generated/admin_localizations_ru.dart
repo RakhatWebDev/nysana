@@ -1571,6 +1571,7 @@ class AdminLocalizationsRu extends AdminLocalizations {
       'excluded': 'Снят оператором',
       'no_sex': 'Не указан пол',
       'later_attempt': 'Не первая попытка недели',
+      'disowned': 'Сказал «Это не я»',
       'other': 'Не в зачёте',
     });
     return '$_temp0';

@@ -88,6 +88,35 @@ void main() {
     expect(find.textContaining('Ведущий'), findsNWidgets(2));
   });
 
+  testWidgets('the head brings back a declined person', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final club = FakeClubRepository();
+    final id = club.seed(
+      name: 'Жебе',
+      members: {
+        'u1': ('Я', {ClubRole.head, ClubRole.leader}, MemberStatus.active),
+        'u2': ('Дана', <ClubRole>{}, MemberStatus.pending),
+      },
+    );
+    await pumpApp(
+      tester,
+      id: _withId(),
+      club: club,
+      location: '/training/club/$id',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('club-removed')), findsNothing);
+    await _tapKey(tester, 'club-decline-u2');
+    expect(find.text('Отклонённые и исключённые: 1'), findsOneWidget);
+    await _tapKey(tester, 'club-removed');
+    await _tapKey(tester, 'club-restore-u2');
+    expect(club.calls, ['decide(u2, false)', 'restore(u2)']);
+    expect(find.byKey(const ValueKey('club-removed')), findsNothing);
+    expect(find.byKey(const ValueKey('club-member-u2')), findsOneWidget);
+  });
+
   testWidgets('a plain member sees no invite and no requests, and can leave', (
     tester,
   ) async {

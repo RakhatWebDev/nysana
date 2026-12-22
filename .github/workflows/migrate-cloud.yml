@@ -7,7 +7,7 @@ name: migrate-cloud
 #   1. db.yml (pgTAP + integration tests) is green on the main commit;
 #   2. dry run: list the migrations the cloud does not have; none → done;
 #   3. backup of the cloud database (roles, schema, data), encrypted with
-#      7-Zip (AES-256) and kept as a run artifact for 90 days. The repository
+#      7-Zip (AES-256) and kept as a run artifact for 7 days. The repository
 #      is public, so the dump never leaves the runner unencrypted;
 #   4. supabase db push; then the migration list for the run summary.
 #
@@ -123,7 +123,7 @@ jobs:
         with:
           name: cloud-backup-before-${{ github.run_id }}
           path: ${{ env.BACKUP_FILE }}
-          retention-days: 90
+          retention-days: 7
           if-no-files-found: error
 
       - name: Apply migrations

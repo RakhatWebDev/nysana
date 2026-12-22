@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(35);
+select plan(46);
 
 -- Открытый тур недели и кубок областей (20261231000100): доска тура —
 -- Жамбы 30 м 5×5, засчитана первая попытка недели на завершённой доске с
@@ -238,6 +238,113 @@ select is((select r -> 'rows' -> 0 from (select pg_temp.call('lead',
     'points', 5 + case when pg_temp.same_month() then 3 else 0 end,
     'top5_avg', 19.0),
   'one point per archer per week');
+
+-- 8. Удаление не отменяет попытку. Своя неделя у каждой проверки: доски
+-- прошлых недель вставлены напрямую, минуя срок приёма.
+create function pg_temp.old_board(p_id text, p_back int, p_status text) returns void
+language plpgsql as $$
+begin
+  insert into w values (p_id, gen_random_uuid());
+  alter table public.training_comp disable trigger training_comp_open_week;
+  insert into public.training_comp (id, owner_id, club_id, kind, discipline_key, distance_m, ends,
+    arrows, rounds, scoring, status, open_week, started_at, finished_at, client_updated_at)
+  values (pg_temp.w(p_id), pg_temp.w('lead'), pg_temp.w('club'), 'board', 'jamby', 30, 5, 5, 1,
+    'hits', p_status, pg_temp.wk('W') - p_back,
+    pg_temp.at('W')::timestamptz - make_interval(days => p_back),
+    case when p_status = 'finished' then now() end, pg_temp.at('W')::timestamptz);
+  alter table public.training_comp enable trigger training_comp_open_week;
+end $$;
+create function pg_temp.old_shoot(p_id text, p_at timestamptz, p_shooters jsonb[]) returns void
+language plpgsql as $$
+declare s jsonb;
+begin
+  foreach s in array p_shooters loop
+    perform pg_temp.push('lead', jsonb_build_object('comp_entries', s -> 'entries',
+                                                    'comp_ends', s -> 'ends'));
+  end loop;
+  update public.training_comp_end d set received_at = p_at
+    from public.training_comp_entry x
+   where x.id = d.entry_id and x.comp_id = pg_temp.w(p_id);
+end $$;
+-- Удаление, как его делает приложение: серии, люди, доска.
+create function pg_temp.drop_board(p_id text) returns void language plpgsql as $$
+begin
+  update public.training_comp_end d set deleted_at = now(), client_updated_at = now()
+    from public.training_comp_entry x
+   where x.id = d.entry_id and x.comp_id = pg_temp.w(p_id) and d.deleted_at is null;
+  update public.training_comp_entry set deleted_at = now(), client_updated_at = now()
+   where comp_id = pg_temp.w(p_id);
+  update public.training_comp set deleted_at = now(), client_updated_at = now()
+   where id = pg_temp.w(p_id);
+end $$;
+create function pg_temp.res(p_back int, p_user text) returns jsonb language sql as $$
+  select to_jsonb(t) from nysana_private.open_round_results(
+      pg_temp.wk('W') - p_back, pg_temp.wk('W') - p_back) t
+   where t.user_id = pg_temp.w(p_user) order by t.attempt limit 1 $$;
+
+do $$ begin
+  perform pg_temp.old_board('q1', 70, 'qual');
+  perform pg_temp.old_shoot('q1', now() - interval '2 hours', array[
+    pg_temp.shooter('q1', 'a', 'Азамат', '{1,0,1}'), pg_temp.shooter('q1', 'b', 'Берик', '{4}')]);
+  perform pg_temp.drop_board('q1');
+  perform pg_temp.old_board('q2', 70, 'finished');
+  perform pg_temp.old_shoot('q2', now() - interval '1 hour', array[
+    pg_temp.shooter('q2', 'a', 'Азамат', '{5,5,5,5,5}'),
+    pg_temp.shooter('q2', 'b', 'Берик', '{4,4,4,4,4}'),
+    pg_temp.shooter('q2', 'lead', 'Рахат', '{4,4,4,4,4}')]);
+end $$;
+select is(pg_temp.res(70, 'a') -> 'counted', 'false'::jsonb,
+  'a deleted unfinished board is still the attempt of the week');
+select is(pg_temp.res(70, 'b') -> 'counted', 'true'::jsonb,
+  'one series on a deleted board is a slip, not an attempt');
+
+do $$ begin
+  perform pg_temp.old_board('q3', 77, 'finished');
+  perform pg_temp.old_shoot('q3', now() - interval '2 hours', array[
+    pg_temp.shooter('q3', 'a', 'Азамат', '{2,2,2,2,2}'),
+    pg_temp.shooter('q3', 'b', 'Берик', '{4,4,4,4,4}'),
+    pg_temp.shooter('q3', 'lead', 'Рахат', '{3,3,3,3,3}')]);
+  perform pg_temp.drop_board('q3');
+end $$;
+select is(pg_temp.res(77, 'b') -> 'hits', '20'::jsonb, 'a finished board deleted later still counts');
+select is(pg_temp.res(77, 'b') -> 'counted', 'true'::jsonb, 'with its witnesses');
+
+-- Порядок — по приходу на сервер: доска с более ранним началом, присланная
+-- позже, первой не становится.
+do $$ begin
+  perform pg_temp.old_board('q4', 84, 'finished');
+  perform pg_temp.old_shoot('q4', now() - interval '2 hours', array[
+    pg_temp.shooter('q4', 'a', 'Азамат', '{2,2,2,2,2}'),
+    pg_temp.shooter('q4', 'b', 'Берик', '{4,4,4,4,4}'),
+    pg_temp.shooter('q4', 'lead', 'Рахат', '{3,3,3,3,3}')]);
+  perform pg_temp.old_board('q5', 84, 'finished');
+  update public.training_comp set started_at = started_at - interval '3 hours'
+   where id = pg_temp.w('q5');
+  perform pg_temp.old_shoot('q5', now() - interval '1 hour', array[
+    pg_temp.shooter('q5', 'a', 'Азамат', '{5,5,5,5,5}'),
+    pg_temp.shooter('q5', 'b', 'Берик', '{5,5,5,5,5}'),
+    pg_temp.shooter('q5', 'lead', 'Рахат', '{5,5,5,5,5}')]);
+end $$;
+select is(pg_temp.res(84, 'a') -> 'hits', '10'::jsonb, 'an earlier start sent later is not the first');
+
+-- 9. «Это не я»: копия уходит из дневника, человек не результат, не
+-- попытка и не свидетель.
+select is((select count(*)::int from public.training_session s
+            where s.owner_id = pg_temp.w('b') and s.origin_comp_id = pg_temp.w('b1')
+              and s.deleted_at is null), 1, 'the copy is in the diary');
+select is(pg_temp.call('lead', format('public.training_board_disown(%L)::text', pg_temp.w('b1')))
+  ->> 'error', 'board_not_found', 'not on my own board');
+select is(pg_temp.call('b', format('public.training_board_disown(%L)::text', pg_temp.w('b1')))
+  ->> 'error', null, 'a member takes himself off');
+select is((select count(*)::int from public.training_session s
+            where s.owner_id = pg_temp.w('b') and s.origin_comp_id = pg_temp.w('b1')
+              and s.deleted_at is null), 0, 'the copy leaves the diary');
+select is((select r ->> 'reason' from jsonb_array_elements(
+             pg_temp.call('op', format('public.operator_open_round_week(%L)', pg_temp.wk('W'))) -> 'rows') r
+            where r ->> 'user_id' = pg_temp.w('b')::text and (r ->> 'attempt')::int = 0),
+  'disowned', 'the operator sees it');
+select is((pg_temp.row_of(pg_temp.week('a', 'W'), 'b') ->> 'hits')::int, 25,
+  'his own first board counts instead');
 
 select * from finish();
 rollback;

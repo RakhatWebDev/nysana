@@ -441,7 +441,7 @@
   "orNext": "Следующая неделя",
   "orEmpty": "На этой неделе попыток нет",
   "orCounted": "В зачёте",
-  "orReason": "{code, select, not_finished{Доска не завершена} not_full{Не все 5 серий} few_witnesses{Меньше трёх свидетелей} excluded{Снят оператором} no_sex{Не указан пол} later_attempt{Не первая попытка недели} other{Не в зачёте}}",
+  "orReason": "{code, select, not_finished{Доска не завершена} not_full{Не все 5 серий} few_witnesses{Меньше трёх свидетелей} excluded{Снят оператором} no_sex{Не указан пол} later_attempt{Не первая попытка недели} disowned{Сказал «Это не я»} other{Не в зачёте}}",
   "orSex": "{sex, select, m{муж.} f{жен.} other{пол не указан}}",
   "orHits": "{hits} из 25",
   "orExclude": "Снять",
