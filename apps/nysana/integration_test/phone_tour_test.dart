@@ -111,7 +111,7 @@ void main() {
 
       await tester.tap(tab(4));
       await run(tester, const Duration(seconds: 1));
-      await tester.tap(find.byType(FilledButton).first);
+      await tester.tap(find.text('Войти').first);
       await run(tester, const Duration(seconds: 2));
       expect(find.byType(TextField), findsWidgets);
       await shot(tester, '04-sign-in');
@@ -173,8 +173,13 @@ void main() {
     await channel.invokeMethod<void>('keepScreenOn', true);
     await channel.invokeMethod<void>('keepScreenOn', false);
 
-    // Reminders reach the phone's own list (no permission is needed to
-    // set them, only to show them).
+    // Reminders reach the phone's own list. iOS keeps none without a
+    // permission; the provisional one is given without a question.
+    await FlutterLocalNotificationsPlugin()
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >()
+        ?.requestPermissions(alert: true, provisional: true);
     await reminders.replace(
       first: 990,
       last: 999,
