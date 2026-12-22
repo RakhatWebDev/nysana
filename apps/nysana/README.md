@@ -1,9 +1,10 @@
 # apps/nysana — Nysana Live
 
-The one Nysana Live app for Android and the web (platform spec §4.1): five
+The one Nysana Live app for Android, iPhone and the web (platform spec §4.1): five
 tabs (Главная · Турниры · Лига · Тренировки · Профиль), each section a module
 under `lib/features/`. Built on `packages/ui` (theme, components) and
-`packages/id` (Nysana ID). Android application id: `kz.nysana.live`.
+`packages/id` (Nysana ID). Android application id and iOS bundle id:
+`kz.nysana.live`.
 
 ```
 lib/main.dart       bootstrap: config, preferences, Supabase, Nysana ID
@@ -36,15 +37,21 @@ flutter build apk --release      # → build/app/outputs/flutter-apk/app-release
 Release APKs are signed with the local debug key for now (no upload key
 yet).
 
+The iPhone app builds only on a Mac: `.github/workflows/ios.yml` does it
+without signing and takes screens on a simulator. What works there, Google
+sign-in on iOS and the way to TestFlight: [docs/deploy/ios.md](../../docs/deploy/ios.md).
+
 ## Configuration (`--dart-define`)
 
 | Define | What | Empty means |
 |---|---|---|
 | `NYSANA_API_URL` | Supabase project URL | not configured |
 | `NYSANA_ANON_KEY` | the anon (publishable) key | not configured |
-| `NYSANA_GOOGLE_WEB_CLIENT_ID` | web OAuth client id (also the Android server client id) | no Google sign-in |
+| `NYSANA_GOOGLE_WEB_CLIENT_ID` | web OAuth client id (also the phones' server client id) | no Google sign-in |
+| `NYSANA_GOOGLE_IOS_CLIENT_ID` | iOS OAuth client id | no Google sign-in on iPhone, the email code only |
 | `NYSANA_OAUTH_REDIRECT_URL` | where Google's page returns to on the web | the app's own origin |
-| `NYSANA_PUBLIC_URL` | the web address profile links and QR codes point to (`…/p/KZ-10001`) | the web app's own origin; no link on Android |
+| `NYSANA_PUBLIC_URL` | the web address profile links and QR codes point to (`…/p/KZ-10001`) | the web app's own origin; no link on a phone |
+| `NYSANA_PILOT` | `false`: no pilot counter or crash records (automatic runs) | on |
 
 `config/example.json` lists them. Put real values in `config/<name>.json`
 (gitignored; only `example.json` is committed) and pass

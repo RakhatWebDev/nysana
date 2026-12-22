@@ -1846,6 +1846,10 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get trainingPhotoTooBig => 'Сурет тым үлкен, қайталап көріңіз';
 
   @override
+  String get trainingPhotoNoCamera =>
+      'Камера ашылмады. Телефон баптауларында Nysana үшін камераға рұқсатты тексеріңіз.';
+
+  @override
   String get trainingPhotoNotYet => 'Сурет әлі жүктелген жоқ';
 
   @override

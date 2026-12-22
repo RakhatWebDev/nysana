@@ -3403,6 +3403,12 @@ abstract class NysanaAppLocalizations {
   /// **'The photo is too large, try again'**
   String get trainingPhotoTooBig;
 
+  /// The camera could not be opened: permission refused, or no camera.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera did not open. Check Nysana\'s camera permission in the phone settings.'**
+  String get trainingPhotoNoCamera;
+
   /// The file is not on this phone and the server can't be reached or doesn't have it yet.
   ///
   /// In en, this message translates to:

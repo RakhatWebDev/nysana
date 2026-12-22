@@ -39,7 +39,7 @@ abstract interface class ReminderScheduler {
     required ({String id, String name}) channel,
   });
 
-  /// Asks for permission to show notifications (Android 13+); `true` if
+  /// Asks for permission to show notifications (Android 13+, iOS); `true` if
   /// they may be shown.
   Future<bool> requestPermission();
 
@@ -71,7 +71,8 @@ final class NoReminders implements ReminderScheduler {
   Future<String?> launchPayload() async => null;
 }
 
-/// The phone's own notifications (flutter_local_notifications), Android.
+/// The phone's own notifications (flutter_local_notifications), Android and
+/// iOS.
 ///
 /// Times are handed to the plugin in UTC: the instant is right whatever the
 /// phone's zone, and the plan is made again every time the app opens.
@@ -89,6 +90,12 @@ final class LocalReminderScheduler implements ReminderScheduler {
       .initialize(
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          // Permission is asked by [requestPermission], not at start.
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
         ),
         onDidReceiveNotificationResponse: (r) {
           if (r.payload case final p? when p.isNotEmpty) _taps.add(p);
@@ -99,6 +106,11 @@ final class LocalReminderScheduler implements ReminderScheduler {
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  IOSFlutterLocalNotificationsPlugin? get _ios => _plugin
+      .resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin
       >();
 
   @override
@@ -119,6 +131,7 @@ final class LocalReminderScheduler implements ReminderScheduler {
         importance: Importance.high,
         priority: Priority.high,
       ),
+      iOS: const DarwinNotificationDetails(),
     );
     for (final n in notices) {
       assert(n.id >= first && n.id <= last, 'id outside the range');
@@ -137,6 +150,9 @@ final class LocalReminderScheduler implements ReminderScheduler {
   @override
   Future<bool> requestPermission() async {
     await _init();
+    if (_ios case final ios?) {
+      return await ios.requestPermissions(alert: true, sound: true) ?? false;
+    }
     return await _android?.requestNotificationsPermission() ?? true;
   }
 

@@ -1,7 +1,29 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nysana/shared/config.dart';
 
 void main() {
+  group('AppConfig.googleSignInOn', () {
+    const web = AppConfig(googleWebClientId: 'web');
+    const both = AppConfig(googleWebClientId: 'web', googleIosClientId: 'ios');
+
+    test('an iPhone needs its own client id as well', () {
+      expect(web.googleSignInOn(TargetPlatform.iOS), isFalse);
+      expect(both.googleSignInOn(TargetPlatform.iOS), isTrue);
+    });
+
+    test('Android and the web (an iPhone browser too) need the web id', () {
+      expect(web.googleSignInOn(TargetPlatform.android), isTrue);
+      expect(web.googleSignInOn(TargetPlatform.iOS, isWeb: true), isTrue);
+      expect(
+        const AppConfig(
+          googleIosClientId: 'ios',
+        ).googleSignInOn(TargetPlatform.iOS),
+        isFalse,
+      );
+    });
+  });
+
   group('AppConfig.isConfigured', () {
     test('an absolute http or https URL with a host and an anon key', () {
       expect(

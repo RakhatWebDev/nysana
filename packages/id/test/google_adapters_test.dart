@@ -83,9 +83,9 @@ void main() {
 
   tearDown(() => platform.events.close());
 
-  group('AndroidGoogleAuthAdapter', () {
-    AndroidGoogleAuthAdapter adapter() =>
-        AndroidGoogleAuthAdapter(serverClientId: 'web-client-id', nonce: nonce);
+  group('MobileGoogleAuthAdapter', () {
+    MobileGoogleAuthAdapter adapter() =>
+        MobileGoogleAuthAdapter(serverClientId: 'web-client-id', nonce: nonce);
 
     test('authenticate() gives the ID token; initialised once', () async {
       final a = adapter();
@@ -96,8 +96,19 @@ void main() {
       await a.authenticate();
       expect(platform.inits, hasLength(1));
       expect(platform.inits.single.serverClientId, 'web-client-id');
+      expect(platform.inits.single.clientId, isNull);
       // Google gets the hash, Supabase the raw value.
       expect(platform.inits.single.nonce, nonce.hashed);
+    });
+
+    test('iOS gives its own client id as well', () async {
+      await MobileGoogleAuthAdapter(
+        serverClientId: 'web-client-id',
+        clientId: 'ios-client-id',
+        nonce: nonce,
+      ).authenticate();
+      expect(platform.inits.single.clientId, 'ios-client-id');
+      expect(platform.inits.single.serverClientId, 'web-client-id');
     });
 
     test('the person closing the sheet is cancelled', () async {
@@ -247,14 +258,14 @@ void main() {
   });
 
   test(
-    'the web adapter is a GoogleRenderedButton; the Android adapter is not',
+    'the web adapter is a GoogleRenderedButton; the phone adapter is not',
     () {
       final GoogleAuthAdapter web = WebGoogleAuthAdapter(clientId: 'web-id');
-      final GoogleAuthAdapter android = AndroidGoogleAuthAdapter(
+      final GoogleAuthAdapter mobile = MobileGoogleAuthAdapter(
         serverClientId: 'web-id',
       );
       expect(web, isA<GoogleRenderedButton>());
-      expect(android, isNot(isA<GoogleRenderedButton>()));
+      expect(mobile, isNot(isA<GoogleRenderedButton>()));
     },
   );
 

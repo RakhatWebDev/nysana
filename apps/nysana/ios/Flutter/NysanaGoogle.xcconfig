@@ -1,0 +1,6 @@
+// The address Google sign-in returns to the app by: the iOS OAuth client id
+// reversed (com.googleusercontent.apps.<id>). A build with a client id
+// writes it to GoogleClient.xcconfig (gitignored) with
+// tool/ios_google_scheme.sh; without one nothing uses this placeholder.
+NYSANA_GOOGLE_IOS_URL_SCHEME = kz.nysana.live.google
+#include? "GoogleClient.xcconfig"

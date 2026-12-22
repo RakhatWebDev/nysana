@@ -550,6 +550,7 @@
   "trainingPhotoRetake": "Қайта түсіру",
   "trainingPhotoRemove": "Суретті өшіру",
   "trainingPhotoTooBig": "Сурет тым үлкен, қайталап көріңіз",
+  "trainingPhotoNoCamera": "Камера ашылмады. Телефон баптауларында Nysana үшін камераға рұқсатты тексеріңіз.",
   "trainingPhotoNotYet": "Сурет әлі жүктелген жоқ",
   "judgeTitle": "Төрешілік",
   "judgeEmpty": "Төрешілік тағайындаулары жоқ",

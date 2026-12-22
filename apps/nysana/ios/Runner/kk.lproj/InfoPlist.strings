@@ -1,0 +1,2 @@
+NSCameraUsageDescription = "Тәсілге фото қосқанда Nysana нысананы суретке түсіреді.";
+NSPhotoLibraryUsageDescription = "Nysana сіз таңдаған экран суретін мәселе туралы хабарламаға тіркейді.";

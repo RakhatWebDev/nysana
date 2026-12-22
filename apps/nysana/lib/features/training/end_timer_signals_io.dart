@@ -1,4 +1,4 @@
-// Android (and any other native build): the channel in MainActivity.
+// Phones: the channel in Android's MainActivity and iOS's AppDelegate.
 // A build without the handler gets MissingPluginException, which the
 // caller ignores.
 

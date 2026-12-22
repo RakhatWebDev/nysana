@@ -1,0 +1,97 @@
+name: ios
+# The iPhone app (apps/nysana/ios) on a cloud Mac, without signing: a device
+# build proves it compiles, a simulator run (integration_test/
+# phone_tour_test.dart) proves it starts and takes screens (artifact
+# nysana-ios-screens). TestFlight comes with the Apple account: docs/deploy/ios.md.
+#
+# macOS minutes are free only while the repository is public (ten times the
+# price of Linux otherwise): so only for changes of the iOS side, and by hand
+# (Actions → ios → Run workflow) before a release.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ios.yml
+      - apps/nysana/ios/**
+      - apps/nysana/integration_test/**
+      - apps/nysana/test_driver/**
+  workflow_dispatch: {}
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/nysana
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.6
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      # The same public settings as the web app (the anon key only). A fork's
+      # pull request has no secrets: then the app is built unconfigured.
+      - name: Write the build config
+        env:
+          CONFIG_JSON: ${{ secrets.NYSANA_APP_CONFIG }}
+          CONFIG_NAME: NYSANA_APP_CONFIG
+          APP: nysana
+        run: |
+          if [[ -n "$CONFIG_JSON" ]]; then
+            bash "$GITHUB_WORKSPACE/tool/ci_web_config.sh" "$RUNNER_TEMP/app.json"
+          else
+            echo '{}' > "$RUNNER_TEMP/app.json"
+          fi
+          bash tool/ios_google_scheme.sh "$RUNNER_TEMP/app.json"
+
+      - name: Build for iPhone, unsigned
+        run: flutter build ios --release --no-codesign --dart-define-from-file="$RUNNER_TEMP/app.json"
+
+      - name: What the build changed in ios/ (commit it if anything)
+        if: always()
+        run: |
+          mkdir -p build/ios-tour
+          git add -AN ios && git diff -- ios > build/ios-tour/ios.patch
+          cat build/ios-tour/ios.patch | head -400
+
+      - name: Start a simulator
+        run: |
+          xcodebuild -version
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("iOS-")) | .value[]
+             | select(.name | test("^iPhone"))] as $all
+            | (first($all[] | select(.name | test("^iPhone 17$"))) // $all[0]).udid')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time 9:41 || true
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Tour on the simulator
+        timeout-minutes: 30
+        run: >-
+          flutter drive -d "$UDID"
+          --driver=test_driver/integration_test.dart
+          --target=integration_test/phone_tour_test.dart
+          --dart-define-from-file="$RUNNER_TEMP/app.json"
+          --dart-define=NYSANA_PILOT=false
+
+      - if: always()
+        run: |
+          xcrun simctl io "$UDID" screenshot build/ios-tour/99-last.png || true
+          rm -f "$RUNNER_TEMP/app.json"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nysana-ios-screens
+          path: apps/nysana/build/ios-tour
+          retention-days: 14

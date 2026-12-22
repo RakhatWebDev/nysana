@@ -2327,6 +2327,10 @@
   "@trainingPhotoTooBig": {
     "description": "A photo over 1 MB."
   },
+  "trainingPhotoNoCamera": "The camera did not open. Check Nysana's camera permission in the phone settings.",
+  "@trainingPhotoNoCamera": {
+    "description": "The camera could not be opened: permission refused, or no camera."
+  },
   "trainingPhotoNotYet": "The photo hasn't arrived yet",
   "@trainingPhotoNotYet": {
     "description": "The file is not on this phone and the server can't be reached or doesn't have it yet."

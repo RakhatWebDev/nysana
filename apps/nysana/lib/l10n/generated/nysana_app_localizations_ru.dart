@@ -1868,6 +1868,10 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get trainingPhotoTooBig => 'Фото слишком большое, попробуйте ещё раз';
 
   @override
+  String get trainingPhotoNoCamera =>
+      'Не удалось открыть камеру. Проверьте разрешение на камеру для Nysana в настройках телефона.';
+
+  @override
   String get trainingPhotoNotYet => 'Фото ещё не загрузилось';
 
   @override

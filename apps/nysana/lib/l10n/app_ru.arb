@@ -550,6 +550,7 @@
   "trainingPhotoRetake": "Переснять",
   "trainingPhotoRemove": "Удалить фото",
   "trainingPhotoTooBig": "Фото слишком большое, попробуйте ещё раз",
+  "trainingPhotoNoCamera": "Не удалось открыть камеру. Проверьте разрешение на камеру для Nysana в настройках телефона.",
   "trainingPhotoNotYet": "Фото ещё не загрузилось",
   "judgeTitle": "Судейство",
   "judgeEmpty": "Нет судейских назначений",

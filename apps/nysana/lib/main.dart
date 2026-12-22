@@ -39,7 +39,12 @@ Future<void> main() async {
   // be redirect-only. Only the Supabase backend gets it.
   final GoogleAuthAdapter google = kIsWeb
       ? WebGoogleAuthAdapter(clientId: config.googleWebClientId)
-      : AndroidGoogleAuthAdapter(serverClientId: config.googleWebClientId);
+      : MobileGoogleAuthAdapter(
+          serverClientId: config.googleWebClientId,
+          clientId: defaultTargetPlatform == TargetPlatform.iOS
+              ? config.googleIosClientId
+              : null,
+        );
   if (config.isConfigured) {
     await Supabase.initialize(
       url: config.apiUrl,
@@ -47,7 +52,10 @@ Future<void> main() async {
     );
   }
   // The pilot's counter, crash records and reports (our own server only).
-  final pilot = config.isConfigured
+  // Off for automatic runs (the iPhone tour in CI), which must not count
+  // as archers.
+  const counted = bool.fromEnvironment('NYSANA_PILOT', defaultValue: true);
+  final pilot = config.isConfigured && counted
       ? PilotTelemetry(
           prefs: prefs,
           transport: SupabasePilotTransport(Supabase.instance.client),
@@ -175,8 +183,8 @@ Future<void> main() async {
           coachRepositoryProvider.overrideWithValue(
             CoachRpcRepository.supabase(Supabase.instance.client),
           ),
-        // Club training reminders: the phone's own notifications (Android;
-        // the web shows the schedule only).
+        // Club training reminders: the phone's own notifications (the
+        // web shows the schedule only).
         if (!kIsWeb)
           reminderSchedulerProvider.overrideWithValue(LocalReminderScheduler()),
         // The training diary is sent to the same server (T14, T15); a
@@ -200,7 +208,7 @@ Future<void> main() async {
         ],
         // Google's UI only when the build has a Google client id; the same
         // adapter the backend uses.
-        if (config.isConfigured && config.googleWebClientId.isNotEmpty)
+        if (config.isConfigured && config.googleSignInOn(defaultTargetPlatform))
           googleAuthAdapterProvider.overrideWithValue(google),
       ],
       child: const NysanaApp(),

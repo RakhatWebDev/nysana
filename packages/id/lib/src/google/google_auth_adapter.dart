@@ -5,7 +5,7 @@ import 'google_nonce.dart';
 /// Google's side of Google sign-in. [SupabaseIdBackend] turns its
 /// credentials into a Supabase session.
 ///
-/// [AndroidGoogleAuthAdapter] (`google_sign_in` `authenticate()`) and
+/// [MobileGoogleAuthAdapter] (`google_sign_in` `authenticate()`) and
 /// [WebGoogleAuthAdapter] (Google Identity Services, with the OAuth
 /// redirect as the fallback). The app picks one and passes in the client ids
 /// (owner decision C: keys live in secrets, not in the repository).

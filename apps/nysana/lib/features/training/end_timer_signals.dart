@@ -1,6 +1,6 @@
 // Sound and a screen that stays on while the end timer runs (T25), without
 // extra packages: on Android a small channel in MainActivity (ToneGenerator,
-// FLAG_KEEP_SCREEN_ON), on the web the Web Audio and Screen Wake Lock APIs.
+// FLAG_KEEP_SCREEN_ON), on iOS the same channel in AppDelegate, on the web the Web Audio and Screen Wake Lock APIs.
 // A failure is never shown: the timer works silently.
 
 import 'package:flutter/services.dart';

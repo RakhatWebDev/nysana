@@ -15,7 +15,7 @@ Then in the testers repo:
   `NYSANA_ANON_KEY`; anon key only, never a service key). `build-android.sh` reads it.
 - copy `brief.md` from this folder to `briefs/nysana.md`.
 
-## A run (Android only: the app has no iOS project yet)
+## A run (Android only so far; the iOS project is in `apps/nysana/ios`)
 ```bash
 gh workflow run agent-testers.yml -f source_repo=RakhatWebDev/nysana \
   -f app_dir=apps/nysana -f app_id=kz.nysana.live \
