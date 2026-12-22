@@ -29,6 +29,8 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
+        # Named, so a pipe fails when any part of it does (pipefail).
+        shell: bash
         working-directory: apps/nysana
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +64,7 @@ jobs:
         run: |
           mkdir -p build/ios-tour
           git add -AN ios && git diff -- ios > build/ios-tour/ios.patch
-          cat build/ios-tour/ios.patch | head -1200
+          sed -n '1,1200p' build/ios-tour/ios.patch
 
       # Built before the simulator starts: a new simulator indexes itself for
       # minutes, and together with Xcode that is too much for this Mac (the
