@@ -27,8 +27,9 @@ app ──► IdRepository ◄── BackendIdRepository ──► IdBackend ◄
   `profile_request`), authenticated and under RLS.
   `SupabaseIdBackend(client, google)` takes a ready client: the app
   initialises Supabase and reads `--dart-define`, not this package.
-- `GoogleAuthAdapter`: Google's side. `AndroidGoogleAuthAdapter
-  (serverClientId: <web client id>)` uses `google_sign_in` 7 `authenticate()`.
+- `GoogleAuthAdapter`: Google's side. `MobileGoogleAuthAdapter
+  (serverClientId: <web client id>, clientId: <iOS client id, on iOS>)` uses
+  `google_sign_in` 7 `authenticate()` on Android and iOS.
   `WebGoogleAuthAdapter(clientId: <web client id>)`: when `available`, show
   its `button()` (Google's own button; sign-ins arrive by themselves).
   `available` is false when Google Identity Services fails to load or has
@@ -66,7 +67,7 @@ streams the `Session`.
 ```dart
 final google = kIsWeb
     ? WebGoogleAuthAdapter(clientId: webClientId)
-    : AndroidGoogleAuthAdapter(serverClientId: webClientId);
+    : MobileGoogleAuthAdapter(serverClientId: webClientId);
 
 ProviderScope(
   overrides: [

@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_id/testing.dart';
@@ -351,6 +350,36 @@ void main() {
       () async => (await seed.session(id))!.current!.ends.single,
     ))!;
     expect(after.photo, isNull);
+    await tester.runAsync(seed.close);
+  });
+
+  testWidgets('a refused camera is said, not thrown', (tester) async {
+    final store = MemoryTrainingStore();
+    final seed = TrainingDiary(
+      ownerId: 'u1',
+      store: store,
+      channel: TrainingChannel(
+        ownerId: 'u1',
+        store: store,
+        transport: _Offline(),
+      ),
+      autoSync: false,
+    );
+    final id = await seed.startSession(first: BlockSetup.forTarget('jamby'));
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training/s/$id',
+      overrides: [
+        trainingPhotoPickerProvider.overrideWithValue(
+          () async => throw PlatformException(code: 'camera_access_denied'),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-next-photo');
+    expect(find.textContaining('Не удалось открыть камеру'), findsOneWidget);
     await tester.runAsync(seed.close);
   });
 

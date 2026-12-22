@@ -151,7 +151,7 @@ final class PlannedReminder {
 const reminderIdBase = 41000;
 
 /// At most this many reminders are set at once (Android keeps a limited
-/// number of alarms per app).
+/// number of alarms per app; iOS keeps 64 for the whole app).
 const maxReminders = 60;
 
 /// Reminders for the sessions of [trainings] in the next [days] days:

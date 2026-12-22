@@ -12,6 +12,7 @@ class AppConfig {
     this.apiUrl = '',
     this.anonKey = '',
     this.googleWebClientId = '',
+    this.googleIosClientId = '',
     this.oauthRedirectUrl = '',
     this.publicUrl = '',
   });
@@ -21,6 +22,7 @@ class AppConfig {
     : apiUrl = _apiUrl,
       anonKey = _anonKey,
       googleWebClientId = _googleWebClientId,
+      googleIosClientId = _googleIosClientId,
       oauthRedirectUrl = _oauthRedirectUrl,
       publicUrl = _publicUrl;
 
@@ -34,6 +36,10 @@ class AppConfig {
   );
   static const String _googleWebClientId = String.fromEnvironment(
     'NYSANA_GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '',
+  );
+  static const String _googleIosClientId = String.fromEnvironment(
+    'NYSANA_GOOGLE_IOS_CLIENT_ID',
     defaultValue: '',
   );
   static const String _oauthRedirectUrl = String.fromEnvironment(
@@ -53,8 +59,18 @@ class AppConfig {
   final String anonKey;
 
   /// `NYSANA_GOOGLE_WEB_CLIENT_ID`: the web OAuth client id (Google Cloud),
-  /// used on the web and as the Android server client id.
+  /// used on the web and as the phones' server client id.
   final String googleWebClientId;
+
+  /// `NYSANA_GOOGLE_IOS_CLIENT_ID`: the iOS OAuth client id (Google Cloud).
+  final String googleIosClientId;
+
+  /// Whether this build offers Google sign-in on [platform]. An iPhone
+  /// needs its own client id too: without it Google's SDK stops the app,
+  /// so the button is not shown and the email code is the way in.
+  bool googleSignInOn(TargetPlatform platform, {bool isWeb = kIsWeb}) =>
+      googleWebClientId.isNotEmpty &&
+      (isWeb || platform != TargetPlatform.iOS || googleIosClientId.isNotEmpty);
 
   /// `NYSANA_OAUTH_REDIRECT_URL`: where Google's page returns to on the web;
   /// empty means the app's own origin.
@@ -62,7 +78,7 @@ class AppConfig {
 
   /// `NYSANA_PUBLIC_URL`: the web app's address that profile links and QR
   /// codes point to (`<publicUrl>/p/KZ-10001`); empty means the web app's
-  /// own origin, and no link at all on Android.
+  /// own origin, and no link at all on a phone.
   final String publicUrl;
 
   /// The public page of Nysana ID [number] as a full address, or null when

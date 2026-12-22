@@ -1,0 +1,2 @@
+NSCameraUsageDescription = "Nysana снимает мишень, когда вы добавляете фото к подходу.";
+NSPhotoLibraryUsageDescription = "Nysana прикрепляет выбранный вами снимок экрана к сообщению о проблеме.";

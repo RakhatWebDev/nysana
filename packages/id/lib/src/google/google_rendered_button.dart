@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 ///
 /// When [available] is true, show [button]; otherwise show the app's own
 /// button calling `IdRepository.signInWithGoogle()`. An adapter that is not
-/// a `GoogleRenderedButton` (`AndroidGoogleAuthAdapter`) always uses the
+/// a `GoogleRenderedButton` (`MobileGoogleAuthAdapter`) always uses the
 /// app's own button.
 abstract interface class GoogleRenderedButton {
   /// Whether [button] can be shown now.

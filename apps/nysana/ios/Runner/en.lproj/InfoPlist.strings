@@ -1,0 +1,2 @@
+NSCameraUsageDescription = "Nysana takes a photo of the target when you add it to an end.";
+NSPhotoLibraryUsageDescription = "Nysana attaches the screenshot you choose to a problem report.";
