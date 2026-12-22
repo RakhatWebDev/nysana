@@ -64,6 +64,16 @@ jobs:
           git add -AN ios && git diff -- ios > build/ios-tour/ios.patch
           cat build/ios-tour/ios.patch | head -1200
 
+      # Built before the simulator starts: a new simulator indexes itself for
+      # minutes, and together with Xcode that is too much for this Mac (the
+      # app then never launched).
+      - name: Build the tour
+        run: >-
+          flutter build ios --simulator --debug
+          --target=integration_test/phone_tour_test.dart
+          --dart-define-from-file="$RUNNER_TEMP/app.json"
+          --dart-define=NYSANA_PILOT=false
+
       - name: Start a simulator
         run: |
           xcodebuild -version
@@ -77,13 +87,19 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
 
       - name: Tour on the simulator
-        timeout-minutes: 30
+        timeout-minutes: 25
         run: >-
-          flutter drive -d "$UDID"
+          flutter drive -v -d "$UDID"
           --driver=test_driver/integration_test.dart
           --target=integration_test/phone_tour_test.dart
-          --dart-define-from-file="$RUNNER_TEMP/app.json"
-          --dart-define=NYSANA_PILOT=false
+          --use-application-binary=build/ios/iphonesimulator/Runner.app
+          2>&1 | tee build/ios-tour/drive.log | grep --line-buffered "flutter: "
+
+      - name: Where the tour stopped
+        if: failure()
+        run: |
+          tail -60 build/ios-tour/drive.log | cut -c1-400 || true
+          xcrun simctl io "$UDID" screenshot build/ios-tour/99-stopped.png || true
 
       - if: always()
         run: rm -f "$RUNNER_TEMP/app.json"
