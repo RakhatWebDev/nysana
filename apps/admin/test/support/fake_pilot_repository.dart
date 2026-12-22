@@ -9,12 +9,14 @@ class FakePilotRepository implements PilotRepository {
     List<PilotReport>? reports,
     this.groups = const [],
     this.weeks = const [],
+    this.cohorts = const [],
     this.shots = const {},
   }) : _reports = [...?reports];
 
   final List<PilotReport> _reports;
   final List<PilotErrorGroup> groups;
   final List<PilotWeek> weeks;
+  final List<PilotCohort> cohorts;
   final Map<String, Uint8List> shots;
   final resolved = <String>{};
 
@@ -61,6 +63,9 @@ class FakePilotRepository implements PilotRepository {
   @override
   Future<OpResult<List<PilotWeek>>> weekly({int weeks = 8}) async =>
       OpOk(this.weeks);
+
+  @override
+  Future<OpResult<List<PilotCohort>>> retention() async => OpOk(cohorts);
 
   @override
   Future<OpResult<int>> openCount() async =>

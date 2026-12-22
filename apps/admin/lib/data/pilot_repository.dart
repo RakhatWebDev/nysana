@@ -1,6 +1,7 @@
 // «Пилот»: the operator functions of migration
 // 20261222001400_pilot_feedback.sql — the archers' problem reports, crashes
-// grouped by error and the anonymous weekly counter.
+// grouped by error and the anonymous weekly counter — and of
+// 20270113000100_pilot_retention.sql: do the same phones come back.
 
 import 'dart:convert';
 
@@ -149,6 +150,38 @@ class PilotWeek {
   final List<({String name, int views, int installs})> screens;
 }
 
+/// Phones that first opened the app in [week], and how many of the same
+/// phones came back 1, 2 and 4 weeks later.
+@immutable
+class PilotCohort {
+  const PilotCohort({
+    required this.week,
+    required this.size,
+    this.back = const {},
+  });
+
+  factory PilotCohort.fromJson(Map<String, dynamic> json) => PilotCohort(
+    week: DateTime.parse(json['week'] as String),
+    size: (json['size'] as num).toInt(),
+    back: {
+      for (final b in json['back'] as List? ?? [])
+        ((b as Map)['after'] as num).toInt(): (
+          active: (b['active'] as num).toInt(),
+          trained: (b['trained'] as num).toInt(),
+        ),
+    },
+  );
+
+  /// The weeks after the first one that are looked at.
+  static const checkpoints = [1, 2, 4];
+
+  final DateTime week;
+  final int size;
+
+  /// By [checkpoints]; a week that is not over yet is missing.
+  final Map<int, ({int active, int trained})> back;
+}
+
 abstract interface class PilotRepository {
   /// Open reports (newest first), or the resolved ones.
   Future<OpResult<List<PilotReport>>> reports({required bool resolved});
@@ -161,6 +194,9 @@ abstract interface class PilotRepository {
   Future<OpResult<List<PilotErrorGroup>>> errors({int days = 7});
 
   Future<OpResult<List<PilotWeek>>> weekly({int weeks = 8});
+
+  /// Do the same phones come back, newest first week first.
+  Future<OpResult<List<PilotCohort>>> retention();
 
   Future<OpResult<int>> openCount();
 }
@@ -239,6 +275,14 @@ final class SupabasePilotRepository implements PilotRepository {
   });
 
   @override
+  Future<OpResult<List<PilotCohort>>> retention() => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>('operator_pilot_retention');
+    return [
+      for (final r in rows) PilotCohort.fromJson(r as Map<String, dynamic>),
+    ];
+  });
+
+  @override
   Future<OpResult<int>> openCount() =>
       _guard(() => _client.rpc<int>('operator_pilot_open_count'));
 
@@ -281,6 +325,9 @@ final class UnconfiguredPilotRepository implements PilotRepository {
       const OpFailed(_no);
 
   @override
+  Future<OpResult<List<PilotCohort>>> retention() async => const OpFailed(_no);
+
+  @override
   Future<OpResult<int>> openCount() async => const OpFailed(_no);
 }
 
@@ -301,6 +348,12 @@ final pilotWeeklyProvider =
     FutureProvider.autoDispose<OpResult<List<PilotWeek>>>(
       (ref) => ref.watch(pilotRepositoryProvider).weekly(),
       name: 'pilotWeeklyProvider',
+    );
+
+final pilotRetentionProvider =
+    FutureProvider.autoDispose<OpResult<List<PilotCohort>>>(
+      (ref) => ref.watch(pilotRepositoryProvider).retention(),
+      name: 'pilotRetentionProvider',
     );
 
 final pilotOpenCountProvider = FutureProvider.autoDispose<int?>((ref) async {

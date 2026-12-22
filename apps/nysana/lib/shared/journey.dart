@@ -96,7 +96,6 @@ final class JourneySummary {
     required this.days,
     required this.level,
     required this.weekDays,
-    required this.currentWeeks,
     required this.longestWeeks,
     required this.todayPracticed,
     required this.todayReflected,
@@ -109,7 +108,9 @@ final class JourneySummary {
   /// Zero-based index into journeyThresholds (UI displays 1...6).
   final int level;
   final int weekDays;
-  final int currentWeeks;
+
+  /// Only for the badge, which stays once earned. A running streak is not
+  /// shown on purpose: a missed week must not take anything away.
   final int longestWeeks;
   final bool todayPracticed;
   final bool todayReflected;
@@ -174,10 +175,6 @@ JourneySummary computeJourney(
     if (run > longest) longest = run;
     last = w;
   }
-  // An ongoing week with no practice yet doesn't break an active series.
-  final active = last != null && thisWeek.difference(last).inDays <= 7
-      ? run
-      : 0;
   final level = journeyThresholds.lastIndexWhere(
     (threshold) => days.length >= threshold,
   );
@@ -185,7 +182,6 @@ JourneySummary computeJourney(
     days: days.length,
     level: level,
     weekDays: days.where((day) => !day.isBefore(thisWeek)).length,
-    currentWeeks: active,
     longestWeeks: longest,
     todayPracticed: days.contains(today),
     todayReflected: reflections.contains(today),

@@ -146,16 +146,6 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get journeyGoalReached => 'Your personal goal for this week is met.';
 
   @override
-  String get journeyCurrentStreak => 'Consecutive weeks';
-
-  @override
-  String get journeyBestStreak => 'Best weekly streak';
-
-  @override
-  String get journeyStreakHint =>
-      'One logged practice per week keeps the streak. Weeks start on Monday.';
-
-  @override
   String get journeyQalqan => 'Qalqan';
 
   @override

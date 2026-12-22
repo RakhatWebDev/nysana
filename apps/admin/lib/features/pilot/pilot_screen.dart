@@ -77,7 +77,10 @@ class PilotScreen extends ConsumerWidget {
               PilotTab.open => const _Reports(resolved: false),
               PilotTab.resolved => const _Reports(resolved: true),
               PilotTab.errors => const _Errors(),
-              PilotTab.weekly => const _Weekly(),
+              PilotTab.weekly => const Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_Retention(), _Weekly()],
+              ),
               PilotTab.openRound => const OpenRoundAttemptsView(),
               PilotTab.seasons => const OpenRoundSeasonsView(),
             },
@@ -318,6 +321,58 @@ class _Errors extends ConsumerWidget {
                     ),
                   ),
               ],
+            ),
+    );
+  }
+}
+
+/// «Возвращаются ли»: phones by the week of their first open. Nothing
+/// until there is a first phone.
+class _Retention extends ConsumerWidget {
+  const _Retention();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AdminLocalizations.of(context);
+    final theme = Theme.of(context);
+    return _load(
+      ref.watch(pilotRetentionProvider),
+      l10n,
+      () => ref.invalidate(pilotRetentionProvider),
+      (cohorts) => cohorts.isEmpty
+          ? const SizedBox.shrink()
+          : Card(
+              margin: const EdgeInsets.only(bottom: NysanaSpacing.lg),
+              child: Padding(
+                padding: const EdgeInsets.all(NysanaSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.pilotBackTitle,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: NysanaSpacing.xs),
+                    Text(l10n.pilotBackIntro),
+                    for (final c in cohorts) ...[
+                      const SizedBox(height: NysanaSpacing.md),
+                      Text(
+                        l10n.pilotBackCohort(l10n.date(c.week), c.size),
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      for (final n in PilotCohort.checkpoints)
+                        Text(switch (c.back[n]) {
+                          final b? => l10n.pilotBackLine(
+                            n,
+                            b.active,
+                            b.trained,
+                          ),
+                          null => l10n.pilotBackEarly(n),
+                        }),
+                    ],
+                  ],
+                ),
+              ),
             ),
     );
   }

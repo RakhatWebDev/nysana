@@ -76,7 +76,7 @@ select is(tests.val('feed')::jsonb -> 'qualification',
 select is(tests.val('feed')::jsonb -> 'records', '[]'::jsonb, 'no records here');
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.46"'::jsonb, 'schema 4.46');
+  '"4.47"'::jsonb, 'schema 4.47');
 
 select * from finish();
 rollback;

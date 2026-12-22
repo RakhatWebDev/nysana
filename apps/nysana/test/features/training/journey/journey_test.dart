@@ -61,7 +61,6 @@ void main() {
     expect(j.level, 0);
     expect(j.days, 0);
     expect(j.badgesEarned, 0);
-    expect(j.currentWeeks, 0);
     expect(j.nextThreshold, 1);
   });
 
@@ -85,21 +84,16 @@ void main() {
     },
   );
 
-  test(
-    'weekly streak survives rest days and breaks only after a missed week',
-    () {
-      final activities = [_at(1), _at(8), _at(15)];
-      final j = computeJourney(activities, now: _now); // Monday, Dec 21
-      expect(j.currentWeeks, 3);
-      expect(j.longestWeeks, 3);
-      expect(j.weekDays, 0);
-      expect(j.todayPracticed, isFalse);
-      expect(j.earned(JourneyBadge.threeWeeks), isTrue);
-      final after = computeJourney(activities, now: DateTime(2026, 12, 28, 12));
-      expect(after.currentWeeks, 0);
-      expect(after.longestWeeks, 3);
-    },
-  );
+  test('the three-week badge survives rest days and a missed week', () {
+    final activities = [_at(1), _at(8), _at(15)];
+    final j = computeJourney(activities, now: _now); // Monday, Dec 21
+    expect(j.longestWeeks, 3);
+    expect(j.weekDays, 0);
+    expect(j.todayPracticed, isFalse);
+    expect(j.earned(JourneyBadge.threeWeeks), isTrue);
+    final after = computeJourney(activities, now: DateTime(2026, 12, 28, 12));
+    expect(after.earned(JourneyBadge.threeWeeks), isTrue);
+  });
 
   test('thresholds increase once per distinct day and cap the progress', () {
     final j = computeJourney([

@@ -147,16 +147,6 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   String get journeyGoalReached => 'Осы аптадағы жеке мақсат орындалды.';
 
   @override
-  String get journeyCurrentStreak => 'Қатарынан апта';
-
-  @override
-  String get journeyBestStreak => 'Үздік апта тізбегі';
-
-  @override
-  String get journeyStreakHint =>
-      'Аптасына бір жазылған жаттығу тізбекті сақтайды. Апта дүйсенбіде басталады.';
-
-  @override
   String get journeyQalqan => 'Қалқан';
 
   @override

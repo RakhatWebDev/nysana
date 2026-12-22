@@ -69,6 +69,13 @@ void main() {
           screens: const [(name: '/training', views: 40, installs: 6)],
         ),
       ],
+      cohorts: [
+        PilotCohort(
+          week: DateTime(2026, 11, 30),
+          size: 10,
+          back: const {1: (active: 6, trained: 4), 2: (active: 5, trained: 3)},
+        ),
+      ],
     );
     await pumpAdmin(
       tester,
@@ -87,5 +94,29 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('/training — телефонов: 6'), findsOneWidget);
+
+    // The same phones after 1, 2 and 4 weeks; the fourth is not over yet.
+    expect(find.text('Возвращаются ли'), findsOneWidget);
+    expect(
+      find.text('Первый запуск на неделе с 30.11.2026 · телефонов: 10'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Через 1 нед.: открывали 6, записали тренировку 4'),
+      findsOneWidget,
+    );
+    expect(find.text('Через 4 нед.: ещё рано'), findsOneWidget);
+  });
+
+  test('a cohort from the server: an unfinished week is missing', () {
+    final c = PilotCohort.fromJson(const {
+      'week': '2026-11-30',
+      'size': 10,
+      'back': [
+        {'after': 1, 'active': 6, 'trained': 4},
+      ],
+    });
+    expect(c.back[1], (active: 6, trained: 4));
+    expect(c.back[2], isNull);
   });
 }

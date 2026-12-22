@@ -1506,6 +1506,28 @@ class AdminLocalizationsRu extends AdminLocalizations {
   }
 
   @override
+  String get pilotBackTitle => 'Возвращаются ли';
+
+  @override
+  String get pilotBackIntro =>
+      'Телефоны по неделе первого запуска: сколько из них открывали приложение и записали тренировку через 1, 2 и 4 недели. Тренировки с общей доски видны только у того, кто её вёл.';
+
+  @override
+  String pilotBackCohort(String date, int size) {
+    return 'Первый запуск на неделе с $date · телефонов: $size';
+  }
+
+  @override
+  String pilotBackLine(int weeks, int active, int trained) {
+    return 'Через $weeks нед.: открывали $active, записали тренировку $trained';
+  }
+
+  @override
+  String pilotBackEarly(int weeks) {
+    return 'Через $weeks нед.: ещё рано';
+  }
+
+  @override
   String get pilotTopScreens => 'Чаще всего открывают';
 
   @override
