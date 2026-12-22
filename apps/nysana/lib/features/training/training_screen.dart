@@ -38,18 +38,24 @@ class TrainingScreen extends ConsumerWidget {
     final l10n = NysanaAppLocalizations.of(context);
     final diary = ref.watch(trainingDiaryProvider);
     final Widget body = switch (diary) {
-      AsyncData(value: null) => EmptyState(
-        icon: Icons.track_changes,
-        title: l10n.trainingGuest,
-        actionLabel: l10n.profileSignIn,
-        onAction: () => context.push('/sign-in'),
+      AsyncData(value: null) => SafeArea(
+        top: false,
+        child: EmptyState(
+          icon: Icons.track_changes,
+          title: l10n.trainingGuest,
+          actionLabel: l10n.profileSignIn,
+          onAction: () => context.push('/sign-in'),
+        ),
       ),
       AsyncData() => _Diary(start: start),
-      AsyncError() => EmptyState(
-        icon: Icons.error_outline,
-        title: l10n.trainingLoadError,
-        actionLabel: l10n.trainingRetry,
-        onAction: () => ref.invalidate(trainingStoreProvider),
+      AsyncError() => SafeArea(
+        top: false,
+        child: EmptyState(
+          icon: Icons.error_outline,
+          title: l10n.trainingLoadError,
+          actionLabel: l10n.trainingRetry,
+          onAction: () => ref.invalidate(trainingStoreProvider),
+        ),
       ),
       _ => const Center(child: CircularProgressIndicator()),
     };
@@ -249,11 +255,12 @@ class _DiaryState extends ConsumerState<_Diary> {
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
+          // Scrolls under the glass bottom bar: end clear of it.
+          padding: EdgeInsets.fromLTRB(
             NysanaSpacing.lg,
             0,
             NysanaSpacing.lg,
-            NysanaSpacing.lg,
+            NysanaSpacing.lg + MediaQuery.paddingOf(context).bottom,
           ),
           sliver: SliverList.builder(
             itemCount: past.length,

@@ -11,10 +11,12 @@ abstract final class NysanaTheme {
   static final ThemeData _light = _build(
     NysanaColorSchemes.light,
     NysanaColors.light,
+    NysanaGlassStyle.light,
   );
   static final ThemeData _dark = _build(
     NysanaColorSchemes.dark,
     NysanaColors.dark,
+    NysanaGlassStyle.dark,
   );
 
   /// Mist page, white cards, blue primary, medal-gold accent.
@@ -26,7 +28,11 @@ abstract final class NysanaTheme {
   static ThemeData of(Brightness brightness) =>
       brightness == Brightness.dark ? _dark : _light;
 
-  static ThemeData _build(ColorScheme scheme, NysanaColors colors) {
+  static ThemeData _build(
+    ColorScheme scheme,
+    NysanaColors colors,
+    NysanaGlassStyle glass,
+  ) {
     final text = NysanaTypeScale.textTheme.apply(
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
@@ -76,7 +82,7 @@ abstract final class NysanaTheme {
       // Fixed, so web, Windows and Android lay out alike.
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      extensions: [colors],
+      extensions: [colors, glass],
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
           minimumSize: buttonMinSize,

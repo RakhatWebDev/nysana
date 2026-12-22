@@ -23,6 +23,9 @@ Future<BlockSetup?> showBlockSheet(
   required BlockSetup initial,
 }) => showModalBottomSheet<BlockSetup>(
   context: context,
+  // Over the whole shell, glass bottom bar included: the page under
+  // it scrolls beneath the bar, a sheet must not.
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   builder: (_) => BlockSheet(initial: initial),

@@ -21,6 +21,7 @@ export 'src/components/nysana_adaptive_pair.dart';
 export 'src/components/nysana_button.dart';
 export 'src/components/nysana_brand_mark.dart';
 export 'src/components/nysana_feature_card.dart';
+export 'src/components/nysana_glass.dart';
 export 'src/components/nysana_hero_card.dart';
 export 'src/components/nysana_meter.dart';
 export 'src/components/nysana_card.dart';
