@@ -179,6 +179,8 @@ def equal(what, got, expected):
 
 def scenario():
     test_archer()
+    # A slow emulator's own launcher may «not respond» right after the boot.
+    shell("settings put global hide_error_dialogs 1")
     # The system's question about notifications would cover the pad.
     shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
     open_app()
