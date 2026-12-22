@@ -975,6 +975,28 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
       'Сохранено на телефоне, уйдёт, когда появится связь';
 
   @override
+  String get trainingUndoEnd => 'Отменить подход';
+
+  @override
+  String trainingEndUndone(int n, int points) {
+    return 'Подход $n удалён, было $points';
+  }
+
+  @override
+  String get trainingRoundDone => 'Круг закончен';
+
+  @override
+  String get trainingMoreRound => 'Ещё круг';
+
+  @override
+  String get trainingMoreEnd => 'Ещё подход';
+
+  @override
+  String trainingHitsPercent(int n) {
+    return 'Попаданий: $n %';
+  }
+
+  @override
   String get trainingSyncPending =>
       'Ещё не отправлено — уйдёт, когда появится связь';
 

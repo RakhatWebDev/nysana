@@ -85,6 +85,62 @@ void main() {
     expect(find.text('8/10'), findsOneWidget);
   });
 
+  testWidgets('undo the last end, the end of a plan, one more round', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final store = MemoryTrainingStore();
+    final diary = TrainingDiary(
+      ownerId: 'u1',
+      store: store,
+      channel: TrainingChannel(
+        ownerId: 'u1',
+        store: store,
+        transport: _NoTransport(),
+      ),
+      autoSync: false,
+    );
+    final id = await diary.startSession(first: BlockSetup.forTarget('jamby'));
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training/s/$id',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('training-undo-end')), findsNothing);
+
+    await _tapKey(tester, 'training-hits-4');
+    await _tapKey(tester, 'training-hits-1');
+    expect(find.text('Попаданий: 50 %'), findsOneWidget);
+    await _tapKey(tester, 'training-undo-end');
+    expect(find.text('Подход 2 удалён, было 1'), findsOneWidget);
+    expect(find.text('Подход 2 из 5'), findsOneWidget);
+    expect(find.text('Попаданий: 80 %'), findsOneWidget);
+
+    for (var i = 0; i < 4; i++) {
+      await _tapKey(tester, 'training-hits-5');
+    }
+    // The plan is shot: no pad, the next round is offered.
+    expect(find.text('Круг закончен'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-hits-5')), findsNothing);
+
+    // Over the plan only on purpose.
+    await _tapKey(tester, 'training-more-end');
+    expect(find.text('Подход 6'), findsOneWidget);
+
+    await _tapKey(tester, 'training-more-round');
+    expect(find.text('Подход 1 из 5'), findsOneWidget);
+    final view = (await diary.session(id))!;
+    expect(view.blocks.map((b) => b.ends.length), [5, 0]);
+    expect(view.blocks[1].setup, view.blocks[0].setup);
+    // The round stays a round: it counts for the personal record.
+    expect((await diary.personalRecords()).single.best!.points, 24);
+    await diary.close();
+  });
+
   testWidgets('Rakhat\'s training: Jamby 30 m, Qalqan 50 m, finish', (
     tester,
   ) async {
@@ -624,3 +680,15 @@ Uint8List _png(int n) => Uint8List.fromList([
   0x82,
   n,
 ]);
+
+final class _NoTransport implements TrainingTransport {
+  @override
+  Future<Map<String, Object?>> pull(String o, int after, int limit) =>
+      throw const TransportUnavailable('off');
+
+  @override
+  Future<Map<String, Object?>> push(
+    String o,
+    Map<String, List<Map<String, Object?>>> changes,
+  ) => throw const TransportUnavailable('off');
+}

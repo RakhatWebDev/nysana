@@ -584,6 +584,41 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
   /// The target photo of the next end (T20).
   Uint8List? _photo;
 
+  /// «Ещё подход» over the plan: the pad is open again.
+  bool _overPlan = false;
+
+  /// Takes back the end recorded last: a wrong tap is fixed in one more.
+  Future<void> _undoEnd() async {
+    final ends = widget.block.ends;
+    if (ends.isEmpty || !claimEndTap()) return;
+    final l10n = NysanaAppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final done = await _write(context, ref, (d) async {
+      await d.deleteEnd(ends.last.id);
+      return true;
+    });
+    if (done != true) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.trainingEndUndone(ends.length, ends.last.points)),
+        ),
+      );
+  }
+
+  /// «Ещё круг»: the same block once more, so each round keeps its own
+  /// result (a record needs exactly the ends of a round).
+  Future<void> _moreRound() async {
+    if (!claimEndTap()) return;
+    final b = widget.block;
+    await _write(
+      context,
+      ref,
+      (d) => d.addBlock(b.row.data['session_id']! as String, b.setup),
+    );
+  }
+
   Future<void> _addEnd({int? hits, List<int>? scores}) async {
     final b = widget.block;
     final stance = _stance;
@@ -634,6 +669,12 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
     final current = widget.current;
     final next = b.ends.length + 1;
     final plan = b.plannedEnds;
+    // The plan is shot: no «Подход 6 из 5», the next round is offered.
+    final target = b.target;
+    final roundDone = plan != null
+        ? b.ends.length >= plan
+        : target != null && standardRoundPoints(b, target) != null;
+    final planDone = b.ends.length == plan && !_overPlan;
     // A pick holds for its end only.
     if (_stanceFor != next) {
       _stanceFor = next;
@@ -698,6 +739,12 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                 Text(blockResult(l10n, b), style: theme.textTheme.titleMedium),
               ],
             ),
+          if (b.kind == BlockKind.ends && b.arrows > 0)
+            Text(
+              l10n.trainingHitsPercent((100 * b.hits / b.arrows).round()),
+              key: ValueKey('training-percent-${b.id}'),
+              style: theme.textTheme.bodySmall,
+            ),
           BlockGearLine(block: b),
           if (b.kind == BlockKind.ends && b.ends.isNotEmpty) ...[
             const SizedBox(height: NysanaSpacing.sm),
@@ -724,12 +771,35 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
             const SizedBox(height: NysanaSpacing.md),
             if (b.kind == BlockKind.count)
               _CountPad(block: b)
-            else ...[
+            else if (planDone) ...[
+              Text(
+                l10n.trainingRoundDone,
+                key: const ValueKey('training-round-done'),
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(height: NysanaSpacing.sm),
+              _moreRoundButton(l10n),
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  NysanaButton(
+                    key: const ValueKey('training-more-end'),
+                    label: l10n.trainingMoreEnd,
+                    icon: Icons.add,
+                    variant: NysanaButtonVariant.text,
+                    onPressed: () => setState(() => _overPlan = true),
+                  ),
+                  _undoButton(l10n),
+                ],
+              ),
+            ] else ...[
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       plan == null
+                          ? l10n.trainingEndNumber(next)
+                          : next > plan
                           ? l10n.trainingEndNumber(next)
                           : l10n.trainingEndOfPlan(next, plan),
                       key: const ValueKey('training-next-end'),
@@ -789,14 +859,31 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                     variant: NysanaButtonVariant.text,
                     onPressed: _photoNext,
                   ),
+                  if (b.ends.isNotEmpty) _undoButton(l10n),
                 ],
               ),
+              if (roundDone) _moreRoundButton(l10n),
             ],
           ],
         ],
       ),
     );
   }
+
+  Widget _undoButton(NysanaAppLocalizations l10n) => NysanaButton(
+    key: const ValueKey('training-undo-end'),
+    label: l10n.trainingUndoEnd,
+    icon: Icons.undo,
+    variant: NysanaButtonVariant.text,
+    onPressed: _undoEnd,
+  );
+
+  Widget _moreRoundButton(NysanaAppLocalizations l10n) => NysanaButton(
+    key: const ValueKey('training-more-round'),
+    label: l10n.trainingMoreRound,
+    icon: Icons.replay,
+    onPressed: _moreRound,
+  );
 
   Future<void> _editEnd(
     TrainingBlockInfo b,

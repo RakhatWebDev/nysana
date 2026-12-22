@@ -972,6 +972,28 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
       'Saved on the phone, it will go when there is a connection';
 
   @override
+  String get trainingUndoEnd => 'Undo end';
+
+  @override
+  String trainingEndUndone(int n, int points) {
+    return 'End $n deleted, it was $points';
+  }
+
+  @override
+  String get trainingRoundDone => 'Round finished';
+
+  @override
+  String get trainingMoreRound => 'One more round';
+
+  @override
+  String get trainingMoreEnd => 'One more end';
+
+  @override
+  String trainingHitsPercent(int n) {
+    return 'Hits: $n%';
+  }
+
+  @override
   String get trainingSyncPending =>
       'Not sent yet — it will go when there is a connection';
 

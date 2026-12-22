@@ -1873,6 +1873,42 @@ abstract class NysanaAppLocalizations {
   /// **'Saved on the phone, it will go when there is a connection'**
   String get trainingSyncSavedOffline;
 
+  /// Takes back the end recorded last.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo end'**
+  String get trainingUndoEnd;
+
+  /// After trainingUndoEnd: the end's number and its result.
+  ///
+  /// In en, this message translates to:
+  /// **'End {n} deleted, it was {points}'**
+  String trainingEndUndone(int n, int points);
+
+  /// All planned ends of the block are shot.
+  ///
+  /// In en, this message translates to:
+  /// **'Round finished'**
+  String get trainingRoundDone;
+
+  /// Starts the same block again.
+  ///
+  /// In en, this message translates to:
+  /// **'One more round'**
+  String get trainingMoreRound;
+
+  /// Goes on in the same block over its plan.
+  ///
+  /// In en, this message translates to:
+  /// **'One more end'**
+  String get trainingMoreEnd;
+
+  /// Share of arrows that hit, for a block.
+  ///
+  /// In en, this message translates to:
+  /// **'Hits: {n}%'**
+  String trainingHitsPercent(int n);
+
   /// Diary changes waiting for the network.
   ///
   /// In en, this message translates to:
