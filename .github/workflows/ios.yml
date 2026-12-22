@@ -88,21 +88,43 @@ jobs:
           xcrun simctl status_bar "$udid" override --time 9:41 || true
           echo "UDID=$udid" >> "$GITHUB_ENV"
 
+      # Started here, on a port of our own: flutter drive finds the app's port
+      # by reading the simulator's log, and on this Mac it could miss the line
+      # and wait for ever.
+      - name: Start the app
+        timeout-minutes: 10
+        run: |
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$UDID" kz.nysana.live \
+            --enable-dart-profiling --enable-checked-mode \
+            --disable-service-auth-codes --disable-vm-service-publication \
+            --vm-service-port=8181
+          until curl -fs -m 5 -o /dev/null http://127.0.0.1:8181/; do sleep 2; done
+
       - name: Tour on the simulator
-        timeout-minutes: 25
+        timeout-minutes: 15
         run: >-
-          flutter drive -v -d "$UDID"
+          flutter drive -d "$UDID"
           --driver=test_driver/integration_test.dart
           --target=integration_test/phone_tour_test.dart
-          --use-application-binary=build/ios/iphonesimulator/Runner.app
-          2>&1 | tee build/ios-tour/drive.log | grep --line-buffered "flutter: "
+          --use-existing-app=http://127.0.0.1:8181/
 
       - name: Where the tour stopped
         if: failure()
         run: |
-          tail -60 build/ios-tour/drive.log | cut -c1-400 || true
+          xcrun simctl spawn "$UDID" log show --last 20m --style compact \
+            --predicate 'process == "Runner" AND (eventMessage CONTAINS "flutter" OR messageType >= 16)' \
+            | tail -60 | cut -c1-400 || true
+          for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do head -c 6000 "$f" || true; done
           xcrun simctl io "$UDID" screenshot build/ios-tour/99-stopped.png || true
 
+      # TEMPORARY, removed before the merge.
+      - if: always()
+        run: |
+          for f in build/ios-tour/*.png; do
+            sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out /tmp/s.jpg >/dev/null
+            echo "SHOT $(basename "$f") $(base64 -i /tmp/s.jpg | tr -d '\n')"
+          done
       - if: always()
         run: rm -f "$RUNNER_TEMP/app.json"
       - if: always()
