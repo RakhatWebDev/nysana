@@ -3069,7 +3069,7 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get openRoundRules =>
-      'Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board.';
+      'Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board. A deleted board is still an attempt.';
 
   @override
   String get openRoundSetupHint =>
@@ -3253,7 +3253,7 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get clubRecordsEmpty =>
-      'No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…).';
+      'No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…) where at least three members shot the full round.';
 
   @override
   String get clubRecordHolder => 'Club record holder';
@@ -3336,4 +3336,22 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
 
   @override
   String get trainingThisMonth => 'this month';
+
+  @override
+  String clubRemovedTitle(int n) {
+    return 'Declined and removed: $n';
+  }
+
+  @override
+  String get clubRestore => 'Bring back';
+
+  @override
+  String get trainingDisown => 'This is not me';
+
+  @override
+  String get trainingDisownHint =>
+      'Someone else recorded this on a shared board. If you did not shoot, the training leaves your diary and counts neither in the open round nor in club records. This cannot be undone.';
+
+  @override
+  String get trainingDisowned => 'Removed from your diary';
 }

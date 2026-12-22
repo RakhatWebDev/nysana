@@ -1571,6 +1571,7 @@ class AdminLocalizationsKk extends AdminLocalizations {
       'excluded': 'Оператор алып тастады',
       'no_sex': 'Жынысы көрсетілмеген',
       'later_attempt': 'Аптаның бірінші әрекеті емес',
+      'disowned': '«Бұл мен емес» деді',
       'other': 'Есепке кірмейді',
     });
     return '$_temp0';

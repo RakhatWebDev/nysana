@@ -1,6 +1,6 @@
 begin;
 \ir _support/helpers.psql
-select plan(31);
+select plan(32);
 
 -- Рекорды (20270101000100): страна — квалификация больших турниров, клуб —
 -- доски и соревнования клуба; всё на лету.
@@ -150,6 +150,7 @@ reset role;
 do $$
 declare v_club uuid := gen_random_uuid(); v_lead uuid; v_m uuid; v_c1 uuid := gen_random_uuid();
         v_c2 uuid := gen_random_uuid(); v_x uuid; v_g uuid; v_y uuid; i int;
+        v_n int; v_w uuid; v_c uuid;
 begin
   v_lead := tests.new_user('lead');
   v_m := tests.new_user('m');
@@ -185,6 +186,20 @@ begin
         client_updated_at) values (gen_random_uuid(), v_lead, v_y, 1, i, 5, 5, now());
     end if;
   end loop;
+  -- Свидетели: ещё двое с полным раундом на каждой доске, ниже рекорда.
+  for v_n in 1..2 loop
+    v_w := tests.new_user('wit' || v_n);
+    update public.person set sex = 'm' where id = tests.person_of(v_w);
+    insert into public.club_member (club_id, user_id, status) values (v_club, v_w, 'active');
+    foreach v_c in array array[v_c1, v_c2] loop
+      v_y := gen_random_uuid();
+      insert into public.training_comp_entry (id, owner_id, comp_id, member_user_id, display_name,
+        guest, client_updated_at) values (v_y, v_lead, v_c, v_w, 'W' || v_n, false, now());
+      insert into public.training_comp_end (id, owner_id, entry_id, round_no, end_no, arrows, hits,
+        client_updated_at)
+      select gen_random_uuid(), v_lead, v_y, 1, k, 5, 1, now() from generate_series(1, 5) k;
+    end loop;
+  end loop;
   -- Доска 2: lead повторяет 22.
   v_y := gen_random_uuid();
   insert into public.training_comp_entry (id, owner_id, comp_id, member_user_id, display_name,
@@ -217,6 +232,18 @@ set local role authenticated;
 select throws_ok(format('select public.club_records(%L)', tests.val('club')),
   '42501', 'not_authorized', 'only members see club records');
 reset role;
+
+-- Два полных раунда — не рекорд: третьего свидетеля убрали.
+savepoint two;
+update public.training_comp_entry set deleted_at = now()
+ where display_name = 'W2' and comp_id in (select id from public.training_comp
+                                            where club_id = tests.val('club')::uuid);
+do $$ begin perform tests.login(tests.val('m')::uuid); end $$;
+set local role authenticated;
+select is(public.club_records(tests.val('club')::uuid), '[]'::jsonb,
+  'a round with fewer than three full results is not a record');
+reset role;
+rollback to savepoint two;
 
 -- Без пола — не в рекордах клуба.
 update public.person set sex = null where id = tests.person_of(tests.val('lead')::uuid);

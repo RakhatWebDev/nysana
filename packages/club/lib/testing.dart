@@ -133,6 +133,40 @@ final class FakeClubRepository implements ClubRepository {
   }
 
   @override
+  Future<List<ClubMember>> removed(String clubId) async {
+    _guard();
+    final c = _club(clubId);
+    _requireHead(c);
+    return [
+      for (final m in c.members.values)
+        if (m.status == MemberStatus.removed)
+          ClubMember(
+            userId: m.id,
+            nysanaNo: 'KZ-${10000 + m.id.hashCode % 9000}',
+            displayName: m.name,
+            nameHidden: false,
+            roles: const {},
+            status: m.status,
+          ),
+    ];
+  }
+
+  @override
+  Future<void> restore(String clubId, String userId) async {
+    _guard();
+    calls.add('restore($userId)');
+    final c = _club(clubId);
+    _requireHead(c);
+    c.members[userId]!.status = MemberStatus.active;
+  }
+
+  @override
+  Future<void> disownBoard(String compId) async {
+    _guard();
+    calls.add('disownBoard($compId)');
+  }
+
+  @override
   Future<void> leave(String clubId) async {
     _guard();
     calls.add('leave($clubId)');

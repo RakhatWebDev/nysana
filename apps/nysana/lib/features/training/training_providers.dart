@@ -18,6 +18,17 @@ final trainingSessionProvider =
       return diary?.session(id);
     }, name: 'trainingSessionProvider');
 
+/// Whether this phone's person keeps the shared board [id]: then they fix
+/// it on the board itself.
+final ownBoardProvider = FutureProvider.autoDispose.family<bool, String>((
+  ref,
+  id,
+) async {
+  ref.watch(trainingTickProvider);
+  final diary = await ref.watch(trainingDiaryProvider.future);
+  return await diary?.board(id) != null;
+}, name: 'ownBoardProvider');
+
 /// How sending to the server goes.
 final trainingSyncStateProvider = StreamProvider<TrainingSyncState>((
   ref,

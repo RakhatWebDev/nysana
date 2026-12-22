@@ -201,6 +201,12 @@ class ClubScreen extends ConsumerWidget {
                           ? () => _memberSheet(context, ref, m)
                           : null,
                     ),
+                if (isHead && !offline)
+                  _Removed(
+                    clubId: clubId,
+                    onRestore: (m) =>
+                        _act(context, ref, (r) => r.restore(clubId, m.userId)),
+                  ),
                 if (!offline &&
                     club != null &&
                     club.status == MemberStatus.active)
@@ -254,6 +260,7 @@ class ClubScreen extends ConsumerWidget {
       await call(ref.read(clubRepositoryProvider));
       ref
         ..invalidate(clubRosterProvider(clubId))
+        ..invalidate(clubRemovedProvider(clubId))
         ..invalidate(myClubsProvider);
       return true;
     } catch (e) {
@@ -365,6 +372,39 @@ class ClubScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// «Отклонённые и исключённые» with «Вернуть»; nothing while empty.
+class _Removed extends ConsumerWidget {
+  const _Removed({required this.clubId, required this.onRestore});
+
+  final String clubId;
+  final ValueChanged<ClubMember> onRestore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = NysanaAppLocalizations.of(context);
+    final people = ref.watch(clubRemovedProvider(clubId)).value ?? const [];
+    if (people.isEmpty) return const SizedBox.shrink();
+    return ExpansionTile(
+      key: const ValueKey('club-removed'),
+      tilePadding: EdgeInsets.zero,
+      title: Text(l10n.clubRemovedTitle(people.length)),
+      children: [
+        for (final m in people)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(m.label),
+            subtitle: Text(m.nysanaNo),
+            trailing: TextButton(
+              key: ValueKey('club-restore-${m.userId}'),
+              onPressed: () => onRestore(m),
+              child: Text(l10n.clubRestore),
+            ),
+          ),
+      ],
     );
   }
 }

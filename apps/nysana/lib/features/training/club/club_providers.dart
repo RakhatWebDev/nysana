@@ -43,6 +43,13 @@ final clubRosterProvider = FutureProvider.autoDispose.family<Roster, String>((
   }
 }, name: 'clubRosterProvider');
 
+/// People the head declined or removed: the head can bring them back.
+final clubRemovedProvider = FutureProvider.autoDispose
+    .family<List<ClubMember>, String>(
+      (ref, clubId) => ref.watch(clubRepositoryProvider).removed(clubId),
+      name: 'clubRemovedProvider',
+    );
+
 /// Finished competitions of a club, newest first (every member sees them).
 final clubCompetitionsProvider = FutureProvider.autoDispose
     .family<List<ClubCompetitionSummary>, String>(

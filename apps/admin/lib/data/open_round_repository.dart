@@ -87,7 +87,7 @@ class OpenRoundAttempt {
   final String? sex;
 
   /// `not_finished`, `not_full`, `few_witnesses`, `excluded`, `no_sex`,
-  /// `later_attempt`; null when counted.
+  /// `later_attempt`, `disowned`; null when counted.
   final String? reason;
   final String? exclusionReason;
 

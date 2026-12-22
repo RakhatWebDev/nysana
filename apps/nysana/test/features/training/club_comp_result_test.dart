@@ -89,6 +89,9 @@ void main() {
     );
     expect(chip.onPressed, isNull);
 
+    // Only a board kept by someone else can be disowned.
+    expect(find.byKey(const ValueKey('training-disown')), findsNothing);
+
     await _tapKey(tester, 'training-stats-hidden');
     final s = (await store.rows('u1', TrainingTable.sessions)).single;
     expect(s.data['stats_hidden'], isTrue);
@@ -100,6 +103,34 @@ void main() {
           .value,
       isTrue,
     );
+  });
+
+  testWidgets('a copy of someone else\'s board: «Это не я»', (tester) async {
+    await _wide(tester);
+    final store = MemoryTrainingStore();
+    await _seedCopy(store);
+    await _put(store, TrainingTable.sessions, {
+      'id': 's1',
+      'started_at': _at,
+      'ended_at': _at,
+      'origin_comp_id': 'c1',
+      'origin_kind': 'board',
+    });
+    final club = FakeClubRepository();
+    final app = await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      club: club,
+      location: '/training/s/s1',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-disown');
+    expect(club.calls, isEmpty);
+    await _tapKey(tester, 'training-disown-ok');
+    expect(club.calls, ['disownBoard(c1)']);
+    expect(app.location, '/training');
+    expect(find.text('Убрано из вашего дневника'), findsOneWidget);
   });
 
   testWidgets('every member sees the club results: places, table, bracket', (

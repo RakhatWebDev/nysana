@@ -46,6 +46,16 @@ abstract interface class ClubRepository {
   Future<void> setRoles(String clubId, String userId, Set<ClubRole> roles);
   Future<void> remove(String clubId, String userId);
   Future<void> leave(String clubId);
+
+  /// People declined or removed, latest first (the head only).
+  Future<List<ClubMember>> removed(String clubId);
+
+  /// Makes a declined or removed person a member again (the head only).
+  Future<void> restore(String clubId, String userId);
+
+  /// «Это не я»: takes me off a shared board someone else kept. My copy
+  /// leaves the diary, the result counts nowhere.
+  Future<void> disownBoard(String compId);
   Future<String> rotateCode(String clubId);
   Future<List<ClubSummary>> myClubs();
   Future<List<ClubMember>> roster(String clubId);
@@ -211,6 +221,20 @@ final class ClubRpcRepository implements ClubRepository {
 
   @override
   Future<void> leave(String clubId) => _call('club_leave', {'p_club': clubId});
+
+  @override
+  Future<List<ClubMember>> removed(String clubId) async => [
+    for (final r in _rows(await _call('club_removed', {'p_club': clubId})))
+      ClubMember.fromJson({...r, 'status': MemberStatus.removed.name}),
+  ];
+
+  @override
+  Future<void> restore(String clubId, String userId) =>
+      _call('club_restore', {'p_club': clubId, 'p_user': userId});
+
+  @override
+  Future<void> disownBoard(String compId) =>
+      _call('training_board_disown', {'p_comp': compId});
 
   @override
   Future<String> rotateCode(String clubId) async =>
@@ -398,6 +422,12 @@ final class UnconfiguredClubRepository implements ClubRepository {
   ) async => _fail();
   @override
   Future<void> remove(String clubId, String userId) async => _fail();
+  @override
+  Future<List<ClubMember>> removed(String clubId) async => _fail();
+  @override
+  Future<void> restore(String clubId, String userId) async => _fail();
+  @override
+  Future<void> disownBoard(String compId) async => _fail();
   @override
   Future<void> leave(String clubId) async => _fail();
   @override

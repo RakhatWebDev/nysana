@@ -3089,7 +3089,7 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get openRoundRules =>
-      'Каждую неделю все клубы стреляют один и тот же раунд на общей доске. В зачёт идёт первая попытка недели, если на доске не меньше трёх членов клуба с полными сериями.';
+      'Каждую неделю все клубы стреляют один и тот же раунд на общей доске. В зачёт идёт первая попытка недели, если на доске не меньше трёх членов клуба с полными сериями. Удалённая доска тоже считается попыткой.';
 
   @override
   String get openRoundSetupHint =>
@@ -3276,7 +3276,7 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get clubRecordsEmpty =>
-      'Рекордов клуба пока нет. Они появятся после завершённой доски или соревнования на стандартном раунде (Жамбы 5×5 на 30 м, Қалқан 7×9 на 50 м…).';
+      'Рекордов клуба пока нет. Они появятся после завершённой доски или соревнования на стандартном раунде (Жамбы 5×5 на 30 м, Қалқан 7×9 на 50 м…), где полный раунд отстреляли не меньше трёх членов клуба.';
 
   @override
   String get clubRecordHolder => 'Рекордсмен клуба';
@@ -3359,4 +3359,22 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
 
   @override
   String get trainingThisMonth => 'за месяц';
+
+  @override
+  String clubRemovedTitle(int n) {
+    return 'Отклонённые и исключённые: $n';
+  }
+
+  @override
+  String get clubRestore => 'Вернуть';
+
+  @override
+  String get trainingDisown => 'Это не я';
+
+  @override
+  String get trainingDisownHint =>
+      'Это записал другой человек на общей доске. Если стреляли не вы, тренировка уйдёт из дневника и не пойдёт ни в открытый тур, ни в рекорды клуба. Вернуть будет нельзя.';
+
+  @override
+  String get trainingDisowned => 'Убрано из вашего дневника';
 }

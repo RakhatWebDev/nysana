@@ -2749,7 +2749,7 @@ abstract class AdminLocalizations {
   /// Why an attempt is not counted
   ///
   /// In en, this message translates to:
-  /// **'{code, select, not_finished{Board not finished} not_full{Not all 5 ends} few_witnesses{Fewer than three witnesses} excluded{Removed by the operator} no_sex{Sex not set} later_attempt{Not the first attempt of the week} other{Not counted}}'**
+  /// **'{code, select, not_finished{Board not finished} not_full{Not all 5 ends} few_witnesses{Fewer than three witnesses} excluded{Removed by the operator} no_sex{Sex not set} later_attempt{Not the first attempt of the week} disowned{Said it was not them} other{Not counted}}'**
   String orReason(String code);
 
   /// orSex

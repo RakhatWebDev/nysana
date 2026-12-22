@@ -5385,7 +5385,7 @@ abstract class NysanaAppLocalizations {
   /// Rules
   ///
   /// In en, this message translates to:
-  /// **'Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board.'**
+  /// **'Every week all clubs shoot the same round on a shared board. The first attempt of the week counts if at least three club members have full ends on the board. A deleted board is still an attempt.'**
   String get openRoundRules;
 
   /// Open round board setup
@@ -5649,7 +5649,7 @@ abstract class NysanaAppLocalizations {
   /// Records: club and personal records.
   ///
   /// In en, this message translates to:
-  /// **'No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…).'**
+  /// **'No club records yet. They appear after a finished board or competition on a standard round (Jamby 5×5 at 30 m, Qalqan 7×9 at 50 m…) where at least three members shot the full round.'**
   String get clubRecordsEmpty;
 
   /// Records: club and personal records.
@@ -5801,6 +5801,36 @@ abstract class NysanaAppLocalizations {
   /// In en, this message translates to:
   /// **'this month'**
   String get trainingThisMonth;
+
+  /// Declined and removed: {n}
+  ///
+  /// In en, this message translates to:
+  /// **'Declined and removed: {n}'**
+  String clubRemovedTitle(int n);
+
+  /// Bring back
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back'**
+  String get clubRestore;
+
+  /// This is not me
+  ///
+  /// In en, this message translates to:
+  /// **'This is not me'**
+  String get trainingDisown;
+
+  /// Someone else recorded this on a shared board. If you did not shoot, the training leaves your diary and counts neither in the open round nor in club records. This cannot be undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else recorded this on a shared board. If you did not shoot, the training leaves your diary and counts neither in the open round nor in club records. This cannot be undone.'**
+  String get trainingDisownHint;
+
+  /// Removed from your diary
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from your diary'**
+  String get trainingDisowned;
 }
 
 class _NysanaAppLocalizationsDelegate
