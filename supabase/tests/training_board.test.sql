@@ -161,6 +161,6 @@ select is(pg_temp.reasons(pg_temp.push('m', jsonb_build_object('comps', jsonb_bu
 select is(pg_temp.copies('lead', 'training_session'), 0, 'deleting the board deletes the copies');
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.48"'::jsonb, 'schema 4.48');
+  '"4.49"'::jsonb, 'schema 4.49');
 
 select * from finish();

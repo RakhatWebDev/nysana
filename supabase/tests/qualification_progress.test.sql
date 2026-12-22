@@ -34,7 +34,7 @@ select is((select count(*)::int from public.qualification_progress(tests.wid('t'
 reset role;
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.48"'::jsonb, 'schema 4.48');
+  '"4.49"'::jsonb, 'schema 4.49');
 
 select * from finish();
 rollback;
