@@ -43,7 +43,11 @@ jobs:
           channel: stable
           cache: true
       - name: Start a local Supabase
-        run: npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,postgres-meta
+        # Its ports are in the range the runner gives to outgoing connections:
+        # without the reserve one of them could be taken already.
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          npx supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,postgres-meta
       # 10.0.2.2 is this machine as the emulator sees it.
       - name: Write the build config
         run: |
