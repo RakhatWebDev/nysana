@@ -148,16 +148,6 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   String get journeyGoalReached => 'Личная цель на эту неделю достигнута.';
 
   @override
-  String get journeyCurrentStreak => 'Недель подряд';
-
-  @override
-  String get journeyBestStreak => 'Лучшая серия недель';
-
-  @override
-  String get journeyStreakHint =>
-      'Одна записанная тренировка за неделю сохраняет серию. Неделя начинается в понедельник.';
-
-  @override
   String get journeyQalqan => 'Қалқан';
 
   @override

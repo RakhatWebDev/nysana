@@ -1506,6 +1506,28 @@ class AdminLocalizationsKk extends AdminLocalizations {
   }
 
   @override
+  String get pilotBackTitle => 'Қайта ала ма';
+
+  @override
+  String get pilotBackIntro =>
+      'Алғаш ашылған аптасы бойынша телефондар: 1, 2 және 4 аптадан кейін олардың нешеуі қолданбаны ашып, жаттығу жазды. Ортақ тақтадағы жаттығу тек тақтаны жүргізген адамда көрінеді.';
+
+  @override
+  String pilotBackCohort(String date, int size) {
+    return 'Алғаш ашылғаны: $date аптасы · телефон: $size';
+  }
+
+  @override
+  String pilotBackLine(int weeks, int active, int trained) {
+    return '$weeks аптадан кейін: ашқандар $active, жаттығу жазғандар $trained';
+  }
+
+  @override
+  String pilotBackEarly(int weeks) {
+    return '$weeks аптадан кейін: әлі ерте';
+  }
+
+  @override
   String get pilotTopScreens => 'Жиі ашылатын экрандар';
 
   @override

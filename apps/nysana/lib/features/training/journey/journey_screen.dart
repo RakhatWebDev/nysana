@@ -366,36 +366,10 @@ class _WeeklyChallengeState extends ConsumerState<_WeeklyChallenge> {
               Text(l.journeyGoalReached),
             ],
           ],
-          const Divider(height: NysanaSpacing.xl),
-          Wrap(
-            spacing: NysanaSpacing.lg,
-            runSpacing: NysanaSpacing.sm,
-            children: [
-              _Metric(value: j.currentWeeks, label: l.journeyCurrentStreak),
-              _Metric(value: j.longestWeeks, label: l.journeyBestStreak),
-            ],
-          ),
-          const SizedBox(height: NysanaSpacing.sm),
-          Text(l.journeyStreakHint, style: theme.textTheme.bodySmall),
         ],
       ),
     );
   }
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.value, required this.label});
-  final int value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('$value', style: Theme.of(context).textTheme.headlineMedium),
-      Text(label, style: Theme.of(context).textTheme.bodySmall),
-    ],
-  );
 }
 
 class _TargetsCard extends StatelessWidget {

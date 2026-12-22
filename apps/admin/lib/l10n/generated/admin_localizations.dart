@@ -2659,6 +2659,36 @@ abstract class AdminLocalizations {
   /// «Пилот» section.
   ///
   /// In en, this message translates to:
+  /// **'Do they come back'**
+  String get pilotBackTitle;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'Phones by the week of their first open: how many opened the app and recorded a training 1, 2 and 4 weeks later. A shared board counts only for the phone that kept it.'**
+  String get pilotBackIntro;
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'First opened in the week of {date} · phones: {size}'**
+  String pilotBackCohort(String date, int size);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'After {weeks} wk: opened {active}, recorded a training {trained}'**
+  String pilotBackLine(int weeks, int active, int trained);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
+  /// **'After {weeks} wk: too early'**
+  String pilotBackEarly(int weeks);
+
+  /// «Пилот» section.
+  ///
+  /// In en, this message translates to:
   /// **'Most opened screens'**
   String get pilotTopScreens;
 

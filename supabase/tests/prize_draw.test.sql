@@ -71,7 +71,7 @@ select is((select array_agg(prize) from public.person_prizes()), array['Колч
 reset role;
 
 select is((select value from public.platform_setting where key = 'schema_version'),
-  '"4.46"'::jsonb, 'schema 4.46');
+  '"4.47"'::jsonb, 'schema 4.47');
 
 select * from finish();
 rollback;

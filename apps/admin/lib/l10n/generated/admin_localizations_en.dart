@@ -1514,6 +1514,28 @@ class AdminLocalizationsEn extends AdminLocalizations {
   }
 
   @override
+  String get pilotBackTitle => 'Do they come back';
+
+  @override
+  String get pilotBackIntro =>
+      'Phones by the week of their first open: how many opened the app and recorded a training 1, 2 and 4 weeks later. A shared board counts only for the phone that kept it.';
+
+  @override
+  String pilotBackCohort(String date, int size) {
+    return 'First opened in the week of $date · phones: $size';
+  }
+
+  @override
+  String pilotBackLine(int weeks, int active, int trained) {
+    return 'After $weeks wk: opened $active, recorded a training $trained';
+  }
+
+  @override
+  String pilotBackEarly(int weeks) {
+    return 'After $weeks wk: too early';
+  }
+
+  @override
   String get pilotTopScreens => 'Most opened screens';
 
   @override

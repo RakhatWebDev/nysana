@@ -367,24 +367,6 @@ abstract class NysanaAppLocalizations {
   /// **'Your personal goal for this week is met.'**
   String get journeyGoalReached;
 
-  /// No description provided for @journeyCurrentStreak.
-  ///
-  /// In en, this message translates to:
-  /// **'Consecutive weeks'**
-  String get journeyCurrentStreak;
-
-  /// No description provided for @journeyBestStreak.
-  ///
-  /// In en, this message translates to:
-  /// **'Best weekly streak'**
-  String get journeyBestStreak;
-
-  /// No description provided for @journeyStreakHint.
-  ///
-  /// In en, this message translates to:
-  /// **'One logged practice per week keeps the streak. Weeks start on Monday.'**
-  String get journeyStreakHint;
-
   /// No description provided for @journeyQalqan.
   ///
   /// In en, this message translates to:

@@ -1546,6 +1546,50 @@
       }
     }
   },
+  "pilotBackTitle": "Do they come back",
+  "@pilotBackTitle": {
+    "description": "«Пилот» section."
+  },
+  "pilotBackIntro": "Phones by the week of their first open: how many opened the app and recorded a training 1, 2 and 4 weeks later. A shared board counts only for the phone that kept it.",
+  "@pilotBackIntro": {
+    "description": "«Пилот» section."
+  },
+  "pilotBackCohort": "First opened in the week of {date} · phones: {size}",
+  "@pilotBackCohort": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "pilotBackLine": "After {weeks} wk: opened {active}, recorded a training {trained}",
+  "@pilotBackLine": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      },
+      "active": {
+        "type": "int"
+      },
+      "trained": {
+        "type": "int"
+      }
+    }
+  },
+  "pilotBackEarly": "After {weeks} wk: too early",
+  "@pilotBackEarly": {
+    "description": "«Пилот» section.",
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
   "pilotTopScreens": "Most opened screens",
   "@pilotTopScreens": {
     "description": "«Пилот» section."
