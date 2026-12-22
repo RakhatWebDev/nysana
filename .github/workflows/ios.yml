@@ -118,13 +118,6 @@ jobs:
           for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do head -c 6000 "$f" || true; done
           xcrun simctl io "$UDID" screenshot build/ios-tour/99-stopped.png || true
 
-      # TEMPORARY, removed before the merge.
-      - if: always()
-        run: |
-          for f in build/ios-tour/*.png; do
-            sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out /tmp/s.jpg >/dev/null
-            echo "SHOT $(basename "$f") $(base64 -i /tmp/s.jpg | tr -d '\n')"
-          done
       - if: always()
         run: rm -f "$RUNNER_TEMP/app.json"
       - if: always()
