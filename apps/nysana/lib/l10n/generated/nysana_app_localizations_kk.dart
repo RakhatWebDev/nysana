@@ -994,6 +994,13 @@ class NysanaAppLocalizationsKk extends NysanaAppLocalizations {
   }
 
   @override
+  String get trainingSyncProfile =>
+      'Телефонда сақталды. Профильді толтырсаңыз, жазбалар жіберіледі';
+
+  @override
+  String get trainingSyncProfileButton => 'Толтыру';
+
+  @override
   String get trainingSyncPending =>
       'Әлі жіберілмеді — байланыс болғанда кетеді';
 

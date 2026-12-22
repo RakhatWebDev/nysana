@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:nysana_ui/nysana_ui.dart';
 
@@ -20,7 +21,8 @@ class TrainingSyncLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(trainingSyncStateProvider).value;
     if (s == null || !s.known) return const SizedBox.shrink();
-    final problem = s.pending > 0 && (s.needsLogin || s.rejected > 0);
+    final problem =
+        s.pending > 0 && (s.needsLogin || s.needsProfile || s.rejected > 0);
     if (always && !problem) return _Quiet(state: s);
     if (s.pending == 0) return const SizedBox.shrink();
     return _Card(state: s, problem: problem);
@@ -77,8 +79,12 @@ class _Card extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = NysanaAppLocalizations.of(context);
     final colors = NysanaColors.of(context);
-    final c = problem ? colors.error : colors.warning;
-    final retry = !state.needsLogin && state.rejected > 0;
+    // Nothing is wrong when only the profile is missing.
+    final c = problem && (state.needsLogin || !state.needsProfile)
+        ? colors.error
+        : colors.warning;
+    final profile = !state.needsLogin && state.needsProfile;
+    final retry = !state.needsLogin && !profile && state.rejected > 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: NysanaSpacing.md),
       child: DecoratedBox(
@@ -97,6 +103,8 @@ class _Card extends ConsumerWidget {
                 child: Text(
                   state.needsLogin
                       ? l10n.trainingSyncLogin
+                      : profile
+                      ? l10n.trainingSyncProfile
                       : retry
                       ? l10n.trainingSyncRejected
                       : l10n.trainingSyncPending,
@@ -105,6 +113,13 @@ class _Card extends ConsumerWidget {
                   ).textTheme.bodyMedium?.copyWith(color: c.onContainer),
                 ),
               ),
+              if (profile)
+                TextButton(
+                  key: const ValueKey('training-sync-profile'),
+                  style: TextButton.styleFrom(foregroundColor: c.onContainer),
+                  onPressed: () => context.go('/me/find'),
+                  child: Text(l10n.trainingSyncProfileButton),
+                ),
               if (retry)
                 TextButton(
                   key: const ValueKey('training-sync-retry'),

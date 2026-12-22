@@ -997,6 +997,13 @@ class NysanaAppLocalizationsRu extends NysanaAppLocalizations {
   }
 
   @override
+  String get trainingSyncProfile =>
+      'Сохранено на телефоне. Заполните профиль, и записи отправятся';
+
+  @override
+  String get trainingSyncProfileButton => 'Заполнить';
+
+  @override
   String get trainingSyncPending =>
       'Ещё не отправлено — уйдёт, когда появится связь';
 

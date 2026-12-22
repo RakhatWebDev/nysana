@@ -301,6 +301,8 @@
   "trainingMoreRound": "Ещё круг",
   "trainingMoreEnd": "Ещё подход",
   "trainingHitsPercent": "Попаданий: {n} %",
+  "trainingSyncProfile": "Сохранено на телефоне. Заполните профиль, и записи отправятся",
+  "trainingSyncProfileButton": "Заполнить",
   "trainingSyncPending": "Ещё не отправлено — уйдёт, когда появится связь",
   "trainingSyncRejected": "Сервер не принял часть записей",
   "trainingSyncLogin": "Войдите снова, чтобы отправить записи",

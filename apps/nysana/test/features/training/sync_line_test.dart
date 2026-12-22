@@ -11,6 +11,7 @@ import '../../support/app_harness.dart';
 final class _Server implements TrainingTransport {
   bool offline = false;
   bool refuse = false;
+  bool noProfile = false;
   int pulls = 0;
 
   Map<String, Object?> _now() => {
@@ -30,6 +31,7 @@ final class _Server implements TrainingTransport {
     Map<String, List<Map<String, Object?>>> changes,
   ) async {
     if (offline) throw const TransportUnavailable('offline');
+    if (noProfile) throw const TrainingNeedsProfile();
     return {
       ..._now(),
       'rejected': [
@@ -139,6 +141,33 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('training-sync-retry')));
     await tester.pumpAndSettle();
     expect(find.text('Отправлено'), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('without a profile the training asks to fill it in', (
+    tester,
+  ) async {
+    _tall(tester);
+    final server = _Server()..noProfile = true;
+    final store = MemoryTrainingStore();
+    final id = await _seed(store, BlockSetup.forTarget('jamby'));
+    final app = await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: store,
+      location: '/training/s/$id',
+      overrides: [trainingTransportProvider.overrideWithValue(server)],
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Сохранено на телефоне. Заполните профиль, и записи отправятся',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('training-sync-profile')));
+    await tester.pumpAndSettle();
+    expect(app.location, '/me/find');
     await _dispose(tester);
   });
 

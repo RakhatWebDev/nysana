@@ -22,6 +22,13 @@ final class TrainingSyncReport {
 
   /// Сессия владельца истекла — нужен вход; данные на телефоне целы.
   bool needsLogin = false;
+
+  /// У вошедшего ещё нет профиля ([TrainingNeedsProfile]).
+  bool needsProfile = false;
+
+  /// Неожиданный сбой прохода: данные на телефоне, повтор — как без связи
+  /// ([offline] тоже стоит).
+  (Object, StackTrace)? error;
 }
 
 /// Лёгкий канал синхронизации дневника тренировок (T14, спецификация
@@ -112,14 +119,25 @@ final class TrainingChannel {
       _notBefore = null;
     } on SessionExpired {
       report.needsLogin = true;
+    } on TrainingNeedsProfile {
+      report.needsProfile = true;
     } on TransportUnavailable {
-      report.offline = true;
-      var delay = minDelay * pow(2, _failures).toInt();
-      _failures++;
-      if (delay > maxDelay) delay = maxDelay;
-      _notBefore = _clock.now().add(delay);
+      _backOff(report);
+    } catch (e, st) {
+      // Сервер ответил ошибкой, которой мы не ждали: без повтора записи
+      // остались бы на телефоне до следующей правки.
+      report.error = (e, st);
+      _backOff(report);
     }
     return report;
+  }
+
+  void _backOff(TrainingSyncReport report) {
+    report.offline = true;
+    // Дальше задержка всё равно упирается в [maxDelay].
+    final delay = minDelay * pow(2, min(_failures, 10)).toInt();
+    _failures++;
+    _notBefore = _clock.now().add(delay > maxDelay ? maxDelay : delay);
   }
 
   Future<void> _push(TrainingSyncReport report) async {

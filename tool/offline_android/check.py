@@ -8,6 +8,7 @@ Taps by the texts a screen reader gets, so it sees what a person sees.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from pathlib import Path
 
 APP = "kz.nysana.live"
 EMAIL = "archer@example.test"
+API = "http://127.0.0.1:54321"
 MAIL = "http://127.0.0.1:54324"
 DB = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 OUT = Path("offline-android")
@@ -97,6 +99,41 @@ def type_into_field(text):
     time.sleep(1)
 
 
+def post(path, body, key, token=None):
+    request = urllib.request.Request(
+        API + path,
+        json.dumps(body).encode(),
+        {
+            "apikey": key,
+            "Authorization": f"Bearer {token or key}",
+            "Content-Type": "application/json",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=30) as r:
+        return json.load(r)
+
+
+def test_archer():
+    """A test person with a profile on the local server: the diary goes
+    there only for a registered person."""
+    login = {"email": EMAIL, "password": "local-test-only"}
+    post(
+        "/auth/v1/admin/users",
+        {**login, "email_confirm": True},
+        os.environ["SERVICE_ROLE_KEY"],
+    )
+    anon = os.environ["ANON_KEY"]
+    token = post("/auth/v1/token?grant_type=password", login, anon)["access_token"]
+    names = {"ru": {"family_name": "Тестов", "given_name": "Лучник"}}
+    person = {
+        "p_names": names,
+        "p_birth_date": "1990-01-01",
+        "p_sex": "M",
+        "p_country": "KZ",
+    }
+    post("/rest/v1/rpc/register_self", person, anon, token)
+
+
 def sign_in_code():
     for _ in range(30):
         with urllib.request.urlopen(f"{MAIL}/api/v1/messages", timeout=10) as r:
@@ -141,6 +178,7 @@ def equal(what, got, expected):
 
 
 def scenario():
+    test_archer()
     open_app()
     tap_text("Тренировки")
     shot("guest")
@@ -210,9 +248,7 @@ def main():
     except Exception as e:
         print(f"FAILED: {e}", flush=True)
         shot("failed")
-        (OUT / "logcat.txt").write_text(
-            shell("logcat -d -t 400 *:W flutter:V", check=False)
-        )
+        print(shell("logcat -d -s flutter:V AndroidRuntime:E", check=False)[-6000:])
         return 1
     print("The training survived.", flush=True)
     return 0

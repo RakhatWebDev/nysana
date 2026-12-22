@@ -1909,6 +1909,18 @@ abstract class NysanaAppLocalizations {
   /// **'Hits: {n}%'**
   String trainingHitsPercent(int n);
 
+  /// Signed in, but no Nysana ID yet: the diary waits on the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on the phone. Fill in your profile and your entries will be sent'**
+  String get trainingSyncProfile;
+
+  /// Opens the registration, by trainingSyncProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in'**
+  String get trainingSyncProfileButton;
+
   /// Diary changes waiting for the network.
   ///
   /// In en, this message translates to:

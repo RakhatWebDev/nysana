@@ -1077,6 +1077,14 @@
       }
     }
   },
+  "trainingSyncProfile": "Saved on the phone. Fill in your profile and your entries will be sent",
+  "@trainingSyncProfile": {
+    "description": "Signed in, but no Nysana ID yet: the diary waits on the phone."
+  },
+  "trainingSyncProfileButton": "Fill in",
+  "@trainingSyncProfileButton": {
+    "description": "Opens the registration, by trainingSyncProfile."
+  },
   "trainingSyncPending": "Not sent yet — it will go when there is a connection",
   "@trainingSyncPending": {
     "description": "Diary changes waiting for the network."

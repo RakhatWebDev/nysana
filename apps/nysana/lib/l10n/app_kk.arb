@@ -301,6 +301,8 @@
   "trainingMoreRound": "Тағы шеңбер",
   "trainingMoreEnd": "Тағы бір серия",
   "trainingHitsPercent": "Тигені: {n} %",
+  "trainingSyncProfile": "Телефонда сақталды. Профильді толтырсаңыз, жазбалар жіберіледі",
+  "trainingSyncProfileButton": "Толтыру",
   "trainingSyncPending": "Әлі жіберілмеді — байланыс болғанда кетеді",
   "trainingSyncRejected": "Сервер кейбір жазбаларды қабылдамады",
   "trainingSyncLogin": "Жазбаларды жіберу үшін қайта кіріңіз",

@@ -86,6 +86,10 @@ final studentDataProvider = FutureProvider.autoDispose
       );
       try {
         final report = await diary.sync();
+        // The student took the access back, and other refusals: said as such.
+        if (report?.error case (final e, final st)?) {
+          Error.throwWithStackTrace(e, st);
+        }
         if (report?.offline ?? false) throw CoachError.network;
         return (
           sessions: [for (final s in await diary.sessions()) s.view],

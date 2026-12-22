@@ -47,8 +47,10 @@ jobs:
       # 10.0.2.2 is this machine as the emulator sees it.
       - name: Write the build config
         run: |
-          key=$(npx supabase status -o json | jq -r .ANON_KEY)
-          jq -n --arg key "$key" \
+          npx supabase status -o json > "$RUNNER_TEMP/local.json"
+          jq -r '"ANON_KEY=\(.ANON_KEY)", "SERVICE_ROLE_KEY=\(.SERVICE_ROLE_KEY)"' \
+            "$RUNNER_TEMP/local.json" >> "$GITHUB_ENV"
+          jq -n --arg key "$(jq -r .ANON_KEY "$RUNNER_TEMP/local.json")" \
             '{NYSANA_API_URL: "http://10.0.2.2:54321", NYSANA_ANON_KEY: $key}' \
             > "$RUNNER_TEMP/app.json"
       - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358" "cmake;3.22.1"
