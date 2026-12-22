@@ -15,6 +15,8 @@ FakeIdRepository _signedIn() => FakeIdRepository(
 );
 
 Future<void> _tapKey(WidgetTester tester, String key) async {
+  // Slower than a double tap: the pads ignore those.
+  await tester.pump(const Duration(milliseconds: 400));
   final f = find.byKey(ValueKey(key));
   await tester.ensureVisible(f);
   // The page settles after the scroll (the progress card loads its month).
@@ -50,6 +52,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(trainingPhrase), findsOneWidget);
     expect(find.text(signInButton), findsOneWidget);
+  });
+
+  testWidgets('a double tap on a score records one end', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await pumpApp(
+      tester,
+      id: _signedIn(),
+      training: MemoryTrainingStore(),
+      location: '/training',
+    );
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'training-start');
+    await _tapText(tester, 'Начать блок');
+
+    final four = find.byKey(const ValueKey('training-hits-4'));
+    await tester.ensureVisible(four);
+    await tester.pumpAndSettle();
+    await tester.tap(four);
+    // The end is on the screen before the second half of the double tap.
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('Подход 2'), findsOneWidget);
+    await tester.tap(four);
+    await tester.pumpAndSettle();
+    expect(find.text('Подход 2'), findsOneWidget);
+    expect(find.text('4/5'), findsOneWidget);
+
+    // The next end, a moment later, is recorded as usual.
+    await _tapKey(tester, 'training-hits-4');
+    expect(find.text('8/10'), findsOneWidget);
   });
 
   testWidgets('Rakhat\'s training: Jamby 30 m, Qalqan 50 m, finish', (
@@ -104,6 +138,7 @@ void main() {
     );
     await tester.tap(firstEnd);
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('training-hits-2')).last);
     await tester.pumpAndSettle();
     expect(find.text('10/15'), findsOneWidget);

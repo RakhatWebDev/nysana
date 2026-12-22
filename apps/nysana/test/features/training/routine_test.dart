@@ -11,6 +11,8 @@ FakeIdRepository _signedIn() => FakeIdRepository(
 );
 
 Future<void> _tapKey(WidgetTester tester, String key) async {
+  // Slower than a double tap: the pads ignore those.
+  await tester.pump(const Duration(milliseconds: 400));
   final f = find.byKey(ValueKey(key));
   await tester.ensureVisible(f.last);
   await tester.tap(f.last);
@@ -97,6 +99,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tapKey(tester, 'match-start');
     await _tapKey(tester, 'training-hits-4');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('training-hits-5')).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

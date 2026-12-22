@@ -11,6 +11,8 @@ FakeIdRepository _signedIn() => FakeIdRepository(
 );
 
 Future<void> _tapKey(WidgetTester tester, String key) async {
+  // Slower than a double tap: the pads ignore those.
+  await tester.pump(const Duration(milliseconds: 400));
   final f = find.byKey(ValueKey(key));
   await tester.ensureVisible(f.last);
   await tester.tap(f.last);
@@ -19,6 +21,8 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 
 /// Taps without settling: the reset strip breathes for 30 s.
 Future<void> _tapNow(WidgetTester tester, String key) async {
+  // Slower than a double tap: the pads ignore those.
+  await tester.pump(const Duration(milliseconds: 400));
   final f = find.byKey(ValueKey(key));
   await tester.ensureVisible(f.last);
   await tester.tap(f.last);
@@ -104,9 +108,11 @@ void main() {
     // Fixing end 1 of the opponent: 5 → 3 makes me lead by 2.
     await tester.tap(find.widgetWithText(ActionChip, '4:5'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('training-hits-4')).last);
     await tester.pumpAndSettle();
     expect(_text(tester, 'match-edit-label'), 'Подход соперника');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('training-hits-3')).last);
     await tester.pumpAndSettle();
     expect(find.text('12:10'), findsOneWidget);

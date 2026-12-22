@@ -51,6 +51,30 @@ void main() {
     );
   });
 
+  group('localEdit', () {
+    TrainingRow row(String at, {int? hits}) => TrainingRow(
+      table: TrainingTable.ends,
+      data: {'id': 'e', 'hits': hits, 'client_updated_at': at},
+    );
+
+    test('an edit is always newer than the version it edits', () {
+      final current = row('2026-12-11T10:05:00Z', hits: 2);
+      for (final at in ['2026-12-11T10:01:00Z', '2026-12-11T10:05:00Z']) {
+        final next = localEdit(current, row(at, hits: 5));
+        expect(next.data['hits'], 5);
+        expect(next.clientUpdatedAt.isAfter(current.clientUpdatedAt), isTrue);
+      }
+    });
+
+    test('a later edit keeps its own time', () {
+      final next = localEdit(
+        row('2026-12-11T10:00:00Z'),
+        row('2026-12-11T10:01:00Z'),
+      );
+      expect(next.data['client_updated_at'], '2026-12-11T10:01:00Z');
+    });
+  });
+
   group('mergeTrainingRow', () {
     TrainingRow row(String at, {bool dirty = false, String? deleted}) =>
         TrainingRow(
