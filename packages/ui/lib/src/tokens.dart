@@ -5,6 +5,8 @@
 // Contrast of each pair is checked by test/theme/contrast_test.dart
 // (WCAG AA, 4.5:1 for text). Measured ratios are in the comments.
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 /// The brand colours: blue + graphite (owner's design pack «Nysana Live —
@@ -349,6 +351,13 @@ abstract final class NysanaSizes {
   /// Height of the bottom navigation bar.
   static const double bottomBarHeight = 72;
 
+  /// Height of the glass capsule of the bottom bar, its gap to the
+  /// screen's sides, and to the bottom edge when the system leaves none:
+  /// capsule and gap take [bottomBarHeight] together.
+  static const double glassBarHeight = 64;
+  static const double glassBarMargin = 12;
+  static const double glassBarGap = bottomBarHeight - glassBarHeight;
+
   /// Side of an [NysanaIconTile] in a card row, and in an empty state.
   static const double iconTile = 44;
   static const double iconTileLarge = 72;
@@ -512,4 +521,88 @@ abstract final class NysanaTypeScale {
     labelMedium: labelMedium,
     labelSmall: labelSmall,
   );
+}
+
+/// The look of [NysanaGlass] panes (the Liquid Glass layer: bottom bar and
+/// other controls that float above content), one set per brightness.
+///
+/// [fill] is opaque enough that labels on it keep 4.5:1 over any surface
+/// or primary colour of the theme scrolling under it (see contrast_test).
+@immutable
+final class NysanaGlassStyle extends ThemeExtension<NysanaGlassStyle> {
+  const NysanaGlassStyle({
+    required this.enabled,
+    required this.fill,
+    required this.rim,
+    required this.highlight,
+    required this.blur,
+    required this.saturation,
+  });
+
+  /// Off: every glass pane is drawn as a solid surface instead (for a
+  /// «reduce transparency» setting, or a slow device).
+  final bool enabled;
+
+  /// The tint over the blurred backdrop.
+  final Color fill;
+
+  /// The hairline edge.
+  final Color rim;
+
+  /// The light that falls on the top half of the pane.
+  final Color highlight;
+
+  /// Blur sigma of the backdrop, logical pixels.
+  final double blur;
+
+  /// Saturation factor of the backdrop (1 keeps it as is).
+  final double saturation;
+
+  static const NysanaGlassStyle light = NysanaGlassStyle(
+    enabled: true,
+    fill: Color(0xDBFFFFFF), // white, 86 %
+    rim: Color(0xB3FFFFFF),
+    highlight: Color(0x80FFFFFF),
+    blur: 20,
+    saturation: 1.6,
+  );
+
+  static const NysanaGlassStyle dark = NysanaGlassStyle(
+    enabled: true,
+    fill: Color(0xD9192331), // dark surface container, 85 %
+    rim: Color(0x26FFFFFF),
+    highlight: Color(0x14FFFFFF),
+    blur: 20,
+    saturation: 1.6,
+  );
+
+  @override
+  NysanaGlassStyle copyWith({
+    bool? enabled,
+    Color? fill,
+    Color? rim,
+    Color? highlight,
+    double? blur,
+    double? saturation,
+  }) => NysanaGlassStyle(
+    enabled: enabled ?? this.enabled,
+    fill: fill ?? this.fill,
+    rim: rim ?? this.rim,
+    highlight: highlight ?? this.highlight,
+    blur: blur ?? this.blur,
+    saturation: saturation ?? this.saturation,
+  );
+
+  @override
+  NysanaGlassStyle lerp(NysanaGlassStyle? other, double t) {
+    if (other == null) return this;
+    return NysanaGlassStyle(
+      enabled: t < 0.5 ? enabled : other.enabled,
+      fill: Color.lerp(fill, other.fill, t)!,
+      rim: Color.lerp(rim, other.rim, t)!,
+      highlight: Color.lerp(highlight, other.highlight, t)!,
+      blur: ui.lerpDouble(blur, other.blur, t)!,
+      saturation: ui.lerpDouble(saturation, other.saturation, t)!,
+    );
+  }
 }

@@ -43,6 +43,8 @@ class HomeScreen extends ConsumerWidget {
       SessionRestoring() ||
       null => const Center(child: CircularProgressIndicator()),
       _ => SingleChildScrollView(
+        // Scrolls under the glass bottom bar: end clear of it.
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -111,7 +113,10 @@ class _SignedInHome extends ConsumerWidget {
     // A short page: built whole (not a lazy list), so everything on it is
     // in the tree for screen readers and tests.
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(NysanaSpacing.lg),
+      // Scrolls under the glass bottom bar: end clear of it.
+      padding: const EdgeInsets.all(NysanaSpacing.lg).copyWith(
+        bottom: NysanaSpacing.lg + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
