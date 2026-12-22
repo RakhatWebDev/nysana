@@ -86,16 +86,7 @@ jobs:
           --dart-define=NYSANA_PILOT=false
 
       - if: always()
-        run: |
-          xcrun simctl io "$UDID" screenshot build/ios-tour/99-last.png || true
-          rm -f "$RUNNER_TEMP/app.json"
-      # TEMPORARY, removed before the merge: small copies of the screens in the log.
-      - if: always()
-        run: |
-          for f in build/ios-tour/*.png; do
-            sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out /tmp/s.jpg >/dev/null
-            echo "SHOT $(basename "$f") $(base64 -i /tmp/s.jpg | tr -d '\n')"
-          done
+        run: rm -f "$RUNNER_TEMP/app.json"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
