@@ -962,6 +962,16 @@ class NysanaAppLocalizationsEn extends NysanaAppLocalizations {
   String get trainingSaveError => 'Could not save — try again';
 
   @override
+  String get trainingSyncSent => 'Sent';
+
+  @override
+  String get trainingSyncSaved => 'Saved on the phone, sending';
+
+  @override
+  String get trainingSyncSavedOffline =>
+      'Saved on the phone, it will go when there is a connection';
+
+  @override
   String get trainingSyncPending =>
       'Not sent yet — it will go when there is a connection';
 

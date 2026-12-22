@@ -36,6 +36,10 @@ abstract interface class TrainingStore {
     Map<(TrainingTable, String), String> rejected,
   );
 
+  /// Снимает отказы сервера («Повторить»): строки снова ждут отправки, их
+  /// данные и время правки не меняются.
+  Future<void> clearRejected(String ownerId);
+
   /// Страница `training_pull`: строки по [mergeTrainingRow] и новый курсор —
   /// атомарно.
   Future<void> applyRemote(
@@ -174,6 +178,15 @@ final class MemoryTrainingStore implements TrainingStore {
       final m = _of(ownerId, s.table);
       final next = settled(m[s.key], s, rejected[(s.table, s.key)]);
       if (next != null) m[s.key] = next;
+    }
+  }
+
+  @override
+  Future<void> clearRejected(String ownerId) async {
+    for (final m in (_rows[ownerId] ?? const {}).values) {
+      m.updateAll(
+        (_, r) => r.rejected == null ? r : r.copyWith(rejected: () => null),
+      );
     }
   }
 

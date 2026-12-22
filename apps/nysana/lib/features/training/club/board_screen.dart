@@ -270,6 +270,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
               zones: v.scoring == Scoring.zones ? v.target?.zones : null,
               hits: old?.hits,
               scores: old?.scores,
+              draftKey: 'board/${e.id}/$round/$endNo',
             ),
           );
       if (result == null || !mounted) return;
@@ -579,6 +580,7 @@ class _PadSheet extends StatelessWidget {
     this.zones,
     this.hits,
     this.scores,
+    this.draftKey,
   });
 
   final String title;
@@ -586,6 +588,9 @@ class _PadSheet extends StatelessWidget {
   final List<int>? zones;
   final int? hits;
   final List<int>? scores;
+
+  /// Keeps the arrows of an unfinished end; not used when correcting one.
+  final String? draftKey;
 
   @override
   Widget build(BuildContext context) {
@@ -605,6 +610,7 @@ class _PadSheet extends StatelessWidget {
                 arrows: arrows,
                 zones: z,
                 initial: scores,
+                draftKey: scores == null ? draftKey : null,
                 onDone: (s) =>
                     Navigator.of(context).pop((hits: null, scores: s)),
               )

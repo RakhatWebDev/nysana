@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:nysana_sync/nysana_sync.dart';
 import 'package:test/test.dart';
@@ -110,6 +112,31 @@ void main() {
         expect(report.rejected, isEmpty);
         expect(report.pushed, 1 + 3 + 8);
         expect(diary.syncState.pending, 0);
+      });
+
+      test('«Повторить» sends the rejected rows again', () async {
+        await diary.startSession();
+        server.rejectTables[TrainingTable.sessions.wire] = 'training_invalid';
+        await diary.sync();
+        expect(diary.syncState.rejected, 1);
+        expect(diary.syncState.allSent, isFalse);
+        server.rejectTables.clear();
+        await diary.sync();
+        expect(diary.syncState.rejected, 1, reason: 'not sent by itself');
+        await diary.retryRejected();
+        expect(diary.syncState.rejected, 0);
+        expect(diary.syncState.allSent, isTrue);
+      });
+
+      test('«now» does not wait after a failure', () async {
+        await diary.startSession();
+        server.offline = true;
+        await diary.sync();
+        expect(diary.syncState.offline, isTrue);
+        server.offline = false;
+        expect((await diary.sync())!.offline, isTrue);
+        expect((await diary.sync(now: true))!.offline, isFalse);
+        expect(diary.syncState.allSent, isTrue);
       });
 
       test('zones: scores per arrow, fix an end, delete an end', () async {
@@ -471,4 +498,57 @@ void main() {
       });
     });
   }
+
+  test('an edit made while a sync runs goes out by itself', () async {
+    final clock = ManualClock(DateTime.utc(2026, 12, 12, 5));
+    final server = FakeTrainingServer(clock);
+    final slow = _SlowPull(server);
+    final store = MemoryTrainingStore();
+    final diary = TrainingDiary(
+      ownerId: owner,
+      store: store,
+      channel: TrainingChannel(
+        ownerId: owner,
+        store: store,
+        transport: slow,
+        clock: clock,
+      ),
+      syncDelay: const Duration(milliseconds: 10),
+      clock: clock,
+    );
+    addTearDown(diary.close);
+    final running = diary.sync();
+    await slow.started.future;
+    await diary.startSession();
+    // The edit's own timer fires while the sync still runs.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(server.pushCalls, 0);
+    slow.go.complete();
+    await running;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(server.pushCalls, 1);
+    expect(diary.syncState.allSent, isTrue);
+  });
+}
+
+/// Holds the first pull until [go].
+final class _SlowPull implements TrainingTransport {
+  _SlowPull(this.server);
+
+  final FakeTrainingServer server;
+  final started = Completer<void>();
+  final go = Completer<void>();
+
+  @override
+  Future<Map<String, Object?>> pull(String o, int after, int limit) async {
+    if (!started.isCompleted) started.complete();
+    await go.future;
+    return server.pull(o, after, limit);
+  }
+
+  @override
+  Future<Map<String, Object?>> push(
+    String o,
+    Map<String, List<Map<String, Object?>>> changes,
+  ) => server.push(o, changes);
 }

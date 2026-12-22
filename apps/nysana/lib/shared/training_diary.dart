@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nysana_id/nysana_id.dart';
 import 'package:nysana_sync/nysana_sync.dart';
@@ -63,7 +64,15 @@ Future<TrainingDiary> _openDiary(Ref ref, String userId) async {
         : null,
   );
   ref.onDispose(diary.close);
-  if (transport != null) unawaited(diary.sync());
+  if (transport != null) {
+    unawaited(diary.sync());
+    // Back in the app: send what is waiting, and receive what others wrote
+    // meanwhile (the copy of a finished club board).
+    final life = AppLifecycleListener(
+      onResume: () => unawaited(diary.sync(now: true)),
+    );
+    ref.onDispose(life.dispose);
+  }
   return diary;
 }
 
